@@ -55,6 +55,14 @@ export const deleteWriteOff = async (writeOff, accountID, userID, token) => {
    }
 };
 
+// A refused or failed delete returns the server's answer ({ status, message }) so the page can show it.
+// These helpers used to log the error and return undefined, and callers that read `.status` crashed
+// silently, so a refused delete (e.g. a client on a sent invoice) showed nothing.
+export const refusal = (error, what) => ({
+   status: error?.response?.status || 500,
+   message: error?.response?.data?.message || `The ${what} could not be deleted.`
+});
+
 export const deleteJob = async (jobID, accountID, userID, token) => {
    try {
       const response = await axios.delete(`${config.API_ENDPOINT}/jobs/deleteJob/${jobID}/${accountID}/${userID}`, {
@@ -62,7 +70,8 @@ export const deleteJob = async (jobID, accountID, userID, token) => {
       });
       return response.data;
    } catch (error) {
-      console.log(error);
+      console.error('Error while deleting job:', error);
+      return refusal(error, 'job');
    }
 };
 
@@ -73,7 +82,8 @@ export const deleteJobType = async (jobTypeID, accountID, userID, token) => {
       });
       return response.data;
    } catch (error) {
-      console.log(error);
+      console.error('Error while deleting job type:', error);
+      return refusal(error, 'job type');
    }
 };
 
@@ -95,7 +105,8 @@ export const deleteJobCategory = async (jobCategoryID, accountID, userID, token)
       });
       return response.data;
    } catch (error) {
-      console.log(error);
+      console.error('Error while deleting job category:', error);
+      return refusal(error, 'job category');
    }
 };
 
@@ -117,7 +128,8 @@ export const deleteWorkDescription = async (workDescriptionID, accountID, userID
       });
       return response.data;
    } catch (error) {
-      console.log(error);
+      console.error('Error while deleting work description:', error);
+      return refusal(error, 'work description');
    }
 };
 
@@ -128,6 +140,7 @@ export const deleteCustomer = async (customerID, accountID, userID, token) => {
       });
       return response.data;
    } catch (error) {
-      console.log(error);
+      console.error('Error while deleting client:', error);
+      return refusal(error, 'client');
    }
 };
