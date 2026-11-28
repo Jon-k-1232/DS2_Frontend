@@ -14,6 +14,7 @@ import RetainerSelection from '../AddTransaction/FormSubComponents/RetainerSelec
 import { putEditTransaction } from '../../../../Services/ApiCalls/PutCalls';
 import { formObjectForTransactionPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { formatTotal } from '../../../../Services/SharedFunctions';
+import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromResponse, responseListsUpdate } from '../../../../Components/BillingRules/BillableBlockedNotice';
 
 import dayjs from 'dayjs';
 
@@ -43,6 +44,30 @@ export default function EditTransaction({ customerData, setCustomerData, transac
    const [costChangeReason, setCostChangeReason] = useState('');
    const { submitting, submit } = useFinancialSubmit(setPostStatus);
    const initializedRecord = useRef(null);
+   // After a save that a billing rule kept unbilled: the saved line and a
+   // fingerprint of the form as saved, so newer unsaved edits are never
+   // silently dropped by "Bill anyway" (which acts on the saved version).
+   const [blocked, setBlocked] = useState(null);
+   const [savedKey, setSavedKey] = useState(null);
+   const blockedSeq = useRef(0);
+   // One in-flight guard for every write to this line: an ordinary Submit and
+   // "Bill anyway" can never overlap (otherwise the final billable state would
+   // depend on which PUT the server applied last).
+   const writeLock = useRef(false);
+   const [overriding, setOverriding] = useState(false);
+   const overrideGuard = {
+      acquire: () => {
+         if (writeLock.current) return false;
+         writeLock.current = true;
+         setOverriding(true);
+         return true;
+      },
+      release: () => {
+         writeLock.current = false;
+         setOverriding(false);
+      }
+   };
+   const formKey = (items, reason) => JSON.stringify({ ...formObjectForTransactionPost(items, loggedInUser), costChangeReason: reason || '' });
    const referencesReady = [
       customerData?.customersList?.activeCustomerData?.activeCustomers,
       customerData?.teamMembersList?.activeUserData?.activeUsers,
@@ -78,7 +103,7 @@ export default function EditTransaction({ customerData, setCustomerData, transac
    useEffect(() => {
       if (referencesReady && transactionData?.transaction_id && initializedRecord.current !== transactionData) {
          initializedRecord.current = transactionData;
-         setSelectedItems({
+         const nextItems = {
             ...selectedItems,
             entityId:transactionData.billing_entity_id,
             entityLocked:true,
@@ -95,23 +120,65 @@ export default function EditTransaction({ customerData, setCustomerData, transac
             transactionType: transaction_type,
             selectedGeneralWorkDescription: (workDescriptions || []).find(workDescription => workDescription.general_work_description_id === general_work_description_id),
             selectedRetainer: (activeRetainers || []).find(retainer => retainer.retainer_id === retainer_id) || null
-         });
+         };
+         setSelectedItems(nextItems);
+         // A refreshed record after a blocked save is the saved version.
+         if (blocked && blocked.saved.transaction_id === transaction_id) setSavedKey(formKey(nextItems, costChangeReason));
       }
       // eslint-disable-next-line
    }, [transactionData, customerData, referencesReady]);
 
-   const handleSubmit = () => submit(async () => {
+   const handleSubmit = () => {
+      if (writeLock.current) return;
+      return submit(async () => {
+         writeLock.current = true;
+         try {
+            await saveEdit();
+         } finally {
+            writeLock.current = false;
+         }
+      }, validateFinancialForm({...selectedItems, minutes:selectedItems.minutes ?? Number(selectedItems.quantity)*60}, transactionType));
+   };
+
+   const saveEdit = async () => {
       if (Number(selectedItems.selectedTeamMember?.user_id) !== Number(logged_for_user_id) && !costChangeReason.trim()) {
          setPostStatus({status:400,message:'Enter a reason for changing the employee.'});
          return;
       }
-      const dataToPost = formObjectForTransactionPost(selectedItems, loggedInUser);
-      dataToPost.costChangeReason = costChangeReason;
+      // Snapshot of exactly what is being submitted. The form stays editable
+      // while the PUT is pending, so this, not the live form, is the saved
+      // version once the response arrives.
+      const submittedItems = selectedItems;
+      const submittedReason = costChangeReason;
+      const dataToPost = formObjectForTransactionPost(submittedItems, loggedInUser);
+      dataToPost.costChangeReason = submittedReason;
       let postedItem;
       try { postedItem = await putEditTransaction(dataToPost, accountID, userID); }
       catch (error) { setPostStatus({ status:error.response?.status || 500, message:error.response?.data?.message || error.message || 'Unable to save work.' }); return; }
 
       setPostStatus(postedItem);
+
+      const blockedSave = postedItem.status === 200 ? blockedFromResponse(postedItem, dataToPost) : null;
+      if (blockedSave) {
+         // Saved, but a billing rule kept it unbilled. Stay on the form, show
+         // the persisted billable state and offer admins "Bill anyway".
+         const savedBillable = typeof blockedSave.saved.is_transaction_billable === 'boolean' ? blockedSave.saved.is_transaction_billable : false;
+         const savedItems = { ...submittedItems, isTransactionBillable: savedBillable };
+         // Keep edits made while the save was pending. Only the billable flag
+         // follows the server, and only if the user didn't change it meanwhile.
+         setSelectedItems(current => (
+            current.isTransactionBillable === submittedItems.isTransactionBillable
+               ? { ...current, isTransactionBillable: savedBillable }
+               : current
+         ));
+         setSavedKey(formKey(savedItems, submittedReason));
+         blockedSeq.current += 1;
+         setBlocked({ ...blockedSave, seq: blockedSeq.current, payload: { ...dataToPost, isTransactionBillable: savedBillable } });
+         setCustomerData(responseListsUpdate(postedItem));
+         announceTransactionsUpdated();
+         return;
+      }
+      if (postedItem.status === 200) setBlocked(null);
 
       if (postedItem.status === 200) {
          setSelectedItems(initialState);
@@ -130,7 +197,7 @@ export default function EditTransaction({ customerData, setCustomerData, transac
             navigate('/work/entries');
          }
       }
-   }, validateFinancialForm({...selectedItems, minutes:selectedItems.minutes ?? Number(selectedItems.quantity)*60}, transactionType));
+   };
 
    if (transactionData?.sent_locked) return <SentInvoiceNotice row={transactionData} />;
    if (transactionData?.recurring_plan_id) return <RecurringWorkNotice planId={transactionData.recurring_plan_id} />;
@@ -166,13 +233,32 @@ export default function EditTransaction({ customerData, setCustomerData, transac
             </Typography>
 
             <Box style={{ margin: '10px', textAlign: 'center' }}>
-               <Button onClick={handleSubmit} disabled={submitting}>{submitting ? 'Submitting…' : 'Submit'}</Button>
+               <Button onClick={handleSubmit} disabled={submitting || overriding}>{submitting ? 'Submitting…' : 'Submit'}</Button>
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                {postStatus?.warning && (
                   <Alert severity='info' sx={{ mt: 1 }}>
                      {postStatus.warning}
                   </Alert>
                )}
+               <BillableBlockedNotice
+                  key={blocked ? `${blocked.saved.transaction_id}:${blocked.seq}` : 'none'}
+                  blocked={blocked}
+                  guard={overrideGuard}
+                  disabledReason={
+                     !blocked ? null
+                        : submitting ? 'Saving this line… Bill anyway is available once the save finishes.'
+                        : savedKey !== null && formKey(selectedItems, costChangeReason) !== savedKey ? 'You have unsaved changes. Submit or undo them first: Bill anyway acts on the saved version of this line.'
+                        : null
+                  }
+                  onBilled={response => {
+                     setBlocked(null);
+                     setSavedKey(null);
+                     setSelectedItems(s => ({ ...s, isTransactionBillable: true }));
+                     setPostStatus({ status: 200, message: 'Billed anyway. This line is now billable.' });
+                     setCustomerData(responseListsUpdate(response));
+                     announceTransactionsUpdated();
+                  }}
+               />
             </Box>
          </Box>
       </>

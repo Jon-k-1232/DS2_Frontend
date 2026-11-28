@@ -16,3 +16,11 @@ it('opening historical explicit hours preserves its loaded quantity/rate until t
  fireEvent.change(screen.getByLabelText('Time (hours)'),{target:{value:'0.3'}});
  expect(JSON.parse(screen.getByTestId('values').textContent).quantity).toBe(.3);
 });
+it('a form reset after a save clears the typed hours; typing a leading zero does not',()=>{
+ const blank={selectedTeamMember:member,isTransactionBillable:true,selectedCustomer:{},quantity:1,unitCost:0,detailedJobDescription:'',minutes:''};
+ function ResetHarness(){const [value,setValue]=React.useState(blank);return <><TimeOptions customerData={{}} selectedItems={value} setSelectedItems={setValue}/><button onClick={()=>setValue(blank)}>Reset</button><output data-testid='values'>{JSON.stringify(value)}</output></>;}
+ render(<ResetHarness/>);const input=()=>screen.getByLabelText('Time (hours)');
+ fireEvent.change(input(),{target:{value:'0'}});expect(input()).toHaveValue(0);
+ fireEvent.change(input(),{target:{value:'1.25'}});expect(input()).toHaveValue(1.25);expect(JSON.parse(screen.getByTestId('values').textContent).minutes).toBe(75);
+ fireEvent.click(screen.getByText('Reset'));expect(input()).toHaveValue(null);
+});

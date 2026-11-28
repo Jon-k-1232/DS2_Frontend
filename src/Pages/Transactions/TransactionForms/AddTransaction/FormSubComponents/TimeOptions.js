@@ -38,6 +38,13 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
       if (selectedItems.transactionID && !selectedItems.minutes) setHoursInput(String(selectedItems.quantity ?? ''));
    }, [selectedItems.transactionID, selectedItems.quantity, selectedItems.minutes]);
 
+   useEffect(() => {
+      // After a save the form resets minutes to its initial '' (typing never
+      // does: a cleared or zero entry sets null). Clear the typed hours too, so
+      // the next entry does not show the last line's hours while it bills none.
+      if (selectedItems.minutes === '' && !selectedItems.transactionID) setHoursInput('');
+   }, [selectedItems.minutes, selectedItems.transactionID]);
+
    return (
       <Box sx={{ display: 'grid', gap: 2 }}>
          <Autocomplete

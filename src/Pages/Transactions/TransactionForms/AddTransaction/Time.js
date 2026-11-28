@@ -1,6 +1,6 @@
 import useFinancialSubmit, { validateFinancialForm } from './FormSubComponents/useFinancialSubmit';
 import { priceQuantity } from './FormSubComponents/TimeTrackingIncrements';
-import React, { useState, useEffect, useContext, useMemo } from 'react';
+import React, { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import { Button, Typography, Alert, Box, TextField } from '@mui/material';
 import dayjs from 'dayjs';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
@@ -10,6 +10,7 @@ import { postTransaction } from '../../../../Services/ApiCalls/PostCalls';
 import { context } from '../../../../App';
 import InformationDialog from '../../../../Components/Dialogs/InformationDialog';
 import RetainerSelection from './FormSubComponents/RetainerSelection';
+import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromResponse, responseListsUpdate } from '../../../../Components/BillingRules/BillableBlockedNotice';
 
 // Import your shared populateState function
 import { populateState } from './FormSubComponents/SharedTransactionsFunctions';
@@ -48,6 +49,15 @@ export default function Time({
    const [postStatus, setPostStatus] = useState(null);
    const { submitting, submit } = useFinancialSubmit(setPostStatus);
    const [selectedItems, setSelectedItems] = useState(initialState);
+   // The last saved line that a billing rule kept unbilled (Bill anyway acts on it).
+   const [blocked, setBlocked] = useState(null);
+   // The transaction_id the notice currently shows, updated synchronously so a
+   // late override completion can be matched against it.
+   const blockedId = useRef(null);
+   const showBlocked = next => {
+      blockedId.current = next?.saved?.transaction_id ?? null;
+      setBlocked(next);
+   };
 
    // Destructure selectedItems
    const { unitCost, quantity } = selectedItems;
@@ -84,20 +94,13 @@ export default function Time({
       setPostStatus(postedItem);
 
       if (postedItem.status === 200) {
+         showBlocked(blockedFromResponse(postedItem, dataToPost));
          setSelectedItems(initialState);
-         setCustomerData({
-            ...customerData,
-            transactionsList: postedItem.transactionsList,
-            accountRetainersList: postedItem.accountRetainersList,
-            accountJobsList: postedItem.accountJobsList,
-            paymentsList: postedItem.paymentsList
-         });
+         // Only the lists the response returned, applied to the CURRENT
+         // workspace: an update that landed while the POST was pending survives.
+         setCustomerData(responseListsUpdate(postedItem));
          // Broadcast a lightweight event so any listeners (e.g., TransactionsGrid) can refetch current page
-         try {
-            window.dispatchEvent(new CustomEvent('transactions:updated'));
-         } catch (e) {
-            // no-op if window not available
-         }
+         announceTransactionsUpdated();
          if (onSuccess) {
             onSuccess();
          }
@@ -156,6 +159,21 @@ export default function Time({
                </Typography>
             )}
             {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 1 }}>{postStatus.message}</Alert>}
+            <BillableBlockedNotice
+               key={blocked?.saved?.transaction_id || 'none'}
+               blocked={blocked}
+               disabledReason={submitting ? 'Saving a new line… Bill anyway is available once the save finishes.' : null}
+               onBilled={(response, transactionId) => {
+                  // An earlier line's override finished after a newer line
+                  // replaced it: ignore it entirely (notice, status, workspace
+                  // and grid refresh all belong to the newer line).
+                  if (transactionId !== blockedId.current) return;
+                  showBlocked(null);
+                  setPostStatus({ status: 200, message: 'Billed anyway. This line is now billable.' });
+                  setCustomerData(responseListsUpdate(response));
+                  announceTransactionsUpdated();
+               }}
+            />
          </Box>
       </>
    );

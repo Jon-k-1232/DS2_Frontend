@@ -12,6 +12,8 @@ import ReclassifyWork from '../../Components/BillingEntities/ReclassifyWork';
 jest.mock('../../Services/ApiCalls/ReceiptCalls',()=>({creditCall:jest.fn().mockResolvedValue({transfers:[],credits:[]}),receiptError:e=>e.message}));
 jest.mock('../../App',()=>({context:require('react').createContext({})}));
 jest.mock('../../Services/ApiCalls/FetchCalls',()=>({fetchCustomerProfileInformation:jest.fn().mockResolvedValue({})}));
+jest.mock('../../Services/ApiCalls/BillingRulesCalls',()=>({fetchBillingRules:jest.fn(),putEntityBillUnlisted:jest.fn()}));
+beforeEach(()=>{require('../../Services/ApiCalls/BillingRulesCalls').fetchBillingRules.mockImplementation(async(_a,_u,id)=>({entity:{billing_entity_id:Number(id),name:'Tax',bill_unlisted_work:true},entities:[]}));});
 const entities=[{billing_entity_id:1,name:'Tax',legal_name:'Tax LLC',active:true,is_default:true,invoice_prefix:'TAX',version:1},{billing_entity_id:2,name:'Advisory',legal_name:'Advisory LLC',active:true,is_default:false,invoice_prefix:'ADV'},{billing_entity_id:3,name:'Closed',active:false}];
 const mount=(child,role='admin',path='/')=>render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:role}}}><MemoryRouter initialEntries={[path]}>{child}</MemoryRouter></context.Provider>);
 beforeEach(()=>{require('../../Services/ApiCalls/ReceiptCalls').creditCall.mockResolvedValue({transfers:[],credits:[]});sessionStorage.clear();entitiesCall.mockImplementation(async path=>path==='/transfers'?{transfers:[]}:{entities});});
