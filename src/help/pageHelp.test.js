@@ -32,6 +32,24 @@ test('help has no stale sidebar keys and the Obsidian document is the generated 
   expect(renderHelpMarkdown()).toContain('# About DS2 pages');
   expect(require('fs').readFileSync(require('path').resolve(__dirname, '../../../DS2_Backend/docs/platform/page-help.md'), 'utf8')).toBe(renderHelpMarkdown());
 });
+test('billing rules help explains the Billable boxes, business setting, Bill anyway and the Post to buttons', () => {
+  const text = route => pageHelp[route].bullets.join(' ');
+  for (const route of ['/settings/work-descriptions', '/settings/job-types', '/settings/job-categories']) {
+    expect(text(route)).toMatch(/Billable boxes/);
+    expect(text(route)).toMatch(/Only admins and super admins change Billable boxes/);
+    expect(text(route)).toMatch(/Clear rule/);
+  }
+  expect(text('/settings/job-categories')).toMatch(/Business column/);
+  expect(text('/settings/job-types')).toMatch(/which category blocks it/);
+  expect(text('/settings/entities')).toMatch(/Bill work types that aren’t checked/);
+  expect(text('/settings/entities')).toMatch(/explicit not-billable rules always apply/);
+  expect(text('/work/review')).toMatch(/No matching job/);
+  expect(text('/work/review')).toMatch(/“Post to …” button/);
+  expect(text('/work/review')).toMatch(/retry it: the retry cannot post twice/);
+  expect(text('/work/entries')).toMatch(/Bill anyway/);
+  expect(renderHelpMarkdown()).toContain('“Post to …” button');
+  expect(renderHelpMarkdown()).not.toMatch(/<job>/);
+});
 test('longest route wins and unknown routes cannot display misleading help', () => {
   expect(helpForPath('/work/review/entities')).toBe(pageHelp['/work/review/entities']);
   expect(helpForPath('/clients/123/auditRecord')).toBe(pageHelp['/clients/:customerId/auditRecord']);
