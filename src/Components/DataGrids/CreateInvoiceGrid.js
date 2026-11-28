@@ -1,15 +1,44 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Checkbox, Chip, Box, TextField, FormControlLabel, Stack, Typography } from '@mui/material';
+import { Checkbox, Chip, Box, TextField, FormControlLabel, Stack, Tooltip, Typography } from '@mui/material';
 import { DataGrid, GRID_CHECKBOX_SELECTION_COL_DEF } from '@mui/x-data-grid';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import getDynamicColumnWidths from './DynamicColumnSizing';
 import CheckIcon from '@mui/icons-material/Check';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import { checkText, checksLabel, lateWorkLabel, longDate } from '../../Pages/Invoices/CreateNewInvoice/billingPeriod';
 
 const fmtCurrency = v => (v == null ? '' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
-// Fields present in row data for logic purposes but not rendered as visible columns
-const HIDDEN_FIELDS = new Set(['customer_id', 'write_off_count', 'customer_name', 'last_audit_at', 'billed_today', 'is_credit_statement']);
+// Fields present in row data for logic purposes but not rendered as visible columns.
+// Late-work and checks fields are shown as chips instead (see below). The row's
+// openDraftId is not displayed: the waiting label comes from waitingCustomerIds,
+// the page's open-drafts list for this business.
+const HIDDEN_FIELDS = new Set(['customer_id', 'write_off_count', 'customer_name', 'last_audit_at', 'billed_today', 'is_credit_statement',
+   'lastWorkThrough', 'lateCount', 'lateAmount', 'lateOldestDate', 'lateAlert', 'openDraftId', 'checks']);
+// Rows also carry display-only late_label / checks_label so column sizing can
+// measure the chip text; they are stripped before rows are submitted.
+
+export const LateWorkChip = ({ row }) => {
+   const label = lateWorkLabel(row);
+   if (!label) return null;
+   const title = `${row.lateAlert ? 'Oldest late line is more than 60 days old. ' : ''}Dated on or before the last statement's work-through date${row.lastWorkThrough ? ` (${longDate(row.lastWorkThrough)})` : ''}. Included by default; an admin can write it off.`;
+   return (
+      <Tooltip title={title}>
+         <Chip size='small' color={row.lateAlert ? 'warning' : 'default'} icon={row.lateAlert ? <WarningAmberIcon fontSize='small' /> : undefined} label={label} aria-label={`${label}. ${title}`} />
+      </Tooltip>
+   );
+};
+
+export const ChecksChip = ({ row }) => {
+   const label = checksLabel(row);
+   if (!label) return null;
+   const codes = (row.checks?.codes || []).map(checkText);
+   return (
+      <Tooltip title={codes.length ? <Box component='ul' sx={{ m: 0, pl: 2 }}>{codes.map(c => <li key={c}>{c}</li>)}</Box> : label}>
+         <Chip size='small' color='warning' variant='outlined' label={label} aria-label={codes.length ? `${label}: ${codes.join('; ')}` : label} />
+      </Tooltip>
+   );
+};
 
 const CURRENCY_FIELDS = {
    outstanding_invoice_total: 'Outstanding Balance',
@@ -19,7 +48,7 @@ const CURRENCY_FIELDS = {
    invoice_total: 'Invoice Total'
 };
 
-export default function CreateInvoiceGridTable({ gridData, passedHeight, selectedRowsToInvoice, setSelectedRowsToInvoice, batchRevision = 0, completedCustomerIds = [] }) {
+export default function CreateInvoiceGridTable({ gridData, passedHeight, selectedRowsToInvoice, setSelectedRowsToInvoice, batchRevision = 0, completedCustomerIds = [], internalExcludedCount = 0, waitingCustomerIds = [] }) {
    const [checkboxes, setCheckboxes] = useState({});
    const [textValues, setTextValues] = useState({});
    const [selectedRowIds, setSelectedRowIds] = useState([]);
@@ -181,7 +210,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
 
    // Base rows — stable so useMemo deps don't flap
    const rows = useMemo(
-      () => gridData.rows.map(row => ({ ...row, invoiceNote: row.invoiceNote || '' })),
+      () => gridData.rows.map(row => ({ ...row, invoiceNote: row.invoiceNote || '', late_label: lateWorkLabel(row), checks_label: checksLabel(row) })),
       [gridData]
    );
 
@@ -266,7 +295,24 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
 
    // Splice custom columns in after display_name:
    //   display_name → Show Write Offs → Write Offs → Audit Status → Invoice Note → …
-   const creditColumn = { field: 'statement_type', headerName: 'Statement', width: 190, renderCell: ({ row }) => Number(row.invoice_total) < 0 ? <Chip size='small' color='info' label='Credit — no payment due' /> : null };
+   const waiting = new Set(waitingCustomerIds.map(String));
+   const isCredit = row => Number(row.invoice_total) < 0;
+   const isWaiting = row => waiting.has(String(row.customer_id));
+   const creditColumn = {
+      field: 'statement_type',
+      headerName: 'Statement',
+      width: 190,
+      // Room for both labels when a credit client also has an open draft.
+      minWidth: gridData.rows.some(row => isCredit(row) && isWaiting(row)) ? 340 : 190,
+      renderCell: ({ row }) => (
+         <Stack direction='row' spacing={0.5}>
+            {isCredit(row) && <Chip size='small' color='info' label='Credit — no payment due' />}
+            {isWaiting(row) && <Chip size='small' color='secondary' label='Waiting for approval' />}
+         </Stack>
+      )
+   };
+   const lateColumn = { field: 'late_label', headerName: 'Late work', width: 280, sortable: true, renderCell: ({ row }) => <LateWorkChip row={row} /> };
+   const checksColumn = { field: 'checks_label', headerName: 'Checks', width: 110, sortable: true, renderCell: ({ row }) => <ChecksChip row={row} /> };
    const allColumns = [...visibleAutoColumns];
    // Override just the header of the checkbox-selection column DataGrid injects
    // for checkboxSelection: true (GRID_CHECKBOX_SELECTION_COL_DEF's field,
@@ -324,7 +370,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
    });
    const displayNameIndex = allColumns.findIndex(col => col.field === 'display_name');
    const insertAt = displayNameIndex >= 0 ? displayNameIndex + 1 : allColumns.length;
-   allColumns.splice(insertAt, 0, creditColumn, showWriteOffsColumn, writeOffsPresentColumn, auditColumn, invoiceNoteColumn);
+   allColumns.splice(insertAt, 0, creditColumn, checksColumn, lateColumn, showWriteOffsColumn, writeOffsPresentColumn, auditColumn, invoiceNoteColumn);
 
    // Apply currency formatters and friendly header names
    const formattedColumns = allColumns.map(col => {
@@ -352,7 +398,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
             if (hideZero && !Number(row.retainer_event_count) && !Number(row.held_credit_applied) && Math.abs(Number(row.invoice_total) || 0) < 0.005) return false;
             return true;
          })
-         .map(row => ({
+         .map(({ late_label, checks_label, ...row }) => ({
             ...row,
             includeCreditStatement: selectedCreditIds.includes(row.customer_id),
             issueReason: Number(row.invoice_total) < 0 ? 'Finalize explicitly selected credit statement (sent and locked).' : 'Finalize selected statement (sent and locked).',
@@ -391,6 +437,11 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
             {hiddenCount > 0 && (
                <Typography variant='caption' color='text.secondary'>
                   {hiddenCount} row{hiddenCount === 1 ? '' : 's'} hidden
+               </Typography>
+            )}
+            {internalExcludedCount > 0 && (
+               <Typography variant='caption' color='text.secondary'>
+                  {internalExcludedCount} internal client{internalExcludedCount === 1 ? '' : 's'} (the firm itself) not billed
                </Typography>
             )}
          </Stack>

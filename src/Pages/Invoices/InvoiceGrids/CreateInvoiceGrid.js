@@ -1,13 +1,18 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Stack } from '@mui/material';
 import CreateInvoiceGridTable from '../../../Components/DataGrids/CreateInvoiceGrid';
+import { scopedGrid } from './balanceRows';
 
-export default function CreateInvoiceGrid({ outstandingBalanceData, setSelectedRowsToInvoice, batchRevision, completedCustomerIds }) {
-   if (!outstandingBalanceData || !outstandingBalanceData.outstandingBalanceList || !outstandingBalanceData.outstandingBalanceList.activeOutstandingBalancesData) {
+// The page passes its own business-scoped grid (gridData) so the drafts panel
+// and the grid read the very same rows; computed here only when it is not
+// supplied. Rows of any other business are never shown or selectable.
+export default function CreateInvoiceGrid({ outstandingBalanceData, setSelectedRowsToInvoice, batchRevision, completedCustomerIds, gridData: suppliedGrid, entityId, waitingCustomerIds }) {
+   const activeData = outstandingBalanceData?.outstandingBalanceList?.activeOutstandingBalancesData;
+   const computedGrid = useMemo(() => (suppliedGrid ? null : scopedGrid(activeData, entityId)), [activeData, suppliedGrid, entityId]);
+   const gridData = suppliedGrid || computedGrid;
+   if (!activeData || !Array.isArray(gridData?.rows) || !Array.isArray(gridData?.columns)) {
       return <div>Loading...</div>;
    }
-
-   const { outstandingBalanceList: { activeOutstandingBalancesData = {} } = {} } = outstandingBalanceData || {};
 
    return (
       <>
@@ -16,7 +21,9 @@ export default function CreateInvoiceGrid({ outstandingBalanceData, setSelectedR
                batchRevision={batchRevision}
                completedCustomerIds={completedCustomerIds}
                passedHeight={window.innerHeight - 380}
-               gridData={activeOutstandingBalancesData.grid}
+               gridData={gridData}
+               waitingCustomerIds={waitingCustomerIds}
+               internalExcludedCount={activeData.internalExcludedCount || 0}
                setSelectedRowsToInvoice={data => setSelectedRowsToInvoice(data)}
             />
          </Stack>

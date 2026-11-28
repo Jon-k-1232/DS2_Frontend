@@ -217,3 +217,15 @@ it('a selected debit becoming credit after refresh does not silently gain credit
  const row=screen.getByRole('row',{name:/Changing balance/});fireEvent.click(within(row).getByRole('checkbox',{name:'Unselect row'}));fireEvent.click(within(row).getByRole('checkbox',{name:'Select row'}));
  expect(onSelect.mock.calls.at(-1)[0][0].includeCreditStatement).toBe(true);
 });
+
+describe('CreateInvoiceGrid — internal clients note', () => {
+   it('says how many internal clients (the firm itself) were left out', () => {
+      render(<CreateInvoiceGridTable gridData={gridData} setSelectedRowsToInvoice={jest.fn()} internalExcludedCount={2} />);
+      expect(screen.getByText('2 internal clients (the firm itself) not billed')).toBeInTheDocument();
+   });
+
+   it('shows nothing when no internal client was left out', () => {
+      render(<CreateInvoiceGridTable gridData={gridData} setSelectedRowsToInvoice={jest.fn()} />);
+      expect(screen.queryByText(/internal client/)).not.toBeInTheDocument();
+   });
+});

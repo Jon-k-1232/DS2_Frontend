@@ -4,6 +4,7 @@ import CreateNewInvoices from './CreateNewInvoices';
 import { context } from '../../../App';
 import axios from 'axios';
 import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
+import { listStatementDrafts } from '../../../Services/ApiCalls/StatementDraftCalls';
 
 // Unlike CreateNewInvoices.test.js (which stubs out the whole grid AND the
 // FetchCalls module), these tests exercise the REAL grid chain
@@ -23,6 +24,9 @@ jest.mock('@mui/x-data-grid', () => {
 });
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/PostCalls', () => ({ postInvoiceCreation: jest.fn() }));
+// The open-drafts list would otherwise use the mocked axios.get and consume
+// the ordered balance responses below.
+jest.mock('../../../Services/ApiCalls/StatementDraftCalls', () => ({ listStatementDrafts: jest.fn(), createStatementDrafts: jest.fn() }));
 
 // getDynamicColumnWidths measures text on a canvas 2D context, which jsdom
 // doesn't implement — same stub CreateInvoiceGrid.test.js uses.
@@ -38,7 +42,7 @@ const realBalanceEnvelope = () => ({
       activeOutstandingBalancesData: {
          grid: {
             columns: [{ field: 'display_name', headerName: 'Customer', width: 200 }],
-            rows: [{ customer_id: 20, display_name: 'Acme', invoice_total: 100, billed_today: true }]
+            rows: [{ customer_id: 20, billing_entity_id: 900101, display_name: 'Acme', invoice_total: 100, billed_today: true }]
          }
       }
    }
@@ -46,6 +50,7 @@ const realBalanceEnvelope = () => ({
 
 beforeEach(() => {
    jest.clearAllMocks();
+   listStatementDrafts.mockResolvedValue([]);
 });
 
 // Selects the one real row, turns CSV-only OFF, turns Finalize ON, Submits,
@@ -196,7 +201,7 @@ describe('CreateNewInvoices — finalize confirmation path against the real grid
 // instructions disappeared without warning on the retry.
 test('a partial skip clears the selection but retains the skipped customer\'s note and write-off flag for the retry', async () => {
    const envelope = realBalanceEnvelope();
-   envelope.outstandingBalanceList.activeOutstandingBalancesData.grid.rows.push({ customer_id: 21, display_name: 'Fresh', invoice_total: 100, billed_today: false });
+   envelope.outstandingBalanceList.activeOutstandingBalancesData.grid.rows.push({ customer_id: 21, billing_entity_id: 900101, display_name: 'Fresh', invoice_total: 100, billed_today: false });
    axios.get.mockResolvedValue({ data: envelope });
    postInvoiceCreation.mockResolvedValue({
       status: 200,

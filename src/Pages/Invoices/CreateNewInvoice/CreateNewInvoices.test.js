@@ -4,6 +4,7 @@ import CreateNewInvoices from './CreateNewInvoices';
 import { context } from '../../../App';
 import { getOutstandingBalanceList, fetchFileDownload } from '../../../Services/ApiCalls/FetchCalls';
 import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
+import { listStatementDrafts } from '../../../Services/ApiCalls/StatementDraftCalls';
 
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 // The real grid needs backend-shaped outstandingBalanceData and a live
@@ -14,12 +15,17 @@ jest.mock('../InvoiceGrids/CreateInvoiceGrid', () => props => (
 ));
 jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({ getOutstandingBalanceList: jest.fn(), fetchFileDownload: jest.fn() }));
 jest.mock('../../../Services/ApiCalls/PostCalls', () => ({ postInvoiceCreation: jest.fn() }));
+// No open drafts, and no network.
+jest.mock('../../../Services/ApiCalls/StatementDraftCalls', () => ({ listStatementDrafts: jest.fn(), createStatementDrafts: jest.fn() }));
 
 let setCustomerData;
+// A 200 must carry a grid (rows + columns) to count as loaded balances.
+const emptyBalances = { status: 200, outstandingBalanceList: { activeOutstandingBalancesData: { grid: { columns: [], rows: [] } } } };
 
 beforeEach(() => {
    jest.clearAllMocks();
-   getOutstandingBalanceList.mockResolvedValue({ status: 200 });
+   getOutstandingBalanceList.mockResolvedValue(emptyBalances);
+   listStatementDrafts.mockResolvedValue([]);
    setCustomerData = jest.fn();
 });
 

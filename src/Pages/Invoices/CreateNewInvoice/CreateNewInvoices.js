@@ -1,19 +1,30 @@
 import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
 import RecurringCharges from '../../RecurringCustomer/RecurringCharges';
 import { recurringCall, recurringError } from '../../../Services/ApiCalls/RecurringCalls';
-import React, { useState, useEffect, useContext, useRef } from 'react';
+import React, { useState, useEffect, useContext, useRef, useMemo } from 'react';
 import { Divider, Stack, Typography, TextField, Box, Button, Alert, FormControl, FormHelperText, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import LinearProgress from '@mui/material/LinearProgress';
 import CreateInvoiceGrid from '../InvoiceGrids/CreateInvoiceGrid';
+import { checksByClient, isBalanceEnvelope, scopedGrid } from '../InvoiceGrids/balanceRows';
 import { getOutstandingBalanceList, fetchFileDownload } from '../../../Services/ApiCalls/FetchCalls';
 import CreateInvoiceCheckBoxes from './SubComponents/CreateInvoiceCheckBoxes';
 import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
+import { createStatementDrafts, listStatementDrafts } from '../../../Services/ApiCalls/StatementDraftCalls';
 import { context } from '../../../App';
+import { checksCount, clientName, defaultWorkThrough, isValidWorkThrough, longDate, phoenixToday } from './billingPeriod';
+import ChecksConfirmDialog, { FlaggedClientList, checksQuestion } from './SubComponents/ChecksConfirmDialog';
+import DraftsPanel, { isDefinitiveRefusal, isOpenDraft } from './SubComponents/DraftsPanel';
 
 const initialState = {
    invoicesToCreate: [],
    invoiceCreationSettings: { isFinalized: false, isRoughDraft: false, isCsvOnly: true, globalInvoiceNote: '', allowSameDayRebill: false }
 };
+
+// Balances are only valid for the business AND work-through date they were
+// loaded for; every response is stored under this key and shown (and billable)
+// only while it matches the current selection.
+const balanceKey = (entityId, through) => (entityId && through ? `${entityId}|${through}` : null);
+const EMPTY_BALANCES = { key: null, entityId: null, data: null, error: null };
 
 // customerData (the prop) is intentionally not read — the invoicesList
 // update below always applies on top of the LATEST context via the
@@ -21,11 +32,19 @@ const initialState = {
 // from this render.
 export default function CreateNewInvoices({ setCustomerData }) {
    const [entityId,setEntityId]=useState(null);
+   // An inactive business takes no new billing; its open drafts can still be
+   // reviewed and discarded.
+   const [inactive,setInactive]=useState(false);
    const [recurring,setRecurring]=useState(null),[preparing,setPreparing]=useState(false),[reloadRevision,setReloadRevision]=useState(0);
    const inFlight=useRef(false);
+   const prepareCount=useRef(0);
    const [postStatus, setPostStatus] = useState(null);
    const [selectedRowsToInvoice, setSelectedRowsToInvoice] = useState(initialState);
-   const [outstandingBalanceData, setOutstandingBalanceData] = useState([]);
+   // { key, entityId, data, error } — the last balance response for one business + date.
+   const [balances, setBalances] = useState(EMPTY_BALANCES);
+   const [loadingKey, setLoadingKey] = useState(null);
+   const loadSeq = useRef(0);
+   const latestLoad = useRef({});
    const [submitError, setSubmitError] = useState(null);
    const [isLoading, setIsLoading] = useState(false);
    const [openDialog, setOpenDialog] = useState(false);
@@ -38,10 +57,37 @@ export default function CreateNewInvoices({ setCustomerData }) {
    // ONLY their per-row drafts (note, show-write-offs) and keeps the drafts of
    // customers the backend skipped, so a retry never loses unsaved instructions.
    const [completedCustomerIds, setCompletedCustomerIds] = useState([]);
+   // Work-through date: the field value, and the last valid value actually used
+   // for the list, preview, CSV, finalize and drafts.
+   const [workThroughInput, setWorkThroughInput] = useState(() => defaultWorkThrough());
+   const [workThroughDate, setWorkThroughDate] = useState(() => defaultWorkThrough());
+   const workThroughRef = useRef(workThroughDate);
+   workThroughRef.current = workThroughDate;
+   const currentKey = balanceKey(entityId, workThroughDate);
+   const currentKeyRef = useRef(currentKey);
+   currentKeyRef.current = currentKey;
+   const entityRef = useRef(entityId);
+   entityRef.current = entityId;
+   // Statement drafts by draftId, each carrying its business (entityId). The
+   // server's per-business open-drafts list is the source of truth: it replaces
+   // that business's entries on every load. Only the current business's drafts
+   // are shown, so a late response can never surface on another business's
+   // screen.
+   const [drafts, setDrafts] = useState({});
+   // entityId -> why its open-drafts list failed to load ('' when it loaded).
+   const [draftErrors, setDraftErrors] = useState({});
+   const draftSeq = useRef({});
+   const [preparingDrafts, setPreparingDrafts] = useState(false);
+   const [draftsBusy, setDraftsBusy] = useState(false);
+   const [draftNotice, setDraftNotice] = useState(null);
+   const [checksDialog, setChecksDialog] = useState(false);
 
    const {
-      loggedInUser: { accountID, userID, token }
+      loggedInUser: { accountID, userID, token, accessLevel }
    } = useContext(context);
+   const isAdmin = ['admin', 'super admin'].includes(String(accessLevel || '').toLowerCase());
+   const today = phoenixToday();
+   const workThroughValid = isValidWorkThrough(workThroughInput, today);
 
    const { invoicesToCreate, invoiceCreationSettings } = selectedRowsToInvoice;
    const { isFinalized, isRoughDraft, isCsvOnly, globalInvoiceNote, allowSameDayRebill } = invoiceCreationSettings;
@@ -49,31 +95,187 @@ export default function CreateNewInvoices({ setCustomerData }) {
    // (and disabled) unless the selection actually contains a row the backend
    // would otherwise skip for already being billed today.
    const hasBilledTodaySelected = invoicesToCreate.some(row => row?.billed_today);
+   const flaggedSelected = invoicesToCreate.filter(row => checksCount(row) > 0);
+
+   // Only the response for the CURRENT business + date is shown or billable.
+   const shownBalances = balances.key !== null && balances.key === currentKey ? balances : EMPTY_BALANCES;
+   const outstandingBalanceData = shownBalances.data;
+   const balanceError = shownBalances.error;
+   const loadingList = currentKey !== null && loadingKey === currentKey;
+   const balancesReady = Boolean(outstandingBalanceData) && !loadingList;
+   // Rows are scoped to the business the list was loaded for (the list groups
+   // balances by business + client) before `checks` is merged in; the grid,
+   // drafts panel and confirm dialogs all read these same rows.
+   const activeData = outstandingBalanceData?.outstandingBalanceList?.activeOutstandingBalancesData;
+   const scopedEntity = shownBalances.entityId;
+   const enrichedGrid = useMemo(() => scopedGrid(activeData, scopedEntity), [activeData, scopedEntity]);
+   const gridRows = enrichedGrid?.rows;
+   // Names of clients seen for each business, so a draft keeps its client's
+   // name when the cutoff on screen no longer lists that client. Names only:
+   // checks always come from a current list.
+   const knownClients = useRef(new Map());
+   for (const row of gridRows || []) {
+      knownClients.current.set(`${scopedEntity}|${row.customer_id}`, { customer_id: row.customer_id, display_name: row.display_name, business_name: row.business_name, customer_name: row.customer_name });
+   }
+   const clientFor = customerId => (gridRows || []).find(row => String(row.customer_id) === String(customerId))
+      || knownClients.current.get(`${entityId}|${customerId}`);
+   const shownDrafts = Object.values(drafts).filter(d => entityId && Number(d.entityId) === Number(entityId));
+   // The grid's "Waiting for approval" label comes from the same open-drafts
+   // list as the panel, not from the balance rows.
+   const waitingCustomerIds = shownDrafts.filter(isOpenDraft).map(d => d.customerId);
+
+   // Loads balances for one business + date. Responses superseded by a newer
+   // request for the same key, or arriving after the selection moved on, are
+   // ignored. keepOnFailure keeps the on-screen data after a commit (the
+   // caller warns); any other failure clears the grid so nothing unreviewed
+   // stays selectable.
+   const loadBalances = async (forEntity, through, { keepOnFailure = false } = {}) => {
+      const key = balanceKey(forEntity, through);
+      const seq = ++loadSeq.current;
+      latestLoad.current[key] = seq;
+      setLoadingKey(key);
+      let list;
+      try {
+         list = await getOutstandingBalanceList(accountID, userID, token, forEntity, through);
+      } catch (error) {
+         list = { message: error?.message };
+      }
+      if (latestLoad.current[key] !== seq || currentKeyRef.current !== key) return { state: 'stale' };
+      setLoadingKey(null);
+      // A 200 without grid rows and columns is as unusable as a failure.
+      if (!isBalanceEnvelope(list)) {
+         const message = list?.status === 200 ? 'the server returned an incomplete balance list' : list?.message || 'request failed';
+         setBalances(prev => (keepOnFailure && prev.key === key && prev.data ? prev : { key, entityId: forEntity, data: null, error: message }));
+         return { state: 'failed', message };
+      }
+      setBalances({ key, entityId: forEntity, data: list, error: null });
+      return { state: 'ok' };
+   };
 
    useEffect(() => {
-      let live=true;
-      const getOutstandingInvoices = async () => {
-         setPreparing(true);setRecurring(null);setSubmitError(null);
+      if (!entityId) return undefined;
+      // Nothing is prepared (so no balances load) for an inactive business.
+      if (inactive) { setPreparing(false);setRecurring(null);setSubmitError(null); return undefined; }
+      let live = true;
+      setPreparing(true);setRecurring(null);setSubmitError(null);
+      recurringCall('/prepare','post',{entityId},crypto.randomUUID())
+         .then(prepared => { if (live) { prepareCount.current += 1; setRecurring({ ...prepared, entityId, prepareId: prepareCount.current }); } })
+         .catch(error => { if (live) setSubmitError(recurringError(error)); })
+         .finally(() => { if (live) setPreparing(false); });
+      return () => { live = false; };
+   }, [entityId,inactive,accountID,userID,token,reloadRevision]);
+
+   // Balances load after recurring preparation for this business, and again
+   // whenever the work-through date changes (also while a load is pending).
+   const preparedFor = recurring?.entityId ?? null;
+   const preparedRef = useRef(preparedFor);
+   preparedRef.current = preparedFor;
+   const prepareId = recurring?.prepareId ?? null;
+   useEffect(() => {
+      if (!entityId || preparedFor !== entityId) return;
+      loadBalances(entityId, workThroughDate);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [entityId, workThroughDate, preparedFor, prepareId]);
+
+   // A different business or date means different eligibility and totals:
+   // drop the selection (and the grid's checked rows).
+   useEffect(() => {
+      setSelectedRowsToInvoice(prev => (prev.invoicesToCreate.length ? { ...prev, invoicesToCreate: [] } : prev));
+      setCompletedCustomerIds([]);
+      setBatchRevision(n => n + 1);
+   }, [currentKey]);
+
+   // Loads one business's open drafts. The server list replaces everything
+   // cached for that business: a draft no longer listed is closed. A failed
+   // load keeps the cache and says so. Resolves true only when the list was
+   // applied.
+   const reloadDrafts = async forEntity => {
+      if (!forEntity) return false;
+      const seq = (draftSeq.current[forEntity] || 0) + 1;
+      draftSeq.current[forEntity] = seq;
+      let list, failure = '';
+      try {
+         list = await listStatementDrafts(accountID, userID, forEntity);
+      } catch (error) {
+         failure = error?.message || 'request failed';
+      }
+      if (draftSeq.current[forEntity] !== seq) return false;
+      setDraftErrors(prev => ({ ...prev, [forEntity]: failure }));
+      if (failure) return false;
+      setDrafts(prev => ({
+         ...Object.fromEntries(Object.entries(prev).filter(([, d]) => Number(d.entityId) !== Number(forEntity))),
+         ...Object.fromEntries(list.map(d => [d.draftId, { ...d, entityId: d.entityId ?? forEntity }]))
+      }));
+      return true;
+   };
+
+   useEffect(() => {
+      if (entityId) reloadDrafts(entityId);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [entityId, accountID, userID, reloadRevision]);
+
+   // Checks for drafts about to be sent, read fresh for each draft's own
+   // business and stored work-through date (not the cutoff on screen). A draft
+   // whose client is missing from that list, or whose list failed, stays
+   // unknown.
+   const resolveSendChecks = async list => {
+      const groups = new Map();
+      for (const d of list) {
+         if (!d.entityId || !d.workThroughDate) continue;
+         const key = `${d.entityId}|${d.workThroughDate}`;
+         groups.set(key, [...(groups.get(key) || []), d]);
+      }
+      const resolved = new Map();
+      for (const group of groups.values()) {
+         const { entityId: forEntity, workThroughDate: through } = group[0];
+         let response;
          try {
-            const prepared=await recurringCall('/prepare','post',{entityId},crypto.randomUUID());
-            const outstandingBalanceList = await getOutstandingBalanceList(accountID, userID, token, entityId);
-            if(live){setRecurring(prepared);setOutstandingBalanceData(outstandingBalanceList);}
-         } catch(error){if(live)setSubmitError(recurringError(error));}
-         finally{if(live)setPreparing(false);}
-      };
-      if(entityId)getOutstandingInvoices();
-      return()=>{live=false;};
-      // eslint-disable-next-line
-   }, [entityId,accountID,userID,token,reloadRevision]);
+            response = await getOutstandingBalanceList(accountID, userID, token, forEntity, through);
+         } catch (error) {
+            continue;
+         }
+         if (!isBalanceEnvelope(response)) continue;
+         const byClient = checksByClient(response, forEntity);
+         for (const d of group) if (byClient.has(String(d.customerId))) resolved.set(d.draftId, byClient.get(String(d.customerId)));
+      }
+      return resolved;
+   };
+
+   // Balances are read only for a business whose recurring charges are prepared;
+   // otherwise the load that follows preparation covers it.
+   const reloadBalancesIfPrepared = (forEntity, through) => (preparedRef.current === forEntity
+      ? loadBalances(forEntity, through, { keepOnFailure: true })
+      : Promise.resolve({ state: 'skipped' }));
+
+   // Re-reads one business's drafts, and the balances whose checks they affect.
+   const refreshDraftsFor = async (forEntity, through) => {
+      const authoritative = await reloadDrafts(forEntity);
+      const outcome = await reloadBalancesIfPrepared(forEntity, through);
+      return { authoritative, balances: outcome.state };
+   };
+
+   const handleWorkThroughChange = value => {
+      setWorkThroughInput(value);
+      if (isValidWorkThrough(value, phoenixToday())) setWorkThroughDate(value);
+   };
+
+   // Shared readiness checks for finalize / preview / CSV and Prepare for approval.
+   const blockingError = () => {
+      if(inactive) return 'This business is inactive, so new billing is off.';
+      if(preparing || !recurring || loadingList) return 'Wait for recurring charges to finish preparing, then review the balances.';
+      if(recurring.catchUpRequired) return 'Review recurring catch-up before creating invoices for this business.';
+      if (!entityId) return 'Choose a billing business.';
+      if (!workThroughValid) return `Choose a work-through date on or before today (${longDate(today)}).`;
+      if (!balancesReady) return balanceError
+         ? `Balances for work through ${longDate(workThroughDate)} did not load. Use Refresh billing.`
+         : `Wait for the balances for work through ${longDate(workThroughDate)} to load.`;
+      if (invoicesToCreate.length === 0) return 'Selection Error: Select Invoices';
+      return null;
+   };
 
    const handleSubmit = () => {
-      if(preparing || !recurring){setSubmitError('Wait for recurring charges to finish preparing, then review the balances.');return;}
-      if(recurring.catchUpRequired){setSubmitError('Review recurring catch-up before creating invoices for this business.');return;}
-      if (!entityId) {setSubmitError('Choose a billing business.');return;}
-      if (invoicesToCreate.length === 0) {
-         setSubmitError('Selection Error: Select Invoices');
-         return;
-      }
+      const blocked = blockingError();
+      if (blocked) {setSubmitError(blocked);return;}
 
       if (!isFinalized && !isRoughDraft && !isCsvOnly) {
          setSubmitError('Selection Error: Select checkbox to create Invoices, Rough Draft, or CSV');
@@ -85,7 +287,78 @@ export default function CreateNewInvoices({ setCustomerData }) {
          return;
       }
 
+      // Pre-bill checks warn (the server does not block) before a CSV.
+      if (isCsvOnly && flaggedSelected.length) {
+         setChecksDialog(true);
+         return;
+      }
+
       submitInvoice();
+   };
+
+   const prepareDrafts = async () => {
+      const blocked = blockingError();
+      if (blocked) {setSubmitError(blocked);return;}
+      setSubmitError(null);
+      setDraftNotice(null);
+      setPreparingDrafts(true);
+      const forEntity = entityId, through = workThroughDate;
+      const named = id => clientName(clientFor(id) || { customerId: id });
+      try {
+         const created = await createStatementDrafts(accountID, userID, {
+            entityId: forEntity,
+            workThroughDate: through,
+            customerIds: invoicesToCreate.map(row => Number(row.customer_id))
+         });
+         // Stored under the business they were prepared for, whatever is on screen now.
+         setDrafts(prev => ({ ...prev, ...Object.fromEntries(created.map(d => [d.draftId, { ...d, entityId: d.entityId ?? forEntity }])) }));
+         if (entityRef.current === forEntity) {
+            setDraftNotice({ severity: 'success', message: `Prepared ${created.length} draft${created.length === 1 ? '' : 's'} for approval, work through ${longDate(through)}. Nothing was sent.` });
+            setSelectedRowsToInvoice(prev => ({ ...prev, invoicesToCreate: [] }));
+            setCompletedCustomerIds([]);
+            setBatchRevision(n => n + 1);
+         }
+         // The prepared clients now carry an open draft: re-read the drafts and
+         // the balances so the checks and status on screen are current.
+         const refreshed = await refreshDraftsFor(forEntity, through);
+         if (refreshed.balances === 'failed' && entityRef.current === forEntity) {
+            setDraftNotice(prev => ({ ...prev, severity: 'warning', message: `${prev?.message || ''} The balances did not refresh; use Refresh billing before sending.`.trim() }));
+         }
+      } catch (error) {
+         if (isDefinitiveRefusal(error)) {
+            if (entityRef.current === forEntity) {
+               const names = (error.customerIds || []).map(named);
+               setDraftNotice({ severity: 'error', message: `${error.message}${names.length ? ` (${names.join(', ')})` : ''} Nothing was saved.` });
+            }
+            // A conflict means the server holds something this screen may not
+            // show, e.g. a draft another session just prepared. Re-read; the
+            // refusal message stays.
+            if (error.status === 409) await refreshDraftsFor(forEntity, through);
+            return;
+         }
+         // No answer or a server error: drafts may have been saved. Re-read
+         // before suggesting a retry (a blind retry would get a 409).
+         const { authoritative } = await refreshDraftsFor(forEntity, through);
+         if (entityRef.current !== forEntity) return;
+         setDraftNotice({ severity: 'warning', message: `Preparing drafts could not be confirmed (${error.message}). Some drafts may have been saved. ${authoritative
+            ? 'The drafts list was refreshed; check it before trying again.'
+            : 'The drafts list did not refresh; use Refresh billing and check it before trying again.'}` });
+      } finally {
+         setPreparingDrafts(false);
+      }
+   };
+
+   // After drafts were sent: refresh the business they belong to (a no-op if
+   // the screen has moved on — the next load reads fresh balances anyway).
+   const refreshBalances = async forEntity => {
+      await reloadDrafts(forEntity);
+      const outcome = await reloadBalancesIfPrepared(forEntity, workThroughRef.current);
+      if (outcome.state === 'failed') throw new Error('Drafts were sent, but the balances did not refresh. Use Refresh billing.');
+      if (outcome.state === 'ok') {
+         setSelectedRowsToInvoice(prev => ({ ...prev, invoicesToCreate: [] }));
+         setCompletedCustomerIds([]);
+         setBatchRevision(n => n + 1);
+      }
    };
 
    const submitInvoice = async () => {
@@ -94,13 +367,15 @@ export default function CreateNewInvoices({ setCustomerData }) {
       setIsLoading(true);
       setSubmitError(null);
       setOpenDialog(false);
+      setChecksDialog(false);
+      const forEntity = entityId, through = workThroughDate;
 
       // Every exit path below — non-200 status, a failed file download, or a
       // thrown request error — used to leave isLoading stuck true forever
       // because setIsLoading(false) only ran at the very end of the success
       // path. try/finally guarantees it always clears.
       try {
-         const postedItem = await postInvoiceCreation({...selectedRowsToInvoice,invoiceCreationSettings:{...selectedRowsToInvoice.invoiceCreationSettings,entityId}}, accountID, userID);
+         const postedItem = await postInvoiceCreation({...selectedRowsToInvoice,invoiceCreationSettings:{...selectedRowsToInvoice.invoiceCreationSettings,entityId:forEntity,workThroughDate:through}}, accountID, userID);
 
          setPostStatus(postedItem);
 
@@ -140,21 +415,14 @@ export default function CreateNewInvoices({ setCustomerData }) {
          // failed above, the billing itself still committed and the
          // on-screen balances need to reflect that.
          try {
-            const updatedOutstandingBalanceList = await getOutstandingBalanceList(accountID, userID, token, entityId);
             // getOutstandingBalanceList swallows an HTTP/network failure and
-            // resolves with [] rather than rejecting (see FetchCalls.js) — a
-            // falsy `.status` on that array used to slip past this guard and
-            // get set as the new balance data, which made the grid below
-            // render its permanent "Loading..." fallback with no warning at
-            // all. Require an actual 200 AND a real grid payload before ever
-            // replacing what's currently on screen; on any other shape, keep
-            // the last-known-good balance data and only add a warning.
-            if (updatedOutstandingBalanceList?.status !== 200 ||
-                !updatedOutstandingBalanceList?.outstandingBalanceList?.activeOutstandingBalancesData?.grid) {
-               throw new Error(updatedOutstandingBalanceList?.message || 'Balance refresh failed');
-            }
-            setOutstandingBalanceData(updatedOutstandingBalanceList);
-            const refreshed = await recurringCall(`/due?entityId=${entityId}`);
+            // resolves with [] rather than rejecting (see FetchCalls.js).
+            // Require an actual 200 before replacing what's on screen; on any
+            // other shape, keep the last-known-good balance data for this
+            // business + date and only add a warning.
+            const outcome = await loadBalances(forEntity, through, { keepOnFailure: true });
+            if (outcome.state === 'failed') throw new Error(outcome.message || 'Balance refresh failed');
+            const refreshed = await recurringCall(`/due?entityId=${forEntity}`);
             setRecurring(previous => ({ ...previous, ...refreshed }));
          } catch (error) {
             warnings.push(`Invoices were created successfully; refresh the page to see updated balances: ${error?.message || 'Balance refresh failed'}.`);
@@ -165,7 +433,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
          // to stay on screen until the user has actually read it and dismissed
          // it themselves — 2 seconds was not enough to reconcile a batch or to
          // read with assistive technology.
-         setPostStatus({ ...postedItem, warnings });
+         setPostStatus({ ...postedItem, warnings, workThroughDate: through });
       } catch (error) {
          setPostStatus({
             status: 500,
@@ -196,7 +464,24 @@ export default function CreateNewInvoices({ setCustomerData }) {
       <>
          <Stack spacing={3}>
             <Typography variant='h6'>Create New Invoices</Typography>
-            <EntityPicker value={entityId} disabled={isLoading} onChange={value=>{setEntityId(value);setSelectedRowsToInvoice(initialState);setOutstandingBalanceData([]);setBatchRevision(n=>n+1);}} />
+            <EntityPicker allowInactive value={entityId} disabled={isLoading || preparingDrafts || draftsBusy} onChange={(value,entity)=>{entityRef.current=value;setEntityId(value);setInactive(entity?.active===false);setSelectedRowsToInvoice(initialState);setDraftNotice(null);setSubmitError(null);setBatchRevision(n=>n+1);}} />
+            {inactive && <Alert severity='info'>This business is inactive, so new billing is off. Its open statement drafts can still be reviewed and discarded.</Alert>}
+            <TextField
+               type='date'
+               size='small'
+               label='Work through'
+               id='work-through-date'
+               sx={{ maxWidth: 260 }}
+               value={workThroughInput}
+               onChange={e => handleWorkThroughChange(e.target.value)}
+               disabled={isLoading || preparingDrafts || inactive}
+               error={!workThroughValid}
+               InputLabelProps={{ shrink: true }}
+               inputProps={{ max: today }}
+               helperText={workThroughValid
+                  ? 'Statements include unbilled work dated on or before this date. Later work waits for the next statement.'
+                  : `Choose a date on or before today (${longDate(today)}).`}
+            />
             <Button disabled={isLoading || preparing || !entityId} onClick={()=>{setSelectedRowsToInvoice(initialState);setBatchRevision(n=>n+1);setReloadRevision(n=>n+1);}}>Refresh billing</Button>
 
             <Divider />
@@ -222,11 +507,20 @@ export default function CreateNewInvoices({ setCustomerData }) {
                   />
                </Box>
 
-               <Box display='flex' justifyContent='flex-end'>
-                  <Button onClick={handleSubmit} disabled={isLoading || preparing}>
+               <Box display='flex' justifyContent='flex-end' gap={2}>
+                  <Button onClick={prepareDrafts} disabled={isLoading || preparing || preparingDrafts || inactive}>
+                     Prepare for approval
+                  </Button>
+                  <Button onClick={handleSubmit} disabled={isLoading || preparing || preparingDrafts || inactive}>
                      Submit
                   </Button>
                </Box>
+               {draftNotice && (
+                  <Alert severity={draftNotice.severity} onClose={() => setDraftNotice(null)} sx={{ mt: 1 }}>
+                     {draftNotice.message}
+                  </Alert>
+               )}
+               {preparingDrafts && <LinearProgress aria-label='Preparing drafts for approval' />}
                <Box display='flex' justifyContent='flex-end'>
                   {submitError && <FormControl error={submitError !== null}>{submitError && <FormHelperText style={{ color: 'red' }}>{submitError}</FormHelperText>}</FormControl>}
 
@@ -235,6 +529,9 @@ export default function CreateNewInvoices({ setCustomerData }) {
                         <Alert severity={postStatus.status === 200 ? 'success' : 'error'} onClose={() => setPostStatus(null)}>
                            {postStatus.message}
                         </Alert>
+                        {postStatus.status === 200 && postStatus.workThroughDate && (
+                           <Typography variant='caption'>{`Work through ${longDate(postStatus.workThroughDate)}`}</Typography>
+                        )}
                         {Array.isArray(postStatus.skippedCustomers) && postStatus.skippedCustomers.length > 0 && (
                            <Alert severity='warning' sx={{ width: '100%' }}>
                               Skipped {postStatus.skippedCustomers.length} customer{postStatus.skippedCustomers.length === 1 ? '' : 's'}:
@@ -264,13 +561,36 @@ export default function CreateNewInvoices({ setCustomerData }) {
                {isLoading && <LinearProgress />}
             </Box>
 
+            {/* Keyed by account, user and business: switching resets the panel's selection and results, and it reads that scope's unconfirmed send. */}
+            <DraftsPanel
+               key={`${accountID}|${userID}|${entityId || 'none'}`}
+               accountID={accountID}
+               userID={userID}
+               entityId={entityId}
+               isAdmin={isAdmin}
+               billingDisabled={inactive}
+               drafts={shownDrafts}
+               setDrafts={setDrafts}
+               clientFor={clientFor}
+               onSent={() => refreshBalances(entityId)}
+               refreshDrafts={() => refreshDraftsFor(entityId, workThroughRef.current).then(r => r.authoritative)}
+               resolveSendChecks={resolveSendChecks}
+               loadError={draftErrors[entityId] || ''}
+               onBusyChange={setDraftsBusy}
+               disabled={isLoading || preparing}
+            />
+
             <Divider />
 
-            <CreateInvoiceGrid batchRevision={batchRevision} completedCustomerIds={completedCustomerIds} outstandingBalanceData={outstandingBalanceData} setSelectedRowsToInvoice={handleSelectedRowsChange} />
+            {!inactive && <Typography variant='subtitle1' aria-live='polite'>{`Work through ${longDate(workThroughDate)}`}</Typography>}
+            {loadingList && <LinearProgress aria-label='Loading balances for the work-through date' />}
+            {!inactive && (balanceError
+               ? <Alert severity='error'>{`Unable to load balances for work through ${longDate(workThroughDate)}: ${balanceError}. Use Refresh billing.`}</Alert>
+               : <CreateInvoiceGrid batchRevision={batchRevision} completedCustomerIds={completedCustomerIds} outstandingBalanceData={outstandingBalanceData || []} gridData={enrichedGrid} entityId={scopedEntity} waitingCustomerIds={waitingCustomerIds} setSelectedRowsToInvoice={handleSelectedRowsChange} />)}
          </Stack>
 
-         <Dialog open={openDialog} onClose={handleCloseDialog}>
-            <DialogTitle>Confirm Finalization</DialogTitle>
+         <Dialog open={openDialog} onClose={handleCloseDialog} aria-labelledby='confirm-finalize-title'>
+            <DialogTitle id='confirm-finalize-title'>Confirm finalization</DialogTitle>
             <DialogContent>
                <DialogContentText>
                   {allowSameDayRebill
@@ -278,6 +598,13 @@ export default function CreateNewInvoices({ setCustomerData }) {
                      : 'Finalizing means sent. These statements and their items will be locked. Drafts stay editable and write nothing to the ledger.'}
                </DialogContentText>
                {invoicesToCreate.some(row => row.includeCreditStatement) && <DialogContentText>Selected credit statements show no payment due and carry the credit forward. Unselected credit customers keep their pending activity.</DialogContentText>}
+               <DialogContentText>{`Work through ${longDate(workThroughDate)}: work dated after this stays unbilled for the next statement.`}</DialogContentText>
+               {flaggedSelected.length > 0 && (
+                  <>
+                     <DialogContentText sx={{ mt: 1, fontWeight: 600 }}>{checksQuestion(flaggedSelected.length, 'finalize')}</DialogContentText>
+                     <FlaggedClientList flagged={flaggedSelected} />
+                  </>
+               )}
             </DialogContent>
             <DialogActions>
                <Button onClick={submitInvoice} disabled={isLoading}>
@@ -288,6 +615,8 @@ export default function CreateNewInvoices({ setCustomerData }) {
                </Button>
             </DialogActions>
          </Dialog>
+
+         <ChecksConfirmDialog open={checksDialog} flagged={flaggedSelected} verb='create the CSV' busy={isLoading} onConfirm={submitInvoice} onCancel={() => setChecksDialog(false)} />
       </>
    );
 }
