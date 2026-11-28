@@ -1,6 +1,6 @@
 require('../lib/scenario-safety').assertLocalUI();
 const { test, expect } = require('../lib/fixtures');
-const { billedCustomer, createCustomer, createJob, addTransaction, finalize, openForm, closeForm, choose, submit, routes } = require('../lib/ui');
+const { billedCustomer, createCustomer, createJob, addTransaction, finalize, openForm, closeForm, choose, submit, routes, workThroughToday } = require('../lib/ui');
 const { prepare, financial, saved, types } = require('../lib/mistakes');
 const { rows } = require('../lib/db');
 const { authenticate } = require('../lib/auth');
@@ -16,7 +16,7 @@ async function openInvoice(page,c,invoice) {
   await expect(page.getByRole('alert').filter({hasText:`Sent — locked · ${invoice.invoice_number}.`})).toBeVisible();
 }
 async function issue(page,c,{sameDay=false,credit=false,double=false}={}) {
-  await page.goto(routes.createInvoice); await page.getByPlaceholder('Search by name or business').fill(c.prefix);
+  await page.goto(routes.createInvoice); await workThroughToday(page); await page.getByPlaceholder('Search by name or business').fill(c.prefix);
   const row=page.getByRole('row').filter({hasText:c.name}); await expect(row).toBeVisible();
   if(credit) {
     await expect(row).toContainText('Credit — no payment due');

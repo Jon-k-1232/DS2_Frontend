@@ -15,7 +15,8 @@ const markers={
  '/time-tracking/upload':['heading','Submit Your Time Tracker'], '/time-tracking/history':['heading','Time Tracker History'],
  '/time-tracking/trackingAdministration':['heading','Employee Time Trackers'], '/settings/tracker':['heading','Time Tracker Staff'],
  '/settings/account':['heading','Account Settings'], '/settings/automations':['heading','Automations'],
- '/settings/entities':['heading','Billing businesses'], '/reports/billing-performance':['heading','Billing performance']
+ '/settings/entities':['heading','Billing businesses'], '/reports/billing-performance':['heading','Billing performance'],
+ '/settings/ai-monitoring':['heading','AI accuracy']
 };
 for(const group of groups)for(const leaf of group.children){
  test(`sidebar: ${group.title} / ${leaf.title}`,async({page})=>{

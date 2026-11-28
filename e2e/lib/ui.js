@@ -130,11 +130,21 @@ async function selectInvoiceRow(page, row) {
 // new, already-committed-and-verified-in-the-DB customer) — a fresh mount
 // (re-navigate) picks up a fresh fetch. Retry the whole
 // navigate+search+wait-for-row cycle rather than trusting one mount's fetch.
+// Create invoices defaults "Work through" to the last day of the previous
+// month (billing-period decision, 2026-11-28). This suite bills work dated
+// today, so it sets the date to today's Phoenix billing day first.
+const billingToday = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Phoenix',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+async function workThroughToday(page) {
+  const box = page.getByLabel('Work through',{exact:true});
+  await box.fill(billingToday());
+  await expect(box).toHaveValue(billingToday());
+}
 async function findInvoiceRow(page, customer,entityId) {
   const row = page.getByRole('grid').getByRole('row').filter({hasText:customer.name});
   await expect(async () => {
     await page.goto(routes.createInvoice);
     if(entityId)await page.getByRole('combobox',{name:/Billing business/}).selectOption(String(entityId));
+    await workThroughToday(page);
     await page.getByPlaceholder('Search by name or business').fill(customer.prefix);
     await expect(row).toBeVisible({timeout:5000});
   }).toPass({timeout:60000});
@@ -166,7 +176,7 @@ async function finalize(page, customer, { duplicate=false, testInfo,entityId,exp
   }
   return body;
 }
-module.exports = { expectGridValue, expectGridValueInRow, invoicePreview, deleteCustomer, routes, choose, submit, openForm, closeForm, fillQuickFilter, createCustomer, createJob, addTransaction, billedCustomer, finalize };
+module.exports = { expectGridValue, expectGridValueInRow, invoicePreview, deleteCustomer, routes, workThroughToday, billingToday, choose, submit, openForm, closeForm, fillQuickFilter, createCustomer, createJob, addTransaction, billedCustomer, finalize };
 
 // Scroll the real MUI grid horizontally to materialize a virtualized column.
 // data-field is the public MUI grid column identifier, not a generated class.
