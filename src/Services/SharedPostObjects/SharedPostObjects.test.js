@@ -5,7 +5,9 @@ import {
    formObjectForWriteOffPost,
    formObjectForRetainerPost,
    formObjectForUpdateAccountPost,
-   formObjectForAccountAddressUpdate
+   formObjectForAccountAddressUpdate,
+   formObjectForJobPost,
+   formObjectForJobTypePost
 } from './SharedPostObjects';
 
 const loggedInUser = { accountID: 1, userID: 21 };
@@ -165,5 +167,16 @@ describe('account settings payload key mapping', () => {
       // account_info_id must be a real, present value — the backend now 400s a
       // request that touches account_information without a valid one.
       expect(result.account_info_id).toBe(7);
+   });
+});
+
+describe('job forms with an empty required picker (Trello #12)', () => {
+   test('a job with no job type names the missing choice instead of crashing', () => {
+      expect(() => formObjectForJobPost({ selectedJobDescription: null }, loggedInUser)).toThrow('Choose a job type.');
+      expect(formObjectForJobPost({ selectedJobDescription: { job_type_id: 4 } }, loggedInUser).jobTypeID).toBe(4);
+   });
+   test('a job type with no category names the missing choice instead of crashing', () => {
+      expect(() => formObjectForJobTypePost({ customerJobCategory: null }, loggedInUser)).toThrow('Choose a job category.');
+      expect(formObjectForJobTypePost({ customerJobCategory: { customer_job_category_id: 9 } }, loggedInUser).customerJobCategory).toBe(9);
    });
 });

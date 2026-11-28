@@ -103,17 +103,24 @@ export const formObjectForCustomerPost = (selectedItems, loggedInUser) =>
       dateCreated: dayjs().format()
    });
 
+// A required picker left empty (or cleared) used to crash here with "Cannot read properties of null".
+// The forms show the thrown message, so it names the missing choice instead.
+const required = (value, message) => {
+   if (value === null || value === undefined || value === '') throw new Error(message);
+   return value;
+};
+
 export const formObjectForJobPost = (selectedItems, loggedInUser) =>
    formBaseObject(selectedItems, loggedInUser, {
       userID: loggedInUser.userID,
       agreedJobAmount: selectedItems.agreedJobAmount,
-      jobTypeID: selectedItems.selectedJobDescription.job_type_id
+      jobTypeID: required(selectedItems.selectedJobDescription?.job_type_id, 'Choose a job type.')
    });
 
 export const formObjectForJobTypePost = (selectedItems, loggedInUser) =>
    formBaseObject(selectedItems, loggedInUser, {
       userID: loggedInUser.userID,
-      customerJobCategory: selectedItems.customerJobCategory.customer_job_category_id
+      customerJobCategory: required(selectedItems.customerJobCategory?.customer_job_category_id, 'Choose a job category.')
    });
 
 export const formObjectForJobCategoryPost = (selectedItems, loggedInUser) =>

@@ -20,7 +20,8 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
    const { selectedCustomer, selectedJobDescription, isQuote, quoteAmount, agreedJobAmount, isJobComplete, notes } = selectedItems;
 
    const findJobTypes = (e, jobCategory) => {
-      const jobs = jobTypesData.filter(type => type.customer_job_category_id === jobCategory.customer_job_category_id);
+      // Clearing the category filter (jobCategory null) returns to the starting state (no list yet) instead of crashing.
+      const jobs = jobCategory ? (jobTypesData || []).filter(type => type.customer_job_category_id === jobCategory.customer_job_category_id) : [];
       setFilteredJobTypes(jobs);
       setSelectedJobCategory(jobCategory);
    };
