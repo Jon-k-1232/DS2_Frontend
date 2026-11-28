@@ -15,10 +15,16 @@ const useLiveRules = fallback => useContext(BillingRulesContext) || fallback;
 const LIST_FOR_KIND = { work_description: 'workDescriptions', job_type: 'jobTypes', job_category: 'jobCategories' };
 const NOUN_FOR_KIND = { work_description: 'work type', job_type: 'job type', job_category: 'job category' };
 
-// Clicks and Enter/Space inside a grid cell must not open the row's editor.
-const stop = e => e.stopPropagation();
+// Clicks and Enter/Space on the cell's own controls (checkbox, button, select)
+// must not open the row's editor. A click anywhere else in the cell opens the
+// row, like every other cell in these grids.
+const CONTROL = 'input, button, select, textarea, label, [role="button"], [role="combobox"], [role="option"]';
+const onControl = e => Boolean(e.target?.closest?.(CONTROL));
+const stop = e => {
+   if (onControl(e)) e.stopPropagation();
+};
 const stopKeys = e => {
-   if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+   if ((e.key === 'Enter' || e.key === ' ') && onControl(e)) e.stopPropagation();
 };
 
 const findItem = (data, kind, id) => (data?.[LIST_FOR_KIND[kind]] || []).find(item => Number(item.id) === Number(id));
@@ -159,7 +165,8 @@ export const withRuleColumns = (grid, afterField, extraColumns) => {
 export const billableColumn = ({ rules, kind, idField, labelField, onRequest }) => ({
    field: 'billable_rule',
    headerName: 'Billable',
-   minWidth: 520,
+   minWidth: 320,
+   flex: 1,
    sortable: false,
    filterable: false,
    disableExport: true,

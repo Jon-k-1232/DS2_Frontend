@@ -511,7 +511,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
                   <Button onClick={prepareDrafts} disabled={isLoading || preparing || preparingDrafts || inactive}>
                      Prepare for approval
                   </Button>
-                  <Button onClick={handleSubmit} disabled={isLoading || preparing || preparingDrafts || inactive}>
+                  <Button onClick={handleSubmit} disabled={isLoading || preparing || preparingDrafts || inactive || loadingList}>
                      Submit
                   </Button>
                </Box>

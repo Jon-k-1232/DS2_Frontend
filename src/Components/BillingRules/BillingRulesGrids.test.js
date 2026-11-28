@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { context } from '../../App';
 import WorkDescriptionsGrid from '../../Pages/WorkDescriptions/WorkDescriptionGrids/WorkDescriptionGrids';
 import JobTypesGrid from '../../Pages/Jobs/JobGrids/JobTypesGrid';
@@ -111,6 +111,28 @@ test('admin: changing Billable asks for a 3-character reason and sends the rule 
    expect(putBillingRule).toHaveBeenCalledTimes(1);
    expect(putBillingRule).toHaveBeenCalledWith(9001, 90013, { entityId: 1, subjectKind: 'work_description', subjectId: 1, isBillable: false, reason: 'Not billed to clients' });
    expect(await screen.findByText('Saved for JFK & Associates.')).toBeVisible();
+});
+
+function Where() {
+   return <div data-testid='where'>{useLocation().pathname}</div>;
+}
+
+test('a click in the Billable cell away from its controls opens the row; the checkbox does not', async () => {
+   render(
+      <MemoryRouter initialEntries={['/settings/work-descriptions']}>
+         <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, accessLevel: 'admin' } }}>
+            <Harness Grid={WorkDescriptionsGrid} initial={wdData} />
+            <Where />
+         </context.Provider>
+      </MemoryRouter>
+   );
+   const box = await screen.findByRole('checkbox', { name: 'Billable: Tax prep' });
+   fireEvent.click(box);
+   expect(screen.getByTestId('where')).toHaveTextContent(/^\/settings\/work-descriptions$/);
+   const dialog = screen.getByRole('dialog', { name: 'Mark “Tax prep” not billable' });
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+   fireEvent.click(screen.getByText('Inherited: billable'));
+   await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/settings\/work-descriptions\/.+/));
 });
 
 test('admin: Clear rule sends null so the row shows its inherited value again', async () => {
