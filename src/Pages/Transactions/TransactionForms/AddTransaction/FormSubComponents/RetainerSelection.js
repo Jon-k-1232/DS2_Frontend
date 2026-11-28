@@ -5,6 +5,12 @@ import { fetchCustomerRetainerAndPrepaymentList } from '../../../../../Services/
 import { context } from '../../../../../App';
 import SplitOptionLabel from '../../../../../Components/SplitOptionLabel';
 
+// Retainer balances are stored as negative credits; show the amount available as a positive dollar figure.
+export const remainingLabel = amount => {
+   const value = Math.abs(Number(amount));
+   return `Remaining: ${amount !== undefined && amount !== null && Number.isFinite(value) ? value.toLocaleString('en-US', { style: 'currency', currency: 'USD' }) : '—'}`;
+};
+
 export default function RetainerSelection({ selectedItems, setSelectedItems }) {
    const { selectedCustomer, selectedRetainer } = selectedItems;
 
@@ -33,10 +39,10 @@ export default function RetainerSelection({ selectedItems, setSelectedItems }) {
                sx={{ width: '100%', maxWidth: 350, marginTop: '15px' }}
                value={selectedRetainer}
                onChange={(event, value) => setSelectedItems({ ...selectedItems, selectedRetainer: value })}
-               getOptionLabel={option => `${option.display_name} Remaining: ${option.current_amount}`}
+               getOptionLabel={option => `${option.display_name} ${remainingLabel(option.current_amount)}`}
                renderOption={(props, option) => (
                   <li {...props}>
-                     <SplitOptionLabel alignLeft={option.display_name} alignRight={`Remaining: $${option.current_amount}`} />
+                     <SplitOptionLabel alignLeft={option.display_name} alignRight={remainingLabel(option.current_amount)} />
                   </li>
                )}
                options={(customerRetainersAndPrePayments || []).filter(r=>sameEntity(r,selectedItems.entityId))}
