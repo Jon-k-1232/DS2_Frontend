@@ -1,6 +1,16 @@
 import { Stack, TextField, Autocomplete } from '@mui/material';
 import RetainerSelection from './RetainerSelection';
 
+// Amounts are typed as positive numbers; the server stores payments and retainers as negative credits.
+// A saved (negative) amount loaded for editing is shown as its absolute value, and typed text is kept
+// exactly as entered so cents are not lost mid-typing.
+export const shownAmount = value => {
+   if (typeof value === 'number') return Math.abs(value);
+   // A saved amount can also arrive as a numeric string ("-100.00").
+   if (typeof value === 'string' && /^-\d/.test(value)) return value.slice(1);
+   return value ?? '';
+};
+
 export default function PaymentOptions({ selectedItems, setSelectedItems, page }) {
    const paymentFormsOne = ['Cash', 'Check', 'Credit Card', 'Debit Card', 'ACH', 'Retainer', 'Prepayment', 'Other'];
    const paymentFormsTwo = ['Cash', 'Check', 'Credit Card', 'Debit Card', 'ACH', 'Other'];
@@ -58,8 +68,8 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                   variant='standard'
                   type='number'
                   label={page === 'editRetainer' ? 'Starting Amount' : 'Payment Amount'}
-                  value={unitCost}
-                  onChange={e => setSelectedItems(prevItems => ({ ...prevItems, unitCost: -Math.abs(e.target.value) }))}
+                  value={shownAmount(unitCost)}
+                  onChange={e => setSelectedItems(prevItems => ({ ...prevItems, unitCost: e.target.value }))}
                />
                {page === 'editRetainer' && (
                   <TextField
@@ -67,8 +77,8 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                      variant='standard'
                      type='number'
                      label='Remaining Amount'
-                     value={currentAmount}
-                     onChange={e => setSelectedItems(prevItems => ({ ...prevItems, currentAmount: -Math.abs(e.target.value) }))}
+                     value={shownAmount(currentAmount)}
+                     onChange={e => setSelectedItems(prevItems => ({ ...prevItems, currentAmount: e.target.value }))}
                   />
                )}
             </Stack>
