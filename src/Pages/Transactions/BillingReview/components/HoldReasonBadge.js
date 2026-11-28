@@ -11,7 +11,8 @@ const COLORS = {
    ai_cost_cap_reached: { bg: '#455a64', label: 'Cost cap' },
    legacy_pre_ai: { bg: '#9e9e9e', label: 'Legacy hold' },
    ambiguous_customer_match: { bg: '#00796b', label: 'Ambiguous customer match' },
-   missing_current_year_job: { bg: '#5d4037', label: 'No job for the requested tax year' }
+   missing_current_year_job: { bg: '#5d4037', label: 'No job for the requested tax year' },
+   transaction_deleted: { bg: '#0277bd', label: 'Transaction deleted — review again' }
 };
 
 export default function HoldReasonBadge({ reason }) {

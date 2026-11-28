@@ -27,7 +27,8 @@ const HOLD_EXPLANATIONS = {
    ai_cost_cap_reached: 'The per-account Bedrock cost cap was hit before this row could be processed.',
    legacy_pre_ai: 'This row pre-dates the AI pipeline and was never processed.',
    ambiguous_customer_match: "The tracker's customer name matched more than one plausible customer.",
-   missing_current_year_job: 'No job exists yet for the tax year this entry needs.'
+   missing_current_year_job: 'No job exists yet for the tax year this entry needs.',
+   transaction_deleted: 'The transaction created from this row was deleted, so it is back here for review.'
 };
 
 // auto-ingest-orchestrator.js's _safePayload strips PII before persisting

@@ -1,11 +1,13 @@
 jest.mock('axios', () => ({}));
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import EditCustomerProfile from './EditCustomerProfile';
 import { context } from '../../../App';
+import { putEditCustomer } from '../../../Services/ApiCalls/PutCalls';
 
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
+jest.mock('../../../Services/ApiCalls/PutCalls', () => ({ putEditCustomer: jest.fn() }));
 
 const mockNavigate = jest.fn();
 jest.mock('react-router-dom', () => ({
@@ -132,5 +134,60 @@ describe('EditCustomerProfile — first/last name split', () => {
       renderWith(successfulProfile({ customer_name: 'Mary Jane Smith' }));
       expect(screen.getByLabelText('First Name')).toHaveValue('Mary Jane');
       expect(screen.getByLabelText('Last Name')).toHaveValue('Smith');
+   });
+});
+
+// Stored flags must survive a load/save round trip, and a save must keep the
+// user on the same client's pages.
+describe('EditCustomerProfile — stored flags and save handling', () => {
+   beforeEach(() => mockNavigate.mockClear());
+
+   const nonBillable = () =>
+      successfulProfile({
+         customer_name: 'Jane Doe',
+         customer_info_id: 7,
+         is_billable: false,
+         is_this_address_active: false
+      });
+
+   const renderAtEditRoute = profileData =>
+      render(
+         <MemoryRouter initialEntries={['/clients/42/edit']}>
+            <context.Provider value={{ loggedInUser }}>
+               <Routes>
+                  <Route
+                     path='/clients/:customerId/edit'
+                     element={<EditCustomerProfile profileData={profileData} customerData={{}} setCustomerData={() => {}} setCallProfileData={() => {}} />}
+                  />
+               </Routes>
+            </context.Provider>
+         </MemoryRouter>
+      );
+
+   const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Submit Edit' }));
+
+   it('loads a non-billable client unchecked, keeps stored flags in the PUT body, and stays on the client', async () => {
+      putEditCustomer.mockResolvedValue({ status: 200, message: 'Successfully updated customer.' });
+      renderAtEditRoute(nonBillable());
+      expect(screen.getByRole('checkbox', { name: 'Customer Billable' })).not.toBeChecked();
+
+      submit();
+
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/clients/42'));
+      expect(putEditCustomer).toHaveBeenCalledWith(
+         expect.objectContaining({ isCustomerBillable: false, isCustomerAddressActive: false }),
+         loggedInUser.accountID,
+         loggedInUser.userID
+      );
+   });
+
+   it("shows the server's message and does not navigate when the save is rejected", async () => {
+      putEditCustomer.mockRejectedValue({ response: { status: 400, data: { message: 'Customer email is invalid.' } } });
+      renderAtEditRoute(nonBillable());
+
+      submit();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Customer email is invalid.');
+      expect(mockNavigate).not.toHaveBeenCalled();
    });
 });

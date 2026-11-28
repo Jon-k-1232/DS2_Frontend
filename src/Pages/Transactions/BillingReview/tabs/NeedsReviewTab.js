@@ -32,7 +32,8 @@ const HOLD_REASON_OPTIONS = [
    { value: 'ai_cost_cap_reached', label: 'AI cost cap reached' },
    { value: 'legacy_pre_ai', label: 'Legacy (pre-AI)' },
    { value: 'ambiguous_customer_match', label: 'Ambiguous customer match' },
-   { value: 'missing_current_year_job', label: 'No job for the requested tax year' }
+   { value: 'missing_current_year_job', label: 'No job for the requested tax year' },
+   { value: 'transaction_deleted', label: 'Transaction deleted — review again' }
 ];
 
 export default function NeedsReviewTab({ customerData, setCustomerData }) {

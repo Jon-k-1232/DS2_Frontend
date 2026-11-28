@@ -6,6 +6,15 @@ import dayjs from 'dayjs';
 
 const frequencies = ['Monthly', 'Quarterly', 'Semiannual', 'Annual'];
 
+// startDate is what the server prefers (recurringCustomerObjects.resolveStartDate): keep it
+// in step with the picker as a plain calendar date, so an edited start date is saved and
+// never shifted a day by UTC serialization. A cleared or half-typed date sends no startDate
+// (never the literal "Invalid Date").
+export const startDatePatch = newValue => {
+  const picked = newValue ? dayjs(newValue) : null;
+  return { selectedStartDate: picked, startDate: picked && picked.isValid() ? picked.format('YYYY-MM-DD') : null };
+};
+
 export default function RecurringCustomerForm({ selectedItems, setSelectedItems }) {
   const { recurringAmount, billingCycle, subscriptionFrequency, selectedStartDate } = selectedItems;
 
@@ -18,7 +27,7 @@ export default function RecurringCustomerForm({ selectedItems, setSelectedItems 
           required
           label='Select Start Date'
           value={selectedStartDate || dayjs()}
-          onChange={newValue => setSelectedItems(otherItems => ({ ...otherItems, selectedStartDate: dayjs(newValue) }))}
+          onChange={newValue => setSelectedItems(otherItems => ({ ...otherItems, ...startDatePatch(newValue) }))}
           renderInput={params => <TextField {...params} />}
         />
 

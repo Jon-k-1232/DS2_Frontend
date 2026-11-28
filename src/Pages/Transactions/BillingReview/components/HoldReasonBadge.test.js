@@ -45,4 +45,9 @@ describe('HoldReasonBadge', () => {
          unmount();
       }
    });
+
+   it('renders the transaction_deleted hold reason', () => {
+      render(<HoldReasonBadge reason='transaction_deleted' />);
+      expect(screen.getByText('Transaction deleted — review again')).toBeInTheDocument();
+   });
 });

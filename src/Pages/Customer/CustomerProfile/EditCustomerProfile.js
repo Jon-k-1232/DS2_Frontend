@@ -11,7 +11,7 @@ import AddressTypeSelections from '../CustomerForms/AddCustomer/FormSubComponent
 import RecurringCustomerForm from '../CustomerForms/AddCustomer/FormSubComponents/RecurringCustomerForm';
 import { context } from '../../../App';
 import dayjs from 'dayjs';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 const initialState = {
    recurringCustomerID: '',
@@ -36,13 +36,12 @@ const initialState = {
    isCustomerMailingAddress: true,
    isCustomerActive: true,
    isCustomerBillable: true,
-   isCustomerRecurring: false,
-   isRecurringCustomerActive: false
+   isCustomerRecurring: false
 };
 
 export default function EditCustomerProfile({ profileData, setCallProfileData, customerData, setCustomerData }) {
    const navigate = useNavigate();
-   const location = useLocation();
+   const { customerId } = useParams();
    const {
       loggedInUser,
       loggedInUser: { accountID, userID }
@@ -123,21 +122,20 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
          customerZip: customerContactInformation.customer_zip,
          displayName: customerContactInformation.display_name,
          endDate: customerContactInformation.end_date,
-         isBillable: customerContactInformation.is_billable,
+         isCustomerBillable: customerContactInformation.is_billable,
          isCommercialCustomer: customerContactInformation.is_commercial_customer,
          isCustomerActive: customerContactInformation.is_customer_active,
          isCustomerBillingAddress: customerContactInformation.is_customer_billing_address,
          isCustomerMailingAddress: customerContactInformation.is_customer_mailing_address,
          isCustomerPhysicalAddress: customerContactInformation.is_customer_physical_address,
          isCustomerRecurring: customerContactInformation.is_recurring || false,
-         isThisAddressActive: customerContactInformation.is_this_address_active,
+         isCustomerAddressActive: customerContactInformation.is_this_address_active,
          recurringAmount: customerContactInformation.recurring_bill_amount || '',
          startDate: customerContactInformation.start_date,
          subscriptionFrequency: customerContactInformation.subscription_frequency || 'Monthly',
          selectedStartDate: dayjs(customerContactInformation.start_date),
          billingCycle: customerContactInformation.bill_on_date,
-         recurringCustomerID: customerContactInformation.recurring_customer_id,
-         isRecurringCustomerActive: customerContactInformation.is_recurring_customer_active
+         recurringCustomerID: customerContactInformation.recurring_customer_id
       });
    };
 
@@ -149,7 +147,16 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
 
    const handleSubmit = async () => {
       const dataToPost = formObjectForCustomerPost(selectedItems, loggedInUser);
-      const postedItem = await putEditCustomer(dataToPost, accountID, userID);
+      let postedItem;
+      try {
+         postedItem = await putEditCustomer(dataToPost, accountID, userID);
+      } catch (error) {
+         setPostStatus({
+            status: error.response?.status || 500,
+            message: error.response?.data?.message || error.message || 'An error occurred while updating the customer.'
+         });
+         return;
+      }
       handleApiResponse(postedItem);
    };
    const handleDeletionSubmit = async () => {
@@ -166,15 +173,10 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
          setCustomerData({ ...customerData, customersList: postedItem.customersList });
 
          const goToNextPage = () => {
-            if (selectedItems.isCustomerActive && !deleteCustomer) {
-               // Stay on the same customer's profile — pull the customerId out of the
-               // current URL so we don't depend on context/state to reconstruct it.
-               const customerIdFromPath = location.pathname.match(/customerProfile\/(\d+)/)?.[1];
-               if (customerIdFromPath) {
-                  navigate(`/clients/${customerIdFromPath}/statements`);
-               } else {
-                  navigate('/clients');
-               }
+            if (!deleteCustomer) {
+               // Stay on the same customer's profile after any successful edit (inactive
+               // clients included; the profile loads them), using the :customerId route param.
+               navigate(customerId ? `/clients/${customerId}` : '/clients');
             } else {
                navigate('/clients');
             }

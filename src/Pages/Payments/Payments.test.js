@@ -44,3 +44,9 @@ test('carried debt explains the later statement without presenting an internal i
  receiptCall.mockResolvedValue({obligations:[{...obligations[0],carrying_invoice_id:99999}],ledgerFingerprint:'v1'});await ready('300');
  expect(screen.getByText('Later statement')).toBeVisible();expect(screen.queryByText('Statement #99999')).not.toBeInTheDocument();expect(screen.getByText('INV-1')).toBeVisible();
 });
+
+test('receipt detail marks credit from a check flagged as bounced as blocked',async()=>{
+ receiptCall.mockImplementation(async path=>path.includes('open-obligations')?{obligations}:{receipt:{receipt_id:9,source_kind:'manual',amount:50,method:'check',customer_id:7,billing_entity_id:1},applications:[],credits:[{credit_id:4,business:'Tax',availableCents:5000,receiptBlocked:true}],events:[{event_id:1,kind:'exception_flagged',reason:'Returned check'}],ledgerFingerprint:'v'});
+ mount(<Routes><Route path='/payments/receipts/:receiptId' element={<ReceiptDetailPage/>}/></Routes>,'manager','/payments/receipts/9');
+ expect(await screen.findByText('Tax · $50.00 available (blocked by receipt exception)')).toBeVisible();
+});
