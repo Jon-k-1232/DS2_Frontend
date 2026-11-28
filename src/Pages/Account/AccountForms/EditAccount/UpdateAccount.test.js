@@ -1,0 +1,71 @@
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import UpdateAccount, { changedFields, fromAccount } from './UpdateAccount';
+import { fetchAccountInformation } from '../../../../Services/ApiCalls/FetchCalls';
+import { putUpdateAccount } from '../../../../Services/ApiCalls/PutCalls';
+
+jest.mock('../../../../App', () => {
+   const React = require('react');
+   return { context: React.createContext({ loggedInUser: { accountID: 9001, userID: 90013, token: 't' } }) };
+});
+jest.mock('../../../../Services/ApiCalls/FetchCalls', () => ({ fetchAccountInformation: jest.fn() }));
+jest.mock('../../../../Services/ApiCalls/PutCalls', () => ({ putUpdateAccount: jest.fn() }));
+
+const stored = {
+   account_name: 'TEST FIXTURE ACCOUNT',
+   account_type: 'Business',
+   account_statement: 'Thank you for your business.',
+   account_interest_statement: 'Interest applies after 30 days.',
+   account_invoice_template_option: 'template_one',
+   account_invoice_interest_rate: null
+};
+
+beforeEach(() => {
+   fetchAccountInformation.mockResolvedValue({ account: { accountData: stored } });
+   putUpdateAccount.mockResolvedValue({ status: 200, message: 'Successfully updated customer.' });
+});
+
+test('the form opens with the saved values, not blanks', async () => {
+   render(<UpdateAccount />);
+   expect(await screen.findByLabelText('Business Name')).toHaveValue('TEST FIXTURE ACCOUNT');
+   expect(screen.getByLabelText('Statement To Appear On Invoices')).toHaveValue('Thank you for your business.');
+   await waitFor(() => expect(screen.getByLabelText('Account Type')).toHaveValue('Business'));
+   await waitFor(() => expect(screen.getByLabelText('Template')).toHaveValue('Template One'));
+});
+
+test('changing only the interest rate sends only the interest rate', async () => {
+   render(<UpdateAccount />);
+   fireEvent.change(await screen.findByLabelText('Interest Rate On Unpaid Invoices'), { target: { value: '1.5' } });
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   expect(putUpdateAccount).toHaveBeenCalledTimes(1);
+   expect(putUpdateAccount).toHaveBeenCalledWith({ account_invoice_interest_rate: 1.5 }, 't');
+   expect(await screen.findByText('Account settings saved.')).toBeInTheDocument();
+});
+
+test('nothing changed: nothing is sent', async () => {
+   render(<UpdateAccount />);
+   await screen.findByLabelText('Business Name');
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   expect(putUpdateAccount).not.toHaveBeenCalled();
+   expect(screen.getByText('Nothing changed, so nothing was saved.')).toBeInTheDocument();
+});
+
+test('a blank business name is refused before anything is sent', async () => {
+   render(<UpdateAccount />);
+   fireEvent.change(await screen.findByLabelText('Business Name'), { target: { value: '   ' } });
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   expect(putUpdateAccount).not.toHaveBeenCalled();
+   expect(screen.getByText('Business name is required.')).toBeInTheDocument();
+});
+
+test('if the saved settings do not load, the form cannot submit', async () => {
+   fetchAccountInformation.mockResolvedValue([]);
+   render(<UpdateAccount />);
+   expect(await screen.findByText(/did not load, so nothing can be saved yet/)).toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+});
+
+test('an emptied picker is never sent as the text "null"', () => {
+   const saved = fromAccount(stored);
+   expect(changedFields(saved, { ...saved, accountType: null, template: null })).toEqual({});
+   expect(changedFields(saved, { ...saved, accountType: 'Individual' })).toEqual({ account_type: 'individual' });
+});
