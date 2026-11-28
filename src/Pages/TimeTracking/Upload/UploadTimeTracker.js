@@ -5,6 +5,7 @@ import { DataGrid } from '@mui/x-data-grid';
 import { context } from '../../../App';
 import { uploadTimeTrackerFile, downloadLatestTimeTrackerTemplate, fetchTimeTrackingUsers } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import FileDropzone from '../../../Components/FileDropzone/FileDropzone';
+import LineFeedback from './LineFeedback';
 
 const acceptedExtensions = ['.csv', '.xls', '.xlsx', '.xlsm'];
 const MAX_FILE_SIZE_BYTES = 1024 * 1024;
@@ -27,6 +28,9 @@ const UploadTimeTracker = ({ setPageTitle }) => {
    // alongside a real insertedCount). The response `message` already reads as a
    // full sentence either way; this is the structured version shown alongside it.
    const [duplicateInfo, setDuplicateInfo] = useState(null);
+   // Row-level feedback (non-work time, vague descriptions) and warnings.
+   // refused: the upload was rejected; otherwise a non-blocking notice (warn mode).
+   const [lineFeedback, setLineFeedback] = useState(null);
    const policyNote =
       'Managers and admins can submit on behalf of team members; all other users may only submit their own time tracker files.';
    const [validationNote, setValidationNote] = useState(policyNote);
@@ -117,7 +121,13 @@ const UploadTimeTracker = ({ setPageTitle }) => {
       setValidationMetadata(null);
       setValidationNote(policyNote);
       setDuplicateInfo(null);
+      setLineFeedback(null);
    };
+
+   const feedbackFrom = (data, refused) =>
+      (Array.isArray(data?.lineFeedback) && data.lineFeedback.length) || (Array.isArray(data?.warnings) && data.warnings.length)
+         ? { lineFeedback: data.lineFeedback || [], warnings: data.warnings || [], refused }
+         : null;
 
    const handleUpload = async () => {
       if (!selectedFile) {
@@ -140,6 +150,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
          setValidationErrors([]);
          setValidationMetadata(null);
          setDuplicateInfo(null);
+         setLineFeedback(null);
          const fileName = selectedFile.name;
          const response = await uploadTimeTrackerFile(
             selectedFile,
@@ -162,6 +173,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
          setFeedback({ type: 'success', message: successMessage });
          setValidationMetadata(responseMetadata);
          setValidationNote(response?.note || policyNote);
+         setLineFeedback(feedbackFrom(response, false));
          // 201 can still carry rows that were skipped as duplicates alongside
          // the ones that were actually inserted.
          if (Array.isArray(response?.duplicates_skipped) && response.duplicates_skipped.length > 0) {
@@ -182,6 +194,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
          setValidationNote(note);
          setValidationMetadata(null);
          setFeedback({ type: 'error', message });
+         setLineFeedback(feedbackFrom(responseData, true));
 
          // Two distinct 409 duplicate shapes from POST /time-tracking/upload:
          // the whole file exactly matches an earlier upload (duplicate_of), or
@@ -339,6 +352,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
                   setValidationErrors([]);
                   setValidationMetadata(null);
                   setDuplicateInfo(null);
+                  setLineFeedback(null);
                }}
                selectedFile={selectedFile}
                onClear={() => {
@@ -347,6 +361,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
                   setValidationMetadata(null);
                   setValidationNote(policyNote);
                   setDuplicateInfo(null);
+                  setLineFeedback(null);
                }}
             />
 
@@ -368,6 +383,8 @@ const UploadTimeTracker = ({ setPageTitle }) => {
                   {feedback.message}
                </Alert>
             )}
+
+            {lineFeedback && <LineFeedback {...lineFeedback} />}
 
             {duplicateInfo?.kind === 'identical' && (
                <Alert severity='warning'>

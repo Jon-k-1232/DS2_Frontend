@@ -6,6 +6,7 @@ import HoldReasonBadge from './HoldReasonBadge';
 import AiSuggestionChip from './AiSuggestionChip';
 import Time from '../../TransactionForms/AddTransaction/Time';
 import { applyHeldEntry, reprocessHeldEntryWithOverrides } from '../../../../Services/ApiCalls/BillingReviewCalls';
+import { withResponseLists } from '../../../../Components/BillingRules/BillableBlockedNotice';
 
 const NA = 'Not Available';
 
@@ -28,6 +29,7 @@ const HOLD_EXPLANATIONS = {
    legacy_pre_ai: 'This row pre-dates the AI pipeline and was never processed.',
    ambiguous_customer_match: "The tracker's customer name matched more than one plausible customer.",
    missing_current_year_job: 'No job exists yet for the tax year this entry needs.',
+   no_matching_job: "No allowed job matched this entry and DS2 could not safely pick one. Use a suggested job type in the Work review list, or choose the job below.",
    transaction_deleted: 'The transaction created from this row was deleted, so it is back here for review.'
 };
 
@@ -372,7 +374,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
    const passedPostCall = async (dataToPost, accountID, userID) => {
       const edits = buildEditsPayload(dataToPost);
       try {
-         await applyHeldEntry(accountID, userID, entry.timesheet_entry_id, edits, token);
+         const applied = await applyHeldEntry(accountID, userID, entry.timesheet_entry_id, edits, token);
          if (typeof onApplied === 'function') {
             await onApplied();
          }
@@ -380,10 +382,11 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
          return {
             status: 200,
             message: 'Held entry applied.',
-            transactionsList: customerData?.transactionsList,
-            accountRetainersList: customerData?.accountRetainersList,
-            accountJobsList: customerData?.accountJobsList,
-            paymentsList: customerData?.paymentsList
+            // Only the lists the apply response actually carried. Never echo
+            // this dialog's own lists: they predate the request (an update that
+            // landed meanwhile would be lost) and the jobs list is scoped to
+            // the reviewed client only (useReviewReferences).
+            ...withResponseLists({}, applied)
          };
       } catch (err) {
          return {

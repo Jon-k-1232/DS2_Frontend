@@ -5,6 +5,7 @@ import { context } from '../../../../App';
 import { fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities, triggerReprocess } from '../../../../Services/ApiCalls/BillingReviewCalls';
 import HoldReasonBadge from '../components/HoldReasonBadge';
 import ReviewBillingDialog from '../components/ReviewBillingDialog';
+import NoMatchingJobSuggestions from '../components/NoMatchingJobSuggestions';
 
 const NA = 'Not Available';
 
@@ -33,6 +34,7 @@ const HOLD_REASON_OPTIONS = [
    { value: 'legacy_pre_ai', label: 'Legacy (pre-AI)' },
    { value: 'ambiguous_customer_match', label: 'Ambiguous customer match' },
    { value: 'missing_current_year_job', label: 'No job for the requested tax year' },
+   { value: 'no_matching_job', label: 'No matching job' },
    { value: 'transaction_deleted', label: 'Transaction deleted — review again' }
 ];
 
@@ -120,7 +122,13 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
       setReprocessEligible(Boolean(r?.eligible));
    }, [accountID, userID, token]);
 
+   // Only the most recent list request may apply rows, total and page
+   // corrections; an older response (e.g. for filters since changed) is dropped.
+   const reloadSeq = useRef(0);
    const reload = useCallback(async () => {
+      const mine = ++reloadSeq.current;
+      const requestPage = page;
+      const requestPageSize = pageSize;
       setLoading(true);
       setError('');
       const res = await fetchPendingHeldEntries(accountID, userID, token, {
@@ -139,11 +147,21 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
          sortField,
          sortDirection
       });
+      if (mine !== reloadSeq.current) return { ...res, stale: true };
       if (res?.error) setError(res.error);
-      setRows(res?.entries || []);
-      setTotal(Number(res?.total || 0));
+      const entries = res?.entries || [];
+      const totalNow = Number(res?.total || 0);
+      setRows(entries);
+      setTotal(totalNow);
+      // The requested page ran off the end (e.g. its last entry was just
+      // posted): move to the last valid page for this request's page size.
+      if (!res?.error && !entries.length && requestPage > 0) {
+         const lastPage = Math.max(0, Math.ceil(totalNow / requestPageSize) - 1);
+         if (requestPage > lastPage) setPage(lastPage);
+      }
       setLoading(false);
       setHasLoadedOnce(true);
+      return res;
    }, [
       accountID, userID, token, page, pageSize,
       filterCustomerId, filterEmployeeUserId, filterWorkDescId,
@@ -194,6 +212,22 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
       await reload();
       await refreshReprocessCount();
    }, [reload, refreshReprocessCount]);
+
+   // "Post to <job>" on a no_matching_job hold: the entry is no longer held, so
+   // drop it from the selection (keeping the rest) and reload the current
+   // filtered page and total. reload() itself moves off a page that became empty.
+   const [postedNotice, setPostedNotice] = useState('');
+   const onPosted = useCallback(async (entryId, text) => {
+      setPostedNotice(text);
+      setSelectedIds(prev => {
+         if (!prev.has(entryId)) return prev;
+         const next = new Set(prev);
+         next.delete(entryId);
+         return next;
+      });
+      await reloadRef.current();
+      await refreshReprocessCount();
+   }, [refreshReprocessCount]);
 
    const toggleRow = id => {
       setSelectedIds(prev => {
@@ -332,6 +366,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
             </Alert>
          )}
          {reprocessNotice && <Alert severity='info'>{reprocessNotice}</Alert>}
+         {postedNotice && <Alert severity='success' onClose={() => setPostedNotice('')}>{postedNotice}</Alert>}
          {error && <Alert severity='error'>{error}</Alert>}
          <Box sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1, backgroundColor: 'grey.50' }}>
             <Stack direction='row' spacing={1} alignItems='center' sx={{ mb: 1 }}>
@@ -538,7 +573,10 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                                     <em style={{ color: '#888' }}>(empty)</em>
                                  )}
                               </TableCell>
-                              <TableCell><HoldReasonBadge reason={r.hold_reason} /></TableCell>
+                              <TableCell>
+                                 <HoldReasonBadge reason={r.hold_reason} />
+                                 {r.hold_reason === 'no_matching_job' && <NoMatchingJobSuggestions entry={r} onPosted={onPosted} />}
+                              </TableCell>
                               <TableCell align='right'>{hours != null ? hours : NA}</TableCell>
                               {/* Total — no billing rate locked in until apply */}
                               <TableCell align='right'>{NA}</TableCell>

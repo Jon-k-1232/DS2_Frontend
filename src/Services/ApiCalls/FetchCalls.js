@@ -107,9 +107,10 @@ export const fetchSingleUser = async (accountID, userID, token) => {
    }
 };
 
-export const getOutstandingBalanceList = async (accountID, userID, token, entityId) => {
+export const getOutstandingBalanceList = async (accountID, userID, token, entityId, workThroughDate) => {
    try {
-      const response = await axios.get(`${config.API_ENDPOINT}/invoices/createInvoice/AccountsWithBalance/${accountID}/${userID}${entityId ? `?entityId=${entityId}` : ''}`, headers(token));
+      const query = new URLSearchParams({ ...(entityId ? { entityId } : {}), ...(workThroughDate ? { workThroughDate } : {}) }).toString();
+      const response = await axios.get(`${config.API_ENDPOINT}/invoices/createInvoice/AccountsWithBalance/${accountID}/${userID}${query ? `?${query}` : ''}`, headers(token));
       const outstandingInvoicesList = response.data;
       return outstandingInvoicesList;
    } catch (error) {

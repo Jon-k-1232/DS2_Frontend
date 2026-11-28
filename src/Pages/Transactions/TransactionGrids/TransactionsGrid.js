@@ -1,4 +1,4 @@
-import {useSearchParams} from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import GeneralDialog from '../../../Components/Dialogs/GeneralDialog';
 import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -40,6 +40,9 @@ const TRANSACTION_COLUMNS = [
 
 export default function TransactionsGrid({ customerData, setCustomerData }) {
    const [searchParams,setSearchParams]=useSearchParams();
+   // Bulk review receipts identify the transaction before its client ID is known.
+   const linkedId = searchParams.get('transactionId');
+   const initialSearch = /^\d+$/.test(linkedId) ? linkedId : '';
    const closeTime=()=>{const next=new URLSearchParams(searchParams);next.delete('entry');setSearchParams(next,{replace:true});};
    const { accountID, userID, token } = useContext(context).loggedInUser;
 
@@ -48,8 +51,8 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
    const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: DEFAULT_PAGE_SIZE });
    const [loading, setLoading] = useState(false);
    const [exportingAll, setExportingAll] = useState(false);
-   const [searchInput, setSearchInput] = useState('');
-   const [searchTerm, setSearchTerm] = useState('');
+   const [searchInput, setSearchInput] = useState(initialSearch);
+   const [searchTerm, setSearchTerm] = useState(initialSearch);
 
    // Request counter + a ref mirroring the live search input: a page fetch
    // resolving after a newer one (or after the user has since typed something
@@ -168,7 +171,7 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
       const activeTransactionsData = customerData?.transactionsList?.activeTransactionsData;
       if (!activeTransactionsData) return;
 
-      applyFilteredGrid(activeTransactionsData, true);
+      if (!initialSearch) applyFilteredGrid(activeTransactionsData, true);
       initializedRef.current = true;
       // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [customerData?.transactionsList]);
@@ -178,8 +181,7 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
       if (initializedRef.current) return;
       const hasData = Boolean(customerData?.transactionsList?.activeTransactionsData);
       if (!hasData && accountID && userID && token) {
-         // Fetch first page with default size and empty search
-         fetchPageData(1, DEFAULT_PAGE_SIZE, '');
+         fetchPageData(1, DEFAULT_PAGE_SIZE, initialSearch);
          initializedRef.current = true;
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -261,7 +263,10 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
       // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [paginationModel.page, paginationModel.pageSize, searchTerm, entityId]);
 
-
+   const linkedRow = linkedId && linkedId === searchInput && gridData.rows.find(row => String(row.transaction_id) === linkedId);
+   if (linkedRow?.customer_id) {
+      return <Navigate replace to={`/work/entries/${linkedRow.customer_id}/${linkedId}/edit`} />;
+   }
 
    return (
       <Stack spacing={3}>

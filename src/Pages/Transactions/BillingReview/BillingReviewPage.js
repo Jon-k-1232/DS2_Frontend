@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Box, Tab, Tabs, Typography, Stack } from '@mui/material';
 import NeedsReviewTab from './tabs/NeedsReviewTab';
+import GroupedTab from './tabs/GroupedTab';
 import ConsolidatedTab from './tabs/ConsolidatedTab';
 
 export default function BillingReviewPage({ setPageTitle, customerData, setCustomerData }) {
@@ -18,11 +19,13 @@ export default function BillingReviewPage({ setPageTitle, customerData, setCusto
          <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
             <Tabs value={tab} onChange={(_e, v) => setTab(v)}>
                <Tab label='Needs Review' value='needsReview' />
+               <Tab label='Grouped' value='grouped' />
                <Tab label='Processed & not billed' value='processedUnbilled' />
             </Tabs>
          </Box>
          <Box sx={{ pt: 2 }}>
             {tab === 'needsReview' && <NeedsReviewTab customerData={customerData} setCustomerData={setCustomerData} />}
+            {tab === 'grouped' && <GroupedTab />}
             {tab === 'processedUnbilled' && <ConsolidatedTab period='unbilled' customerData={customerData} setCustomerData={setCustomerData} />}
          </Box>
       </Stack>

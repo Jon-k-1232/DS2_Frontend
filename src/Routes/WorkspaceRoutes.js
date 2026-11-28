@@ -47,6 +47,7 @@ const CutoverPage = lazy(() => import('../Pages/BillingEntities/CutoverPage'));
 const AccountSettings = lazy(() => import('../Pages/Account/AccountSettings/AccountSettings'));
 const AccountUsersGrid = lazy(() => import('../Pages/Account/AccountGrids/AccountUsersGrid'));
 const AccountAutomations = lazy(() => import('../Pages/Account/Automations/AccountAutomations'));
+const AiMonitoringPage = lazy(() => import('../Pages/Account/AiMonitoring/AiMonitoringPage'));
 const JobCatagoriesGrid = lazy(() => import('../Pages/Jobs/JobGrids/JobCatagoriesGrid'));
 const JobTypesGrid = lazy(() => import('../Pages/Jobs/JobGrids/JobTypesGrid'));
 const WorkDescriptionsGrid = lazy(() => import('../Pages/WorkDescriptions/WorkDescriptionGrids/WorkDescriptionGrids'));
@@ -99,6 +100,7 @@ export default function workspaceRoutes(props) {
   <Route key='/settings/account' path='/settings/account' element={guard('admin', <AccountSettings {...props}/>)}/>,
   <Route key='/settings/users' path='/settings/users' element={guard('super', <AccountUsersGrid {...props}/>)}/>,
   <Route key='/settings/automations' path='/settings/automations' element={guard('admin', <AccountAutomations {...props}/>)}/>,
+  <Route key='/settings/ai-monitoring' path='/settings/ai-monitoring' element={guard('admin', <AiMonitoringPage {...props}/>)}/>,
   <Route key='/settings/job-categories' path='/settings/job-categories' element={guard('manager', <JobCatagoriesGrid {...props}/>)}/>,
   <Route key='/settings/job-types' path='/settings/job-types' element={guard('manager', <JobTypesGrid {...props}/>)}/>,
   <Route key='/settings/work-descriptions' path='/settings/work-descriptions' element={guard('manager', <WorkDescriptionsGrid {...props}/>)}/>,

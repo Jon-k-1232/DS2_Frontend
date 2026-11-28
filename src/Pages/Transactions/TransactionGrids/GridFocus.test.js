@@ -1,4 +1,4 @@
-import {MemoryRouter} from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { render, screen, act } from '@testing-library/react';
 import { context } from '../../../App';
 import TransactionsGrid from './TransactionsGrid';
@@ -28,4 +28,20 @@ test.each([
   rerender(view({ ...data, [list]: { ...data[list] } }));
   await act(async () => pending.forEach(resolve => resolve(data)));
   expect(field).toHaveFocus();
+});
+
+test('a bulk receipt link searches Work entries by transaction ID even with a cached page', async () => {
+  const data = { transactionsList: { activeTransactionsData: { grid: { rows: [], columns: [] }, searchTerm: 'old search' } } };
+  const matches = [{ transaction_id: 1555, customer_id: 4 }, { transaction_id: 555, customer_id: 8 }];
+  fetchTransactions.mockResolvedValue({ transactionsList: { activeTransactionsData: { grid: { rows: matches, columns: [{ field: 'customer_id' }, { field: 'transaction_id' }] } } } });
+  render(<MemoryRouter initialEntries={['/work/entries?transactionId=555']}>
+    <context.Provider value={{ loggedInUser: { accountID: 1, userID: 2, token: 'local' } }}>
+      <Routes>
+        <Route path='/work/entries' element={<TransactionsGrid customerData={data} setCustomerData={jest.fn()} />} />
+        <Route path='/work/entries/8/555/edit' element={<div>Exact transaction</div>} />
+      </Routes>
+    </context.Provider>
+  </MemoryRouter>);
+  expect(await screen.findByText('Exact transaction')).toBeVisible();
+  expect(fetchTransactions).toHaveBeenCalledWith(1, 2, 'local', 1, 20, '555', null);
 });

@@ -64,13 +64,13 @@ test.each(['0','-1','1e3','abc','9007199254740992'] )('rejects invalid database 
 test('all categories are available to a super admin without duplicate leaves',()=>{
  const groups=buildSidebarRoutes({accessLevel:'SUPER ADMIN'});
  expect(groups.map(g=>g.title)).toEqual(['Clients','Time & Work','Billing','Payments & Credits','Receivables','Reports','Time Tracking','Settings']);
- const leaves=groups.flatMap(g=>g.children.map(x=>x.path));expect(new Set(leaves).size).toBe(leaves.length);expect(leaves).toHaveLength(39);
+ const leaves=groups.flatMap(g=>g.children.map(x=>x.path));expect(new Set(leaves).size).toBe(leaves.length);expect(leaves).toHaveLength(40);
 });
 test('employee navigation retains transfer history and their trackers; manager sees catalogues but no admin settings',()=>{
  expect(buildSidebarRoutes({accessLevel:'employee'}).flatMap(g=>g.children.map(x=>x.path))).toEqual(['/payments/transfers','/time-tracking/upload','/time-tracking/history']);
  const paths=buildSidebarRoutes({accessLevel:'manager'}).flatMap(g=>g.children.map(x=>x.path));
  expect(paths).toContain('/settings/job-types');expect(paths).toContain('/receivables/write-offs');
- for(const path of ['/settings/account','/settings/users','/settings/entities','/settings/automations','/work/review/entities'])expect(paths).not.toContain(path);
+ for(const path of ['/settings/account','/settings/users','/settings/entities','/settings/automations','/settings/ai-monitoring','/work/review/entities'])expect(paths).not.toContain(path);
  expect(canOpenPage({accessLevel:'manager'},'admin')).toBe(false);
  expect(canOpenPage({accessLevel:'AdMiN'},'admin')).toBe(true);
 });

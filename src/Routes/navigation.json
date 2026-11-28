@@ -216,6 +216,11 @@
         "permission": "admin"
       },
       {
+        "title": "AI accuracy",
+        "path": "/settings/ai-monitoring",
+        "permission": "admin"
+      },
+      {
         "title": "Job categories",
         "path": "/settings/job-categories",
         "permission": "manager"

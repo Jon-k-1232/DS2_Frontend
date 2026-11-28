@@ -46,6 +46,12 @@ describe('HoldReasonBadge', () => {
       }
    });
 
+   it('renders the no_matching_job hold reason as "No matching job"', () => {
+      render(<HoldReasonBadge reason='no_matching_job' />);
+      expect(screen.getByText('No matching job')).toBeInTheDocument();
+      expect(screen.queryByText('no_matching_job')).not.toBeInTheDocument();
+   });
+
    it('renders the transaction_deleted hold reason', () => {
       render(<HoldReasonBadge reason='transaction_deleted' />);
       expect(screen.getByText('Transaction deleted — review again')).toBeInTheDocument();

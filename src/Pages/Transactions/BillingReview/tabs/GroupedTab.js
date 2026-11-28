@@ -1,0 +1,104 @@
+import { useContext, useEffect, useRef, useState } from 'react';
+import { Alert, Button, Link, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
+import { context } from '../../../../App';
+import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
+import ReasonDialog from '../../../../Components/BillingRules/ReasonDialog';
+import { isAmbiguousFailure, SETTINGS_REASON_MIN } from '../../../../Components/BillingRules/ruleHelpers';
+import { bulkReview, fetchHeldGroups } from '../../../../Services/ApiCalls/BillingRulesCalls';
+import { formatCurrency } from '../../../AccountAudit/auditFormatters';
+
+const MAX_ENTRIES = 200;
+// Keep unresolved receipts across tab and business changes. The backend binds
+// each UUID to the entire request, including entry order and the audit reason.
+const pendingKeys = new Map();
+
+function actionLabel(action, count) {
+   switch (action?.type) {
+      case 'post_not_billable': return `Post these ${count} as not billable`;
+      case 'post_as_suggested': return `Post these ${count} as suggested`;
+      case 'create_job_and_post': return `${action.label} (${count} lines)`;
+      default: return null;
+   }
+}
+
+function GroupList({ accountID, userID, entityId }) {
+   const [groups, setGroups] = useState(null);
+   const [error, setError] = useState('');
+   const [revision, setRevision] = useState(0);
+   const [selection, setSelection] = useState(null);
+   const [results, setResults] = useState(null);
+   const posting = useRef(false);
+
+   useEffect(() => {
+      let current = true;
+      setGroups(null);
+      setError('');
+      fetchHeldGroups(accountID, userID, entityId)
+         .then(rows => { if (current) setGroups(rows); })
+         .catch(e => { if (current) setError(e.message); });
+      return () => { current = false; };
+   }, [accountID, userID, entityId, revision]);
+
+   const confirm = async reason => {
+      if (posting.current) return;
+      const { entryIds, suggestedAction } = selection;
+      const body = { entryIds: entryIds.slice(0, MAX_ENTRIES), action: suggestedAction.type, payload: suggestedAction.payload, reason };
+      const request = JSON.stringify([accountID, userID, entityId, body]);
+      const key = pendingKeys.get(request) || window.crypto.randomUUID();
+      pendingKeys.set(request, key);
+      posting.current = true;
+      try {
+         const rows = await bulkReview(accountID, userID, entityId, body, key);
+         pendingKeys.delete(request);
+         setResults(rows);
+         setSelection(null);
+         setGroups(null);
+         setRevision(v => v + 1);
+      } catch (e) {
+         if (isAmbiguousFailure(e)) throw new Error(`Could not confirm the result. Retry with the same reason to finish this request. Changing the reason starts a new request. ${e.message}`);
+         pendingKeys.delete(request);
+         throw e;
+      } finally {
+         posting.current = false;
+      }
+   };
+
+   return <Stack spacing={2}>
+      {results && <Stack spacing={0.5}>
+         <Typography variant='h6'>Posting results</Typography>
+         <ul>{results.map(row => <li key={row.entryId}>
+            Entry #{row.entryId} — {row.ok ? 'OK' : 'Refused'}. {row.message}
+            {row.transactionId != null && <> <Link component={RouterLink} to={`/work/entries?transactionId=${row.transactionId}`}>Transaction #{row.transactionId}</Link></>}
+         </li>)}</ul>
+      </Stack>}
+      {error && <Alert severity='error' action={<Button onClick={() => setRevision(v => v + 1)}>Retry</Button>}>{error}</Alert>}
+      {!error && !groups && <Typography role='status'>Loading held groups…</Typography>}
+      {groups?.length === 0 && <Typography role='status'>Nothing waiting for review</Typography>}
+      {groups?.length > 0 && <TableContainer><Table size='small' aria-label='Held work by reason'>
+         <TableHead><TableRow>{['Hold reason', 'Lines', 'Hours', 'Estimated amount', 'Action'].map(label => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
+         <TableBody>{groups.map(group => {
+            const label = actionLabel(group.suggestedAction, Math.min(group.entryIds.length, MAX_ENTRIES));
+            return <TableRow key={group.key}>
+               <TableCell>{group.label}</TableCell>
+               <TableCell>{group.count}</TableCell>
+               <TableCell>{(group.minutes / 60).toFixed(1)}</TableCell>
+               <TableCell>{formatCurrency(group.amountEstimate)}</TableCell>
+               <TableCell>{label && group.entryIds.length ? <Button onClick={() => setSelection(group)}>{label}</Button> : 'Open one by one in Needs Review.'}</TableCell>
+            </TableRow>;
+         })}</TableBody>
+      </Table></TableContainer>}
+      {selection && <ReasonDialog open title={actionLabel(selection.suggestedAction, Math.min(selection.entryIds.length, MAX_ENTRIES))}
+         description={`This will post ${Math.min(selection.entryIds.length, MAX_ENTRIES)} of the ${selection.count} held lines in “${selection.label}” ${entityId == null ? 'across all businesses' : 'for the selected business'}. Each line is checked again before posting.`}
+         minLength={SETTINGS_REASON_MIN} confirmLabel='Confirm posting' onConfirm={confirm} onCancel={() => setSelection(null)} />}
+   </Stack>;
+}
+
+export default function GroupedTab() {
+   const { accountID, userID } = useContext(context).loggedInUser;
+   const [entityId, setEntityId] = useState(null);
+   return <Stack spacing={2}>
+      <EntityPicker all value={entityId} onChange={setEntityId} />
+      <GroupList key={`${accountID}/${userID}/${entityId}`} {...{ accountID, userID, entityId }} />
+   </Stack>;
+}
