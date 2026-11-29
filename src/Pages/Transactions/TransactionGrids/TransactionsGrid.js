@@ -108,7 +108,7 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
    const gridButtons = [
       {
          dialogTitle: 'New Charge',
-         tooltipText: 'New Charge',
+         tooltipText: 'New charge',
          icon: () => <LibraryAddIcon style={{ color: palette.primary.main }} />,
          component: () => <Charge customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       },
@@ -279,7 +279,7 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
             enableSingleRowClick
             rowSelectionOnly
             arrayOfButtons={gridButtons}
-            routeToPass={'/work/entries/deleteTimeOrCharge'}
+            routeToPass={'/work/entries/editTransaction'}
             paginationModel={paginationModel}
             onPaginationModelChange={setPaginationModel}
             loading={loading}

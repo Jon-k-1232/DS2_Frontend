@@ -58,7 +58,7 @@ export default function WorkDescriptionsGrid({ customerData, setCustomerData }) 
                enableSingleRowClick
                rowSelectionOnly
                arrayOfButtons={gridButtons}
-               routeToPass={'/settings/work-descriptions/deleteWorkDescription'}
+               routeToPass={'/settings/work-descriptions/editWorkDescription'}
             />
          </Stack>
          <RuleChangeDialog rules={rules} request={request} onClose={() => setRequest(null)} />

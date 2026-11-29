@@ -5,9 +5,9 @@ const { rows, literal } = require('./db');
 const { openForm, choose, routes } = require('./ui');
 const types = {
   payment: { route: routes.payments, button: 'New Payment', endpoint: '/payments/createPayment/', table: 'customer_payments', amount: 'payment_amount', field: 'Payment Amount', value: '5' },
-  writeoff: { route: routes.writeoffs, button: 'New Write Off', endpoint: '/writeOffs/createWriteOffs/', table: 'customer_writeoffs', amount: 'writeoff_amount', field: 'Write Off Amount', value: '2' },
+  writeoff: { route: routes.writeoffs, button: 'New write-off', endpoint: '/writeOffs/createWriteOffs/', table: 'customer_writeoffs', amount: 'writeoff_amount', field: 'Write Off Amount', value: '2' },
   retainer: { route: routes.retainers, button: 'New Retainer', endpoint: '/retainers/create', table: 'customer_retainers_and_prepayments', amount: 'current_amount', field: 'Payment Amount', value: '25' },
-  charge: { route: routes.transactions, button: 'New Charge', endpoint: '/transactions/createTransaction/', table: 'customer_transactions', amount: 'total_transaction', field: 'Unit Cost', value: '10' },
+  charge: { route: routes.transactions, button: 'New charge', endpoint: '/transactions/createTransaction/', table: 'customer_transactions', amount: 'total_transaction', field: 'Unit Cost', value: '10' },
   time: { route: routes.transactions, button: 'Add Time', endpoint: '/transactions/createTransaction/', table: 'customer_transactions', amount: 'total_transaction', field: 'Time (hours)', value: '0.25' }
 };
 function saved(type, customer) {

@@ -235,7 +235,7 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
                enableSingleRowClick
                rowSelectionOnly
                arrayOfButtons={gridButtons}
-               routeToPass={'/payments/receipts/deletePayment'}
+               routeToPass={'/payments/receipts/viewPayment'}
                paginationModel={paginationModel}
                onPaginationModelChange={setPaginationModel}
                loading={loading}

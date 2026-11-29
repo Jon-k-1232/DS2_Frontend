@@ -13,7 +13,7 @@ test.describe('Billed transaction delete refusal', () => {
     await page.goto(routes.transactions);
     await page.getByPlaceholder('Search transactions').fill(prefix);
     await page.locator(`[role="row"][data-id="${transaction.transaction_id}"]`).click();
-    await expect(page).toHaveURL(/delete$/);
+    await expect(page).toHaveURL(/edit$/);
     await expect(page.getByRole('alert')).toContainText('Sent — locked');
     await expect(page.getByRole('button', { name: 'Delete Transaction', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Open invoice history', exact: true })).toBeVisible();

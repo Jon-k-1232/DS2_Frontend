@@ -48,7 +48,7 @@ async function fillQuickFilter(page, value) {
 }
 async function createCustomer(page, prefix) {
   const name = `${prefix} Mary Ann Van Buren`;
-  const dialog = await openForm(page, routes.customers, 'Add Customer');
+  const dialog = await openForm(page, routes.customers, 'Add client');
   await dialog.getByLabel('First Name', { exact: true }).fill(`${prefix} Mary Ann`);
   await dialog.getByLabel('Last Name', { exact: true }).fill('Van Buren');
   for (const [label, value] of Object.entries({ 'Street Address':'123 Sandbox Lane', City:'Phoenix', State:'AZ', Zip:'85001', Phone:'6025550100', Email:`${prefix.toLowerCase()}@example.com` })) await dialog.getByLabel(label, {exact:true}).fill(value);
@@ -70,7 +70,7 @@ async function createJob(page, customer) {
   await closeForm(page);
 }
 async function addTransaction(page, customer, type='Time') {
-  const d = await openForm(page, routes.transactions, type === 'Time' ? 'Add Time' : 'New Charge');
+  const d = await openForm(page, routes.transactions, type === 'Time' ? 'Add Time' : 'New charge');
   await choose(page,d,'Select Customer',customer.name);
   await choose(page,d,'Select Job','1040 Individual Return');
   await choose(page,d,'Select Team Member','Eliza Smith');

@@ -17,7 +17,7 @@ export default function AccountUsersGrid({ customerData, setCustomerData }) {
    const gridButtons = [
       {
          dialogTitle: 'New user',
-         tooltipText: 'Add New User',
+         tooltipText: 'Add user',
          icon: () => <AddIcon style={{ color: palette.primary.main }} />,
          component: () => <AddUser activeUsers={activeUserData.activeUsers} customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       }
@@ -33,7 +33,7 @@ export default function AccountUsersGrid({ customerData, setCustomerData }) {
                arrayOfButtons={gridButtons}
                enableSingleRowClick
                rowSelectionOnly
-               routeToPass={'/settings/users/deleteUser'}
+               routeToPass={'/settings/users/editUser'}
             />
          </Stack>
       </>

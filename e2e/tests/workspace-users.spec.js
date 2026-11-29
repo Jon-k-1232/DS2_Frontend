@@ -5,7 +5,7 @@ const {rows,sql,literal}=require('../lib/db');
 test('super admin manages a synthetic user through stable editor URLs, refresh and deletion',async({page,prefix})=>{
  const name=prefix+'_Staff',email=prefix.toLowerCase()+'@example.com';
  try {
-  await page.goto('/settings/users');await page.getByRole('button',{name:'Add New User',exact:true}).click();
+  await page.goto('/settings/users');await page.getByRole('button',{name:'Add user',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'New user',exact:true});
   await dialog.getByLabel('First Name',{exact:true}).fill(prefix);await dialog.getByLabel('Last Name',{exact:true}).fill('Staff');
   await dialog.getByLabel('Display Name',{exact:true}).fill(name);await dialog.getByLabel('Email',{exact:true}).fill(email);
@@ -13,7 +13,7 @@ test('super admin manages a synthetic user through stable editor URLs, refresh a
   await submit(page,dialog,'/user/createUser/');await closeForm(page);
   const user=rows(`SELECT * FROM users WHERE account_id=9001 AND email=${literal(email)}`)[0];expect(user.display_name).toBe(name);
   await fillQuickFilter(page,name);await page.getByRole('row').filter({hasText:name}).click();
-  await expect(page).toHaveURL(`/settings/users/${user.user_id}/delete`);await page.getByRole('tab',{name:'Edit User',exact:true}).click();
+  await expect(page).toHaveURL(`/settings/users/${user.user_id}/edit`);
   await page.reload();await expect(page.getByLabel('Display Name',{exact:true})).toHaveValue(name);
   await page.getByLabel('Display Name',{exact:true}).fill(name+'_Updated');await submit(page,page,'/user/updateUser/');
   await expect(page).toHaveURL('/settings/users');expect(rows(`SELECT display_name FROM users WHERE account_id=9001 AND user_id=${user.user_id}`)[0].display_name).toBe(name+'_Updated');

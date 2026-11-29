@@ -66,7 +66,7 @@ export default function Customers({ customerData, setCustomerData }) {
    const gridButtons = [
       {
          dialogTitle: 'New Customer',
-         tooltipText: 'Add Customer',
+         tooltipText: 'Add client',
          icon: () => <AddIcon style={{ color: palette.primary.main }} />,
          component: () => <NewCustomer customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       }

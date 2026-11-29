@@ -29,5 +29,5 @@ export default function JobsGrid({customerData,setCustomerData}) {
       'notes'
    ];
 
-   return <PagedRegister title='Jobs' path='/jobs/getJobs' listKey='accountJobsList' dataKey='activeJobData' rowsKey='activeJobs' idField='customer_job_id' route='/work/jobs/deleteJob' sortable columns={displayColumnNames} buttons={gridButtons} revision={customerData?.workspaceRevision || 0}/>;
+   return <PagedRegister title='Jobs' path='/jobs/getJobs' listKey='accountJobsList' dataKey='activeJobData' rowsKey='activeJobs' idField='customer_job_id' route='/work/jobs/editJob' sortable columns={displayColumnNames} buttons={gridButtons} revision={customerData?.workspaceRevision || 0}/>;
 }

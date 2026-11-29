@@ -33,9 +33,8 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
    const [postStatus, setPostStatus] = useState(null);
    const [selectedItems, setSelectedItems] = useState(initialState);
    const { quantity } = selectedItems;
-   const { teamMembersList: { activeUserData: { activeUsers } = [] } = [], customersList: { activeCustomerData: { activeCustomers } = [] } = [] } = {
-      ...customerData
-   };
+   const activeUsers = customerData?.teamMembersList?.activeUserData?.activeUsers || [];
+   const activeCustomers = customerData?.customersList?.activeCustomerData?.activeCustomers || [];
 
    const {
       account_id,
@@ -64,7 +63,8 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
             retainerID: retainer_id,
             parentRetainerID: parent_retainer_id,
             selectedCustomer: activeCustomers.find(customer => customer.customer_id === customer_id),
-            selectedTeamMember: activeUsers.find(user => user.user_id === created_by_user_id),
+            selectedTeamMember: activeUsers.find(user => user.user_id === created_by_user_id)
+               || (created_by_user_id ? { user_id: created_by_user_id, display_name: retainerData.created_by_user_name } : null),
             selectedDate: dayjs(created_at),
             isTransactionBillable: is_retainer_active,
             // Saved retainers are negative credits; the form deals only in positive amounts.

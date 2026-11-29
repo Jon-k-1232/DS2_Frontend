@@ -53,7 +53,7 @@ export default function JobCatagoriesGrid({ customerData, setCustomerData }) {
                enableSingleRowClick
                rowSelectionOnly
                arrayOfButtons={gridButtons}
-               routeToPass={'/settings/job-categories/deleteJobCategory'}
+               routeToPass={'/settings/job-categories/editJobCategory'}
             />
          </Stack>
          <RuleChangeDialog rules={rules} request={request} onClose={() => setRequest(null)} />

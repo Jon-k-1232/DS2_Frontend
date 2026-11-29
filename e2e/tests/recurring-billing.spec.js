@@ -57,7 +57,7 @@ test('ordinary charge details direct edits and removal to recurring period contr
 });
 
 test('the customer form can create an annual recurring plan',async({page,prefix})=>{
- const {openForm,choose,submit}=require('../lib/ui'),d=await openForm(page,routes.customers,'Add Customer');
+ const {openForm,choose,submit}=require('../lib/ui'),d=await openForm(page,routes.customers,'Add client');
  await d.getByLabel('First Name',{exact:true}).fill(prefix);await d.getByLabel('Last Name',{exact:true}).fill('Annual');
  for(const [label,value]of Object.entries({'Street Address':'123 Sandbox Lane',City:'Phoenix',State:'AZ',Zip:'85001',Phone:'6025550100',Email:`${prefix.toLowerCase()}@example.com`}))await d.getByLabel(label,{exact:true}).fill(value);
  await d.getByLabel('Recurring billing',{exact:true}).check();await choose(page,d,'Subscription Frequency','Annual');await d.getByLabel('First of the Month',{exact:true}).check();await d.getByLabel('Recurring Amount',{exact:true}).fill('250');await submit(page,d,'/customer/createCustomer/');

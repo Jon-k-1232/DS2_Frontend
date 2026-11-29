@@ -19,7 +19,7 @@ test.describe('Invoice detail', () => {
     await submit(page, d, '/payments/createPayment/');
     await closeForm(page);
 
-    d = await openForm(page, routes.writeoffs, 'New Write Off');
+    d = await openForm(page, routes.writeoffs, 'New write-off');
     await choose(page, d, 'Select Customer', customer.name);
     await d.getByRole('combobox', { name: 'Select Prior Invoice' }).fill(invoice.invoice_number);
     await page.getByRole('option').filter({ hasText: invoice.invoice_number }).click();

@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import { GridToolbarContainer, GridToolbarExport, GridToolbarFilterButton, GridToolbarColumnsButton, GridToolbarQuickFilter } from '@mui/x-data-grid';
-import { DialogContent, DialogTitle, Dialog, IconButton, Box, Tooltip, Button } from '@mui/material';
+import { DialogContent, DialogTitle, Dialog, Box, Button } from '@mui/material';
 
 // Adds Custom tool bar to Grid. Allows for a plus Icon to be added to the top of the grid. along with the tools, and generalize search.
 const CustomToolbar = ({
@@ -25,9 +25,9 @@ const CustomToolbar = ({
          {arrayOfButtons &&
             arrayOfButtons.map((button, index) => (
                <div key={index}>
-                  <Tooltip title={button.tooltipText || 'Add'}>
-                     <IconButton aria-label={button.tooltipText || button.dialogTitle || 'Add'} onClick={handleClickOpen(index)}>{button.icon()}</IconButton>
-                  </Tooltip>
+                  <Button size='small' startIcon={button.icon()} aria-label={button.tooltipText} onClick={handleClickOpen(index)}>
+                     {button.tooltipText || button.dialogTitle || 'Add'}
+                  </Button>
                   <Dialog aria-labelledby={`${titleId}-${index}`} maxWidth={dialogSize ? dialogSize : 'md'} fullWidth style={{ display: 'flex', justifyContent: 'center' }} open={openDialog === index} onClose={handleClose}>
                      <DialogTitle id={`${titleId}-${index}`}>{button.dialogTitle}</DialogTitle>
                      <DialogContent>{button.component()}</DialogContent>

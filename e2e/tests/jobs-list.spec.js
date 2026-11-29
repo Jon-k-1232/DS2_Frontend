@@ -19,6 +19,7 @@ test.describe('Jobs list', () => {
     await page.goto(routes.jobs);
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: customer.name }).click();
+    await page.getByRole('tab', { name: 'Delete Job', exact: true }).click();
     await expect(page).toHaveURL(/work\/jobs\/\d+\/delete$/);
     await expect(page.getByRole('row').filter({hasText:'Created by:'})).toContainText('Admin Person');
     const deleteJobButton = page.getByRole('button', { name: 'Delete Job', exact: true });
@@ -36,12 +37,14 @@ test.describe('Jobs list', () => {
     await page.goto(routes.transactions);
     await page.getByPlaceholder('Search transactions').fill(prefix);
     await timeRow.click();
+    await page.getByRole('tab', { name: 'Delete Transaction' }).click();
     await page.getByRole('button', { name: 'Delete Transaction', exact: true }).click();
     await submit(page, page.getByRole('dialog'), '/transactions/delete', 'Delete');
 
     await page.goto(routes.jobs);
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: customer.name }).click();
+    await page.getByRole('tab', { name: 'Delete Job', exact: true }).click();
     await expect(page).toHaveURL(/work\/jobs\/\d+\/delete$/);
     await expect(page.getByText('Before deleting this job, move the linked records to the correct job:', { exact: true })).toHaveCount(0);
     await expect(deleteJobButton).toBeEnabled();
@@ -57,24 +60,12 @@ test.describe('Jobs list', () => {
 });
 
 test.describe('Jobs list: edit', () => {
-  // FIXED: editJob route is no longer commented out (JobSubRoutes.js) —
-  // EditJob.js (renaming via Type Of Job/Job Notes, toggling "Is Job
-  // Complete?", and reassigning to a different customer, which exercises the
-  // backend reassign guard in job-router.js:145-198: "Cannot reassign this
-  // job to a different customer: transactions are linked to it...") is
-  // reachable via the "Edit Job" tab in PageNavigationHeader, alongside
-  // "Delete Job". A row click still lands on the delete view first
-  // (routeToPass is unchanged — the active delete-guard test above depends
-  // on that), so reach edit the same way a real user now would: click the
-  // row, then switch tabs.
   test('edit a job (rename, mark complete) through the UI', async ({ page, prefix }) => {
     const customer = await createCustomer(page, prefix);
     await createJob(page, customer);
     await page.goto(routes.jobs);
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: customer.name }).click();
-    await expect(page).toHaveURL(/work\/jobs\/\d+\/delete$/);
-    await page.getByRole('tab', { name: 'Edit Job', exact: true }).click();
     await expect(page).toHaveURL(/work\/jobs\/\d+\/edit$/);
     // Lands on an editable job form pre-filled from the clicked row
     // (NewJobSelections, same fields createJob() uses), toggle completion,

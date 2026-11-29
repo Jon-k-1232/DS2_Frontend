@@ -77,7 +77,7 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
    const gridButtons = [
       {
          dialogTitle: 'New Write Off',
-         tooltipText: 'New Write Off',
+         tooltipText: 'New write-off',
          icon: () => <PlaylistRemoveIcon style={{ color: palette.primary.main }} />,
          component: () => <WriteOff customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       }
@@ -198,7 +198,7 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
                enableSingleRowClick={admin}
                rowSelectionOnly
                arrayOfButtons={admin?gridButtons:[]}
-               routeToPass={admin?'/receivables/write-offs/deleteWriteOff':undefined}
+               routeToPass={admin?'/receivables/write-offs/editWriteOff':undefined}
                paginationModel={paginationModel}
                onPaginationModelChange={setPaginationModel}
                loading={loading}

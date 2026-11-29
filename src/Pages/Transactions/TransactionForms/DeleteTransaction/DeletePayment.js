@@ -21,7 +21,7 @@ const initialState = {
    foundInvoiceID: null
 };
 
-export default function DeletePayment({ customerData, setCustomerData, paymentData, customerProfileData }) {
+export default function DeletePayment({ customerData, setCustomerData, paymentData, customerProfileData, readOnly = false }) {
    const navigate = useNavigate();
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = loggedInUser;
@@ -93,43 +93,48 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
    if (paymentData?.receipt_id) return <ReceiptApplicationNotice receiptId={paymentData.receipt_id}/>;
    if (paymentData?.sent_locked) return <SentInvoiceNotice row={paymentData} />;
 
+   const details = (
+      <TableContainer component={Paper}>
+         <Table>
+            <TableBody>
+               <TableRow>
+                  <TableCell>Payment Date:</TableCell>
+                  <TableCell>{paymentDate ? dayjs(paymentDate).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Customer Name:</TableCell>
+                  <TableCell>{selectedCustomer?.display_name || 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Is Transaction Billable:</TableCell>
+                  <TableCell>{isTransactionBillable !== null ? String(isTransactionBillable) : 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Payment on Invoice:</TableCell>
+                  <TableCell>{invoiceNumber}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Form of Payment:</TableCell>
+                  <TableCell>{formOfPayment || 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Payment Reference Number:</TableCell>
+                  <TableCell>{paymentReferenceNumber || 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Payment Amount:</TableCell>
+                  <TableCell>{paymentAmount ?? 'N/A'}</TableCell>
+               </TableRow>
+            </TableBody>
+         </Table>
+      </TableContainer>
+   );
+   if (readOnly) return <Box sx={{ width: 'fit-content' }}>{details}</Box>;
+
    return (
       <>
          <Box style={{ width: 'fit-content' }}>
-            <TableContainer component={Paper}>
-               <Table>
-                  <TableBody>
-                     <TableRow>
-                        <TableCell>Payment Date:</TableCell>
-                        <TableCell>{paymentDate ? dayjs(paymentDate).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Customer Name:</TableCell>
-                        <TableCell>{selectedCustomer?.display_name || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Is Transaction Billable:</TableCell>
-                        <TableCell>{isTransactionBillable !== null ? String(isTransactionBillable) : 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Payment on Invoice:</TableCell>
-                        <TableCell>{invoiceNumber}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Form of Payment:</TableCell>
-                        <TableCell>{formOfPayment || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Payment Reference Number:</TableCell>
-                        <TableCell>{paymentReferenceNumber || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Payment Amount:</TableCell>
-                        <TableCell>{paymentAmount || 'N/A'}</TableCell>
-                     </TableRow>
-                  </TableBody>
-               </Table>
-            </TableContainer>
+            {details}
 
             <Box style={{ margin: '10px', textAlign: 'center' }}>
                <Button onClick={handleSubmit} disabled={submitting}>Delete Payment</Button>

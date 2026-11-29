@@ -104,7 +104,7 @@ test.describe('Customer profile: multi-word first name', () => {
     const firstName = `${prefix} Mary Ann`;
     const lastName = 'Smith';
     const name = `${firstName} ${lastName}`;
-    const dialog = await openForm(page, routes.customers, 'Add Customer');
+    const dialog = await openForm(page, routes.customers, 'Add client');
     await dialog.getByLabel('First Name', { exact: true }).fill(firstName);
     await dialog.getByLabel('Last Name', { exact: true }).fill(lastName);
     for (const [label, value] of Object.entries({ 'Street Address': '123 Sandbox Lane', City: 'Phoenix', State: 'AZ', Zip: '85001', Phone: '6025550100', Email: `${prefix.toLowerCase()}@example.com` })) {

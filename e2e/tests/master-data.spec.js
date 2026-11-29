@@ -2,20 +2,6 @@ const { test, expect } = require('../lib/fixtures');
 const { openForm, submit, closeForm, choose, fillQuickFilter } = require('../lib/ui');
 const { rows, literal } = require('../lib/db');
 
-// Job Categories, Job Types and Work Descriptions all share one product
-// pattern worth noting up front: each grid's row click (DataGridTable's
-// routeToPass) navigates straight to that type's DELETE view, same as
-// before — that part is unchanged and still covered by the active
-// (non-edit) tests below. What WAS broken: Edit* components exist in the
-// codebase (EditJobCategory.js, EditJobTypes.js, EditWorkDescription.js) but
-// their routes were commented out in the matching *SubRoutes.js file, with
-// no way to reach them at all. Fixed by uncommenting each editX Route and
-// its matching PageNavigationHeader menu option, so "Edit ..." now sits
-// alongside "Delete ..." as a tab once you've clicked into a row — the
-// dedicated edit tests below click the row (still lands on delete, per the
-// unchanged routeToPass) and then that Edit tab. Add + Delete are real,
-// wired features and are covered as normal active tests.
-//
 // IMPORTANT Playwright quirk: test.fixme(condition, reason) called directly
 // inside a test.describe() body marks EVERY test in that ENTIRE describe
 // block as fixme — including ones declared before the call — not just the
@@ -66,6 +52,7 @@ test.describe('Job Categories', () => {
     // job type?" — both copy/pasted from DeleteJobTypes.js. Fixed to say
     // "Job Category" — assert the corrected labels below.
     await row.first().click();
+    await page.getByRole('tab', { name: 'Delete Job Category', exact: true }).click();
     await expect(page).toHaveURL(/settings\/job-categories\/\d+\/delete$/);
     await expect(page.getByRole('table')).toContainText(name);
     await expect(page.getByRole('row').filter({hasText:'Created by:'})).toContainText('Admin Person');
@@ -81,13 +68,6 @@ test.describe('Job Categories', () => {
 });
 
 test.describe('Job Categories: edit', () => {
-  // FIXED: editJobCategory route is no longer commented out
-  // (JobCategorySubRoutes.js) — EditJobCategory.js is reachable via the
-  // "Edit Job Category" tab in PageNavigationHeader, which now sits
-  // alongside "Delete Job Category". The grid's own row click still lands on
-  // the delete view first (routeToPass is unchanged, and the active "Job
-  // Categories" test above depends on that), so this test reaches edit the
-  // same way a real user now would: click the row, then switch tabs.
   test('edit a job category through the UI', async ({ page, prefix }) => {
     const name = `${prefix} Category`;
     const renamed = `${prefix} Category Renamed`;
@@ -97,8 +77,6 @@ test.describe('Job Categories: edit', () => {
     await closeForm(page);
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: name }).click();
-    await expect(page).toHaveURL(/settings\/job-categories\/\d+\/delete$/);
-    await page.getByRole('tab', { name: 'Edit Job Category', exact: true }).click();
     await expect(page).toHaveURL(/settings\/job-categories\/\d+\/edit$/);
     await expect(page.getByLabel('New Job Category', { exact: true })).toHaveValue(name);
     await page.getByLabel('New Job Category', { exact: true }).fill(renamed);
@@ -139,6 +117,7 @@ test.describe('Job Types', () => {
     expect(Number(created.estimated_straight_time)).toBe(3);
 
     await row.click();
+    await page.getByRole('tab', { name: 'Delete Job Type', exact: true }).click();
     await expect(page).toHaveURL(/settings\/job-types\/\d+\/delete$/);
     await expect(page.getByRole('table')).toContainText(typeName);
     await expect(page.getByRole('row').filter({hasText:'Created by:'})).toContainText('Admin Person');
@@ -152,9 +131,6 @@ test.describe('Job Types', () => {
 });
 
 test.describe('Job Types: edit', () => {
-  // FIXED: editJobType route is no longer commented out (JobTypeSubRoutes.js)
-  // — same "row click still opens delete first, Edit sits alongside it in
-  // PageNavigationHeader" shape as Job Categories above.
   test('edit a job type through the UI', async ({ page, prefix }) => {
     const categoryName = `${prefix} Category`;
     await addCategory(page, categoryName);
@@ -167,8 +143,6 @@ test.describe('Job Types: edit', () => {
     await closeForm(page);
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: typeName }).click();
-    await expect(page).toHaveURL(/settings\/job-types\/\d+\/delete$/);
-    await page.getByRole('tab', { name: 'Edit Job Type', exact: true }).click();
     await expect(page).toHaveURL(/settings\/job-types\/\d+\/edit$/);
     await expect(page.getByLabel('Job Description', { exact: true })).toHaveValue(typeName);
     await page.getByLabel('Job Description', { exact: true }).fill(renamed);
@@ -198,6 +172,7 @@ test.describe('Work Descriptions', () => {
     expect(Number(created.estimated_time)).toBe(2);
 
     await row.click();
+    await page.getByRole('tab', { name: 'Delete Work Description', exact: true }).click();
     await expect(page).toHaveURL(/settings\/work-descriptions\/\d+\/delete$/);
     await expect(page.getByRole('table')).toContainText(name);
     await expect(page.getByRole('row').filter({hasText:'Created by:'})).toContainText('Admin Person');
@@ -211,8 +186,6 @@ test.describe('Work Descriptions', () => {
 });
 
 test.describe('Work Descriptions: edit', () => {
-  // FIXED: editWorkDescription route is no longer commented out
-  // (WorkDescriptionSubRoutes.js) — same shape as the two above.
   test('edit a work description through the UI', async ({ page, prefix }) => {
     const name = `${prefix} Work Description`;
     const renamed = `${prefix} Work Description Renamed`;
@@ -223,8 +196,6 @@ test.describe('Work Descriptions: edit', () => {
     await closeForm(page);
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: name }).click();
-    await expect(page).toHaveURL(/settings\/work-descriptions\/\d+\/delete$/);
-    await page.getByRole('tab', { name: 'Edit Work Description', exact: true }).click();
     await expect(page).toHaveURL(/settings\/work-descriptions\/\d+\/edit$/);
     await expect(page.getByLabel('Generalized Work Description', { exact: true })).toHaveValue(name);
     await page.getByLabel('Generalized Work Description', { exact: true }).fill(renamed);

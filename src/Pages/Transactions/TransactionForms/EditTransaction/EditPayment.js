@@ -37,9 +37,9 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
    const [postStatus, setPostStatus] = useState(null);
    const [selectedItems, setSelectedItems] = useState(initialState);
 
+   const activeUsers = customerData?.teamMembersList?.activeUserData?.activeUsers || [];
    const {
       customersList: { activeCustomerData: { activeCustomers } = [] } = [],
-      teamMembersList: { activeUserData: { activeUsers } = [] } = [],
       customerRetainerData: { customerRetainers } = [],
       customerJobData: { customerJobs } = [],
       customerInvoiceData: { customerInvoices } = []
@@ -77,7 +77,8 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
             selectedInvoice: invoiceObject,
             selectedRetainer: customerRetainers.find(retainer => retainer.retainer_id === retainer_id),
             selectedJob: customerJobs.find(job => job.customer_job_id === customer_job_id),
-            selectedTeamMember: activeUsers.find(user => user.user_id === created_by_user_id),
+            selectedTeamMember: activeUsers.find(user => user.user_id === created_by_user_id)
+               || (created_by_user_id ? { user_id: created_by_user_id, display_name: paymentData.created_by_user_name } : null),
             invoiceNumber: invoiceNumber,
             foundInvoiceID: invoiceNumber,
             formOfPayment: form_of_payment,
@@ -138,7 +139,7 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
                <PaymentOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
                <Stack>
-                  <TextField sx={{ width: '100%', maxWidth: '350px' }} value={note} variant='standard' label='Optional Note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
+                  <TextField sx={{ width: '100%', maxWidth: '350px' }} value={selectedItems.note ?? ''} variant='standard' label='Optional Note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
                </Stack>
 
                <Stack sx={{ marginTop: '10px' }}>

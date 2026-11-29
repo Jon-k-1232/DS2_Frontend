@@ -22,7 +22,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   const [payment] = rows(`SELECT payment_id,payment_amount FROM customer_payments WHERE account_id=9001 AND customer_id=${c.id}`);
   expect(Number(payment.payment_amount)).toBe(-5);
 
-  d = await openForm(page,routes.writeoffs,'New Write Off');
+  d = await openForm(page,routes.writeoffs,'New write-off');
   await choose(page,d,'Select Customer',c.name);
   await d.getByRole('combobox',{name:'Select Prior Invoice'}).fill(invoice.invoice_number);
   await page.getByRole('option').filter({hasText:invoice.invoice_number}).click();
@@ -50,6 +50,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   await expectGridValue(page,reversalRow,'payment_amount','5.00');
   const original = page.locator(`[role="row"][data-id="${payment.payment_id}"]`);
   await original.click();
+  await page.getByRole('tab', { name: 'Delete Payment' }).click();
   await page.getByRole('button',{name:'Delete Payment',exact:true}).click();
   const refusalPromise = page.waitForResponse(r => r.url().includes('/payments/deletePayment/') && r.request().method()==='DELETE');
   await page.getByRole('dialog').getByRole('button',{name:'Delete',exact:true}).click();
@@ -90,6 +91,7 @@ test('create a negative retainer credit and delete it through the UI', async ({p
   const [retainer] = rows(`SELECT current_amount FROM customer_retainers_and_prepayments WHERE account_id=9001 AND customer_id=${c.id}`);
   expect(Number(retainer.current_amount)).toBe(-25);
   await row.click();
+  await page.getByRole('tab', { name: /Delete Retainer/i }).click();
   await page.getByRole('button',{name:/Delete Retainer/i}).click();
   await submit(page,page.getByRole('dialog'),'/retainers/delete','Delete');
   await expect(page).toHaveURL(/retainers$/);
@@ -107,7 +109,7 @@ test('current-cycle write-off jobs search on demand, recover from a failed looku
     if(fail && new URL(route.request().url()).searchParams.get('currentCycle')==='true')return route.fulfill({status:500,json:{status:500,message:'Temporary current-cycle lookup failure'}});
     return route.continue();
   });
-  const d=await openForm(page,routes.writeoffs,'New Write Off');
+  const d=await openForm(page,routes.writeoffs,'New write-off');
   const invoiceLoad=page.waitForResponse(r=>r.url().includes(`/customer/activeCustomers/customerByID/9001/90013/${c.id}`)&&new URL(r.url()).searchParams.get('section')==='invoices');
   await choose(page,d,'Select Customer',c.name);
   expect(Object.keys(await (await invoiceLoad).json()).sort()).toEqual(['customerInvoiceData','status']);

@@ -21,7 +21,7 @@ const initialState = {
    paymentReferenceNumber: ''
 };
 
-export default function DeleteRetainer({ customerData, setCustomerData, retainerData }) {
+export default function DeleteRetainer({ customerData, setCustomerData, retainerData, readOnly = false }) {
    const navigate = useNavigate();
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser;
@@ -61,6 +61,7 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
          note: note
       }));
 
+      if (readOnly) return;
       if (!customer_id) {
          setLinkedPaymentsError('Unable to check linked payments without a customer. Reload to retry.');
          setLoadingLinkedPayments(false);
@@ -95,7 +96,7 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
          cancelled = true;
       };
       // eslint-disable-next-line
-   }, [retainerData]);
+   }, [retainerData, readOnly]);
 
    const handleSubmit = () => {
       setIsConfirmationOpen(true);
@@ -121,47 +122,52 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
 
    if (retainerData?.sent_locked) return <SentInvoiceNotice row={retainerData} />;
 
+   const details = (
+      <TableContainer component={Paper}>
+         <Table>
+            <TableBody>
+               <TableRow>
+                  <TableCell>Customer:</TableCell>
+                  <TableCell>{selectedCustomer ? selectedCustomer.display_name : 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Type of Hold:</TableCell>
+                  <TableCell>{typeOfHold || 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Starting Amount:</TableCell>
+                  <TableCell>{startingAmount ?? 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Current Amount:</TableCell>
+                  <TableCell>{currentAmount ?? 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Form of Payment:</TableCell>
+                  <TableCell>{formOfPayment || 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Payment Reference Number:</TableCell>
+                  <TableCell>{paymentReferenceNumber || 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Is Retainer Active:</TableCell>
+                  <TableCell>{isRetainerActive !== null ? String(isRetainerActive) : 'N/A'}</TableCell>
+               </TableRow>
+               <TableRow>
+                  <TableCell>Created by:</TableCell>
+                  <TableCell><ActorName id={createdByUserID} name={retainerData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserID)?.display_name}/></TableCell>
+               </TableRow>
+            </TableBody>
+         </Table>
+      </TableContainer>
+   );
+   if (readOnly) return <Box sx={{ width: 'fit-content' }}>{details}</Box>;
+
    return (
       <>
          <Box style={{ width: 'fit-content' }}>
-            <TableContainer component={Paper}>
-               <Table>
-                  <TableBody>
-                     <TableRow>
-                        <TableCell>Customer:</TableCell>
-                        <TableCell>{selectedCustomer ? selectedCustomer.display_name : 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Type of Hold:</TableCell>
-                        <TableCell>{typeOfHold || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Starting Amount:</TableCell>
-                        <TableCell>{startingAmount || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Current Amount:</TableCell>
-                        <TableCell>{currentAmount || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Form of Payment:</TableCell>
-                        <TableCell>{formOfPayment || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Payment Reference Number:</TableCell>
-                        <TableCell>{paymentReferenceNumber || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Is Retainer Active:</TableCell>
-                        <TableCell>{isRetainerActive !== null ? String(isRetainerActive) : 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Created by:</TableCell>
-                        <TableCell><ActorName id={createdByUserID} name={retainerData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserID)?.display_name}/></TableCell>
-                     </TableRow>
-                  </TableBody>
-               </Table>
-            </TableContainer>
+            {details}
 
             <Box style={{ margin: '10px', textAlign: 'center' }}>
                <Button disabled={!retainerID || submitting || loadingLinkedPayments || !!linkedPaymentsError || paymentsWithMatchingRetainer.rows.length > 0} onClick={handleSubmit}>
@@ -193,7 +199,8 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
                         tableData={paymentsWithMatchingRetainer}
                         passedHeight='350px'
                         enableSingleRowClick
-                        routeToPass={'/payments/receipts/deletePayment'}
+                        rowSelectionOnly
+                        routeToPass={'/payments/receipts/viewPayment'}
                      />
                   </Box>
                </Box>

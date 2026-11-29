@@ -24,6 +24,8 @@ const ExpandableGrid = ({
    dialogSize,
    hideGridTools,
    idField,
+   expandColumn = idField,
+   initiallyHiddenColumns = [],
    parentColumnName,
    displayColumnNames
 }) => {
@@ -46,6 +48,7 @@ const ExpandableGrid = ({
 
    const gridProps = {
       density: 'compact',
+      initialState: { columns: { columnVisibilityModel: Object.fromEntries(initiallyHiddenColumns.map(field => [field, false])) } },
       // Toolbar must stay a stable component reference (see PaginationGrid.js
       // for the full explanation) — an inline arrow function here remounts
       // CustomToolbar on every ExpandableGrid re-render, silently closing any
@@ -101,7 +104,7 @@ const ExpandableGrid = ({
 
    // Modify the columns to include the expandable icon
    const modifiedColumns = useMemo(() => columns.map(column => {
-      if (column.field === idField) {
+      if (column.field === expandColumn) {
          return {
             ...column,
             renderCell: params => {
@@ -112,7 +115,7 @@ const ExpandableGrid = ({
                return (
                   <div style={{ display: 'flex', alignItems: 'center' }}>
                      {isParent && (
-                        <IconButton size='small' onClick={e => handleExpandClick(e, rowId)}>
+                        <IconButton size='small' aria-label={expandedRows.has(rowId) ? 'Collapse row' : 'Expand row'} aria-expanded={expandedRows.has(rowId)} onClick={e => handleExpandClick(e, rowId)}>
                            {expandedRows.has(rowId) ? <ExpandMoreIcon style={{ color: '#00AB55' }} /> : <ExpandLessIcon style={{ color: '#00AB55' }} />}
                         </IconButton>
                      )}
@@ -124,7 +127,7 @@ const ExpandableGrid = ({
       }
       return column;
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }), [columns, expandedRows, idField, parentColumnName]);
+   }), [columns, expandedRows, idField, expandColumn, parentColumnName]);
 
    // Flatten the tree for DataGrid.  For expanded parents, sort children descending
    // by ID (most recent first) and insert them immediately below the parent.

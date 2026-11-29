@@ -19,7 +19,7 @@ test('a delayed customer-grid refresh preserves focus and text in the open custo
   const gate=new Promise(resolve=>{release=resolve;});
   await page.route('**/customer/activeCustomers/9001/*', async route=>{await gate;await route.continue();});
   await page.goto(routes.customers);
-  await page.getByRole('button',{name:'Add Customer',exact:true}).click();
+  await page.getByRole('button',{name:'Add client',exact:true}).click();
   const dialog=page.getByRole('dialog');const first=dialog.getByLabel('First Name',{exact:true});
   await first.fill(`${prefix} Mary Ann`);await expect(first).toBeFocused();
   const response=page.waitForResponse(r=>r.url().includes('/customer/activeCustomers/9001/'));
@@ -36,7 +36,7 @@ test('a customer transport failure keeps the draft and an explicit retry sends o
   const {rows,literal}=require('../lib/db');
   const count=()=>rows(`SELECT customer_id FROM customers WHERE account_id=9001 AND display_name=${literal(`${prefix} Mary Ann Van Buren`)}`).length;
   await page.goto(routes.customers);
-  await page.getByRole('button',{name:'Add Customer',exact:true}).click();
+  await page.getByRole('button',{name:'Add client',exact:true}).click();
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('First Name',{exact:true}).fill(`${prefix} Mary Ann`);
   await dialog.getByLabel('Last Name',{exact:true}).fill('Van Buren');

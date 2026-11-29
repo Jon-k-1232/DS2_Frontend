@@ -66,10 +66,14 @@ export default function CustomerProfileInvoices({ profileData }) {
          <Stack spacing={3}>
             <ExpandableGrid
                idField='customer_invoice_id'
+               expandColumn='invoice_number'
+               initiallyHiddenColumns={['customer_invoice_id', 'parent_invoice_id']}
                parentColumnName='parent_invoice_id'
                tableData={decoratedInvoiceData}
                checkboxSelection
                rowSelectionOnly
+               enableSingleRowClick
+               routeToPass='/billing/invoices/selected/invoiceTransactions'
                displayColumnNames={displayColumnNames}
             />
          </Stack>

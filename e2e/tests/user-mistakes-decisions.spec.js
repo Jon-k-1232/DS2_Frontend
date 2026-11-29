@@ -55,6 +55,7 @@ test('stale delete page after another session finalizes refuses and preserves th
   const c=await billedCustomer(page,prefix);const [work]=saved('time',c);
   await page.goto(routes.transactions);await page.getByPlaceholder('Search transactions').fill(prefix);
   await page.locator(`[role=row][data-id="${work.transaction_id}"]`).click();
+  await page.getByRole('tab', { name: 'Delete Transaction' }).click();
   await page.getByRole('button',{name:'Delete Transaction',exact:true}).click();
   const other=await browser.newContext();await authenticate(other,'admin');const p=await other.newPage();
   try {await finalize(p,c);} finally {await other.close();}
@@ -81,7 +82,7 @@ test('stale payment after another session pays in full refuses without a second 
 
 test('optional credit excludes bulk selection and explicitly issues -$27.50 without a second deduction',async({page,prefix})=>{
   const c=await billedCustomer(page,prefix);
-  const d=await openForm(page,routes.writeoffs,'New Write Off');await choose(page,d,'Select Customer',c.name);
+  const d=await openForm(page,routes.writeoffs,'New write-off');await choose(page,d,'Select Customer',c.name);
   await d.getByRole('combobox',{name:'Select Current Cycle Job',exact:true}).fill('1040');
   await page.getByRole('option').filter({hasText:'1040 Individual Return'}).click();
   await choose(page,d,'Select Team Member','Admin Person');await d.getByLabel('Reason For Write Off').fill('Courtesy credit');await d.getByLabel('Write Off Amount').fill('50');

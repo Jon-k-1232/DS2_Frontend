@@ -19,6 +19,7 @@ async function detail(page,c,type,id,search){
  const [row]=saved(type,c);await page.goto(types[type].route);
  if(search)await page.getByPlaceholder(search).fill(c.prefix);else await fillQuickFilter(page,c.prefix);
  await page.locator(`[role=row][data-id="${row[id]}"]`).click();
+ await page.getByRole('tab', { name: /^Delete / }).click();
 }
 for(const [type,id,label,search,endpoint] of cases)test(`${type}: cancel and failed delete preserve money; explicit retry removes only the eligible entry`,async({page,prefix})=>{
  const c=await setup(page,prefix,type);await detail(page,c,type,id,search);
@@ -71,6 +72,7 @@ test('used retainer cannot be deleted: root dependency guidance and draw refusal
  await expectGridValue(page,page.locator(`[role=row][data-id="${root.retainer_id}"]`),'current_amount','-25.00');
  await expectGridValue(page,page.locator(`[role=row][data-id="${draw.retainer_id}"]`),'current_amount','-5.00');
  await page.locator(`[role=row][data-id="${draw.retainer_id}"]`).click();
+ await page.getByRole('tab', { name: 'Delete Retainer' }).click();
  await page.getByRole('button',{name:'Delete Retainer',exact:true}).click();
  const response=page.waitForResponse(r=>r.request().method()==='DELETE' && r.url().includes('/retainers/deleteRetainer/'));
  await page.getByRole('dialog').getByRole('button',{name:'Delete',exact:true}).click();
