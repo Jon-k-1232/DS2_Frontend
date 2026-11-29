@@ -4,8 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { Box, Button, Typography, Alert, Stack, Autocomplete, TextField } from '@mui/material';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import { postEditRetainer } from '../../../../Services/ApiCalls/PutCalls';
-import PaymentOptions from '../AddTransaction/FormSubComponents/PaymentOptions';
-import { formObjectForRetainerPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
+import PaymentOptions, { shownAmount } from '../AddTransaction/FormSubComponents/PaymentOptions';
+import { formObjectForRetainerPost, isAmountEntered, isPositiveAmount } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import dayjs from 'dayjs';
 import { context } from '../../../../App';
 
@@ -67,8 +67,9 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
             selectedTeamMember: activeUsers.find(user => user.user_id === created_by_user_id),
             selectedDate: dayjs(created_at),
             isTransactionBillable: is_retainer_active,
-            unitCost: starting_amount,
-            currentAmount: current_amount,
+            // Saved retainers are negative credits; the form deals only in positive amounts.
+            unitCost: shownAmount(starting_amount),
+            currentAmount: shownAmount(current_amount),
             quantity: 1,
             formOfPayment: form_of_payment,
             paymentReferenceNumber: payment_reference_number,
@@ -81,6 +82,17 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
    }, [retainerData]);
 
    const handleSubmit = async () => {
+      // Either field may be cleared while typing, but a blank or non-numeric amount must never reach the API.
+      // The starting amount must be at least $0.01, as on the create form. An explicit 0 remaining
+      // (a used-up retainer) is a real amount and is allowed.
+      if (!isPositiveAmount(selectedItems.unitCost)) {
+         setPostStatus({ status: 400, message: 'Enter a starting amount greater than $0.00.' });
+         return;
+      }
+      if (!isAmountEntered(selectedItems.currentAmount)) {
+         setPostStatus({ status: 400, message: 'Enter a remaining amount.' });
+         return;
+      }
       const dataToPost = formObjectForRetainerPost(selectedItems, loggedInUser);
       const postedItem = await postEditRetainer(dataToPost, accountID, userID);
 
@@ -137,7 +149,7 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
             </Stack>
 
             <Stack spacing={2}>
-               <Typography>Total: {formatTotal(quantity * selectedItems.currentAmount)}</Typography>
+               <Typography>Total: {formatTotal(quantity * (Math.abs(Number(selectedItems.currentAmount)) || 0))}</Typography>
             </Stack>
 
             <Box style={{ textAlign: 'center', marginTop: '18px' }}>

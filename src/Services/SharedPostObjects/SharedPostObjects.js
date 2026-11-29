@@ -74,8 +74,10 @@ export const formObjectForTransactionPost = (selectedItems, loggedInUser) => {
    });
 };
 
-export const formObjectForPaymentPost = (selectedItems, loggedInUser) =>
-   formBaseObject(selectedItems, loggedInUser, {
+// Every payment caller (add, edit, pending-payment approval) posts a positive magnitude; see amountMagnitude below.
+// unitCost is set after formBaseObject because its `...rest` spread would otherwise put the raw value back.
+export const formObjectForPaymentPost = (selectedItems, loggedInUser) => ({
+   ...formBaseObject(selectedItems, loggedInUser, {
       selectedJobID: selectedItems?.selectedJob?.customer_job_id || null,
       selectedRetainerID: selectedItems?.selectedRetainer?.retainer_id || null,
       loggedForUserID: selectedItems?.selectedTeamMember?.user_id || null,
@@ -83,7 +85,9 @@ export const formObjectForPaymentPost = (selectedItems, loggedInUser) =>
       note: selectedItems?.note || null,
       foundInvoiceID: selectedItems?.foundInvoiceID || null,
       selectedInvoiceID: selectedItems?.selectedInvoice?.customer_invoice_id || null
-   });
+   }),
+   unitCost: amountMagnitude(selectedItems?.unitCost)
+});
 
 export const formObjectForWriteOffPost = (selectedItems, loggedInUser) =>
    formBaseObject(selectedItems, loggedInUser, {
@@ -188,4 +192,20 @@ export const formObjectForNewRecurringCustomerPost = (selectedItems, loggedInUse
       billingCycle: selectedItems.selectedBillingDay
    });
 
-export const formObjectForRetainerPost = (selectedItems, loggedInUser) => formBaseObject(selectedItems, loggedInUser, {});
+// Payment and retainer amounts are entered and posted as positive magnitudes; the backend applies the credit sign
+// itself (-Math.abs). A saved credit loaded for editing arrives negative, so always send the magnitude.
+// Blank stays blank so the form's own validation still sees a missing amount.
+export const amountMagnitude = value => (value === '' || value === null || value === undefined ? value : Math.abs(Number(value)));
+
+// True when a typed amount is a real, finite number (blank, whitespace and garbage are not).
+export const isAmountEntered = value => value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value));
+
+// True when a typed amount is at least one cent, matching the create forms (a $0.00 payment or starting amount is rejected).
+export const isPositiveAmount = value => isAmountEntered(value) && Math.round(Math.abs(Number(value)) * 100) >= 1;
+
+// Set after formBaseObject because its `...rest` spread would otherwise put the raw typed value back.
+export const formObjectForRetainerPost = (selectedItems, loggedInUser) => ({
+   ...formBaseObject(selectedItems, loggedInUser, {}),
+   unitCost: amountMagnitude(selectedItems.unitCost),
+   currentAmount: amountMagnitude(selectedItems.currentAmount)
+});

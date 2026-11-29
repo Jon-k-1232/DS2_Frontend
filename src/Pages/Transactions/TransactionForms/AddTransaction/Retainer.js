@@ -85,7 +85,7 @@ export default function Retainer({ customerData, setCustomerData }) {
             </Stack>
 
             <Stack spacing={2}>
-               <Typography>Total: {formatTotal(quantity * unitCost)}</Typography>
+               <Typography>Total: {formatTotal(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
             </Stack>
 
             <Box style={{ textAlign: 'center', marginTop: '18px' }}>

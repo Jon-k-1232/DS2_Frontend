@@ -23,6 +23,14 @@ export const fromAccount = account => ({
    interestForInvoices: blank(account.account_invoice_interest_rate)
 });
 
+// Saved 1.50 and typed 1.5 are the same rate. Blank (no rate) is never the same as 0.
+const sameRate = (a, b) => {
+   const left = blank(a).trim();
+   const right = blank(b).trim();
+   if (left === '' || right === '') return left === right;
+   return Number(left) === Number(right);
+};
+
 /**
  * Only the fields the user changed, in the server's column names. An empty picker is never sent
  * (it used to arrive as the text "null"), and an unchanged field is never rewritten.
@@ -34,7 +42,7 @@ export const changedFields = (saved, edited) => {
    if (edited.accountStatement !== saved.accountStatement) out.account_statement = edited.accountStatement;
    if (edited.accountInterestStatement !== saved.accountInterestStatement) out.account_interest_statement = edited.accountInterestStatement;
    if (edited.template && edited.template !== saved.template) out.account_invoice_template_option = templateValue(edited.template);
-   if (String(edited.interestForInvoices).trim() !== String(saved.interestForInvoices).trim()) {
+   if (!sameRate(saved.interestForInvoices, edited.interestForInvoices)) {
       const text = String(edited.interestForInvoices).trim();
       out.account_invoice_interest_rate = text === '' ? null : Number(text);
    }
@@ -117,11 +125,13 @@ export default function UpdateAccount() {
 
    return (
       <Stack spacing={3} sx={{ '& > *': { marginBottom: 2 } }}>
-         <TextField size='small' sx={{ width: 350 }} label='Business Name' variant='standard' value={accountData.accountName} onChange={e => updateAccountData('accountName', e.target.value)} />
+         {/* `saving` stays true through the post-save reload, so nothing typed now is wiped by it. */}
+         <TextField size='small' sx={{ width: 350 }} label='Business Name' variant='standard' disabled={saving} value={accountData.accountName} onChange={e => updateAccountData('accountName', e.target.value)} />
          <Autocomplete
             size='small'
             sx={{ width: 350 }}
             options={TYPE_OPTIONS}
+            disabled={saving}
             renderInput={params => <TextField {...params} label='Account Type' variant='standard' />}
             value={accountData.accountType}
             onChange={(e, newValue) => updateAccountData('accountType', newValue)}
@@ -131,6 +141,7 @@ export default function UpdateAccount() {
             sx={{ width: 350 }}
             label='Statement To Appear On Invoices'
             variant='standard'
+            disabled={saving}
             value={accountData.accountStatement}
             onChange={e => updateAccountData('accountStatement', e.target.value)}
          />
@@ -139,6 +150,7 @@ export default function UpdateAccount() {
             sx={{ width: 350 }}
             label='Interest Statement To Appear On Invoices'
             variant='standard'
+            disabled={saving}
             value={accountData.accountInterestStatement}
             onChange={e => updateAccountData('accountInterestStatement', e.target.value)}
          />
@@ -148,6 +160,7 @@ export default function UpdateAccount() {
             variant='standard'
             label='Interest Rate On Unpaid Invoices'
             type='number'
+            disabled={saving}
             value={accountData.interestForInvoices}
             onChange={e => updateAccountData('interestForInvoices', e.target.value)}
             helperText='Insert percentage, e.g., 1.5'
@@ -156,15 +169,16 @@ export default function UpdateAccount() {
             size='small'
             sx={{ width: 350 }}
             options={Object.values(TEMPLATE_OPTIONS)}
+            disabled={saving}
             renderInput={params => <TextField {...params} label='Template' variant='standard' />}
             value={accountData.template}
             onChange={(e, newValue) => updateAccountData('template', newValue)}
          />
 
          <Box>
-            <Button color='primary' component='label' htmlFor='upload-logo'>
+            <Button color='primary' component='label' htmlFor='upload-logo' disabled={saving}>
                Upload Logo
-               <Input sx={{ display: 'none' }} id='upload-logo' type='file' accept='.jpeg, .jpg, .png' onChange={handleFileChange} />
+               <Input sx={{ display: 'none' }} id='upload-logo' type='file' accept='.jpeg, .jpg, .png' disabled={saving} onChange={handleFileChange} />
             </Button>
          </Box>
 

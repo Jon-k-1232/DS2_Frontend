@@ -69,3 +69,38 @@ test('an emptied picker is never sent as the text "null"', () => {
    expect(changedFields(saved, { ...saved, accountType: null, template: null })).toEqual({});
    expect(changedFields(saved, { ...saved, accountType: 'Individual' })).toEqual({ account_type: 'individual' });
 });
+
+test('the interest rate is compared as a number, and blank is not the same as 0', () => {
+   const savedRate = fromAccount({ ...stored, account_invoice_interest_rate: '1.50' });
+   expect(changedFields(savedRate, { ...savedRate, interestForInvoices: '1.5' })).toEqual({});
+   expect(changedFields(savedRate, { ...savedRate, interestForInvoices: ' 1.500 ' })).toEqual({});
+   expect(changedFields(savedRate, { ...savedRate, interestForInvoices: '1.75' })).toEqual({ account_invoice_interest_rate: 1.75 });
+   expect(changedFields(savedRate, { ...savedRate, interestForInvoices: '' })).toEqual({ account_invoice_interest_rate: null });
+
+   const savedBlank = fromAccount(stored);
+   expect(changedFields(savedBlank, { ...savedBlank, interestForInvoices: '0' })).toEqual({ account_invoice_interest_rate: 0 });
+   const savedZero = fromAccount({ ...stored, account_invoice_interest_rate: 0 });
+   expect(changedFields(savedZero, { ...savedZero, interestForInvoices: '' })).toEqual({ account_invoice_interest_rate: null });
+   expect(changedFields(savedZero, { ...savedZero, interestForInvoices: '0.00' })).toEqual({});
+});
+
+test('the editable fields are locked while a save and its reload are pending', async () => {
+   render(<UpdateAccount />);
+   fireEvent.change(await screen.findByLabelText('Business Name'), { target: { value: 'Renamed' } });
+
+   let finishSave;
+   let finishReload;
+   putUpdateAccount.mockImplementation(() => new Promise(resolve => (finishSave = resolve)));
+   fetchAccountInformation.mockImplementation(() => new Promise(resolve => (finishReload = resolve)));
+
+   const labels = ['Business Name', 'Account Type', 'Statement To Appear On Invoices', 'Interest Statement To Appear On Invoices', 'Interest Rate On Unpaid Invoices', 'Template'];
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   labels.forEach(label => expect(screen.getByLabelText(label)).toBeDisabled());
+
+   await act(async () => finishSave({ status: 200 }));
+   labels.forEach(label => expect(screen.getByLabelText(label)).toBeDisabled());
+
+   await act(async () => finishReload({ account: { accountData: { ...stored, account_name: 'Renamed' } } }));
+   labels.forEach(label => expect(screen.getByLabelText(label)).toBeEnabled());
+   expect(screen.getByLabelText('Business Name')).toHaveValue('Renamed');
+});

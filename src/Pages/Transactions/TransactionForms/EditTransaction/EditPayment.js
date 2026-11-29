@@ -5,10 +5,10 @@ import { Box, Alert, Button, TextField, Stack, Typography } from '@mui/material'
 import dayjs from 'dayjs';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
-import PaymentOptions from '../AddTransaction/FormSubComponents/PaymentOptions';
+import PaymentOptions, { shownAmount } from '../AddTransaction/FormSubComponents/PaymentOptions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import InvoiceConfirmation from '../AddTransaction/FormSubComponents/InvoiceConfirmation';
-import { formObjectForPaymentPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
+import { formObjectForPaymentPost, amountMagnitude, isPositiveAmount } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { putEditPayment } from '../../../../Services/ApiCalls/PutCalls';
 import { formatTotal } from '../../../../Services/SharedFunctions';
 
@@ -83,7 +83,8 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
             formOfPayment: form_of_payment,
             isTransactionBillable: is_transaction_billable,
             note: note,
-            unitCost: payment_amount,
+            // Saved payments are negative credits; the form deals only in positive amounts.
+            unitCost: shownAmount(payment_amount),
             selectedDate: dayjs(payment_date),
             paymentID: payment_id,
             paymentReferenceNumber: payment_reference_number
@@ -93,7 +94,12 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
    }, [paymentData]);
 
    const handleSubmit = async () => {
-      const dataToPost = formObjectForPaymentPost(selectedItems, loggedInUser);
+      // The field may be cleared while typing, but a blank, non-numeric or $0.00 amount must never reach the API.
+      if (!isPositiveAmount(selectedItems.unitCost)) {
+         setPostStatus({ status: 400, message: 'Enter a payment amount.' });
+         return;
+      }
+      const dataToPost = formObjectForPaymentPost({ ...selectedItems, unitCost: amountMagnitude(selectedItems.unitCost) }, loggedInUser);
       const postedItem = await putEditPayment(dataToPost, accountID, userID);
 
       setPostStatus(postedItem);
@@ -136,7 +142,7 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
                </Stack>
 
                <Stack sx={{ marginTop: '10px' }}>
-                  <Typography>Total: {formatTotal(quantity * unitCost)}</Typography>
+                  <Typography>Total: {formatTotal(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
                </Stack>
 
                <Box style={{ textAlign: 'center', marginTop: '18px' }}>

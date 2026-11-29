@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
 import PaymentOptions from './FormSubComponents/PaymentOptions';
 import { postNewPayment } from '../../../../Services/ApiCalls/PostCalls';
-import { formObjectForPaymentPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
+import { formObjectForPaymentPost, amountMagnitude, isPositiveAmount } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../../App';
 import InvoiceConfirmation from './FormSubComponents/InvoiceConfirmation';
@@ -67,7 +67,7 @@ export default function Payment({ customerData, setCustomerData }) {
       if (!selectedItems.selectedInvoice && !selectedItems.holdAsPrepayment)
          return 'Select the invoice this payment applies to, or check "Hold as prepayment".';
       if (!selectedItems.formOfPayment) return 'Select a form of payment.';
-      if (!Math.abs(Number(selectedItems.unitCost))) return 'Enter a payment amount.';
+      if (!isPositiveAmount(selectedItems.unitCost)) return 'Enter a payment amount.';
       if ((selectedItems.formOfPayment === 'Retainer' || selectedItems.formOfPayment === 'Prepayment') && !selectedItems.selectedRetainer)
          return 'Select the retainer/prepayment funding this payment.';
       return null;
@@ -87,7 +87,7 @@ export default function Payment({ customerData, setCustomerData }) {
 
       setSubmitting(true);
       try {
-         const dataToPost = formObjectForPaymentPost(selectedItems, loggedInUser);
+         const dataToPost = formObjectForPaymentPost({ ...selectedItems, unitCost: amountMagnitude(selectedItems.unitCost) }, loggedInUser);
          const postedItem = await postNewPayment(dataToPost, accountID, userID, token);
 
          setPostStatus(postedItem);
@@ -165,7 +165,7 @@ export default function Payment({ customerData, setCustomerData }) {
                </Stack>
 
                <Stack spacing={2}>
-                  <Typography>Total: {formatTotal(quantity * unitCost)}</Typography>
+                  <Typography>Total: {formatTotal(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
                </Stack>
 
                <Box style={{ textAlign: 'center', marginTop: '18px', width: '100%', maxWidth: '350px' }}>

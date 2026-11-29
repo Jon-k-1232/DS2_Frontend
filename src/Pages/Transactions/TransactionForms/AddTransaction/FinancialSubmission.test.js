@@ -15,7 +15,6 @@ jest.mock('../../../../Components/InitialSelectionOptions/InitialSelectionForms/
 jest.mock('./FormSubComponents/InvoiceConfirmation', () => () => null);
 jest.mock('./FormSubComponents/RetainerSelection', () => () => null);
 jest.mock('./FormSubComponents/InitialSelectionOptions', () => ({setSelectedItems}) => <button onClick={()=>setSelectedItems(s=>({...s,selectedCustomer:{customer_id:123},selectedInvoice:{customer_invoice_id:1,remaining_balance_on_invoice:100},selectedJob:{customer_job_id:1},selectedTeamMember:{user_id:90013},selectedGeneralWorkDescription:{general_work_description_id:1},selectedDate:require('dayjs')('2026-08-31'),unitCost:5,quantity:1,minutes:60,formOfPayment:'Check',paymentReferenceNumber:'local',writeoffReason:'Courtesy',typeOfHold:'Retainer',displayName:'Local receipt'}))}>Use valid fixture</button>);
-jest.mock('./FormSubComponents/PaymentOptions', () => () => null);
 jest.mock('./FormSubComponents/WriteOffOptions', () => () => null);
 jest.mock('./FormSubComponents/ChargeOptions', () => () => null);
 jest.mock('./FormSubComponents/TimeOptions', () => () => null);
@@ -24,6 +23,15 @@ function mount(Component) {
   render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:'admin'}}}><Component customerData={{teamMembersList:{activeUserData:{activeUsers:[{user_id:90013}]}}}} setCustomerData={jest.fn()} /></context.Provider>);
 }
 beforeEach(()=>jest.clearAllMocks());
+test('a payment that rounds to zero shows the amount error without posting', async () => {
+  mount(Payment);
+  await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
+  fireEvent.change(screen.getByLabelText('Payment Amount'), { target: { value: '0.004' } });
+  expect(screen.getByText('Total: 0.00')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter a payment amount.');
+  expect(postNewPayment).not.toHaveBeenCalled();
+});
 test.each(cases)('%s serializes a pending submit and preserves a server refusal for retry',async(_,Component,post)=>{
   let resolve;
   post.mockImplementation(()=>new Promise(r=>{resolve=r;}));

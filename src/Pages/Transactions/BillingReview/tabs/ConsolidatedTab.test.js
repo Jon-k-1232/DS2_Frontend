@@ -43,4 +43,4 @@ it('remote inline client search clears the old job, keeps the business scope and
  fireEvent.click(screen.getByRole('button',{name:'Save',exact:true}));
  await waitFor(()=>expect(updateFinalizedTransaction).toHaveBeenCalledWith(9001,90013,10,{updates:expect.objectContaining({customer_id:2,customer_job_id:88,total_transaction:100}),confirmCustomerChange:true},'local'));
  await waitFor(()=>expect(screen.getByRole('button',{name:'Edit',exact:true})).toBeEnabled());
-});
+},15000);

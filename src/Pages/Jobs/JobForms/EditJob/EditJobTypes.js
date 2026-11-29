@@ -55,7 +55,13 @@ export default function EditJobTypes({ customerData, setCustomerData, jobTypeDat
   }, [jobTypeData]);
 
   const handleSubmit = async () => {
-    const dataToPost = formObjectForJobTypePost(selectedItems, loggedInUser);
+    let dataToPost;
+    try {
+      dataToPost = formObjectForJobTypePost(selectedItems, loggedInUser);
+    } catch (error) {
+      setPostStatus({ status: 400, message: error.message });
+      return;
+    }
     const postedItem = await postEditJobType(dataToPost, accountID, userID);
 
     setPostStatus(postedItem);

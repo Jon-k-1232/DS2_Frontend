@@ -128,7 +128,8 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
             selectedRetainer: null,
             selectedDate: paymentDate,
             isTransactionBillable: true,
-            unitCost: -Math.abs(Number(paymentAmount)),
+            // Same contract as postNewPayment: a positive magnitude; the backend applies the credit sign.
+            unitCost: Math.abs(Number(paymentAmount)),
             quantity: 1,
             formOfPayment,
             paymentReferenceNumber: referenceNumber,

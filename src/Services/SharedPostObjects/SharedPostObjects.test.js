@@ -7,7 +7,10 @@ import {
    formObjectForUpdateAccountPost,
    formObjectForAccountAddressUpdate,
    formObjectForJobPost,
-   formObjectForJobTypePost
+   formObjectForJobTypePost,
+   amountMagnitude,
+   isAmountEntered,
+   isPositiveAmount
 } from './SharedPostObjects';
 
 const loggedInUser = { accountID: 1, userID: 21 };
@@ -178,5 +181,31 @@ describe('job forms with an empty required picker (Trello #12)', () => {
    test('a job type with no category names the missing choice instead of crashing', () => {
       expect(() => formObjectForJobTypePost({ customerJobCategory: null }, loggedInUser)).toThrow('Choose a job category.');
       expect(formObjectForJobTypePost({ customerJobCategory: { customer_job_category_id: 9 } }, loggedInUser).customerJobCategory).toBe(9);
+   });
+});
+
+describe('retainer amounts are posted as positive magnitudes (Trello #13)', () => {
+   test('a saved negative starting amount and a typed remaining amount both go out positive', () => {
+      const result = formObjectForRetainerPost({ unitCost: '-250.00', currentAmount: '100.0' }, loggedInUser);
+      expect(result.unitCost).toBe(250);
+      expect(result.currentAmount).toBe(100);
+   });
+   test('the shared payment builder sends a magnitude whatever sign it is given (add, edit and approval all use it)', () => {
+      expect(formObjectForPaymentPost({ unitCost: -100 }, loggedInUser).unitCost).toBe(100);
+      expect(formObjectForPaymentPost({ unitCost: '-100.00' }, loggedInUser).unitCost).toBe(100);
+      expect(formObjectForPaymentPost({ unitCost: '100.0' }, loggedInUser).unitCost).toBe(100);
+   });
+   test('a typed amount must be a finite number to count as entered', () => {
+      expect([0, '0', '0.00', '100.0', -5].every(isAmountEntered)).toBe(true);
+      expect(['', '  ', null, undefined, 'abc', '-', '.'].some(isAmountEntered)).toBe(false);
+   });
+   test('a positive amount is at least one cent in either sign', () => {
+      expect(['0.01', '100.0', 0.005, -5, '-0.01'].every(isPositiveAmount)).toBe(true);
+      expect([0, '0', '0.00', '0.004', '', null, 'abc'].some(isPositiveAmount)).toBe(false);
+   });
+   test('a blank amount stays blank', () => {
+      expect(amountMagnitude('')).toBe('');
+      expect(amountMagnitude(undefined)).toBeUndefined();
+      expect(amountMagnitude(-0.5)).toBe(0.5);
    });
 });

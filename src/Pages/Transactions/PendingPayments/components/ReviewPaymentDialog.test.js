@@ -72,6 +72,8 @@ test('after a successful approval Submit is disabled and another click sends no 
    await act(async () => fireEvent.click(submit));
 
    expect(screen.getByText('Payment approved and created successfully.')).toBeVisible();
+   // The approval body carries the payment in postNewPayment's shape: a positive magnitude (the backend negates it).
+   expect(axios.post.mock.calls[0][1]).toEqual(expect.objectContaining({ pendingPaymentId: 555, payment: expect.objectContaining({ unitCost: 10, quantity: 1 }) }));
    expect(submit).toBeDisabled();
    await act(async () => fireEvent.click(submit));
    expect(axios.post).toHaveBeenCalledTimes(1);

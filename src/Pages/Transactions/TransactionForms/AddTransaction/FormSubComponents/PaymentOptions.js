@@ -6,10 +6,14 @@ import RetainerSelection from './RetainerSelection';
 // exactly as entered so cents are not lost mid-typing.
 export const shownAmount = value => {
    if (typeof value === 'number') return Math.abs(value);
-   // A saved amount can also arrive as a numeric string ("-100.00").
-   if (typeof value === 'string' && /^-\d/.test(value)) return value.slice(1);
+   // A saved amount can also arrive as a numeric string ("-100.00", "-.50").
+   if (typeof value === 'string') return stripSign(value);
    return value ?? '';
 };
+
+// A typed or pasted minus is dropped before the text is stored, so form state never holds a signed amount.
+// The rest of the text (including trailing zeros) is kept exactly.
+const stripSign = text => text.replace(/^\s*-+/, '');
 
 export default function PaymentOptions({ selectedItems, setSelectedItems, page }) {
    const paymentFormsOne = ['Cash', 'Check', 'Credit Card', 'Debit Card', 'ACH', 'Retainer', 'Prepayment', 'Other'];
@@ -69,7 +73,7 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                   type='number'
                   label={page === 'editRetainer' ? 'Starting Amount' : 'Payment Amount'}
                   value={shownAmount(unitCost)}
-                  onChange={e => setSelectedItems(prevItems => ({ ...prevItems, unitCost: e.target.value }))}
+                  onChange={e => setSelectedItems(prevItems => ({ ...prevItems, unitCost: stripSign(e.target.value) }))}
                />
                {page === 'editRetainer' && (
                   <TextField
@@ -78,7 +82,7 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                      type='number'
                      label='Remaining Amount'
                      value={shownAmount(currentAmount)}
-                     onChange={e => setSelectedItems(prevItems => ({ ...prevItems, currentAmount: e.target.value }))}
+                     onChange={e => setSelectedItems(prevItems => ({ ...prevItems, currentAmount: stripSign(e.target.value) }))}
                   />
                )}
             </Stack>

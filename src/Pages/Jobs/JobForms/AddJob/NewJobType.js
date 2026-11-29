@@ -21,7 +21,13 @@ export default function NewJobType({ customerData, setCustomerData }) {
   const [selectedItems, setSelectedItems] = useState(initialState);
 
   const handleSubmit = async () => {
-    const dataToPost = formObjectForJobTypePost(selectedItems, loggedInUser);
+    let dataToPost;
+    try {
+      dataToPost = formObjectForJobTypePost(selectedItems, loggedInUser);
+    } catch (error) {
+      setPostStatus({ status: 400, message: error.message });
+      return;
+    }
     const postedItem = await postNewJobType(dataToPost, accountID, userID);
 
     setPostStatus(postedItem);
