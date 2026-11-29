@@ -18,14 +18,14 @@ test.each(leaves)('help explains $path in five business bullets', ({ path }) => 
   expect(helpForPath(path)).toBe(pageHelp[path]);
 });
 test('all client tabs have their own matching help, including Overview and Edit client', () => {
-  for (const tab of fetchMenuOptions(jest.fn(), true, '/clients/123', true)) {
+  for (const tab of fetchMenuOptions(jest.fn(), true, '/clients/123', true, true)) {
     const route = tab.route.replace('/123', '/:customerId');
     expect(pageHelp[route]).toBeDefined();
     expect(helpForPath(tab.route)).toBe(pageHelp[route]);
   }
 });
 test('help has no stale sidebar keys and the Obsidian document is the generated content', () => {
-  const destinations = [...leaves.map(p => p.path), ...fetchMenuOptions(jest.fn(), true, '/clients/123', true).map(tab=>tab.route.replace('/123','/:customerId')), '/billing/invoices/:invoiceId', '/payments/receipts/:receiptId', '/settings/entities/cutover', '/dashboard/app'];
+  const destinations = [...leaves.map(p => p.path), ...fetchMenuOptions(jest.fn(), true, '/clients/123', true, true).map(tab=>tab.route.replace('/123','/:customerId')), '/billing/invoices/:invoiceId', '/payments/receipts/:receiptId', '/settings/entities/cutover', '/dashboard/app'];
   for (const route of Object.keys(pageHelp)) {
     expect(destinations).toContain(route);
   }

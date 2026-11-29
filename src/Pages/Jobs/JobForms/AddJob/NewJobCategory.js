@@ -19,7 +19,13 @@ export default function NewJobCategory({ customerData, setCustomerData }) {
 
   const handleSubmit = async () => {
     const dataToPost = formObjectForJobCategoryPost(selectedItems, loggedInUser);
-    const postedItem = await postNewJobCategory(dataToPost, accountID, userID);
+    let postedItem;
+    try {
+      postedItem = await postNewJobCategory(dataToPost, accountID, userID);
+    } catch (error) {
+      setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to save job category. Check the list before retrying.' });
+      return;
+    }
 
     setPostStatus(postedItem);
     if (postedItem.status === 200) resetState(postedItem);

@@ -71,6 +71,46 @@ export const fetchCustomerProfileInformation = async (accountID, userID, custome
    }
 };
 
+// Explain this account (Manager and up). entityId null/'' = all businesses (sent as 'all').
+// Resolves the server body ({ status: 200, customerId, timeline, issues, ... }) or { status, message } on failure.
+const explainFailure = (error, fallback) => ({
+   status: error?.response?.data?.status || error?.response?.status || 500,
+   message: error?.response?.data?.message || error?.message || fallback
+});
+export const fetchAccountExplanation = async (accountID, userID, customerID, token, { entityId = null, workThroughDate = '' } = {}) => {
+   try {
+      const params = { entityId: entityId || 'all', ...(workThroughDate ? { workThroughDate } : {}) };
+      const response = await axios.get(`${config.API_ENDPOINT}/accountAudit/explain/${customerID}/${accountID}/${userID}`, { ...headers(token), params });
+      return response.data;
+   } catch (error) {
+      console.error('Error explaining account:', error);
+      return explainFailure(error, 'Unable to explain this account. Please retry.');
+   }
+};
+
+// Open integrity flags for one client: resolves { status: 200, flags: [{ flagId, customerId, entityId, code, detail, detectedAt }] }.
+export const fetchIntegrityFlags = async (accountID, userID, customerID, token, { entityId = null } = {}) => {
+   try {
+      const params = { customerId: customerID, entityId: entityId || 'all' };
+      const response = await axios.get(`${config.API_ENDPOINT}/accountAudit/flags/${accountID}/${userID}`, { ...headers(token), params });
+      return response.data;
+   } catch (error) {
+      console.error('Error fetching integrity flags:', error);
+      return explainFailure(error, 'Unable to list integrity flags. Please retry.');
+   }
+};
+
+// Admin only. reason: 3-500 characters (validated by the caller and the server).
+export const acknowledgeIntegrityFlag = async (accountID, userID, flagID, reason, token) => {
+   try {
+      const response = await axios.post(`${config.API_ENDPOINT}/accountAudit/flags/${flagID}/acknowledge/${accountID}/${userID}`, { reason }, headers(token));
+      return response.data;
+   } catch (error) {
+      console.error('Error acknowledging integrity flag:', error);
+      return explainFailure(error, 'Unable to acknowledge the flag. Please retry.');
+   }
+};
+
 export const fetchCustomers = async (accountID, userID, token, page = 1, limit = 20, search = '') => {
    const params = { page, limit };
    if (search && search.trim().length) params.search = search.trim();

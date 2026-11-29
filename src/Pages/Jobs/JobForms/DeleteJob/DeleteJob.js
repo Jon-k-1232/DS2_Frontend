@@ -1,6 +1,6 @@
 import ActorName from '../../../../Components/Workspace/ActorName';
 import {gridFor} from '../../../../Services/listViews';
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useRef } from 'react';
 import {
   Box,
   Button,
@@ -43,6 +43,8 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
   const { loggedInUser } = useContext(context);
   const { accountID, userID } = loggedInUser;
 
+  const flight = useRef(false);
+  const [busy, setBusy] = useState(false);
   const [selectedJob, setSelectedJob] = useState(initialState);
   const [postStatus, setPostStatus] = useState(null);
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
@@ -106,7 +108,20 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
 
   const handleConfirmation = async () => {
     setIsConfirmationOpen(false);
-    const postedJob = await deleteJob(customer_job_id, accountID, userID);
+    if (flight.current) return;
+    setPostStatus(null);
+    let postedJob;
+    flight.current = true;
+    setBusy(true);
+    try {
+      postedJob = await deleteJob(customer_job_id, accountID, userID);
+    } catch (error) {
+      setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to delete job. Check the list before retrying.' });
+      return;
+    } finally {
+      flight.current = false;
+      setBusy(false);
+    }
 
     setPostStatus(postedJob);
     if (postedJob.status === 200) {
@@ -157,7 +172,7 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
         </TableContainer>
 
         <Box style={{ margin: '10px', textAlign: 'center' }}>
-          <Button disabled={hasLinks} onClick={handleSubmit}>
+          <Button disabled={hasLinks || busy} onClick={handleSubmit}>
             Delete Job
           </Button>
           {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}

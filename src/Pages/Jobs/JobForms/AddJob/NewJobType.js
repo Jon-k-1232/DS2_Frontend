@@ -28,7 +28,13 @@ export default function NewJobType({ customerData, setCustomerData }) {
       setPostStatus({ status: 400, message: error.message });
       return;
     }
-    const postedItem = await postNewJobType(dataToPost, accountID, userID);
+    let postedItem;
+    try {
+      postedItem = await postNewJobType(dataToPost, accountID, userID);
+    } catch (error) {
+      setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to save job type. Check the list before retrying.' });
+      return;
+    }
 
     setPostStatus(postedItem);
     if (postedItem.status === 200) resetState(postedItem);

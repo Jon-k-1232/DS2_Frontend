@@ -31,9 +31,11 @@ export default function NewJob({ customerData, setCustomerData, onSuccess, defau
    const handleSubmit = async () => {
     if(flight.current)return;
     if (!selectedItems.entityId) { setPostStatus({status:400,message:'Choose a billing business.'}); return; }
+      let dataToPost;
+      try { dataToPost = formObjectForJobPost(selectedItems, loggedInUser); }
+      catch (e) { setPostStatus({ status: 400, message: e.message }); return; }
       flight.current=true;setBusy(true);
       try {
-      const dataToPost = formObjectForJobPost(selectedItems, loggedInUser);
       const postedItem = await postNewCustomerJob(dataToPost, accountID, userID);
 
       setPostStatus(postedItem);
@@ -42,7 +44,7 @@ export default function NewJob({ customerData, setCustomerData, onSuccess, defau
          resetState(postedItem);
          if (typeof onSuccess === 'function') onSuccess(newJob);
       }
-      }catch(e){setPostStatus({status:500,message:e.message||'Unable to save job. Check the list before retrying.'});}finally{flight.current=false;setBusy(false);}
+      }catch(e){setPostStatus({status:e.response?.status||500,message:e.response?.data?.message||'Unable to save job. Check the list before retrying.'});}finally{flight.current=false;setBusy(false);}
    };
 
    const resetState = postedItem => {

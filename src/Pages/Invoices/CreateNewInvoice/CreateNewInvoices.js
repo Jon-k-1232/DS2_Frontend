@@ -481,13 +481,18 @@ export default function CreateNewInvoices({ setCustomerData }) {
          // (especially dangerous with same-day rebill enabled), and it hides
          // exactly the skipped-customer/invoice-number detail an accountant
          // needs to reconcile the batch or retry only what's missing.
-         setSelectedRowsToInvoice(initialState);
-         // Tell the grid which customers were actually invoiced (submitted minus
-         // skipped) and bump batchRevision: it clears its selection so checked rows
-         // always match what was submitted, but keeps skipped customers' drafts.
-         const skippedIds = new Set((postedItem.skippedCustomers || []).map(row => Number(row.customer_id)));
-         setCompletedCustomerIds((selectedRowsToInvoice.invoicesToCreate || []).filter(row => !skippedIds.has(Number(row.customer_id))).map(row => row.customer_id));
-         setBatchRevision(revision => revision + 1);
+         // A rough draft or CSV is a review step before finalizing: the selection,
+         // notes and output options stay for the next run.
+         const isReviewRun = !isFinalized && (isRoughDraft || isCsvOnly);
+         if (!isReviewRun) {
+            setSelectedRowsToInvoice(initialState);
+            // Tell the grid which customers were actually invoiced (submitted minus
+            // skipped) and bump batchRevision: it clears its selection so checked rows
+            // always match what was submitted, but keeps skipped customers' drafts.
+            const skippedIds = new Set((postedItem.skippedCustomers || []).map(row => Number(row.customer_id)));
+            setCompletedCustomerIds((selectedRowsToInvoice.invoicesToCreate || []).filter(row => !skippedIds.has(Number(row.customer_id))).map(row => row.customer_id));
+            setBatchRevision(revision => revision + 1);
+         }
          if (postedItem.invoicesList) setCustomerData(prev => ({ ...prev, invoicesList: postedItem.invoicesList }));
 
          const warnings = [...(postedItem.warnings || [])];

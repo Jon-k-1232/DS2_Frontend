@@ -1,6 +1,6 @@
 import ReportingBasis from './ReportingBasis';
 import EntityPicker from '../../Components/BillingEntities/EntityPicker';
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useMemo } from 'react';
 import {
    Box,
    Stack,
@@ -16,7 +16,9 @@ import {
    TableCell,
    TableBody,
    LinearProgress,
-   CircularProgress
+   CircularProgress,
+   Chip,
+   Tooltip
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import { Alert } from '@mui/material';
@@ -24,17 +26,40 @@ import { context } from '../../App';
 import { fetchTimeAllocation, downloadTimeAllocationCsv, downloadYearEndPacket } from '../../Services/ApiCalls/AnalyticsCalls';
 import useExcludedCustomers from './useExcludedCustomers';
 import LoadError from '../../Components/LoadError';
+import DataGridTable from '../../Components/DataGrids/PaginationGrid';
 
 const fmtMoney = v => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 })}`);
 const fmtHours = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 }));
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-const SummaryCard = ({ label, value, hint }) => (
-   <Paper variant='outlined' sx={{ p: 2, flex: 1, minWidth: 150 }}>
+// Effort figures are exact: hours in hundredths (so the categories visibly add
+// up to the total) and labor cost in cents.
+const effortHours = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const effortMoney = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
+// labor_cost is null only when some of the row's cost is unknown.
+const laborCost = v => (v == null ? 'Unknown' : effortMoney(v));
+const share = v => (v == null ? '—' : `${v}%`);
+// Per-row cost labels. A row can mix priced and unpriced work: labor_cost is
+// then Unknown, but known_labor_cost still totals the priced part, which may
+// itself include estimated cost.
+const rowLaborCost = r => (r.labor_cost == null ? 'Unknown' : `${effortMoney(r.labor_cost)}${r.estimated_cost_count > 0 ? ' (estimated)' : ''}`);
+const rowKnownCost = r => `${effortMoney(r.known_labor_cost)}${r.estimated_cost_count > 0 ? ' (incl. estimated)' : ''}`;
+// Names are not unique: the contract keys staff by user_id and clients by
+// customer_id. Shared names show the ID; a tracker name with no matched
+// employee (user_id null) is labelled as such.
+const nameCounts = (rows, nameField, idField) => rows.reduce((m, r) => (r[idField] == null ? m : m.set(r[nameField], (m.get(r[nameField]) || 0) + 1)), new Map());
+const staffLabel = (r, counts) => (r.user_id == null ? `${r.staff} (unmatched tracker name)` : counts.get(r.staff) > 1 ? `${r.staff} (#${r.user_id})` : r.staff);
+const clientLabel = (r, counts) => (r.customer_id != null && counts.get(r.customer) > 1 ? `${r.customer} (#${r.customer_id})` : r.customer);
+
+const SummaryCard = ({ label, value, hint, adornment }) => (
+   <Paper variant='outlined' role='group' aria-label={label} sx={{ p: 2, flex: 1, minWidth: 150 }}>
       <Typography variant='body2' color='text.secondary'>
          {label}
       </Typography>
-      <Typography variant='h5'>{value}</Typography>
+      <Stack direction='row' spacing={1} alignItems='center'>
+         <Typography variant='h5'>{value}</Typography>
+         {adornment}
+      </Stack>
       {hint && (
          <Typography variant='caption' color='text.secondary'>
             {hint}
@@ -46,6 +71,179 @@ const SummaryCard = ({ label, value, hint }) => (
 const HoursBar = ({ value, max }) => (
    <LinearProgress variant='determinate' value={max > 0 ? Math.min(100, (value / max) * 100) : 0} sx={{ height: 8, borderRadius: 4, minWidth: 80 }} />
 );
+
+const ReportGrid = ({ rows, columns, getRowId }) => <DataGridTable tableData={{ rows, columns, totalCount: rows.length }} getRowId={getRowId} passedHeight='100%' useClientPagination renderExport={() => null} />;
+// Sorts on the numeric field; the cell shows the row's cost label.
+const amountColumn = (field, headerName, label, width = 170) => ({ field, headerName, width, type: 'number', renderCell: p => label(p.row) });
+const hoursColumn = (field, headerName, width = 130) => ({ field, headerName, width, type: 'number', valueFormatter: p => effortHours(p.value) });
+const MEASURE_COLUMNS = [
+   hoursColumn('hours', 'Total hours'),
+   hoursColumn('billable_hours', 'Billable hours'),
+   hoursColumn('nonbillable_hours', 'Non-billable hours'),
+   hoursColumn('unposted_hours', 'Unposted hours'),
+   { field: 'share_of_hours_pct', headerName: 'Share of hours', width: 130, type: 'number', valueFormatter: p => share(p.value) },
+   amountColumn('labor_cost', 'Labor cost', rowLaborCost),
+   amountColumn('known_labor_cost', 'Known labor cost', rowKnownCost),
+   { field: 'cost_status', headerName: 'Cost basis', width: 120 }
+];
+const WORK_TYPE_COLUMNS = [{ field: 'work_type', headerName: 'Work type', minWidth: 240, flex: 1 }, ...MEASURE_COLUMNS];
+const STAFF_COLUMNS = [
+   { field: 'staff_label', headerName: 'Staff (includes inactive)', minWidth: 200, flex: 1 },
+   { field: 'is_active', headerName: 'Active', width: 90, valueFormatter: p => (p.value == null ? '' : p.value ? 'Yes' : 'No') },
+   ...MEASURE_COLUMNS
+];
+const CLIENT_COLUMNS = [{ field: 'customer_label', headerName: 'Client', minWidth: 220, flex: 1 }, ...MEASURE_COLUMNS];
+// Display-only fields derived in the page (not from the contract): `staff_label`
+// and `customer_label` (see staffLabel / clientLabel) and `period` (YYYY-MM,
+// from year and month so the column sorts chronologically).
+const MONTH_COLUMNS = [{ field: 'period', headerName: 'Month', width: 110, valueFormatter: p => (p.value ? `${MONTHS[Number(p.value.slice(5, 7)) - 1]} ${p.value.slice(0, 4)}` : '') }, ...MEASURE_COLUMNS];
+
+const EffortGrid = ({ title, rows, columns, getRowId }) => (
+   <Box role='region' aria-label={title}>
+      <Typography variant='subtitle1' sx={{ mb: 1 }}>
+         {title}
+      </Typography>
+      <Box sx={{ height: 320 }}>
+         <ReportGrid rows={rows} columns={columns} getRowId={getRowId} />
+      </Box>
+   </Box>
+);
+
+/**
+ * Effort: all tracked time (posted billable, posted non-billable and unposted
+ * tracker work) and its labor cost at the rate captured with the work. It needs
+ * no billing, so it serves businesses that never bill by time.
+ */
+const EffortSection = ({ effort }) => {
+   const s = effort.summary || {};
+   const definitions = effort.definitions || {};
+   const months = useMemo(() => (effort.byMonth || []).map(r => ({ ...r, period: `${r.year}-${String(r.month).padStart(2, '0')}` })), [effort.byMonth]);
+   const staff = useMemo(() => {
+      const rows = effort.byStaff || [];
+      const counts = nameCounts(rows, 'staff', 'user_id');
+      return rows.map(r => ({ ...r, staff_label: staffLabel(r, counts) }));
+   }, [effort.byStaff]);
+   // topClientsByHours is a slice of byClient, so byClient decides which names repeat.
+   const [clients, topClients] = useMemo(() => {
+      const all = effort.byClient || [];
+      const top = effort.topClientsByHours || [];
+      const counts = nameCounts(all.length ? all : top, 'customer', 'customer_id');
+      const label = r => ({ ...r, customer_label: clientLabel(r, counts) });
+      return [all.map(label), top.map(label)];
+   }, [effort.byClient, effort.topClientsByHours]);
+   const estimated = s.estimated_cost_count > 0;
+   const costHint = [
+      estimated ? `${s.estimated_cost_count.toLocaleString()} estimated ${s.estimated_cost_count === 1 ? 'entry' : 'entries'} (${effortMoney(s.estimated_labor_cost)}) priced from a historical rate or quantity-only hours.` : '',
+      s.unknown_cost_count > 0 ? `${s.unknown_cost_count.toLocaleString()} ${s.unknown_cost_count === 1 ? 'entry has' : 'entries have'} no known cost; the rest total ${effortMoney(s.known_labor_cost)}.` : ''
+   ]
+      .filter(Boolean)
+      .join(' ');
+
+   return (
+      <Stack spacing={2}>
+         <Box role='region' aria-label='Effort summary'>
+            <Typography variant='h6'>Effort and labor cost</Typography>
+            <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
+               Where staff time went and what it cost, whether or not it is billed.
+            </Typography>
+            <Stack direction='row' spacing={2} flexWrap='wrap' useFlexGap>
+               <Tooltip title={definitions.hours || ''}>
+                  <Box sx={{ display: 'flex', flex: 1, minWidth: 150 }}>
+                     <SummaryCard label='Total hours' value={effortHours(s.hours)} hint={s.entries == null ? '' : `${s.entries.toLocaleString()} entries`} />
+                  </Box>
+               </Tooltip>
+               <SummaryCard label='Billable hours' value={effortHours(s.billable_hours)} />
+               <SummaryCard label='Non-billable hours' value={effortHours(s.nonbillable_hours)} />
+               <SummaryCard label='Unposted hours' value={effortHours(s.unposted_hours)} />
+               <Tooltip title={definitions.labor_cost || ''}>
+                  <Box sx={{ display: 'flex', flex: 1, minWidth: 150 }}>
+                     <SummaryCard label='Labor cost' value={laborCost(s.labor_cost)} adornment={estimated ? <Chip size='small' color='warning' label='Estimated' /> : null} hint={costHint} />
+                  </Box>
+               </Tooltip>
+            </Stack>
+            <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>
+               {`Billable ${effortHours(s.billable_hours)} + non-billable ${effortHours(s.nonbillable_hours)} + unposted ${effortHours(s.unposted_hours)} = ${effortHours(s.hours)} total hours`}
+            </Typography>
+            {s.unknown_cost_count > 0 && (
+               <Alert severity='warning' sx={{ mt: 1 }}>
+                  Some work has no known cost rate, so total labor cost is unavailable. Known cost is shown where it exists.
+               </Alert>
+            )}
+            {s.entries === 0 && (
+               <Alert severity='info' sx={{ mt: 1 }}>
+                  No tracked time for this selection.
+               </Alert>
+            )}
+         </Box>
+
+         <Grid container spacing={2}>
+            <Grid item xs={12} md={6}>
+               <Paper variant='outlined' sx={{ p: 2 }} role='region' aria-label='Top clients by hours'>
+                  <Typography variant='subtitle1' sx={{ mb: 1 }}>
+                     Top clients by hours
+                  </Typography>
+                  <Table size='small'>
+                     <TableHead>
+                        <TableRow>
+                           <TableCell>Client</TableCell>
+                           <TableCell align='right'>Hours</TableCell>
+                           <TableCell align='right'>Share</TableCell>
+                           <TableCell align='right'>Labor cost</TableCell>
+                           <TableCell align='right'>Known labor cost</TableCell>
+                        </TableRow>
+                     </TableHead>
+                     <TableBody>
+                        {topClients.map(r => (
+                           <TableRow key={r.customer_id}>
+                              <TableCell>{r.customer_label}</TableCell>
+                              <TableCell align='right'>{effortHours(r.hours)}</TableCell>
+                              <TableCell align='right'>{share(r.share_of_hours_pct)}</TableCell>
+                              <TableCell align='right'>{rowLaborCost(r)}</TableCell>
+                              <TableCell align='right'>{rowKnownCost(r)}</TableCell>
+                           </TableRow>
+                        ))}
+                     </TableBody>
+                  </Table>
+               </Paper>
+            </Grid>
+            <Grid item xs={12} md={6}>
+               <Paper variant='outlined' sx={{ p: 2 }} role='region' aria-label='Top work types by labor cost'>
+                  <Typography variant='subtitle1' sx={{ mb: 1 }}>
+                     Top work types by labor cost
+                  </Typography>
+                  <Table size='small'>
+                     <TableHead>
+                        <TableRow>
+                           <TableCell>Work type</TableCell>
+                           <TableCell align='right'>Known labor cost</TableCell>
+                           <TableCell align='right'>Labor cost</TableCell>
+                           <TableCell>Cost basis</TableCell>
+                           <TableCell align='right'>Hours</TableCell>
+                        </TableRow>
+                     </TableHead>
+                     <TableBody>
+                        {(effort.topWorkTypesByCost || []).map(r => (
+                           <TableRow key={r.work_type}>
+                              <TableCell>{r.work_type}</TableCell>
+                              <TableCell align='right'>{rowKnownCost(r)}</TableCell>
+                              <TableCell align='right'>{rowLaborCost(r)}</TableCell>
+                              <TableCell>{r.cost_status}</TableCell>
+                              <TableCell align='right'>{effortHours(r.hours)}</TableCell>
+                           </TableRow>
+                        ))}
+                     </TableBody>
+                  </Table>
+               </Paper>
+            </Grid>
+         </Grid>
+
+         <EffortGrid title='Effort by work type' rows={effort.byWorkType || []} columns={WORK_TYPE_COLUMNS} getRowId={r => r.work_type} />
+         <EffortGrid title='Effort by staff' rows={staff} columns={STAFF_COLUMNS} getRowId={r => (r.user_id == null ? `name:${r.staff}` : `id:${r.user_id}`)} />
+         <EffortGrid title='Effort by client' rows={clients} columns={CLIENT_COLUMNS} getRowId={r => (r.customer_id == null ? 'unassigned' : r.customer_id)} />
+         <EffortGrid title='Effort by month (includes unposted time)' rows={months} columns={MONTH_COLUMNS} getRowId={r => r.period} />
+      </Stack>
+   );
+};
 
 /**
  * Time Allocation — where the year's hours actually went: client work vs
@@ -94,10 +292,13 @@ export default function TimeAllocationPage() {
 
    // Always include the selected year so the controlled Select never holds a
    // value missing from its options.
-   const yearOptions = data?.availableYears?.length
-      ? data.availableYears.includes(year)
-         ? data.availableYears
-         : [...data.availableYears, year].sort((a, b) => b - a)
+   // effort.availableYears also counts years with only unposted or charged
+   // tracker time, which matters for a business that never bills by time.
+   const knownYears = [...new Set([...(data?.availableYears || []), ...(data?.effort?.availableYears || [])])];
+   const yearOptions = knownYears.length
+      ? knownYears.includes(year)
+         ? knownYears.sort((a, b) => b - a)
+         : [...knownYears, year].sort((a, b) => b - a)
       : [year];
    const maxDescHours = Math.max(1, ...(data?.byWorkDescription || []).map(r => r.hours));
    const maxMonthHours = Math.max(1, ...(data?.monthly || []).map(r => r.billable_hours + r.nonbillable_hours));
@@ -152,6 +353,8 @@ export default function TimeAllocationPage() {
             </Stack>
          ) : (
             <>
+               {data.effort && <EffortSection effort={data.effort} />}
+               {data.effort && <Typography variant='h6'>Posted work and billing</Typography>}
                <Stack direction='row' spacing={2} flexWrap='wrap' useFlexGap>
                   <SummaryCard label='Total Hours' value={fmtHours(data.summary.total_hours)} hint={`${data.summary.entries.toLocaleString()} entries`} />
                   <SummaryCard label='Billable Hours' value={fmtHours(data.summary.billable_hours)} hint={data.summary.billable_pct == null ? '' : `${data.summary.billable_pct}% of total`} />

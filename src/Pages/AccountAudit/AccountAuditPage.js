@@ -1,5 +1,6 @@
 import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import { useEffect, useState, useContext, useCallback, useRef } from 'react';
+import { Link, useInRouterContext, useLocation } from 'react-router-dom';
 import {
    Box,
    Stack,
@@ -54,19 +55,50 @@ const SORTABLE_COLUMNS = {
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100, 200];
 
-export default function AccountAuditPage({ setPageTitle }) {
+// The client's "Explain this account" tab, in the business chosen here (none = all businesses).
+export const explainPath = (customerId, entityId) => `/clients/${customerId}/explain${entityId ? `?entityId=${entityId}` : ''}`;
+function ExplainLink({ customerId, entityId }) {
+   const inRouter = useInRouterContext();
+   const to = explainPath(customerId, entityId);
+   return inRouter
+      ? <Button size='small' variant='text' component={Link} to={to}>Explain</Button>
+      : <Button size='small' variant='text' href={to}>Explain</Button>;
+}
+
+// ?customerId=&entityId= (Explain this account's "Open Account audit for this client" fix) starts the list
+// searched to that client ID and in that business; without them the page starts unfiltered.
+const positiveId = v => /^\d+$/.test(String(v ?? '')) && Number(v) > 0;
+export const initialAuditFilters = search => {
+   const query = new URLSearchParams(search || '');
+   return {
+      search: positiveId(query.get('customerId')) ? String(Number(query.get('customerId'))) : '',
+      entityId: positiveId(query.get('entityId')) ? Number(query.get('entityId')) : null
+   };
+};
+function RoutedAccountAuditPage(props) {
+   const location = useLocation();
+   return <AccountAuditView {...props} initial={initialAuditFilters(location.search)} />;
+}
+export default function AccountAuditPage(props) {
+   const inRouter = useInRouterContext();
+   return inRouter ? <RoutedAccountAuditPage {...props} /> : <AccountAuditView {...props} initial={initialAuditFilters(window.location.search)} />;
+}
+
+function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null } }) {
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token, displayName } = loggedInUser;
 
-   const [entityId,setEntityId]=useState(null);
-   const [search, setSearch] = useState('');
-   const [searchInput, setSearchInput] = useState('');
+   const [entityId,setEntityId]=useState(initial.entityId);
+   const [search, setSearch] = useState(initial.search);
+   const [searchInput, setSearchInput] = useState(initial.search);
    const [page, setPage] = useState(1);
    const [limit, setLimit] = useState(25);
    const [filter, setFilter] = useState(null);
    const [sort, setSort] = useState(null);
    const [direction, setDirection] = useState('asc');
-   const [hideZeroAppBalance, setHideZeroAppBalance] = useState(true);
+   // Opened for one client (Explain's fix link, ?customerId=), the list must show that client even when its app
+   // balance is $0, so the zero-balance filter starts off; otherwise it starts on.
+   const [hideZeroAppBalance, setHideZeroAppBalance] = useState(() => !initial.search);
    const [pageJumpInput, setPageJumpInput] = useState('');
    const [rows, setRows] = useState([]);
    const [pagination, setPagination] = useState({ totalPages: 1, totalCount: 0 });
@@ -474,14 +506,17 @@ export default function AccountAuditPage({ setPageTitle }) {
                                  )}
                               </TableCell>
                               <TableCell align='right'>
-                                 <Button
-                                    size='small'
-                                    variant='outlined'
-                                    disabled={running}
-                                    onClick={() => runSelected([r.customer_id])}
-                                 >
-                                    Audit
-                                 </Button>
+                                 <Stack direction='row' spacing={1} justifyContent='flex-end'>
+                                    <ExplainLink customerId={r.customer_id} entityId={entityId} />
+                                    <Button
+                                       size='small'
+                                       variant='outlined'
+                                       disabled={running}
+                                       onClick={() => runSelected([r.customer_id])}
+                                    >
+                                       Audit
+                                    </Button>
+                                 </Stack>
                               </TableCell>
                            </TableRow>
                         ))}

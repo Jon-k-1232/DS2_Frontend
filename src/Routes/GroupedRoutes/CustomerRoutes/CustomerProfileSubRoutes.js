@@ -1,8 +1,8 @@
 import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
 import React, { useEffect, useState, useContext, useMemo } from 'react';
-import { Alert, Button } from '@mui/material';
-import { useLocation, useNavigate, useParams, Routes, Route, Link } from 'react-router-dom';
-import PageNavigationHeader from '../../../Components/PageNavigationHeader/PageNavigationHeader';
+import { Box, Button, Tab, Tabs } from '@mui/material';
+import { useLocation, useNavigate, useParams, useSearchParams, Routes, Route, Link } from 'react-router-dom';
+import LoadError from '../../../Components/LoadError';
 import { fetchCustomerProfileInformation } from '../../../Services/ApiCalls/FetchCalls';
 import CustomerProfile from '../../../Pages/Customer/CustomerProfile/CustomerProfile';
 import CustomerProfileInvoices from '../../../Pages/Customer/CustomerProfile/CustomerProfileInvoices';
@@ -13,8 +13,11 @@ import CustomerRetainers from '../../../Pages/Customer/CustomerProfile/CustomerR
 import CustomerProfilePayments from '../../../Pages/Customer/CustomerProfile/CustomerProfilePayments';
 import CustomerProfileAIAudit from '../../../Pages/Customer/CustomerProfile/CustomerProfileAIAudit';
 import CustomerProfileAuditRecord from '../../../Pages/Customer/CustomerProfile/CustomerProfileAuditRecord';
+import CustomerProfileExplain from '../../../Pages/Customer/CustomerProfile/CustomerProfileExplain';
+import { canExplainAccount } from '../../../Pages/Customer/CustomerProfile/explainText';
 import AuditRecordProtectedAccess, { canAccessAuditRecord } from '../../AuditRecordProtectedAccess';
 import AuditorProtectedAccessRoute, { canAccessAccountAudit } from '../../AuditorProtectedAccess';
+import { validId } from '../../routePaths';
 import { context } from '../../../App';
 
 // CustomerProfileSubRoutes — customer_id lives in the URL (`/clients/:customerId/...`).
@@ -29,20 +32,39 @@ export default function CustomerProfileSubRoutes({ customerData, setCustomerData
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser;
 
-   // null means "no successful load yet" (either still loading, or the last
-   // attempt failed) — distinct from {} which used to mean both "loading" and
-   // "loaded an empty/failed response" at once, so nothing could ever gate on it.
-   const [entitySelection,setEntitySelection]=useState({});
-   const entityId=entitySelection.customerId===customerId?entitySelection.entityId:null;
-   const setEntityId=value=>setEntitySelection({customerId,entityId:value});
-   const [profileData, setProfileData] = useState(null);
+   // The URL owns the selection on every tab, including All businesses (no entityId).
+   const [searchParams, setSearchParams] = useSearchParams();
+   const entityId = validId(searchParams.get('entityId')) ? Number(searchParams.get('entityId')) : null;
+   const setEntityId = value => {
+      const next = new URLSearchParams(searchParams);
+      if (value) next.set('entityId', String(value));
+      else next.delete('entityId');
+      setSearchParams(next, { replace: true });
+   };
+   // The loaded profile is kept with the client and business it was loaded for. A profile for another selection
+   // is not used: the tabs show Loading until the profile for the current selection arrives, so no tab (Explain
+   // in particular) ever starts its reads for the new business and is then remounted when the profile reloads.
+   const profileKey = `${customerID}:${entityId ?? 'all'}`;
+   const [loadedProfile, setLoadedProfile] = useState(null);
+   const profileData = loadedProfile && loadedProfile.key === profileKey ? loadedProfile.data : null;
+   const setProfileData = data => setLoadedProfile({ key: profileKey, data });
    const [callProfileData, setCallProfileData] = useState(new Date());
 
    const basePath = customerID ? `/clients/${customerID}` : '/clients';
 
    const menuOptions = useMemo(
-      () => fetchMenuOptions(navigate, canAccessAccountAudit(loggedInUser), basePath, canAccessAuditRecord(loggedInUser)),
+      () => fetchMenuOptions(navigate, canAccessAccountAudit(loggedInUser), basePath, canAccessAuditRecord(loggedInUser), canExplainAccount(loggedInUser)),
       [navigate, loggedInUser, basePath]
+   );
+
+   // Match tabs by pathname while keeping the business and work-through date in their links.
+   const navigation = (
+      <Box sx={{ borderBottom: 1, borderColor: 'divider', minWidth: 0 }}>
+         <Tabs aria-label='Page sections' value={menuOptions.find(tab => tab.route === location.pathname)?.route || false}
+            variant='scrollable' scrollButtons='auto' allowScrollButtonsMobile>
+            {menuOptions.map(tab => <Tab key={tab.route} value={tab.route} label={tab.display} component={Link} to={tab.route + location.search} />)}
+         </Tabs>
+      </Box>
    );
 
    useEffect(() => {
@@ -55,10 +77,11 @@ export default function CustomerProfileSubRoutes({ customerData, setCustomerData
       // slower stale response landing after a faster newer one would
       // overwrite it with the WRONG customer's data (or a stale error).
       let cancelled = false;
-      setProfileData(null);
+      const key = `${customerID}:${entityId ?? 'all'}`;
+      setLoadedProfile(null);
       const apiCall = async () => {
          const fetchCustomerInformation = await fetchCustomerProfileInformation(accountID, userID, customerID, token, entityId);
-         if (!cancelled) setProfileData(fetchCustomerInformation);
+         if (!cancelled) setLoadedProfile({ key, data: fetchCustomerInformation });
       };
       apiCall();
       return () => {
@@ -69,7 +92,7 @@ export default function CustomerProfileSubRoutes({ customerData, setCustomerData
    if (!profileData) {
       return (
          <>
-            <PageNavigationHeader menuOptions={menuOptions} onClickNavigation={() => {}} currentLocation={location} />
+            {navigation}
             <div role='status'>Loading...</div>
          </>
       );
@@ -82,15 +105,15 @@ export default function CustomerProfileSubRoutes({ customerData, setCustomerData
    if (profileData.status !== 200 || !profileData.customerData?.customerData) {
       return (
          <>
-            <PageNavigationHeader menuOptions={menuOptions} onClickNavigation={() => {}} currentLocation={location} />
-            <Alert severity='error'>{profileData.message || 'Customer not found.'}</Alert>
+            {navigation}
+            <LoadError message={profileData.message || 'Customer not found.'} onRetry={() => setCallProfileData(new Date())} />
          </>
       );
    }
 
    return (
       <>
-         <PageNavigationHeader menuOptions={menuOptions} onClickNavigation={() => {}} currentLocation={location} />
+         {navigation}
 
          <EntityPicker all value={entityId} onChange={setEntityId} customerId={customerID} />
          <Button component={Link} to={`/payments/receive?customerId=${customerID}${entityId?'&entityId='+entityId:''}`}>Receive payment for this client</Button>
@@ -102,6 +125,8 @@ export default function CustomerProfileSubRoutes({ customerData, setCustomerData
             <Route path='jobs' element={<CustomerProfileJobs profileData={profileData} setCustomerData={setCustomerData} />} />
             <Route path='receipts' element={<CustomerProfilePayments entityId={entityId} profileData={profileData} />} />
             <Route path='credits' element={<CustomerRetainers entityId={entityId} profileData={profileData} onChanged={() => setCallProfileData(new Date())} />} />
+            {/* CustomerProfileExplain gates itself with canExplainAccount (Manager, Admin, Super Admin) before any request. */}
+            <Route path='explain' element={<CustomerProfileExplain profileData={profileData} entityId={entityId} />} />
             <Route
                path='aiAudit'
                element={
@@ -128,7 +153,8 @@ export default function CustomerProfileSubRoutes({ customerData, setCustomerData
    );
 }
 
-export const fetchMenuOptions = (navigate, showAudit, basePath, showAuditRecord = false) => [
+// showExplain: Manager, Admin and Super Admin only, canExplainAccount(user).
+export const fetchMenuOptions = (navigate, showAudit, basePath, showAuditRecord = false, showExplain = false) => [
    {display:'Overview',value:'overview',route:basePath},
    {
       display: 'Statements',
@@ -160,6 +186,7 @@ export const fetchMenuOptions = (navigate, showAudit, basePath, showAuditRecord 
       route: `${basePath}/credits`,
       onClick: () => navigate(`${basePath}/credits`)
    },
+   ...(showExplain ? [{display:'Explain this account',value:'explain',route:`${basePath}/explain`,onClick:()=>navigate(`${basePath}/explain`)}] : []),
    ...(showAudit
       ? [
            {

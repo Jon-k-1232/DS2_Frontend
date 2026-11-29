@@ -7,6 +7,9 @@ import { fetchAccountAutomations } from '../../../Services/ApiCalls/FetchCalls';
 import { updateAccountAutomationSetting } from '../../../Services/ApiCalls/PutCalls';
 import LoadError from '../../../Components/LoadError';
 
+// Named delivery chosen but nobody picked: this is never saved.
+const needsRecipients = automation => !automation.sendToAll && automation.recipientUserIds.length === 0;
+
 const AccountAutomations = () => {
    const { accountID, userID, token } = useContext(context).loggedInUser;
    const [automations, setAutomations] = useState([]);
@@ -70,16 +73,14 @@ const AccountAutomations = () => {
 
          const updatedAutomation = response.automation || {};
          setAutomations(prev =>
-            prev.map(item =>
-               item.key === key
-                  ? {
-                       ...item,
-                       isEnabled: updatedAutomation.isEnabled ?? nextValue,
-                       recipientUserIds: Array.isArray(updatedAutomation.recipientUserIds) ? updatedAutomation.recipientUserIds : [...item.recipientUserIds],
-                       sendToAll: !(updatedAutomation.recipientUserIds && updatedAutomation.recipientUserIds.length)
-                    }
-                  : item
-            )
+            prev.map(item => {
+               if (item.key !== key) return item;
+               const isEnabled = updatedAutomation.isEnabled ?? nextValue;
+               // An unsaved "no one picked yet" choice stays on screen.
+               if (needsRecipients(item)) return { ...item, isEnabled };
+               const recipientUserIds = Array.isArray(updatedAutomation.recipientUserIds) ? updatedAutomation.recipientUserIds : [...item.recipientUserIds];
+               return { ...item, isEnabled, recipientUserIds, sendToAll: recipientUserIds.length === 0 };
+            })
          );
       } catch (err) {
          setAutomations(prev => prev.map(item => (item.key === key ? previousState : item)));
@@ -103,17 +104,8 @@ const AccountAutomations = () => {
          }
 
          const updatedAutomation = response.automation || {};
-         setAutomations(prev =>
-            prev.map(item =>
-               item.key === automationKey
-                  ? {
-                       ...item,
-                       recipientUserIds: Array.isArray(updatedAutomation.recipientUserIds) ? updatedAutomation.recipientUserIds : [...nextRecipientUserIds],
-                       sendToAll: !(updatedAutomation.recipientUserIds && updatedAutomation.recipientUserIds.length)
-                    }
-                  : item
-            )
-         );
+         const recipientUserIds = Array.isArray(updatedAutomation.recipientUserIds) ? updatedAutomation.recipientUserIds : [...nextRecipientUserIds];
+         setAutomations(prev => prev.map(item => (item.key === automationKey ? { ...item, recipientUserIds, sendToAll: recipientUserIds.length === 0 } : item)));
       } catch (err) {
          setAutomations(prev => prev.map(item => (item.key === automationKey ? previousState : item)));
          setError(err?.response?.data?.message || err.message || 'Unable to update automation recipients.');
@@ -142,18 +134,22 @@ const AccountAutomations = () => {
                ? {
                     ...item,
                     recipientUserIds: nextRecipientUserIds,
-                    sendToAll: nextRecipientUserIds.length === 0
+                    sendToAll: false
                  }
                : item
          )
       );
+
+      // An empty list means "all active users" to the server, so it is saved only
+      // when that is chosen with its own switch.
+      if (!nextRecipientUserIds.length) return;
 
       await updateRecipients(key, nextRecipientUserIds, previousState);
    };
 
    const handleSendToAllToggle = async automation => {
       const key = automation.key;
-      const currentlySendingToAll = automation.recipientUserIds.length === 0;
+      const currentlySendingToAll = automation.sendToAll;
       const previousState = {
          ...automation,
          recipientUserIds: [...automation.recipientUserIds],
@@ -191,6 +187,8 @@ const AccountAutomations = () => {
                : item
          )
       );
+
+      if (!restored.length) return;
 
       await updateRecipients(key, restored, previousState);
    };
@@ -295,6 +293,8 @@ const AccountAutomations = () => {
                                              helperText={
                                                 recipientsDisabled
                                                    ? 'Currently goes to all active users. Choose team members below to limit delivery.'
+                                                   : needsRecipients(automation)
+                                                   ? undefined
                                                    : 'Only the selected users will receive this automation.'
                                              }
                                           />
@@ -302,6 +302,12 @@ const AccountAutomations = () => {
                                        disabled={Boolean(updatingKeys[automation.key])}
                                        noOptionsText='No team members available.'
                                     />
+
+                                    {needsRecipients(automation) && (
+                                       <Alert severity='warning'>
+                                          Not saved. Pick at least one person, or choose All active users with the “Send to all active users” switch. Until then, the last saved recipients still apply.
+                                       </Alert>
+                                    )}
                                  </>
                               )}
                            </Stack>
