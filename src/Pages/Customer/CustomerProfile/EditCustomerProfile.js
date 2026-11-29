@@ -12,6 +12,7 @@ import RecurringCustomerForm from '../CustomerForms/AddCustomer/FormSubComponent
 import { context } from '../../../App';
 import dayjs from 'dayjs';
 import { useNavigate, useParams } from 'react-router-dom';
+import ConfirmDialog from '../../../Components/Dialogs/ConfirmDialog';
 
 const initialState = {
    recurringCustomerID: '',
@@ -49,8 +50,11 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
 
    const [postStatus, setPostStatus] = useState(null);
    const [selectedItems, setSelectedItems] = useState(initialState);
+   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
    const { isCustomerRecurring } = selectedItems;
+   const clientName =
+      selectedItems.displayName || selectedItems.customerBusinessName || [selectedItems.customerFirstName, selectedItems.customerLastName].filter(Boolean).join(' ') || 'this client';
 
    useEffect(() => {
       // profileData is only ever a real customer to edit when it's a
@@ -210,7 +214,7 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
             {isCustomerRecurring && createForm(RecurringCustomerForm)}
             <Box style={{ display: 'flex', justifyContent: 'center' }}>
                <Box style={{ marginRight: '10px' }}>
-                  <Button onClick={handleDeletionSubmit}>Delete Customer</Button>
+                  <Button onClick={() => setConfirmingDelete(true)}>Delete Customer</Button>
                </Box>
                <Box>
                   <Button style={{ marginLeft: '10px' }} onClick={handleSubmit}>
@@ -229,6 +233,18 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
                </Box>
             )}
          </Stack>
+         {confirmingDelete && (
+            <ConfirmDialog
+               title='Delete client?'
+               description={`Delete ${clientName}? This cannot be undone.`}
+               confirmLabel='Delete client'
+               onCancel={() => setConfirmingDelete(false)}
+               onConfirm={() => {
+                  setConfirmingDelete(false);
+                  handleDeletionSubmit();
+               }}
+            />
+         )}
       </>
    );
 }

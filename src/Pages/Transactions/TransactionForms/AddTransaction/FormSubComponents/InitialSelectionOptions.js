@@ -20,6 +20,8 @@ export default function InitialSelectionOptions({
    selectedItems,
    setSelectedItems,
    customerProfileData,
+   invoicePickerDisabled = false,
+   invoicePickerHint,
    setCustomerData,
    initialState,
    passedSelectedDate,
@@ -141,7 +143,13 @@ export default function InitialSelectionOptions({
    // Open invoices a payment may target — current chain(s) only. Older chains
    // were absorbed into the newest invoice's beginning balance; offering them
    // here is how payments used to vanish from future bills.
-   const findCustomerInvoices = () => getOpenInvoicesForPayment(customerInvoiceData);
+   const openInvoices = page === 'Payment' && !invoicePickerDisabled ? getOpenInvoicesForPayment(customerInvoiceData) : [];
+
+   let invoiceEmptyText = 'No matching invoice';
+   if (!selectedCustomer) invoiceEmptyText = 'Select a customer first';
+   else if (!invoicePickerDisabled && !openInvoices.length) {
+      invoiceEmptyText = 'No open invoice — the current statement shows $0 due. Record the funds as a retainer/prepayment, or audit the account.';
+   }
 
    return (
       <>
@@ -215,6 +223,7 @@ export default function InitialSelectionOptions({
                   <Autocomplete
                      size='small'
                      sx={{ width: '100%', maxWidth: 350 }}
+                     disabled={invoicePickerDisabled}
                      value={selectedInvoice}
                      onChange={(event, value) => handleAutocompleteChange('selectedInvoice', value)}
                      getOptionLabel={option => `${option.invoice_number} Remaining:$${Number(option.remaining_balance_on_invoice).toFixed(2)}`}
@@ -223,13 +232,9 @@ export default function InitialSelectionOptions({
                            <SplitOptionLabel alignLeft={option.invoice_number} alignRight={`Remaining:$${Number(option.remaining_balance_on_invoice).toFixed(2)}`} />
                         </li>
                      )}
-                     options={findCustomerInvoices() || []}
-                     noOptionsText={
-                        selectedCustomer
-                           ? 'No open invoice — the current statement shows $0 due. Record the funds as a retainer/prepayment, or audit the account.'
-                           : 'Select a customer first'
-                     }
-                     renderInput={params => <TextField {...params} label='Select Invoice For Invoice Payment' variant='standard' />}
+                     options={openInvoices}
+                     noOptionsText={invoiceEmptyText}
+                     renderInput={params => <TextField {...params} label='Select Invoice For Invoice Payment' variant='standard' helperText={invoicePickerHint} />}
                   />
 
                   <Autocomplete

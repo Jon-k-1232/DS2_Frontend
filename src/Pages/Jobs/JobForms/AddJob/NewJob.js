@@ -13,7 +13,8 @@ const initialState = {
    isQuote: false,
    quoteAmount: '',
    agreedJobAmount: '',
-   notes: ''
+   notes: '',
+   isBillable: true
 };
 
 export default function NewJob({ customerData, setCustomerData, onSuccess, defaultCustomer = null }) {

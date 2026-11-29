@@ -27,7 +27,8 @@ const ExpandableGrid = ({
    expandColumn = idField,
    initiallyHiddenColumns = [],
    parentColumnName,
-   displayColumnNames
+   displayColumnNames,
+   columnOverrides
 }) => {
    const navigate = useNavigate();
    const [expandedRows, setExpandedRows] = useState(new Set());
@@ -125,9 +126,9 @@ const ExpandableGrid = ({
             }
          };
       }
-      return column;
+      return { ...column, ...columnOverrides?.[column.field] };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }), [columns, expandedRows, idField, expandColumn, parentColumnName]);
+   }), [columns, expandedRows, idField, expandColumn, parentColumnName, columnOverrides]);
 
    // Flatten the tree for DataGrid.  For expanded parents, sort children descending
    // by ID (most recent first) and insert them immediately below the parent.

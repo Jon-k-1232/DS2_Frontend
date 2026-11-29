@@ -4,24 +4,29 @@ import dayjs from 'dayjs';
 import { context } from '../../App';
 import { putEditTransaction } from '../../Services/ApiCalls/PutCalls';
 import { fetchSingleTransaction } from '../../Services/ApiCalls/FetchCalls';
-import { priceQuantity } from '../../Pages/Transactions/TransactionForms/AddTransaction/FormSubComponents/TimeTrackingIncrements';
+import { priceTransaction } from '../../Pages/Transactions/TransactionForms/AddTransaction/FormSubComponents/TimeTrackingIncrements';
 import ReasonDialog from './ReasonDialog';
 import { OVERRIDE_REASON_MIN, blockedByText, canBillAnyway } from './ruleHelpers';
 
 /**
- * Reads a manual create/update response. Returns null unless the server saved
- * the line as not billable because of a billing rule.
- * `saved` is the PERSISTED line (response.changed.transactions[0]) and is the
- * only source of the values "Bill anyway" sends. `payload` is what was sent;
- * no value from it ever reaches the override (its customerID is at most used
- * to look the persisted row up, see resolveSavedRow).
+ * Reads a manual create/update response. Returns null unless a billing rule is
+ * named in it.
+ * `saved` is the PERSISTED line (response.changed.transactions[0]), or null
+ * when the save was rejected or no line came back. It is the only source of the
+ * values "Bill anyway" sends. `payload` is what was sent; no value from it ever
+ * reaches the override (its customerID is at most used to look the persisted
+ * row up, see resolveSavedRow).
  */
 export const blockedFromResponse = (response, payload) => {
    const blockedBy = response?.billableBlockedBy;
-   const saved = response?.changed?.transactions?.[0];
-   if (!Array.isArray(blockedBy) || !blockedBy.length || !saved?.transaction_id) return null;
-   return { blockedBy, saved, payload };
+   if (!Array.isArray(blockedBy) || !blockedBy.length) return null;
+   const accepted = !response.status || response.status === 200;
+   const row = accepted ? response.changed?.transactions?.[0] : null;
+   return { blockedBy, saved: row?.transaction_id ? row : null, payload };
 };
+
+/** The rules named by a rejected request's body: nothing was persisted, whatever it carries. */
+export const blockedFromRejection = data => blockedFromResponse({ billableBlockedBy: data?.billableBlockedBy });
 
 // A calendar date as 'YYYY-MM-DD' (see SharedPostObjects): a date-only or
 // ISO string keeps its own calendar day instead of shifting through a timezone.
@@ -132,7 +137,7 @@ export const billAnywayPayload = (saved, reason, loggedInUser = {}) => {
    // quarter-hour quantity (1.25 h = 75 min rounds to 1.3 h, not 1.25 h).
    persisted.minutes = null;
    // Keep the total consistent with the persisted quantity and rate.
-   if (saved.total_transaction === undefined) persisted.totalTransaction = priceQuantity(saved.quantity, saved.unit_cost).toFixed(2);
+   if (saved.total_transaction === undefined) persisted.totalTransaction = priceTransaction(saved.transaction_type, saved.quantity, saved.unit_cost).toFixed(2);
    return {
       accountID: loggedInUser.accountID,
       loggedByUserID: loggedInUser.userID,
@@ -172,10 +177,14 @@ export const announceTransactionsUpdated = () => {
    }
 };
 
+/** An override error that also names the rules in the override's own response, when it carries any. */
+const withBlockers = (message, blockedBy) => (Array.isArray(blockedBy) && blockedBy.length ? `${message} ${blockedByText(blockedBy)}` : message);
+
 /**
- * "Not billable: …" plus, for admins, "Bill anyway…", which re-saves the SAME
- * line (transaction_id) through the update endpoint with a reason. It never
- * creates a second line and sends at most one override per blocked save.
+ * "Not billable: …" plus, when a line was persisted, that it was saved as not
+ * billable and, for admins, "Bill anyway…", which re-saves the SAME line
+ * (transaction_id) through the update endpoint with a reason. It never creates
+ * a second line and sends at most one override per blocked save.
  */
 /**
  * `disabledReason` (optional) disables "Bill anyway…" and says why, e.g.
@@ -194,7 +203,8 @@ export default function BillableBlockedNotice({ blocked, disabledReason, onBille
    const done = useRef(null);
 
    if (!blocked) return null;
-   const alreadyBilled = billed && billed.transactionId === blocked.saved.transaction_id;
+   const { saved: persisted } = blocked;
+   const alreadyBilled = billed && billed.transactionId === persisted?.transaction_id;
 
    const confirm = async reason => {
       // The line this override acts on, fixed when it starts: the completion is
@@ -209,10 +219,10 @@ export default function BillableBlockedNotice({ blocked, disabledReason, onBille
          // Only a sparse saved row needs the extra round trip.
          const savedRow = missingSavedColumns(blocked.saved).length ? await resolveSavedRow(blocked, accountID, userID) : blocked.saved;
          const response = await putEditTransaction(billAnywayPayload(savedRow, reason, { accountID, userID }), accountID, userID);
-         if (response?.status && response.status !== 200) throw new Error(response.message || 'The line was not billed.');
+         if (response?.status && response.status !== 200) throw new Error(withBlockers(response.message || 'The line was not billed.', response.billableBlockedBy));
          const saved = response?.changed?.transactions?.[0];
          if ((Array.isArray(response?.billableBlockedBy) && response.billableBlockedBy.length) || saved?.is_transaction_billable === false) {
-            throw new Error('The server kept this line not billable.');
+            throw new Error(withBlockers('The server kept this line not billable.', response?.billableBlockedBy));
          }
          done.current = transactionId;
          setBilled({ transactionId });
@@ -221,7 +231,7 @@ export default function BillableBlockedNotice({ blocked, disabledReason, onBille
          // completion whose id is not the line they currently show.
          if (onBilled) onBilled(response, transactionId);
       } catch (e) {
-         throw new Error(e?.response?.data?.message || e?.message || 'Unable to bill this line. Please retry.');
+         throw new Error(withBlockers(e?.response?.data?.message || e?.message || 'Unable to bill this line. Please retry.', e?.response?.data?.billableBlockedBy));
       } finally {
          inFlight.current = false;
          if (guard) guard.release();
@@ -233,8 +243,8 @@ export default function BillableBlockedNotice({ blocked, disabledReason, onBille
    return (
       <Alert severity='warning' sx={{ mt: 1, textAlign: 'left' }}>
          <Typography variant='body2'>{blockedByText(blocked.blockedBy)}</Typography>
-         <Typography variant='body2'>The line was saved as not billable.</Typography>
-         {admin && (
+         {persisted && <Typography variant='body2'>The line was saved as not billable.</Typography>}
+         {persisted && admin && (
             <Box sx={{ mt: 1 }}>
                <Button size='small' variant='outlined' onClick={() => setOpen(true)} disabled={Boolean(disabledReason)}>Bill anyway…</Button>
                {disabledReason && <Typography variant='caption' component='div' sx={{ mt: 0.5 }}>{disabledReason}</Typography>}

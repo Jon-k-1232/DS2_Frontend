@@ -36,6 +36,20 @@ export const scopedGrid = (data, entityId) => {
    return { ...grid, rows };
 };
 
+// Deferred pre-bill checks are keyed '<customer_id>:<billing_entity_id or empty>'.
+const checksRowKey = row => `${row.customer_id}:${row.billing_entity_id ?? ''}`;
+
+// The pairs still to be checked, each once, with the row's provisional checks.
+export const pendingCheckRows = grid => [...new Map((grid?.rows || [])
+   .filter(row => row.checks?.status === 'pending')
+   .map(row => [checksRowKey(row), { key: checksRowKey(row), customerId: row.customer_id, entityId: row.billing_entity_id ?? '', checks: row.checks }])).values()];
+
+// Each answered row's whole checks object is replaced, never merged.
+export const withChecks = (grid, checksByRow) => {
+   if (!Array.isArray(grid?.rows) || !checksByRow || !Object.keys(checksByRow).length) return grid;
+   return { ...grid, rows: grid.rows.map(row => (checksByRow[checksRowKey(row)] ? { ...row, checks: checksByRow[checksRowKey(row)] } : row)) };
+};
+
 // Checks per client for one business, from a list response:
 // Map(customerId -> checks | null). A client missing from the map is unknown.
 // Every code the server sends is kept, including open_draft.

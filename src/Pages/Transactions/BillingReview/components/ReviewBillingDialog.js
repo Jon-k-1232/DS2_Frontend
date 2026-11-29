@@ -1,15 +1,19 @@
 import useReviewReferences from '../../../../Components/Lookups/useReviewReferences';
-import { useContext, useMemo, useState } from 'react';
-import { Alert, Box, Chip, Dialog, DialogContent, DialogTitle, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { useContext, useMemo, useRef, useState } from 'react';
+import { Alert, Box, Button, Chip, Dialog, DialogContent, DialogTitle, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { context } from '../../../../App';
 import resolveEmployee from '../resolveEmployee';
 import HoldReasonBadge from './HoldReasonBadge';
 import AiSuggestionChip from './AiSuggestionChip';
 import Time from '../../TransactionForms/AddTransaction/Time';
 import { applyHeldEntry, reprocessHeldEntryWithOverrides } from '../../../../Services/ApiCalls/BillingReviewCalls';
-import { withResponseLists } from '../../../../Components/BillingRules/BillableBlockedNotice';
+import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromResponse, responseListsUpdate, withResponseLists } from '../../../../Components/BillingRules/BillableBlockedNotice';
 
 const NA = 'Not Available';
+const ALREADY_APPLIED = 'This held entry has already been applied and cannot be submitted again.';
+const APPLY_PENDING = 'This held entry is being submitted. Wait for that request to finish.';
+
+const NO_BUSINESS_MESSAGE = 'This entry has no billing business, so it cannot be priced or applied manually. Ask an admin to assign one under Business assignments, then refresh this list and open the entry again.';
 
 const _formatDateMDY = d => {
    if (!d) return NA;
@@ -82,7 +86,7 @@ const buildEditsPayload = camelObj => {
    return edits;
 };
 
-export default function ReviewBillingDialog({ open, entry, onClose, onApplied, customerData:workspaceData, setCustomerData }) {
+export default function ReviewBillingDialog({ open, entry, onClose, onApplied, heldListVersion, customerData:workspaceData, setCustomerData }) {
    const customerData=useReviewReferences(workspaceData,open?entry:null);
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser;
@@ -90,6 +94,40 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
    // reviewer can see the new rejection without losing their form state.
    const [reprocessOutcome, setReprocessOutcome] = useState(null);
    const [reprocessing, setReprocessing] = useState(false);
+   // Manual submissions that a billing rule saved as not billable, oldest
+   // first. Shown outside the dialog, which closes on success, one at a time
+   // until each is dismissed.
+   const [blockedApplies, setBlockedApplies] = useState([]);
+   const blockedApply = blockedApplies[0];
+   const blockedSeq = useRef(0);
+   // List refreshes that failed after an apply succeeded, until each is
+   // dismissed. Not failed saves, so they are shown outside the dialog, apart
+   // from the form's own status.
+   const [refreshErrors, setRefreshErrors] = useState([]);
+   const refreshErrorSeq = useRef(0);
+   // Locked entry IDs (apply pending or confirmed, with no successful list read
+   // since) -> the dialog instance that submitted them.
+   const appliedRef = useRef(new Map());
+   const [, setLockChanges] = useState(0); // re-renders when an apply settles
+   // A new successful list read is authoritative: it clears every entry lock.
+   // The submitting instance stays guarded by its own pending/applied flags.
+   const heldListRef = useRef(heldListVersion);
+   if (heldListRef.current !== heldListVersion) {
+      heldListRef.current = heldListVersion;
+      appliedRef.current.clear();
+   }
+   // One object per opening of an entry; `ended` once that dialog has closed,
+   // `stale` if it shows an applied entry it did not submit.
+   const instanceRef = useRef({ ended: true });
+   if (!open) instanceRef.current.ended = true;
+   else if (instanceRef.current.ended || instanceRef.current.entryID !== entry?.timesheet_entry_id) {
+      instanceRef.current.ended = true;
+      instanceRef.current = { entryID: entry?.timesheet_entry_id, ended: false, stale: Boolean(appliedRef.current.get(entry?.timesheet_entry_id)?.applied) };
+   }
+   const alreadyApplied = id => appliedRef.current.has(id) || instanceRef.current.stale || instanceRef.current.pending || instanceRef.current.applied;
+   // "Applied" is claimed only once an apply has been confirmed.
+   const lockMessage = id =>
+      instanceRef.current.stale || instanceRef.current.applied || appliedRef.current.get(id)?.applied ? ALREADY_APPLIED : APPLY_PENDING;
 
    const activeUsers = customerData?.teamMembersList?.activeUserData?.activeUsers;
    const employee = useMemo(() => resolveEmployee(entry, activeUsers ?? []), [entry, activeUsers]);
@@ -154,6 +192,11 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
          category: entry.category || entry.ai_suggested_category || '',
          date: entry.date || '',
          duration: entry.duration || 0,
+         // The entry's own business sets the form's billing increment. The apply
+         // request does not carry a business, so the picker is always locked: an
+         // entry without one cannot be applied (see NO_BUSINESS_MESSAGE).
+         billing_entity_id: entry.billing_entity_id || null,
+         entityLocked: true,
          notes: entry.notes || '',
          user_id: employee?.userId ?? null,
          timesheet_entry_id: entry.timesheet_entry_id,
@@ -351,12 +394,49 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
    // even when the entry has no auto-resolved customer.
    const passedPostCall = async (dataToPost, accountID, userID) => {
       const edits = buildEditsPayload(dataToPost);
+      const submitted = instanceRef.current;
+      const entryID = entry.timesheet_entry_id;
+      if (alreadyApplied(entryID)) return { status: 409, message: lockMessage(entryID) };
+      // Reserved before the request, so a reopened dialog cannot submit it again.
+      appliedRef.current.set(entryID, submitted);
+      submitted.pending = true;
       try {
-         const applied = await applyHeldEntry(accountID, userID, entry.timesheet_entry_id, edits, token);
-         if (typeof onApplied === 'function') {
-            await onApplied();
+         const applied = await applyHeldEntry(accountID, userID, entryID, edits, token);
+         submitted.applied = true;
+         // The same entry reopened while the apply was pending shows a stale row,
+         // unless a later list read has since released this submission's lock.
+         const current = instanceRef.current;
+         if (appliedRef.current.get(entryID) === submitted && current !== submitted && current.entryID === entryID) current.stale = true;
+         // A list read during the request cleared the reservation: restore it,
+         // but never over a newer submission's lock.
+         if (!appliedRef.current.has(entryID)) appliedRef.current.set(entryID, submitted);
+         setLockChanges(count => count + 1);
+         const blocked = blockedFromResponse(applied, dataToPost);
+         try {
+            if (typeof onApplied === 'function') {
+               const list = await onApplied();
+               // A failed or superseded read may have left the stale row in place.
+               // Only this submission's lock: a later one may hold the entry by now.
+               if (!list?.error && !list?.stale && appliedRef.current.get(entryID) === submitted) appliedRef.current.delete(entryID);
+            }
+         } catch (err) {
+            // The line is saved: this must not be reported as a failed apply.
+            refreshErrorSeq.current += 1;
+            const failure = { summary, message: err?.message || 'Request failed.', seq: refreshErrorSeq.current };
+            setRefreshErrors(errors => [...errors, failure]);
          }
-         setTimeout(() => onClose(), 0);
+         // Offered only once the refresh has settled, so an override cannot
+         // finish first and then be overwritten by this save's older lists.
+         // Set even if the refresh fails: the line is already saved.
+         if (blocked) {
+            blockedSeq.current += 1;
+            const notice = { blocked, summary, seq: blockedSeq.current };
+            setBlockedApplies(current => [...current, notice]);
+         }
+         // Close only the dialog that submitted, never one opened since.
+         setTimeout(() => {
+            if (!submitted.ended) onClose();
+         }, 0);
          return {
             status: 200,
             message: 'Held entry applied.',
@@ -364,12 +444,21 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
             // this dialog's own lists: they predate the request (an update that
             // landed meanwhile would be lost) and the jobs list is scoped to
             // the reviewed client only (useReviewReferences).
-            ...withResponseLists({}, applied)
+            ...withResponseLists({}, applied),
+            billableBlockedBy: applied?.billableBlockedBy,
+            changed: applied?.changed
          };
       } catch (err) {
+         submitted.pending = false;
+         // Only this submission's lock: a later one may hold the entry by now.
+         if (!submitted.applied && appliedRef.current.get(entryID) === submitted) {
+            appliedRef.current.delete(entryID);
+            setLockChanges(count => count + 1);
+         }
          return {
             status: err?.status || 500,
-            message: err?.message || 'Failed to apply held entry.'
+            message: err?.message || 'Failed to apply held entry.',
+            billableBlockedBy: err?.billableBlockedBy
          };
       }
    };
@@ -379,6 +468,10 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
    // dialog closes. If the AI rejects again (new hold reason) or errors, the
    // outcome is shown in a banner and the form state is preserved.
    const onRerunAi = async items => {
+      if (alreadyApplied(entry.timesheet_entry_id)) {
+         setReprocessOutcome({ severity: 'info', text: lockMessage(entry.timesheet_entry_id) });
+         return;
+      }
       const overrides = {};
       if (items?.selectedCustomer?.customer_id) overrides.customer_id = items.selectedCustomer.customer_id;
       if (items?.selectedJob?.customer_job_id) overrides.customer_job_id = items.selectedJob.customer_job_id;
@@ -411,7 +504,50 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
 
    if (!entry) return null;
 
+   // The submitting dialog keeps its form (and the save's status) until it
+   // closes; any later opening of the same locked entry gets no form.
+   const lock = appliedRef.current.get(entry.timesheet_entry_id);
+   const locked = instanceRef.current.stale || (Boolean(lock) && lock !== instanceRef.current);
+
    return (
+      <>
+      {refreshErrors.length > 0 && !open && (
+         <Snackbar open anchorOrigin={{ vertical: 'top', horizontal: 'center' }}>
+            <Stack spacing={1} sx={{ maxWidth: 600, maxHeight: '40vh', overflowY: 'auto' }}>
+               {refreshErrors.map(failure => (
+                  <Alert key={failure.seq} severity='error' variant='filled' onClose={() => setRefreshErrors(errors => errors.filter(e => e.seq !== failure.seq))}>
+                     Held entry applied: {failure.summary}. The list could not be refreshed. {failure.message}
+                  </Alert>
+               ))}
+            </Stack>
+         </Snackbar>
+      )}
+      {blockedApply && !open && (
+         <Snackbar open anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+            <Paper elevation={6} sx={{ p: 1.5, maxWidth: 600 }}>
+               <Typography variant='subtitle2'>Held entry applied: {blockedApply.summary}</Typography>
+               {blockedApply.billed ? (
+                  <Alert severity='success' sx={{ mt: 1 }}>Billed anyway. This line is now billable.</Alert>
+               ) : (
+                  <BillableBlockedNotice
+                     key={blockedApply.seq}
+                     blocked={blockedApply.blocked}
+                     onBilled={response => {
+                        // Kept here: the notice unmounts while another entry is
+                        // reviewed and must not offer a second override.
+                        const { seq } = blockedApply;
+                        setBlockedApplies(current => current.map(n => (n.seq === seq ? { ...n, billed: true } : n)));
+                        setCustomerData(responseListsUpdate(response));
+                        announceTransactionsUpdated();
+                     }}
+                  />
+               )}
+               <Box sx={{ textAlign: 'right', mt: 0.5 }}>
+                  <Button size='small' onClick={() => setBlockedApplies(current => current.filter(n => n.seq !== blockedApply.seq))}>Dismiss</Button>
+               </Box>
+            </Paper>
+         </Snackbar>
+      )}
       <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
          <DialogTitle>Review held entry</DialogTitle>
          <DialogContent>
@@ -564,13 +700,14 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
                    Two action buttons: Manual Submission bypasses AI; Rerun AI Processing re-runs the
                    orchestrator with the reviewer's overrides as trusted inputs. */}
                {customerData.referencesError && <Alert severity='warning'>{customerData.referencesError} Choose the client and job in the form to retry.</Alert>}
-               {customerData.referencesLoading ? <Typography role='status'>Loading suggested client and jobs…</Typography> : <Time
+               {locked ? <Alert severity='info'>{lockMessage(entry.timesheet_entry_id)}</Alert> :customerData.referencesLoading ? <Typography role='status'>Loading suggested client and jobs…</Typography> : <Time
                   key={entry.timesheet_entry_id}
                   customerData={customerData}
                   setCustomerData={setCustomerData}
                   passedTransactionData={passedTransactionData}
                   passedPostCall={passedPostCall}
                   submitLabel='Manual Submission'
+                  blockedReason={entry.billing_entity_id ? null : NO_BUSINESS_MESSAGE}
                   secondaryButton={{
                      label: reprocessing ? 'Rerunning AI…' : 'Rerun AI Processing',
                      onClick: onRerunAi,
@@ -582,5 +719,6 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
             </Stack>
          </DialogContent>
       </Dialog>
+      </>
    );
 }

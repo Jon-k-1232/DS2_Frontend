@@ -6,6 +6,14 @@ import { context } from '../../../../App';
 import { softDeletePendingPayment } from '../../../../Services/ApiCalls/PendingPaymentsCalls';
 import { getNewPaymentColumns } from '../components/PendingPaymentColumns';
 import ReviewPaymentDialog from '../components/ReviewPaymentDialog';
+import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
+
+const describeImport = payment => {
+   const from = payment.customer_name ? ` from ${payment.customer_name}` : '';
+   const hasAmount = payment.payment_amount != null && payment.payment_amount !== '';
+   const amount = hasAmount ? ` for $${Math.abs(Number(payment.payment_amount)).toFixed(2)}` : '';
+   return `Delete the imported payment${from}${amount}? It will be removed from the payments waiting for review.`;
+};
 
 export default function NewPaymentsTab({ customerData, setCustomerData, onCountsChanged }) {
    const { loggedInUser } = useContext(context);
@@ -15,6 +23,7 @@ export default function NewPaymentsTab({ customerData, setCustomerData, onCounts
    const [feedback, setFeedback] = useState(null);
    const [selectedPayment, setSelectedPayment] = useState(null);
    const [dialogOpen, setDialogOpen] = useState(false);
+   const [pendingDelete, setPendingDelete] = useState(null);
 
    const {rows,totalCount,loading,error,loadData}=usePendingPaymentList({status: 'new', paginationModel});
 
@@ -44,7 +53,7 @@ export default function NewPaymentsTab({ customerData, setCustomerData, onCounts
       onCountsChanged();
    };
 
-   const columns = getNewPaymentColumns({ onDelete: handleDelete });
+   const columns = getNewPaymentColumns({ onDelete: paymentId => setPendingDelete(rows.find(row => row.payment_id === paymentId)) });
 
    return (
       <Stack spacing={2}>
@@ -78,6 +87,19 @@ export default function NewPaymentsTab({ customerData, setCustomerData, onCounts
             setCustomerData={setCustomerData}
             onApproved={handleApproved}
          />
+
+         {pendingDelete && (
+            <ConfirmDialog
+               title='Delete imported payment?'
+               description={describeImport(pendingDelete)}
+               confirmLabel='Delete payment'
+               onCancel={() => setPendingDelete(null)}
+               onConfirm={() => {
+                  setPendingDelete(null);
+                  handleDelete(pendingDelete.payment_id);
+               }}
+            />
+         )}
       </Stack>
    );
 }

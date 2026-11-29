@@ -5,6 +5,8 @@ import dayjs from 'dayjs';
 import { context } from '../../../../App';
 import FileDropzone from '../../../../Components/FileDropzone/FileDropzone';
 import { uploadPaymentFile, fetchPaymentFiles, deletePaymentFile } from '../../../../Services/ApiCalls/PendingPaymentsCalls';
+import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
+import LoadError from '../../../../Components/LoadError';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -18,15 +20,21 @@ export default function UploadTab({ onCountsChanged }) {
    const [processingNotice, setProcessingNotice] = useState(false);
    const [files, setFiles] = useState([]);
    const [filesLoading, setFilesLoading] = useState(false);
+   const [filesError, setFilesError] = useState('');
+   const [pendingDelete, setPendingDelete] = useState(null);
 
    const loadFiles = useCallback(async () => {
       if (!accountID || !userID || !token) return;
       setFilesLoading(true);
+      setFilesError('');
       try {
          const response = await fetchPaymentFiles(accountID, userID, token);
-         setFiles(response?.files || []);
+         if (response?.status >= 400 || !Array.isArray(response?.files)) throw new Error('File list unavailable');
+         setFiles(response.files);
       } catch (error) {
          console.error('Error loading files:', error);
+         setFiles([]);
+         setFilesError('Uploaded files could not be loaded.');
       } finally {
          setFilesLoading(false);
       }
@@ -109,7 +117,7 @@ export default function UploadTab({ onCountsChanged }) {
                disabled={row.has_processed}
                onClick={e => {
                   e.stopPropagation();
-                  handleDeleteFile(row.source_file);
+                  setPendingDelete(row);
                }}
             >
                {row.has_processed ? 'Locked' : 'Delete'}
@@ -156,17 +164,34 @@ export default function UploadTab({ onCountsChanged }) {
          {/* Uploaded files list */}
          <Box>
             <Typography variant='subtitle1' sx={{ mb: 1 }}>Uploaded Files</Typography>
-            <DataGrid
-               rows={files}
-               columns={fileColumns}
-               getRowId={row => row.source_file}
-               loading={filesLoading}
-               pageSizeOptions={[10, 20]}
-               initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
-               autoHeight
-               disableRowSelectionOnClick
-            />
+            {filesError ? (
+               <LoadError message={filesError} onRetry={loadFiles} />
+            ) : (
+               <DataGrid
+                  rows={files}
+                  columns={fileColumns}
+                  getRowId={row => row.source_file}
+                  loading={filesLoading}
+                  pageSizeOptions={[10, 20]}
+                  initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
+                  autoHeight
+                  disableRowSelectionOnClick
+               />
+            )}
          </Box>
+
+         {pendingDelete && (
+            <ConfirmDialog
+               title='Delete uploaded file?'
+               description={`Delete ${pendingDelete.source_file}? The pending payments read from this file are deleted with it.`}
+               confirmLabel='Delete file'
+               onCancel={() => setPendingDelete(null)}
+               onConfirm={() => {
+                  setPendingDelete(null);
+                  handleDeleteFile(pendingDelete.source_file);
+               }}
+            />
+         )}
       </Stack>
    );
 }

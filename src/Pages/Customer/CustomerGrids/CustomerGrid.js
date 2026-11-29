@@ -8,6 +8,7 @@ import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchCustomers } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
+import LoadError from '../../../Components/LoadError';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -20,7 +21,12 @@ export default function Customers({ customerData, setCustomerData }) {
    const [loading, setLoading] = useState(false);
    const [searchInput, setSearchInput] = useState('');
    const [searchTerm, setSearchTerm] = useState('');
+   const [loadFailed, setLoadFailed] = useState(false);
 
+   // Request counter: a page fetch resolving after a newer one must be dropped.
+   // Typing that has not been committed by the debounce sends no replacement
+   // request, so it must not discard the answer for the committed search.
+   const requestRef = useRef(0);
    const initializedRef = useRef(false);
    const previousSearchTermRef = useRef('');
    const searchInputRef = useRef(null);
@@ -93,19 +99,8 @@ export default function Customers({ customerData, setCustomerData }) {
       const filteredGrid = filterGridByColumnName(activeCustomerData.grid, arrayOfColumnNames);
       const totalCount = activeCustomerData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
+      // A page response never writes back to the search box or page controls.
       setGridData({ rows: filteredGrid.rows, columns: filteredGrid.columns, totalCount });
-
-      const nextPageSize = activeCustomerData.pagination?.limit || activeCustomerData.pagination?.pageSize || DEFAULT_PAGE_SIZE;
-      const nextPageIndex = (activeCustomerData.pagination?.page || activeCustomerData.pagination?.currentPage || 1) - 1;
-      const normalizedSearch = activeCustomerData.searchTerm ?? '';
-
-      setSearchInput(prev => (prev === normalizedSearch ? prev : normalizedSearch));
-      setSearchTerm(prev => (prev === normalizedSearch ? prev : normalizedSearch));
-
-      setPaginationModel(prev => {
-         const nextModel = { page: nextPageIndex >= 0 ? nextPageIndex : 0, pageSize: nextPageSize };
-         return prev.page === nextModel.page && prev.pageSize === nextModel.pageSize ? prev : nextModel;
-      });
    };
 
    // First mount: always fetch a clean page 1 with no search.
@@ -132,9 +127,17 @@ export default function Customers({ customerData, setCustomerData }) {
 
    const fetchPageData = async (page = paginationModel.page + 1, pageSize = paginationModel.pageSize, searchValue = searchTerm) => {
       if (!accountID || !userID || !token) return;
+      const request = ++requestRef.current;
       setLoading(true);
+      setLoadFailed(false);
       try {
          const response = await fetchCustomers(accountID, userID, token, page, pageSize, searchValue);
+         if (request !== requestRef.current) return;
+         // A failed fetch resolves with an error status and an empty grid.
+         if (response?.status >= 400) {
+            setLoadFailed(true);
+            return;
+         }
          if (response?.customersList?.activeCustomerData) {
             const { customersList } = response;
             applyFilteredGrid(customersList.activeCustomerData);
@@ -146,8 +149,9 @@ export default function Customers({ customerData, setCustomerData }) {
          }
       } catch (error) {
          console.error('Error fetching customers:', error);
+         if (request === requestRef.current) setLoadFailed(true);
       } finally {
-         setLoading(false);
+         if (request === requestRef.current) setLoading(false);
       }
    };
 
@@ -183,9 +187,11 @@ export default function Customers({ customerData, setCustomerData }) {
    return (
       <>
          <Stack spacing={3}>
+            {loadFailed && <LoadError message='Customers could not be loaded.' onRetry={() => fetchPageData()} />}
             <PaginationGrid
                title='Customers'
-               tableData={gridData}
+               tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
+               emptyLabel={loadFailed ? 'Customers could not be loaded.' : undefined}
                checkboxSelection={false}
                arrayOfButtons={gridButtons}
                enableSingleRowClick

@@ -49,7 +49,7 @@ export const billableSummary = (data, kind, item) => {
 
 export function BusinessRulesBar({ rules, noun, children }) {
    const { entities, selectedId, select, ready, error, canEdit, message, clearMessage, retry, selectedEntity, data } = rules;
-   const name = selectedEntity?.name || 'the default business';
+   const name = selectedEntity?.name || (selectedId == null ? 'the default business' : 'the selected business');
    return (
       <Stack spacing={1}>
          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', sm: 'center' }}>

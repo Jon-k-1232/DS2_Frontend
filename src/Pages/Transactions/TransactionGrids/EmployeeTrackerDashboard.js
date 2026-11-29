@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useContext, useCallback, useMemo, useRef } from 'react';
 import {
    Stack,
    TextField,
@@ -24,6 +24,7 @@ import FilterAltOffIcon from '@mui/icons-material/FilterAltOff';
 import { context } from '../../../App';
 import { fetchOutstandingTimesheetCounts, fetchAllEmployeeTimesheetsByID } from '../../../Services/ApiCalls/FetchCalls';
 import { downloadTimeTrackerByName } from '../../../Services/ApiCalls/TimeTrackingCalls';
+import LoadError from '../../../Components/LoadError';
 
 // Postgres returns full ISO timestamps for date columns; plain YYYY-MM-DD strings
 // need a local-time suffix so they don't shift by timezone offset.
@@ -99,47 +100,69 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
    const [loadingTimesheets, setLoadingTimesheets] = useState({});
    const [downloadingKey, setDownloadingKey] = useState({});
    const [downloadError, setDownloadError] = useState('');
+   const [employeesFailed, setEmployeesFailed] = useState(false);
+   const [employeesAttempt, setEmployeesAttempt] = useState(0);
+   const [failedTimesheets, setFailedTimesheets] = useState({});
 
    const { accountID, userID, token } = useContext(context).loggedInUser;
 
    useEffect(() => {
       const load = async () => {
          setLoadingEmployees(true);
+         setEmployeesFailed(false);
          try {
             const data = await fetchOutstandingTimesheetCounts(accountID, userID, token);
+            if (data?.status >= 400) throw new Error(data.message);
             setEmployees(data?.timesheetsByEmployees || []);
+         } catch {
+            setEmployees([]);
+            setEmployeesFailed(true);
          } finally {
             setLoadingEmployees(false);
          }
       };
       load();
       // eslint-disable-next-line
-   }, [refreshKey, accountID, userID]);
+   }, [refreshKey, accountID, userID, employeesAttempt]);
+
+   // A failed load is not cached, so Retry (or reopening the employee) asks again.
+   // Only an employee's latest request may update that employee's state.
+   const timesheetRequests = useRef({});
+   const loadTimesheets = useCallback(
+      async employeeUserId => {
+         const request = (timesheetRequests.current[employeeUserId] || 0) + 1;
+         timesheetRequests.current[employeeUserId] = request;
+         const isLatest = () => timesheetRequests.current[employeeUserId] === request;
+         setLoadingTimesheets(prev => ({ ...prev, [employeeUserId]: true }));
+         setFailedTimesheets(prev => ({ ...prev, [employeeUserId]: false }));
+         try {
+            const response = await fetchAllEmployeeTimesheetsByID(accountID, userID, employeeUserId, token, 1, 200);
+            if (response?.status >= 400) throw new Error(response.message);
+            if (!isLatest()) return;
+            setTimesheetsByEmployee(prev => ({
+               ...prev,
+               [employeeUserId]: response?.allEmployeeTimesheets || []
+            }));
+         } catch {
+            if (isLatest()) setFailedTimesheets(prev => ({ ...prev, [employeeUserId]: true }));
+         } finally {
+            if (isLatest()) setLoadingTimesheets(prev => ({ ...prev, [employeeUserId]: false }));
+         }
+      },
+      [accountID, userID, token]
+   );
 
    const handleAccordionChange = useCallback(
-      async employeeUserId => {
+      employeeUserId => {
          if (expandedEmployee === employeeUserId) {
             setExpandedEmployee(null);
             return;
          }
          setExpandedEmployee(employeeUserId);
 
-         if (timesheetsByEmployee[employeeUserId] !== undefined) return;
-
-         setLoadingTimesheets(prev => ({ ...prev, [employeeUserId]: true }));
-         try {
-            const response = await fetchAllEmployeeTimesheetsByID(accountID, userID, employeeUserId, token, 1, 200);
-            setTimesheetsByEmployee(prev => ({
-               ...prev,
-               [employeeUserId]: response?.allEmployeeTimesheets || []
-            }));
-         } catch {
-            setTimesheetsByEmployee(prev => ({ ...prev, [employeeUserId]: [] }));
-         } finally {
-            setLoadingTimesheets(prev => ({ ...prev, [employeeUserId]: false }));
-         }
+         if (timesheetsByEmployee[employeeUserId] === undefined) loadTimesheets(employeeUserId);
       },
-      [expandedEmployee, timesheetsByEmployee, accountID, userID, token]
+      [expandedEmployee, timesheetsByEmployee, loadTimesheets]
    );
 
    const triggerDownload = (blob, fileName) => {
@@ -307,7 +330,7 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
                Employee Time Trackers
             </Typography>
             {loadingEmployees && <CircularProgress size={20} />}
-            {!loadingEmployees && (
+            {!loadingEmployees && !employeesFailed && (
                <Typography variant='body2' color='text.secondary'>
                   {filteredEmployees.length} employee{filteredEmployees.length !== 1 ? 's' : ''}
                </Typography>
@@ -361,7 +384,9 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
             )}
          </Box>
 
-         {!loadingEmployees && filteredEmployees.length === 0 && (
+         {employeesFailed && <LoadError message='Employee trackers could not be loaded.' onRetry={() => setEmployeesAttempt(n => n + 1)} />}
+
+         {!loadingEmployees && !employeesFailed && filteredEmployees.length === 0 && (
             <Typography color='text.secondary' sx={{ py: 2 }}>
                No employees found.
             </Typography>
@@ -420,6 +445,12 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
                            <Typography variant='body2' color='text.secondary'>
                               Loading trackers…
                            </Typography>
+                        </Box>
+                     )}
+
+                     {failedTimesheets[employee.user_id] && (
+                        <Box sx={{ px: 2.5, py: 2 }}>
+                           <LoadError message={`Trackers for ${employee.display_name} could not be loaded.`} onRetry={() => loadTimesheets(employee.user_id)} />
                         </Box>
                      )}
 

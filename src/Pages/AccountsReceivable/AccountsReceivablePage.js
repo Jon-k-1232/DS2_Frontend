@@ -26,6 +26,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { context } from '../../App';
 import { fetchARAging, downloadARAgingCsv } from '../../Services/ApiCalls/AccountsReceivableCalls';
+import LoadError from '../../Components/LoadError';
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100, 200];
 
@@ -101,7 +102,9 @@ export default function AccountsReceivablePage() {
    const [rows, setRows] = useState([]);
    const [pagination, setPagination] = useState({ totalPages: 1, totalItems: 0 });
    const [loading, setLoading] = useState(false);
-   const [error, setError] = useState(null);
+   const [error, setError] = useState(null); // export failures
+   // A failed read replaces the table, totals and pages: no earlier selection's balances stay on screen.
+   const [loadError, setLoadError] = useState(null);
    const [exporting, setExporting] = useState(false);
    const requestRevision = useRef(0);
    const cancelPending = useCallback(() => { requestRevision.current += 1; }, []);
@@ -110,6 +113,7 @@ export default function AccountsReceivablePage() {
       const revision = ++requestRevision.current;
       setLoading(true);
       setError(null);
+      setLoadError(null);
       try {
          const data = await fetchARAging(
             accountID,
@@ -118,11 +122,14 @@ export default function AccountsReceivablePage() {
             token
          );
          if (revision !== requestRevision.current) return;
-         setRows(data.arAging?.customers || []);
-         setPagination(data.arAging?.pagination || { totalPages: 1, totalItems: 0 });
+         if (!data?.arAging) throw new Error(data?.message || 'Failed to load accounts receivable.');
+         setRows(data.arAging.customers || []);
+         setPagination(data.arAging.pagination || { totalPages: 1, totalItems: 0 });
       } catch (e) {
          if (revision !== requestRevision.current) return;
-         setError(e.response?.data?.message || e.message || 'Failed to load accounts receivable.');
+         setRows([]);
+         setPagination({ totalPages: 1, totalItems: 0 });
+         setLoadError(e.response?.data?.message || e.message || 'Failed to load accounts receivable.');
       } finally {
          if (revision === requestRevision.current) setLoading(false);
       }
@@ -231,7 +238,7 @@ export default function AccountsReceivablePage() {
                         variant='contained'
                         size='small'
                         startIcon={exporting ? <CircularProgress size={16} color='inherit' /> : <FileDownloadIcon />}
-                        disabled={exporting || loading || !!error || rows.length === 0}
+                        disabled={exporting || loading || !!error || !!loadError || rows.length === 0}
                         onClick={handleExport}
                      >
                         Export CSV
@@ -259,6 +266,7 @@ export default function AccountsReceivablePage() {
                </Alert>
             )}
 
+            {loadError ? <LoadError message={`Accounts receivable could not be loaded. ${loadError}`} onRetry={load} /> : <>
             <Paper variant='outlined' sx={{ overflowX: 'auto' }}>
                <Table size='small' sx={{minWidth:1500,'& th':{whiteSpace:'nowrap'},'& td':{verticalAlign:'top'},'& td:nth-of-type(n+5)':{whiteSpace:'nowrap'}}}>
                   <TableHead>
@@ -431,6 +439,7 @@ export default function AccountsReceivablePage() {
                   </Stack>
                </Stack>
             </Stack>
+            </>}
          </Stack>
       </Box>
    );

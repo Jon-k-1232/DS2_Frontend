@@ -22,6 +22,22 @@ test('picker honors current-customer memory, exposes the choice and omits inacti
  await waitFor(()=>expect(change).toHaveBeenCalledWith(2));expect(screen.queryByRole('option',{name:'Closed'})).not.toBeInTheDocument();
  fireEvent.change(screen.getByLabelText(/Billing business/),{target:{value:'1'}});expect(sessionStorage.getItem('ds2.business.9001.42')).toBe('1');expect(sameEntity({billing_entity_id:2},1)).toBe(false);
 });
+test('picker retries a failed business read and allows selection on the same account',async()=>{
+ const change=jest.fn();
+ entitiesCall.mockRejectedValueOnce(new Error('Businesses unavailable'));
+ mount(<EntityPicker all onChange={change}/>);
+ expect(await screen.findByRole('alert')).toHaveTextContent('Businesses unavailable');
+ const picker=screen.getByRole('combobox',{name:/Billing business/});
+ expect(picker).toBeDisabled();
+
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+ await screen.findByRole('option',{name:'Advisory'});
+ expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+ expect(picker).toBeEnabled();
+ fireEvent.change(picker,{target:{value:'2'}});
+ expect(change).toHaveBeenCalledWith(2,entities[1]);
+ expect(entitiesCall).toHaveBeenCalledTimes(2);
+});
 test('all-business picker does not silently choose a default and frozen records cannot switch',async()=>{
  const change=jest.fn();mount(<EntityPicker value={3} all disabled onChange={change}/>);expect(await screen.findByRole('option',{name:'Closed (inactive)'})).toBeDisabled();expect(screen.getByLabelText(/Billing business/)).toBeDisabled();expect(change).not.toHaveBeenCalled();
 });

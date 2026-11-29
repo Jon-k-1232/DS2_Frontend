@@ -20,13 +20,20 @@ export const sortEntities = (entities = []) => [...entities].sort((a, b) => Numb
 
 const KIND_NAMES = { work_description: 'work type', job_type: 'job type', job_category: 'job category' };
 
-/** "Not billable: work type “Lunch”; job category “Admin”." */
+/**
+ * "Not billable: work type “Lunch”; job category “Admin”."
+ * A job entry reads "Job: <label> is not billable"; when jobs are the only
+ * reason, the "Not billable:" lead-in is dropped so it is not said twice.
+ */
 export const blockedByText = (blockedBy = []) => {
-   const parts = (Array.isArray(blockedBy) ? blockedBy : []).map(b => {
+   const entries = Array.isArray(blockedBy) ? blockedBy : [];
+   const parts = entries.map(b => {
       const label = b?.label || (b?.id != null ? `#${b.id}` : '');
+      if (b?.kind === 'job') return `Job: ${label} is not billable`;
       const kind = KIND_NAMES[b?.kind];
       return kind ? `${kind} “${label}”` : label;
    }).filter(Boolean);
+   if (parts.length && entries.every(b => b?.kind === 'job')) return `${parts.join('; ')}.`;
    return `Not billable: ${parts.length ? parts.join('; ') : 'a billing rule for this business'}.`;
 };
 

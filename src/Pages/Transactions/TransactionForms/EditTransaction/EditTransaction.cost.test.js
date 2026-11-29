@@ -10,7 +10,7 @@ jest.mock('../../../../Components/BillingEntities/ReclassifyWork',()=>()=>null);
 jest.mock('../AddTransaction/FormSubComponents/RetainerSelection',()=>()=>null);
 jest.mock('../AddTransaction/FormSubComponents/TimeOptions',()=>()=>null);
 jest.mock('../AddTransaction/FormSubComponents/ChargeOptions',()=>()=>null);
-jest.mock('../AddTransaction/FormSubComponents/InitialSelectionOptions',()=>({selectedItems,setSelectedItems})=><button onClick={()=>setSelectedItems({...selectedItems,selectedTeamMember:{user_id:2}})}>Change employee</button>);
+jest.mock('../AddTransaction/FormSubComponents/InitialSelectionOptions',()=>({selectedItems,setSelectedItems})=><button onClick={()=>setSelectedItems({...selectedItems,selectedTeamMember:{user_id:2,billing_rate:120}})}>Change employee</button>);
 const data={customersList:{activeCustomerData:{activeCustomers:[{customer_id:10}]}},teamMembersList:{activeUserData:{activeUsers:[{user_id:1}]}},accountJobsList:{activeJobData:{activeJobs:[{customer_job_id:20}]}},workDescriptionsList:{activeWorkDescriptionsData:{workDescriptions:[{general_work_description_id:30}]}},accountRetainersList:{activeRetainerData:{activeRetainers:[]}}};
 const row={transaction_id:40,customer_id:10,customer_job_id:20,general_work_description_id:30,logged_for_user_id:1,transaction_type:'Time',quantity:1,unit_cost:100,transaction_date:'2026-09-01',is_transaction_billable:true};
 const mount=()=>render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><EditTransaction customerData={data} setCustomerData={jest.fn()} transactionData={row}/></context.Provider></MemoryRouter>);

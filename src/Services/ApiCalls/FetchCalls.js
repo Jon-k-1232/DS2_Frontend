@@ -107,15 +107,38 @@ export const fetchSingleUser = async (accountID, userID, token) => {
    }
 };
 
-export const getOutstandingBalanceList = async (accountID, userID, token, entityId, workThroughDate) => {
+// deferChecks: rows come back with pending pre-bill checks (read them with
+// getPreBillChecks), and the result carries the server's X-Billing-Date header
+// as billingDate. Without it the response includes the full checks.
+export const getOutstandingBalanceList = async (accountID, userID, token, entityId, workThroughDate, { deferChecks = false } = {}) => {
    try {
-      const query = new URLSearchParams({ ...(entityId ? { entityId } : {}), ...(workThroughDate ? { workThroughDate } : {}) }).toString();
+      const query = new URLSearchParams({ ...(entityId ? { entityId } : {}), ...(workThroughDate ? { workThroughDate } : {}), ...(deferChecks ? { checks: 'deferred' } : {}) }).toString();
       const response = await axios.get(`${config.API_ENDPOINT}/invoices/createInvoice/AccountsWithBalance/${accountID}/${userID}${query ? `?${query}` : ''}`, headers(token));
       const outstandingInvoicesList = response.data;
-      return outstandingInvoicesList;
+      return deferChecks ? { ...outstandingInvoicesList, billingDate: response.headers?.['x-billing-date'] } : outstandingInvoicesList;
    } catch (error) {
       console.error('Error fetching outstanding invoices data:', error);
       return [];
+   }
+};
+
+// pairs: [{ customerId, entityId }] ('' = no business), at most 500 per call.
+// Resolves { checksByRow } on success, else { status, code } (code
+// BILLING_DATE_CHANGED means the grid must be loaded again).
+export const getPreBillChecks = async (accountID, userID, token, { pairs, billingDate, workThroughDate }) => {
+   try {
+      // Built by hand so the list commas stay unencoded and the URL stays short.
+      const query = [
+         `customerIds=${pairs.map(pair => pair.customerId).join(',')}`,
+         `entityIds=${pairs.map(pair => pair.entityId).join(',')}`,
+         `billingDate=${encodeURIComponent(billingDate)}`,
+         ...(workThroughDate ? [`workThroughDate=${encodeURIComponent(workThroughDate)}`] : [])
+      ].join('&');
+      const response = await axios.get(`${config.API_ENDPOINT}/invoices/createInvoice/preBillChecks/${accountID}/${userID}?${query}`, headers(token));
+      return response.data;
+   } catch (error) {
+      console.error('Error fetching pre-bill checks:', error);
+      return { status: error?.response?.status || 500, code: error?.response?.data?.code };
    }
 };
 
@@ -363,14 +386,15 @@ export const fetchSingleWorkDescription = async (workDescriptionID, accountID, u
    }
 };
 
+// Throws on failure: "could not check" must never read as "this client has no funds".
 export const fetchCustomerRetainerAndPrepaymentList = async (accountID, userID, customerID, token) => {
    try {
-      const response = await axios.get(`${config.API_ENDPOINT}/retainers/getActiveRetainers/${customerID}/${accountID}/${userID}`, headers(token));
-      const customerRetainersAndPrePayments = response.data;
-      return customerRetainersAndPrePayments;
+      const { data } = await axios.get(`${config.API_ENDPOINT}/retainers/getActiveRetainers/${customerID}/${accountID}/${userID}`, headers(token));
+      if (data?.status >= 400 || !data?.activeRetainerData) throw new Error(data?.message || 'Unable to load retainers and prepayments.');
+      return data;
    } catch (error) {
       console.error('Error fetching customer retainers and prepayments:', error);
-      return [];
+      throw new Error(error?.response?.data?.message || error.message);
    }
 };
 
@@ -468,7 +492,7 @@ export const fetchOutstandingTimesheetCounts = async (accountID, userID) => {
       return outstandingTimesheetCounts;
    } catch (error) {
       console.error('Error fetching outstanding timesheet counts:', error);
-      return [];
+      throw error;
    }
 };
 
@@ -508,7 +532,7 @@ export const fetchAllEmployeeTimesheetsByID = async (accountID, userID, selected
       }
    } catch (error) {
       console.error('Error fetching all employee timesheets:', error.message);
-      return { grid: { rows: [], columns: [] }, pagination: {} };
+      throw error;
    }
 };
 

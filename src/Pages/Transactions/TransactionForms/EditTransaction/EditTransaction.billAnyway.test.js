@@ -16,6 +16,7 @@ jest.mock('../AddTransaction/FormSubComponents/InitialSelectionOptions', () => (
    <>
       <button onClick={() => setSelectedItems({ ...selectedItems, detailedJobDescription: 'Changed after save' })}>Edit notes</button>
       <button onClick={() => setSelectedItems({ ...selectedItems, detailedJobDescription: 'Original notes' })}>Undo notes</button>
+      <button onClick={() => setSelectedItems({ ...selectedItems, isTransactionBillable: !selectedItems.isTransactionBillable })}>Toggle billable</button>
       <span>{selectedItems.isTransactionBillable ? 'Form says billable' : 'Form says not billable'}</span>
    </>
 ));
@@ -202,6 +203,68 @@ test('a blocked edit and its override update only the lists the server returned;
    expect(screen.getByText('Billed anyway. This line is now billable.')).toBeVisible();
    expect(screen.getByTestId('workspace-jobs')).toHaveTextContent('20,99');
    expect(putEditTransaction).toHaveBeenCalledTimes(2);
+});
+
+const refusal = { message: 'Not saved.', billableBlockedBy: [{ kind: 'job', id: 9, label: 'Pro bono audit' }] };
+
+test.each([
+   ['thrown', () => putEditTransaction.mockRejectedValueOnce({ response: { status: 409, data: refusal } })],
+   ['returned', () => putEditTransaction.mockResolvedValueOnce({ status: 409, ...refusal })]
+])('a %s rejected edit names the job and offers no Bill anyway', async (_, reject) => {
+   putEditTransaction.mockReset();
+   reject();
+   mount('admin');
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   expect(screen.queryByText('Work entries list')).not.toBeInTheDocument();
+   expect(screen.getByText('Not saved.')).toBeVisible();
+   expect(screen.getByText('Job: Pro bono audit is not billable.')).toBeVisible();
+   expect(screen.queryByText('The line was saved as not billable.')).not.toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Bill anyway…' })).not.toBeInTheDocument();
+});
+
+test.each([
+   ['no changed object', {}],
+   ['an empty transaction list', { changed: { transactions: [] } }]
+])('a successful edit blocked by a job, with %s, unchecks Billable and keeps edits made while saving', async (_, extra) => {
+   putEditTransaction.mockReset();
+   let resolvePut;
+   putEditTransaction
+      .mockImplementationOnce(() => new Promise(resolve => { resolvePut = resolve; }))
+      .mockResolvedValueOnce({ status: 409, ...refusal });
+   mount('admin');
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   fireEvent.click(screen.getByText('Edit notes'));
+   expect(screen.getByText('Form says billable')).toBeInTheDocument();
+
+   await act(async () => resolvePut({ status: 200, message: 'Transaction updated.', billableBlockedBy: refusal.billableBlockedBy, ...extra }));
+   expect(screen.queryByText('Work entries list')).not.toBeInTheDocument();
+   expect(screen.getByText('Job: Pro bono audit is not billable.')).toBeVisible();
+   expect(screen.getByText('Form says not billable')).toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Bill anyway…' })).not.toBeInTheDocument();
+
+   // The next save carries the newer notes and the reconciled billable state.
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   expect(putEditTransaction.mock.calls[1][0]).toEqual(expect.objectContaining({ detailedJobDescription: 'Changed after save', isTransactionBillable: false }));
+});
+
+test.each([
+   ['no transaction row', { changed: { transactions: [] } }],
+   ['the saved row', { changed: blockedUpdate.changed }]
+])('Billable toggled twice while a blocked save with %s is pending keeps the latest choice', async (_, extra) => {
+   putEditTransaction.mockReset();
+   let resolvePut;
+   putEditTransaction.mockImplementationOnce(() => new Promise(resolve => { resolvePut = resolve; }));
+   mount('admin');
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+
+   fireEvent.click(screen.getByText('Toggle billable'));
+   expect(screen.getByText('Form says not billable')).toBeInTheDocument();
+   fireEvent.click(screen.getByText('Toggle billable'));
+   expect(screen.getByText('Form says billable')).toBeInTheDocument();
+
+   await act(async () => resolvePut({ status: 200, message: 'Transaction updated.', billableBlockedBy: refusal.billableBlockedBy, ...extra }));
+   expect(screen.getByText(/Pro bono audit/)).toBeVisible();
+   expect(screen.getByText('Form says billable')).toBeInTheDocument();
 });
 
 test('an edit that was not blocked keeps the existing save-and-return behavior', async () => {

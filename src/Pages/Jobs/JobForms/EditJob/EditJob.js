@@ -1,10 +1,12 @@
-import React, { useEffect, useState, useContext } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button, Alert, Box } from '@mui/material';
+import React, { useEffect, useState, useContext, useRef } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Button, Alert, Box, Link, TextField, Typography } from '@mui/material';
 import { formObjectForJobPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postEditCustomerJob } from '../../../../Services/ApiCalls/PutCalls';
 import { context } from '../../../../App';
 import NewJobSelections from '../AddJob/FormSubComponents/NewJobSelections';
+import NonBillableChip from '../../NonBillableChip';
+import { REASON_MAX, SETTINGS_REASON_MIN, canEditBillingRules, reasonValid, trimmedReason } from '../../../../Components/BillingRules/ruleHelpers';
 
 const initialState = {
    selectedCustomer: null,
@@ -13,7 +15,8 @@ const initialState = {
    quoteAmount: '',
    agreedJobAmount: '',
    isJobComplete: false,
-   notes: ''
+   notes: '',
+   isBillable: true
 };
 
 export default function EditJob({ customerData, setCustomerData, jobData }) {
@@ -21,8 +24,16 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = useContext(context).loggedInUser;
 
+   const flight = useRef(false);
+   const statusTimer = useRef(null);
+   const [busy, setBusy] = useState(false);
    const [postStatus, setPostStatus] = useState(null);
    const [selectedItems, setSelectedItems] = useState(initialState);
+   // The value the server holds; a reason is needed only to change it.
+   const [savedBillable, setSavedBillable] = useState(true);
+   const [billableReason, setBillableReason] = useState('');
+   const [unbilledCount, setUnbilledCount] = useState(0);
+   const billableChanged = selectedItems.isBillable !== savedBillable;
 
    const { customersList: { activeCustomerData: { activeCustomers } = [] } = [] } = { ...customerData };
 
@@ -34,8 +45,10 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
       current_job_total,
       customer_id,
       customer_job_id,
+      is_billable,
       is_job_complete,
       is_quote,
+      billing_entity_id,
       job_quote_amount,
       job_status,
       job_type_id,
@@ -60,29 +73,62 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
             isQuote: is_quote,
             quoteAmount: job_quote_amount,
             agreedJobAmount: agreed_job_amount,
-            notes
+            notes,
+            isBillable: is_billable !== false
          });
+         setSavedBillable(is_billable !== false);
+         setBillableReason('');
+         setUnbilledCount(is_billable === false ? Number(jobData.unbilledBillableLineCount ?? jobData.unbilled_billable_line_count) || 0 : 0);
       }
       // eslint-disable-next-line
    }, [jobData]);
 
    const handleSubmit = async () => {
+      if (flight.current) return;
+      // An earlier success message's pending clear must not erase this attempt's outcome.
+      clearTimeout(statusTimer.current);
+      setPostStatus(null);
+      // `isBillable` is omitted unless it changed, so the server keeps its value.
+      const { isBillable, ...unchangedItems } = selectedItems;
       let dataToPost;
       try {
-         dataToPost = formObjectForJobPost(selectedItems, loggedInUser);
+         dataToPost = formObjectForJobPost(billableChanged ? { ...unchangedItems, isBillable, reason: trimmedReason(billableReason) } : unchangedItems, loggedInUser);
+         if (billableChanged && !reasonValid(billableReason, SETTINGS_REASON_MIN)) {
+            throw new Error(`Enter a reason (${SETTINGS_REASON_MIN}–${REASON_MAX} characters) for changing Billable.`);
+         }
       } catch (error) {
          setPostStatus({ status: 400, message: error.message });
          return;
       }
-      const postedItem = await postEditCustomerJob(dataToPost, accountID, userID);
+      let postedItem;
+      flight.current = true;
+      setBusy(true);
+      try {
+         postedItem = await postEditCustomerJob(dataToPost, accountID, userID);
+      } catch (error) {
+         setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to save job. Check the list before retrying.' });
+         return;
+      } finally {
+         flight.current = false;
+         setBusy(false);
+      }
 
       setPostStatus(postedItem);
 
       if (postedItem.status === 200) {
          setCustomerData({ ...customerData, accountJobsList: postedItem.accountJobsList });
-         setTimeout(() => setPostStatus(null), 2000);
+         statusTimer.current = setTimeout(() => setPostStatus(null), 2000);
+         const stillBillable = billableChanged && !isBillable ? Number(postedItem.changed?.jobs?.[0]?.unbilledBillableLineCount) || 0 : 0;
+         setUnbilledCount(stillBillable);
+         if (billableChanged) {
+            setSavedBillable(isBillable);
+            setBillableReason('');
+         }
+         // Stay on the form so the notice about the remaining lines can be read.
+         if (stillBillable > 0) return;
          navigate('/work/jobs');
          setSelectedItems(initialState);
+         setSavedBillable(true);
       }
    };
 
@@ -90,12 +136,40 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
       <>
          <Box sx={{ display: 'flex', marginTop: '20px' }}>
             <Box sx={{ flex: '1', marginRight: '20px' }}>
+               <NonBillableChip isBillable={savedBillable} sx={{ mb: 1 }} />
                <NewJobSelections customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} pageName='editJob' />
+               {billableChanged && (
+                  <TextField
+                     sx={{ width: 350, mt: 1 }}
+                     required
+                     multiline
+                     label='Reason for change'
+                     value={billableReason}
+                     onChange={e => setBillableReason(e.target.value)}
+                     inputProps={{ maxLength: REASON_MAX }}
+                     helperText={`Enter ${SETTINGS_REASON_MIN}–${REASON_MAX} characters.`}
+                  />
+               )}
 
                <Box style={{ textAlign: 'center', marginTop: '18px', width: '350px' }}>
-                  <Button onClick={handleSubmit}>Submit</Button>
+                  <Button disabled={busy} onClick={handleSubmit}>Submit</Button>
                   {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                   {postStatus?.warning && <Alert severity='warning'>{postStatus.warning}</Alert>}
+                  {unbilledCount > 0 && (
+                     <Alert severity='warning' sx={{ mt: 1, textAlign: 'left' }}>
+                        <Typography variant='body2'>
+                           {unbilledCount === 1 ? '1 unbilled line on this job is still billable.' : `${unbilledCount} unbilled lines on this job are still billable.`}
+                        </Typography>
+                        {canEditBillingRules(loggedInUser) && (
+                           <Link component={RouterLink} to={`/settings/work-descriptions${billing_entity_id ? `?entityId=${billing_entity_id}` : ''}`} variant='body2' display='block'>
+                              Work descriptions &gt; Re-check unbilled work
+                           </Link>
+                        )}
+                        <Link component={RouterLink} to='/work/jobs' variant='body2' display='block'>
+                           Back to jobs
+                        </Link>
+                     </Alert>
+                  )}
                </Box>
             </Box>
          </Box>

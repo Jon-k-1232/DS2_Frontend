@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { context } from '../../../../App';
+import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import Payment from './Payment';
 import WriteOff from './WriteOff';
 import Retainer from './Retainer';
@@ -8,13 +9,13 @@ import Time from './Time';
 import { postNewPayment, postNewWriteOff, postNewRetainer, postTransaction } from '../../../../Services/ApiCalls/PostCalls';
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../../Services/ApiCalls/PostCalls', () => ({postNewPayment:jest.fn(),postNewWriteOff:jest.fn(),postNewRetainer:jest.fn(),postTransaction:jest.fn()}));
-jest.mock('../../../../Services/ApiCalls/FetchCalls', () => ({ fetchCustomerProfileInformation: jest.fn(async()=>({})) }));
+jest.mock('../../../../Services/ApiCalls/FetchCalls', () => ({ fetchCustomerProfileInformation: jest.fn() }));
 jest.mock('../../../../Components/Dialogs/InformationDialog', () => () => null);
 jest.mock('../../../../Components/InitialSelectionOptions/InitialSelectionForms/InvoiceDropWithInvoiceAmounts', () => () => null);
 jest.mock('../../../../Components/InitialSelectionOptions/InitialSelectionForms/JobDropWithCurrentCycleJobAmount', () => () => null);
 jest.mock('./FormSubComponents/InvoiceConfirmation', () => () => null);
 jest.mock('./FormSubComponents/RetainerSelection', () => () => null);
-jest.mock('./FormSubComponents/InitialSelectionOptions', () => ({setSelectedItems}) => <><button onClick={()=>setSelectedItems(s=>({...s,selectedCustomer:{customer_id:123},selectedInvoice:{customer_invoice_id:1,remaining_balance_on_invoice:100},selectedJob:{customer_job_id:1},selectedTeamMember:{user_id:90013},selectedGeneralWorkDescription:{general_work_description_id:1},selectedDate:require('dayjs')('2026-08-31'),unitCost:5,quantity:1,minutes:60,formOfPayment:'Check',paymentReferenceNumber:'local',writeoffReason:'Courtesy',typeOfHold:'Retainer',displayName:'Local receipt'}))}>Use valid fixture</button><button onClick={()=>setSelectedItems(s=>({...s,selectedDate:require('dayjs')().add(1,'day')}))}>Use tomorrow</button></>);
+jest.mock('./FormSubComponents/InitialSelectionOptions', () => ({setSelectedItems}) => <><button onClick={()=>setSelectedItems(s=>({...s,entityId:900101,selectedCustomer:{customer_id:123},selectedInvoice:{customer_invoice_id:1,remaining_balance_on_invoice:100},selectedJob:{customer_job_id:1},selectedTeamMember:{user_id:90013},selectedGeneralWorkDescription:{general_work_description_id:1},selectedDate:require('dayjs')('2026-08-31'),unitCost:5,quantity:1,minutes:60,formOfPayment:'Check',paymentReferenceNumber:'local',writeoffReason:'Courtesy',typeOfHold:'Retainer',displayName:'Local receipt'}))}>Use valid fixture</button><button onClick={()=>setSelectedItems(s=>({...s,selectedDate:require('dayjs')().add(1,'day')}))}>Use tomorrow</button></>);
 jest.mock('./FormSubComponents/WriteOffOptions', () => () => null);
 jest.mock('./FormSubComponents/ChargeOptions', () => () => null);
 jest.mock('./FormSubComponents/TimeOptions', () => () => null);
@@ -22,7 +23,10 @@ const cases=[['Payment',Payment,postNewPayment],['Write-off',WriteOff,postNewWri
 function mount(Component) {
   render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:'admin'}}}><Component customerData={{teamMembersList:{activeUserData:{activeUsers:[{user_id:90013}]}}}} setCustomerData={jest.fn()} /></context.Provider>);
 }
-beforeEach(()=>jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  fetchCustomerProfileInformation.mockResolvedValue({ customerInvoiceData: { customerInvoices: [] } });
+});
 test('a payment that rounds to zero shows the amount error without posting', async () => {
   mount(Payment);
   await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));

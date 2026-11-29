@@ -1,0 +1,66 @@
+import React from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import BillingEntitiesPage from './BillingEntitiesPage';
+import { context } from '../../App';
+import { entitiesCall } from '../../Services/ApiCalls/BillingEntitiesCalls';
+
+jest.mock('../../App', () => ({ context: require('react').createContext({}) }));
+jest.mock('../../Components/BillingRules/BillUnlistedSetting', () => () => null);
+jest.mock('../../Components/BillingRules/BusinessDefaultJobType', () => () => null);
+
+const entity = { billing_entity_id: 2, name: 'Advisory', legal_name: 'Advisory LLC', invoice_prefix: 'ADV', active: true, is_default: false, version: 1 };
+const patches = () => entitiesCall.mock.calls.filter(call => call[1] === 'patch');
+const mount = async () => {
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, accessLevel: 'admin' } }}>
+         <MemoryRouter initialEntries={['/settings/entities/2']}>
+            <Routes>
+               <Route path='/settings/entities/:entityId' element={<BillingEntitiesPage />} />
+            </Routes>
+         </MemoryRouter>
+      </context.Provider>
+   );
+   await screen.findByDisplayValue('Advisory LLC');
+   fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: 'Reorganised' } });
+};
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save business' }));
+
+beforeEach(() => {
+   entitiesCall.mockImplementation(async (path, method, body) => {
+      if (method === 'patch') return { entity: { ...entity, active: body.active, is_default: body.is_default, version: 2 } };
+      return path === '/2' ? { entity, aliases: [] } : { entities: [entity] };
+   });
+});
+
+test.each([
+   ['Default business for new entries', 'Make Advisory the default business for new entries.', { is_default: true }],
+   ['Active business', 'Make Advisory inactive.', { active: false }]
+])('switching "%s" asks first; Cancel saves nothing and Confirm saves', async (checkbox, question, change) => {
+   await mount();
+   fireEvent.click(screen.getByRole('checkbox', { name: checkbox }));
+   save();
+   let dialog = screen.getByRole('dialog', { name: 'Change active or default business?' });
+   expect(within(dialog).getByText(question)).toBeInTheDocument();
+
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+   expect(patches()).toHaveLength(0);
+
+   save();
+   dialog = screen.getByRole('dialog', { name: 'Change active or default business?' });
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm change' }));
+
+   expect(await screen.findByText('Business saved.')).toBeInTheDocument();
+   expect(patches()).toHaveLength(1);
+   expect(patches()[0][2]).toEqual(expect.objectContaining({ ...change, expectedVersion: 1 }));
+});
+
+test('a save that leaves both flags alone is not interrupted', async () => {
+   await mount();
+   save();
+
+   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+   expect(await screen.findByText('Business saved.')).toBeInTheDocument();
+   expect(patches()).toHaveLength(1);
+});

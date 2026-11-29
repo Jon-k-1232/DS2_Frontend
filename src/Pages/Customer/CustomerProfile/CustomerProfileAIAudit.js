@@ -1,4 +1,5 @@
-import { useEffect, useState, useContext, useCallback } from 'react';
+import { useEffect, useState, useContext, useCallback, useRef } from 'react';
+import LoadError from '../../../Components/LoadError';
 import {
    Box,
    Stack,
@@ -28,22 +29,34 @@ export default function CustomerProfileAIAudit({ profileData }) {
 
    const [audits, setAudits] = useState([]);
    const [loading, setLoading] = useState(false);
-   const [error, setError] = useState(null);
+   const [error, setError] = useState(null); // PDF failures
    const [openAuditId, setOpenAuditId] = useState(null);
+   // The client whose history was read successfully; results and the empty message wait for it.
+   const [loadedFor, setLoadedFor] = useState(null);
+   const [loadError, setLoadError] = useState(null);
+   const requestRef = useRef(0);
 
    const isAllowed = canAccessAccountAudit(loggedInUser);
+   const loaded = loadedFor !== null && loadedFor === customerId;
 
    const load = useCallback(async () => {
       if (!customerId || !isAllowed) return;
+      const request = ++requestRef.current;
       setLoading(true);
       setError(null);
+      setLoadError(null);
       try {
          const data = await fetchAuditsForCustomer(customerId, accountID, userID, token);
+         if (request !== requestRef.current) return;
+         if (data?.status >= 400) throw new Error(data.message);
          setAudits(data.audits || []);
+         setLoadedFor(customerId);
       } catch (e) {
-         setError(e.response?.data?.message || e.message || 'Failed to load audits.');
+         if (request !== requestRef.current) return;
+         setLoadedFor(null);
+         setLoadError(e.response?.data?.message || e.message || 'Failed to load audits.');
       } finally {
-         setLoading(false);
+         if (request === requestRef.current) setLoading(false);
       }
    }, [customerId, accountID, userID, token, isAllowed]);
 
@@ -73,7 +86,7 @@ export default function CustomerProfileAIAudit({ profileData }) {
 
             {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
 
-            <Paper variant='outlined'>
+            {loadError ? <LoadError message={`Audit history could not be loaded. ${loadError}`} onRetry={load} /> : <Paper variant='outlined'>
                <Table size='small'>
                   <TableHead>
                      <TableRow>
@@ -93,7 +106,7 @@ export default function CustomerProfileAIAudit({ profileData }) {
                            </TableCell>
                         </TableRow>
                      )}
-                     {!loading && audits.length === 0 && (
+                     {!loading && loaded && audits.length === 0 && (
                         <TableRow>
                            <TableCell colSpan={6} align='center' sx={{ py: 4, color: 'text.secondary' }}>
                               No audits yet for this customer.
@@ -101,6 +114,7 @@ export default function CustomerProfileAIAudit({ profileData }) {
                         </TableRow>
                      )}
                      {!loading &&
+                        loaded &&
                         audits.map(a => (
                            <TableRow key={a.audit_id} hover>
                               <TableCell>{fmtDateTime(a.created_at)}</TableCell>
@@ -143,7 +157,7 @@ export default function CustomerProfileAIAudit({ profileData }) {
                         ))}
                   </TableBody>
                </Table>
-            </Paper>
+            </Paper>}
          </Stack>
 
          <AuditDetailDialog

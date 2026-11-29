@@ -1,5 +1,6 @@
 import ActorName from '../../../Components/Workspace/ActorName';
-import React,{useContext,useEffect,useState,useCallback} from 'react';
+import LoadError from '../../../Components/LoadError';
+import React,{useContext,useEffect,useState,useCallback,useRef} from 'react';
 import {Alert,Button,Stack,TextField,MenuItem,Typography,FormControlLabel,Checkbox,Table,TableBody,TableHead,TableRow,TableCell} from '@mui/material';
 import {useNavigate,useLocation} from 'react-router-dom';
 import {context} from '../../../App';
@@ -11,7 +12,9 @@ export default function PossibleDuplicates(){
  const [rows,setRows]=useState([]),[reason,setReason]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[all,setAll]=useState(false),[confirm,setConfirm]=useState(null);
  const [manual,setManual]=useState({kind:'transaction',recordId:'',canonicalId:''});
  const [selected,setSelected]=useState(Number(new URLSearchParams(location.search).get('duplicateId')) || null);
- const load=useCallback(async()=>{const r=await duplicatesCall({accountID,userID,status:all?'all':'open'});if(r.status!==200)setError(r.message);else setRows(r.duplicates);},[accountID,userID,all]);
+ // A failed list read replaces the results; the empty message needs a successful answer.
+ const [loadError,setLoadError]=useState(''),[loaded,setLoaded]=useState(false);const revision=useRef(0);
+ const load=useCallback(async()=>{const mine=++revision.current;setLoaded(false);const r=await duplicatesCall({accountID,userID,status:all?'all':'open'});if(mine!==revision.current)return;if(r.status!==200)setLoadError(r.message || 'Possible duplicates could not be loaded.');else{setRows(r.duplicates);setLoadError('');setLoaded(true);}},[accountID,userID,all]);
  useEffect(()=>{load();},[load]);
  const act=async(operation,extra={})=>{if(busy || !reason.trim())return;setBusy(true);setError('');setNotice('');
   const r=await duplicatesCall({accountID,userID,operation,...extra,body:{...extra.body,reason:reason.trim()}});
@@ -32,10 +35,11 @@ export default function PossibleDuplicates(){
    <TextField label='Original record ID (optional)' value={manual.canonicalId} onChange={e=>setManual({...manual,canonicalId:e.target.value})} />
    <Button disabled={busy || !reason.trim() || !/^[1-9]\d*$/.test(manual.recordId) || (!!manual.canonicalId && !/^[1-9]\d*$/.test(manual.canonicalId))} onClick={()=>act('flag',{body:{...manual,canonicalId:manual.canonicalId || undefined}})}>Flag possible duplicate</Button>
   </Stack>
+  {loadError ? <LoadError message={loadError} onRetry={load}/> : <>
   <Table size='small'><TableHead><TableRow>{['Review','Customer / Kind','Candidate','Original','Status'].map(t=><TableCell key={t}>{t}</TableCell>)}</TableRow></TableHead><TableBody>{rows.map(r=><TableRow key={r.duplicate_id} selected={selected===r.duplicate_id}>
    <TableCell><Button onClick={()=>{setSelected(r.duplicate_id);setConfirm(null);}}>Review #{r.duplicate_id}</Button></TableCell><TableCell>{r.customer_name || 'Client name not recorded'} / {r.kind==='payment_receipt'?'Receipt':r.kind}</TableCell><TableCell>#{r.record_id}: {details(r.record)}</TableCell><TableCell>{r.canonical_id ? `#${r.canonical_id}: ${details(r.canonical)}`:'Not specified'}</TableCell><TableCell>{r.status}{r.locked_invoice_number && ` · Sent — locked ${r.locked_invoice_number}`}</TableCell>
   </TableRow>)}</TableBody></Table>
-  {!rows.length && <Typography>No possible duplicates in this view.</Typography>}
+  {loaded && !rows.length && <Typography>No possible duplicates in this view.</Typography>}
   {current && <Stack spacing={1}>
    <Typography variant='h6'>Review #{current.duplicate_id}: {current.reason}</Typography>
    {current.locked_invoice_number && <Alert severity='info'>Sent records cannot be removed. Open the invoice exception workflow to review available corrections. Bounced-check exceptions permit payment reversal only.
@@ -53,5 +57,6 @@ export default function PossibleDuplicates(){
    <Typography variant='h6'>Review history</Typography>
    {(current.history || []).map(e=><Typography key={e.history_id}>{new Date(e.created_at).toLocaleString()} · <ActorName id={e.actor_id} name={e.actor_name}/> · {e.action} · {e.reason}</Typography>)}
   </Stack>}
+  </>}
  </Stack>;
 }

@@ -30,12 +30,12 @@ const mergeRule = (data, kind, subjectId, isBillable) => {
  * - A write's completion is applied only if its business is still selected;
  *   its message always names the business it was written for.
  */
-export default function useBillingRules() {
+export default function useBillingRules(initialEntityId = null) {
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = loggedInUser || {};
    const canEdit = canEditBillingRules(loggedInUser);
 
-   const [selectedId, setSelectedId] = useState(null);
+   const [selectedId, setSelectedId] = useState(initialEntityId);
    const [loaded, setLoaded] = useState(null); // { entityId, data }
    const [entities, setEntities] = useState([]);
    const [loading, setLoading] = useState(true);
@@ -44,7 +44,7 @@ export default function useBillingRules() {
    const [message, setMessage] = useState(null); // { severity, text }
 
    const seq = useRef(0);
-   const selectedRef = useRef(null);
+   const selectedRef = useRef(initialEntityId);
    const mounted = useRef(true);
 
    const load = useCallback(async (entityId, { quiet = false } = {}) => {

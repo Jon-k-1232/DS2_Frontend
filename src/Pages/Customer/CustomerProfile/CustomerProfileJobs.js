@@ -1,5 +1,6 @@
 import { Stack } from '@mui/material';
 import ExpandableGrid from '../../../Components/DataGrids/ExpandableGrid';
+import { jobGridColumnOverrides } from '../../Jobs/NonBillableChip';
 
 export default function CustomerProfileJobs({ profileData }) {
    const { customerJobData = {} } = profileData || {};
@@ -14,6 +15,7 @@ export default function CustomerProfileJobs({ profileData }) {
       'parent_job_id',
       'customer_name',
       'job_description',
+      'is_billable',
       'customer_job_category',
       'agreed_job_amount',
       'current_job_total',
@@ -36,6 +38,7 @@ export default function CustomerProfileJobs({ profileData }) {
                checkboxSelection
                rowSelectionOnly
                displayColumnNames={displayColumnNames}
+               columnOverrides={jobGridColumnOverrides}
             />
          </Stack>
       </>

@@ -8,6 +8,7 @@ import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import DataGridTable from '../../Components/DataGrids/PaginationGrid';
 import { recurringCall, recurringError, retryKey } from '../../Services/ApiCalls/RecurringCalls';
 import RecurringCharges from './RecurringCharges';
+import LoadError from '../../Components/LoadError';
 const blank = { customerId: '', entityId: null, jobId: '', description: '', amount: '', frequency: 'monthly', billDay: '1', startDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Phoenix' }).format(new Date()), endDate: '', active: true, reason: '' };
 const formFor = p => ({ customerId: p.customer_id, entityId: p.billing_entity_id, jobId: p.job_id || '', description: p.description || '', amount: p.recurring_bill_amount, frequency: p.subscription_frequency.toLowerCase(), billDay: p.bill_on_date, startDate: p.start_date.slice(0, 10), endDate: p.end_date?.slice(0, 10) || '', active: p.is_recurring_customer_active, expectedVersion: p.version, reason: '' });
 export default function RecurringPlansPage({ customerData }) {
@@ -15,13 +16,16 @@ export default function RecurringPlansPage({ customerData }) {
   const [data, setData] = useState({ plans: [] }), [form, setForm] = useState(blank), [error, setError] = useState(''), [message, setMessage] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [revision, setRevision] = useState(0);
   const [entity, setEntity] = useState(null), [filter, setFilter] = useState(''), [status, setStatus] = useState('all'), [client, setClient] = useState(''), [page, setPage] = useState({ page: 0, pageSize: 10 });
   const flight = useRef(false), key = useRef(null), generationKey = useRef(null), editor = !!planId;
+  // Which view (the list or one plan) was read successfully; results and empty messages wait for it.
+  const [loadError, setLoadError] = useState(''), [loadedView, setLoadedView] = useState(null);
+  const view = planId || 'list', ready = loadedView === view;
   const [jobSearch,setJobSearch]=useJobSearch(form.customerId,form.entityId);
   const jobChoices=useJobChoices(form.customerId,form.entityId,jobSearch,revision,form.jobId);
   const jobs=jobChoices.rows;
   const reload = useCallback(() => { setRevision(n => n + 1); }, []);
-  useEffect(() => { let live = true; setLoading(true); setError(''); key.current = null;
+  useEffect(() => { let live = true; setLoading(true); setError(''); setLoadError(''); key.current = null;
     if (planId === 'new') { setForm({ ...blank }); setData({ plans: [] }); setLoading(false); return () => { live = false; }; }
-    recurringCall(planId ? `/plans/${planId}` : '/plans').then(result => { if (!live) return; setData(result.plan ? { plans: [result.plan] } : result); if (result.plan) setForm(formFor(result.plan)); }).catch(e => { if (live) setError(recurringError(e)); }).finally(() => { if (live) setLoading(false); });
+    recurringCall(planId ? `/plans/${planId}` : '/plans').then(result => { if (!live) return; setData(result.plan ? { plans: [result.plan] } : result); if (result.plan) setForm(formFor(result.plan)); setLoadedView(planId || 'list'); }).catch(e => { if (!live) return; setData({ plans: [] }); setLoadedView(null); setLoadError(recurringError(e)); }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [planId, revision]);
   useEffect(() => setPage(p => ({ ...p, page: 0 })), [entity, filter, status, client]);
@@ -43,9 +47,9 @@ export default function RecurringPlansPage({ customerData }) {
   return <Stack spacing={2} sx={{ p: 2, maxWidth: 1400 }}>
     <Typography variant='h5'>{editor ? planId === 'new' ? 'New recurring plan' : 'Recurring plan' : 'Recurring plans'}</Typography>
     <Typography>Prepare recurring fees before billing. Charges use the full agreed fee; month-end dates clamp to the last day.</Typography>
-    {error && <Alert severity='error'>{error}</Alert>}{message && <Alert severity='success'>{message}</Alert>}{loading && <LinearProgress />}
+    {error && <Alert severity='error'>{error}</Alert>}{loadError && <LoadError message={loadError} onRetry={reload} />}{message && <Alert severity='success'>{message}</Alert>}{loading && <LinearProgress />}
     <Stack direction='row' spacing={1} useFlexGap flexWrap='wrap' sx={{'& .MuiButton-root':{whiteSpace:'nowrap'}}}><Button component={Link} to='/billing/recurring'>All recurring plans</Button>{!editor && <Button component={Link} to='/billing/recurring/new'>New recurring plan</Button>}<Button onClick={reload} disabled={busy}>Reload</Button>{planId !== 'new' && <Button onClick={generate} disabled={busy || loading}>Generate due charges</Button>}</Stack>
-    {editor ? (!loading && (planId === 'new' || data.plans.length > 0) && <Stack spacing={2} sx={{ maxWidth: 700 }}>
+    {editor ? (!loading && (planId === 'new' || (ready && data.plans.length > 0)) &&<Stack spacing={2} sx={{ maxWidth: 700 }}>
       <CustomerPicker native customerData={customerData} required   label='Client' value={form.customerId} disabled={busy || planId !== 'new'} InputLabelProps={{ shrink: true }} onChange={value=> set('customerId', value)} />
       <EntityPicker value={form.entityId} customerId={form.customerId} onChange={value => set('entityId', value)} disabled={busy || !!data.plans[0]?.occurrences?.length} />
       <TextField label='Find job' value={jobSearch} onChange={e=>setJobSearch(e.target.value)} helperText={jobChoices.error || 'Search this client’s jobs'} error={!!jobChoices.error}/>
@@ -57,8 +61,8 @@ export default function RecurringPlansPage({ customerData }) {
       <Typography variant='body2'>Deactivating stops new fees. Already prepared charges remain available to edit or skip. Rate changes affect only periods that have not been generated.</Typography>
       <TextField label='Reason for plan change' required multiline value={form.reason} onChange={e => set('reason', e.target.value)} /><Button onClick={save} disabled={busy}>Save plan</Button>
     </Stack>) : <><Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}><TextField label='Find recurring plan' value={filter} onChange={e => setFilter(e.target.value)} /><EntityPicker all value={entity} onChange={setEntity} /><CustomerPicker native customerData={customerData} label='Client filter' InputLabelProps={{shrink:true}}   value={client} onChange={value=> setClient(value)} /><TextField label='Plan status' select SelectProps={{ native: true }} value={status} onChange={e => setStatus(e.target.value)}>{['all', 'active', 'inactive'].map(x => <option key={x} value={x}>{x}</option>)}</TextField><Button onClick={() => { setEntity(null); setFilter(''); setClient(''); setStatus('all'); }}>Clear filters</Button></Stack>
-      <DataGridTable tableData={{ rows: selected, columns, totalCount: selected.length }} getRowId={p => p.recurring_customer_id} useClientPagination paginationModel={page} onPaginationModelChange={setPage} passedHeight={420} loading={loading} />
+      {!loadError && <DataGridTable tableData={{ rows: selected, columns, totalCount: selected.length }} getRowId={p => p.recurring_customer_id} useClientPagination paginationModel={page} onPaginationModelChange={setPage} passedHeight={420} loading={loading} />}
     </>}
-    {planId !== 'new' && <RecurringCharges plans={editor ? data.plans : selected} disabled={busy} onChanged={reload} />}
+    {planId !== 'new' && ready && <RecurringCharges plans={editor ? data.plans : selected} disabled={busy} onChanged={reload} />}
   </Stack>;
 }

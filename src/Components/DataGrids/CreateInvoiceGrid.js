@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Checkbox, Chip, Box, TextField, FormControlLabel, Stack, Tooltip, Typography } from '@mui/material';
+import { Checkbox, Chip, CircularProgress, Box, TextField, FormControlLabel, Stack, Tooltip, Typography } from '@mui/material';
 import { DataGrid, GRID_CHECKBOX_SELECTION_COL_DEF } from '@mui/x-data-grid';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import getDynamicColumnWidths from './DynamicColumnSizing';
 import CheckIcon from '@mui/icons-material/Check';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import { checkText, checksLabel, lateWorkLabel, longDate } from '../../Pages/Invoices/CreateNewInvoice/billingPeriod';
+import { checkText, checksCountLabel, checksLabel, checksStatusText, lateWorkLabel, longDate } from '../../Pages/Invoices/CreateNewInvoice/billingPeriod';
 
 const fmtCurrency = v => (v == null ? '' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
@@ -29,14 +29,24 @@ export const LateWorkChip = ({ row }) => {
    );
 };
 
+// The count chip (provisional while pending), plus the pending / unavailable state.
 export const ChecksChip = ({ row }) => {
-   const label = checksLabel(row);
-   if (!label) return null;
+   const label = checksCountLabel(row);
+   const status = checksStatusText(row);
+   if (!label && !status) return null;
    const codes = (row.checks?.codes || []).map(checkText);
-   return (
+   const chip = label ? (
       <Tooltip title={codes.length ? <Box component='ul' sx={{ m: 0, pl: 2 }}>{codes.map(c => <li key={c}>{c}</li>)}</Box> : label}>
          <Chip size='small' color='warning' variant='outlined' label={label} aria-label={codes.length ? `${label}: ${codes.join('; ')}` : label} />
       </Tooltip>
+   ) : null;
+   if (!status) return chip;
+   return (
+      <Stack direction='row' spacing={0.5} alignItems='center'>
+         {chip}
+         {row.checks.status === 'pending' && <CircularProgress size={14} aria-hidden='true' />}
+         <Typography variant='caption' color='text.secondary'>{status}</Typography>
+      </Stack>
    );
 };
 

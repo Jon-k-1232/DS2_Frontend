@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react';
 import CreateNewInvoices from './CreateNewInvoices';
 import { context } from '../../../App';
 import axios from 'axios';
@@ -217,18 +217,24 @@ test('a partial skip clears the selection but retains the skipped customer\'s no
       )
    );
 
-   const acme = screen.getByRole('row', { name: /Acme/ });
+   // Rows and page controls are found by their text: a page-wide role query
+   // computes names and visibility across the whole DataGrid, and a dozen of
+   // them pushed this test past its timeout.
+   const rowOf = name => screen.getByText(name).closest('[role="row"]');
+   const button = name => screen.getByText(name, { selector: 'button' });
+
+   const acme = rowOf('Acme');
    fireEvent.click(within(acme).getByRole('checkbox', { name: 'Select row' }));
    fireEvent.change(within(acme).getByLabelText('(Optional) Note To Appear On Invoice'), { target: { value: 'Keep this explanation on retry' } });
    fireEvent.click(within(acme).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label')));
-   fireEvent.click(within(screen.getByRole('row', { name: /Fresh/ })).getByRole('checkbox', { name: 'Select row' }));
+   fireEvent.click(within(rowOf('Fresh')).getByRole('checkbox', { name: 'Select row' }));
    // The INVOICED customer also has drafts — they must be the ones that clear.
-   fireEvent.change(within(screen.getByRole('row', { name: /Fresh/ })).getByLabelText('(Optional) Note To Appear On Invoice'), { target: { value: 'Invoiced draft must disappear' } });
-   fireEvent.click(within(screen.getByRole('row', { name: /Fresh/ })).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label')));
-   fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
-   fireEvent.click(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' }));
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm' })));
+   fireEvent.change(within(rowOf('Fresh')).getByLabelText('(Optional) Note To Appear On Invoice'), { target: { value: 'Invoiced draft must disappear' } });
+   fireEvent.click(within(rowOf('Fresh')).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label')));
+   fireEvent.click(screen.getByLabelText('Create CSV Only'));
+   fireEvent.click(screen.getByLabelText('Lock And Finalize Selected Invoices'));
+   fireEvent.click(button('Submit'));
+   await act(async () => fireEvent.click(button('Confirm')));
 
    // Both customers were submitted, Acme with its note and write-off flag.
    const sent = postInvoiceCreation.mock.calls[0][0].invoicesToCreate.find(r => r.customer_id === 20);
@@ -236,15 +242,19 @@ test('a partial skip clears the selection but retains the skipped customer\'s no
    expect(sent.showWriteOffs).toBe(true);
 
    // Selection cleared (nothing can be resubmitted by accident) …
-   const after = await screen.findByRole('row', { name: /Acme/ });
-   expect(within(after).getByRole('checkbox', { name: 'Select row' })).not.toBeChecked();
-   expect(within(screen.getByRole('row', { name: /Fresh/ })).getByRole('checkbox', { name: 'Select row' })).not.toBeChecked();
+   // (The closing dialog still hides the page from role queries, so wait on the
+   // row's own checkbox.)
+   await waitFor(() => expect(within(rowOf('Acme')).getByRole('checkbox', { name: 'Select row', hidden: true })).not.toBeChecked());
+   const after = rowOf('Acme');
+   expect(within(rowOf('Fresh')).getByRole('checkbox', { name: 'Select row', hidden: true })).not.toBeChecked();
+   // The dialog is gone before the retry clicks below.
+   await waitFor(() => expect(screen.queryByText('Confirm finalization')).toBeNull(), { timeout: 5000 });
    // … but the SKIPPED customer's drafts survive for the retry.
    expect(within(after).getByLabelText('(Optional) Note To Appear On Invoice')).toHaveValue('Keep this explanation on retry');
    fireEvent.click(within(after).getByRole('checkbox', { name: 'Select row' }));
    expect(within(after).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label'))).toBeChecked();
    // The invoiced customer's drafts are gone.
-   const fresh = screen.getByRole('row', { name: /Fresh/ });
+   const fresh = rowOf('Fresh');
    expect(within(fresh).getByLabelText('(Optional) Note To Appear On Invoice')).toHaveValue('');
    fireEvent.click(within(fresh).getByRole('checkbox', { name: 'Select row' }));
    expect(within(fresh).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label'))).not.toBeChecked();

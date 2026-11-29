@@ -1,8 +1,9 @@
 import CustomerPicker from '../../../../../Components/Lookups/CustomerPicker';
-import { useState } from 'react';
-import { Box, Autocomplete, TextField, FormControlLabel, Checkbox } from '@mui/material';
+import { useId, useState } from 'react';
+import { Box, Autocomplete, TextField, FormControlLabel, FormHelperText, Checkbox, Switch } from '@mui/material';
 
 export default function NewJobSelections({ customerData, selectedItems, setSelectedItems }) {
+   const billableHelpId = useId();
    const [filteredJobTypes, setFilteredJobTypes] = useState([]);
    const [selectedJobCategory, setSelectedJobCategory] = useState(null);
 
@@ -17,7 +18,7 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
    // mount (typing still worked since an uncontrolled TextField just holds
    // whatever the DOM has, and onChange did write into selectedItems.notes,
    // but a pre-filled edit had nothing to show).
-   const { selectedCustomer, selectedJobDescription, isQuote, quoteAmount, agreedJobAmount, isJobComplete, notes } = selectedItems;
+   const { selectedCustomer, selectedJobDescription, isQuote, quoteAmount, agreedJobAmount, isJobComplete, notes, isBillable } = selectedItems;
 
    const findJobTypes = (e, jobCategory) => {
       // Clearing the category filter (jobCategory null) returns to the starting state (no list yet) instead of crashing.
@@ -79,6 +80,20 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
                   control={<Checkbox checked={isJobComplete} onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isJobComplete: e.target.checked }))} />}
                   label='Is Job Complete?'
                />
+            </Box>
+
+            <Box sx={{ width: 350 }}>
+               <FormControlLabel
+                  control={
+                     <Switch
+                        checked={isBillable !== false}
+                        onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isBillable: e.target.checked }))}
+                        inputProps={{ 'aria-describedby': billableHelpId }}
+                     />
+                  }
+                  label='Billable'
+               />
+               <FormHelperText id={billableHelpId}>Turn off for pro bono, internal or flat-fee jobs: time on this job comes in non-billable.</FormHelperText>
             </Box>
          </Box>
       </>

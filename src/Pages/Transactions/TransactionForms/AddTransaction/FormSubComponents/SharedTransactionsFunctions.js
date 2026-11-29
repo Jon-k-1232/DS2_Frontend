@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import dayjs from 'dayjs';
-import { sixMinuteIncrementTimeCalculation } from './TimeTrackingIncrements';
+import { incrementTimeCalculation } from './TimeTrackingIncrements';
 export const hasRecurringCoverage = (customerData, selectedItems) => {
    const customerId = selectedItems.selectedCustomer?.customer_id;
    const entityId = selectedItems.entityId;
@@ -43,7 +43,7 @@ export const handleBillableStatus = (customer, isInAdditionToMonthlyCharge, curr
 /**
  * Perform the time calculation and update the parent state's quantity & unitCost
  */
-export const handleTimeCalculation = (minuteDuration, selectedTeamMember, startTime, endTime, updateSelectedItems) => {
+export const handleTimeCalculation = (minuteDuration, selectedTeamMember, startTime, endTime, updateSelectedItems, billingIncrementMinutes) => {
    if (!selectedTeamMember || !(Number(minuteDuration) > 0) || !Number.isFinite(Number(minuteDuration))) {
       updateSelectedItems('quantity', 1);
       updateSelectedItems('unitCost', 0);
@@ -58,14 +58,18 @@ export const handleTimeCalculation = (minuteDuration, selectedTeamMember, startT
       return;
    }
 
-   const loggedTime = sixMinuteIncrementTimeCalculation(startTime, endTime, minuteDuration);
+   const loggedTime = incrementTimeCalculation(startTime, endTime, minuteDuration, billingIncrementMinutes);
    const employeeRate = selectedTeamMember.billing_rate;
 
-   if (!isNaN(loggedTime) && !isNaN(employeeRate)) {
+   if (!isNaN(loggedTime)) {
       updateSelectedItems('quantity', loggedTime);
-      updateSelectedItems('unitCost', employeeRate);
+      // An employee without a rate still records the entered duration (so the
+      // hours box never shows time the draft lacks); the rate is left empty,
+      // which keeps Submit blocked until a rated employee reprices it.
+      const rateMissing = employeeRate === undefined || employeeRate === null || employeeRate === '' || isNaN(employeeRate);
+      updateSelectedItems('unitCost', rateMissing ? '' : employeeRate);
       // Preserve the entered duration; every billing path applies the same
-      // six-minute rule, while tracker analytics can still show actual time.
+      // increment rule, while tracker analytics can still show actual time.
       updateSelectedItems('minutes', Number(minuteDuration));
    }
 };
@@ -125,6 +129,7 @@ export const populateState = (passedTransactionData, customerData, initialState)
    return {
       ...initialState,
       entityId: passedTransactionData?.billing_entity_id || passedTransactionData?.entityId || null,
+      ...(passedTransactionData?.entityLocked ? { entityLocked: true } : {}),
       selectedCustomer: foundCustomer || initialState.selectedCustomer,
       selectedJob: foundJob,
       selectedTeamMember: foundTeamMember || null,

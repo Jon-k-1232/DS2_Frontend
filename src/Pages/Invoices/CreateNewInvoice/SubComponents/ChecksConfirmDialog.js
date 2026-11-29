@@ -23,8 +23,15 @@ export default function ChecksConfirmDialog({ open, flagged = [], verb, onConfir
       <Dialog open={open} onClose={onCancel} aria-labelledby='checks-confirm-title'>
          <DialogTitle id='checks-confirm-title'>Review checks</DialogTitle>
          <DialogContent>
-            <DialogContentText>{checksQuestion(flagged.length, verb)}</DialogContentText>
-            <FlaggedClientList flagged={flagged} />
+            {/* Checks can clear while the dialog is open. */}
+            {flagged.length ? (
+               <>
+                  <DialogContentText>{checksQuestion(flagged.length, verb)}</DialogContentText>
+                  <FlaggedClientList flagged={flagged} />
+               </>
+            ) : (
+               <DialogContentText>{`No checks remain. Do you still want to ${verb}?`}</DialogContentText>
+            )}
          </DialogContent>
          <DialogActions>
             <Button onClick={onConfirm} disabled={busy}>{`Yes, ${verb}`}</Button>

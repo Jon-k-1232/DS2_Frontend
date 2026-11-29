@@ -1,6 +1,7 @@
 import {sameEntity} from '../../../../../Components/BillingEntities/EntityPicker';
 import { useState, useEffect, useContext } from 'react';
-import { TextField, Autocomplete } from '@mui/material';
+import { TextField, Autocomplete, Box } from '@mui/material';
+import LoadError from '../../../../../Components/LoadError';
 import { fetchCustomerRetainerAndPrepaymentList } from '../../../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../../../App';
 import SplitOptionLabel from '../../../../../Components/SplitOptionLabel';
@@ -16,23 +17,40 @@ export default function RetainerSelection({ selectedItems, setSelectedItems }) {
 
    const { accountID, userID, token } = useContext(context).loggedInUser;
 
-   const [customerRetainersAndPrePayments, setCustomerRetainersAndPrePayments] = useState([]);
+   // The last answer, tagged with its client so another client's funds are never offered.
+   const [result, setResult] = useState({ customerId: null, rows: [], error: '' });
+   const [attempt, setAttempt] = useState(0);
+   const answered = Boolean(selectedCustomer) && result.customerId === selectedCustomer.customer_id;
+   const customerRetainersAndPrePayments = answered ? result.rows : [];
+   const loadError = answered ? result.error : '';
 
-   // Fetch jobs based on the selected customer
+   // Fetch retainers based on the selected customer
    useEffect(() => {
-      if (selectedCustomer) {
-         const fetchJobs = async () => {
-            const customerRetainersAndPrePayments = await fetchCustomerRetainerAndPrepaymentList(accountID, userID, selectedCustomer.customer_id, token);
-            const activeCustomerRetainers = customerRetainersAndPrePayments?.activeRetainerData?.activeRetainers || [];
-            setCustomerRetainersAndPrePayments(activeCustomerRetainers);
-         };
-         fetchJobs();
-      }
+      if (!selectedCustomer) return;
+      let cancelled = false;
+      const customerId = selectedCustomer.customer_id;
+      const fetchRetainers = async () => {
+         try {
+            const data = await fetchCustomerRetainerAndPrepaymentList(accountID, userID, customerId, token);
+            if (!cancelled) setResult({ customerId, rows: data?.activeRetainerData?.activeRetainers || [], error: '' });
+         } catch (err) {
+            if (!cancelled) setResult({ customerId, rows: [], error: err.message || 'Request failed.' });
+         }
+      };
+      fetchRetainers();
+      return () => {
+         cancelled = true;
+      };
       // eslint-disable-next-line
-   }, [selectedCustomer]);
+   }, [selectedCustomer, attempt]);
 
    return (
       <>
+         {loadError && (
+            <Box sx={{ width: '100%', maxWidth: 350, marginTop: '15px' }}>
+               <LoadError message={`Retainers and prepayments for ${selectedCustomer.display_name || 'this client'} could not be checked. ${loadError}`} onRetry={() => setAttempt(n => n + 1)} />
+            </Box>
+         )}
          {customerRetainersAndPrePayments.length > 0 && (
             <Autocomplete
                size='small'

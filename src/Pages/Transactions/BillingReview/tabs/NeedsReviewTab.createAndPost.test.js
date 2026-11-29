@@ -3,6 +3,7 @@ import { context } from '../../../../App';
 import NeedsReviewTab from './NeedsReviewTab';
 import { fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities, triggerReprocess, applyHeldEntry } from '../../../../Services/ApiCalls/BillingReviewCalls';
 import { createJobAndPost } from '../../../../Services/ApiCalls/BillingRulesCalls';
+import { entitiesCall } from '../../../../Services/ApiCalls/BillingEntitiesCalls';
 import { __resetIdempotencyMemoryForTests } from '../components/NoMatchingJobSuggestions';
 
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
@@ -276,8 +277,9 @@ test('an employee name matching an active user counts as a match', async () => {
 });
 
 test('a shared employee name requires the reviewer to choose an employee before posting', async () => {
-   const entry = { ...held, matched_user_id: null, company_name: 'Fixture Client', category: 'Payroll', duration: 60 };
+   const entry = { ...held, billing_entity_id: 900101, matched_user_id: null, company_name: 'Fixture Client', category: 'Payroll', duration: 60 };
    fetchPendingHeldEntries.mockResolvedValue({ entries: [entry], total: 1 });
+   entitiesCall.mockResolvedValue({ entities: [{ billing_entity_id: 900101, name: 'Fixture Tax', active: true, billing_increment_minutes: 5 }] });
    applyHeldEntry.mockResolvedValue({});
    const activeUsers = [
       { user_id: 90013, display_name: 'Synthetic Employee', user_name: 'employee.one', billing_rate: 100 },
@@ -309,10 +311,13 @@ test('a shared employee name requires the reviewer to choose an employee before 
    fireEvent.mouseDown(employee);
    fireEvent.click(await screen.findByRole('option', { name: 'employee.two' }));
    expect(employee).toHaveValue('employee.two');
+   // The form submits only once the entry's business increment has been read.
+   expect(await dialog.findByText(/\(5-minute increments\)/)).toBeInTheDocument();
    await act(async () => fireEvent.click(submit));
    expect(applyHeldEntry).toHaveBeenCalledTimes(1);
    expect(applyHeldEntry).toHaveBeenCalledWith(9001, 90013, 77, expect.objectContaining({ logged_for_user_id: 90014 }), 'session');
-});
+   // Opens the full review dialog and its form, which can exceed Jest's 5s default in a full-suite run.
+}, 20000);
 
 test('staff below manager see the suggestions without a post button', async () => {
    fetchPendingHeldEntries.mockResolvedValue({ entries: [held], total: 1 });

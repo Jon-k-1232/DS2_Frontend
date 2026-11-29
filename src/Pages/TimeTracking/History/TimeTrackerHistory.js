@@ -5,6 +5,7 @@ import { DataGrid } from '@mui/x-data-grid';
 import dayjs from 'dayjs';
 import { context } from '../../../App';
 import { downloadTimeTrackerHistoryFile, fetchTimeTrackerHistory } from '../../../Services/ApiCalls/TimeTrackingCalls';
+import LoadError from '../../../Components/LoadError';
 
 const formatFileSize = size => {
    if (!size || Number.isNaN(size)) return '—';
@@ -22,6 +23,7 @@ const TimeTrackerHistory = ({ setPageTitle }) => {
    const [feedback, setFeedback] = useState({ type: null, message: '' });
    const [downloading, setDownloading] = useState(false);
    const [activeDownloadKey, setActiveDownloadKey] = useState(null);
+   const [loadError, setLoadError] = useState('');
 
    useEffect(() => {
       setPageTitle('Time Tracker History');
@@ -29,24 +31,25 @@ const TimeTrackerHistory = ({ setPageTitle }) => {
 
    const resetFeedback = () => setFeedback({ type: null, message: '' });
 
-   useEffect(() => {
-      const loadHistory = async () => {
-         if (!accountID || !userID) return;
+   const loadHistory = useCallback(async () => {
+      if (!accountID || !userID) return;
 
-         try {
-            setLoading(true);
-            const history = await fetchTimeTrackerHistory(accountID, userID, token);
-            setRows(Array.isArray(history) ? history : []);
-         } catch (error) {
-            const message = error?.response?.data?.message || 'Unable to load your time tracker history.';
-            setFeedback({ type: 'error', message });
-         } finally {
-            setLoading(false);
-         }
-      };
-
-      loadHistory();
+      try {
+         setLoading(true);
+         setLoadError('');
+         const history = await fetchTimeTrackerHistory(accountID, userID, token);
+         setRows(Array.isArray(history) ? history : []);
+      } catch (error) {
+         setRows([]);
+         setLoadError(error?.response?.data?.message || 'Unable to load your time tracker history.');
+      } finally {
+         setLoading(false);
+      }
    }, [accountID, userID, token]);
+
+   useEffect(() => {
+      loadHistory();
+   }, [loadHistory]);
 
    const triggerFileDownload = (blob, fileName) => {
       const url = window.URL.createObjectURL(blob);
@@ -136,17 +139,21 @@ const TimeTrackerHistory = ({ setPageTitle }) => {
                <Typography variant='h5'>Time Tracker History</Typography>
             </Stack>
 
-            <DataGrid
-               autoHeight
-               rows={rows}
-               columns={columns}
-               disableRowSelectionOnClick
-               loading={loading}
-               pageSizeOptions={[5, 10, 25]}
-               initialState={{
-                  pagination: { paginationModel: { pageSize: 10, page: 0 } }
-               }}
-            />
+            {loadError ? (
+               <LoadError message={loadError} onRetry={loadHistory} />
+            ) : (
+               <DataGrid
+                  autoHeight
+                  rows={rows}
+                  columns={columns}
+                  disableRowSelectionOnClick
+                  loading={loading}
+                  pageSizeOptions={[5, 10, 25]}
+                  initialState={{
+                     pagination: { paginationModel: { pageSize: 10, page: 0 } }
+                  }}
+               />
+            )}
          </Paper>
 
          {feedback.message && (

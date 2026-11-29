@@ -11,6 +11,7 @@ import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/F
 import { formObjectForPaymentPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { getOpenInvoicesForPayment } from '../../../../Services/SharedFunctions';
 import PaymentPdfPreview from './PaymentPdfPreview';
+import LoadError from '../../../../Components/LoadError';
 
 const PAYMENT_METHODS = ['Cash', 'Check', 'Credit Card', 'Debit Card', 'ACH', 'Other'];
 
@@ -31,6 +32,9 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
    const [note, setNote] = useState('');
    const [invoiceNumber, setInvoiceNumber] = useState('');
    const [customerInvoices, setCustomerInvoices] = useState([]);
+   const [invoicesLoading, setInvoicesLoading] = useState(false);
+   const [invoicesFailed, setInvoicesFailed] = useState(false);
+   const [invoicesAttempt, setInvoicesAttempt] = useState(0);
    const [submitting, setSubmitting] = useState(false);
    const [feedback, setFeedback] = useState(null);
 
@@ -62,6 +66,8 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
 
    // Load customer invoices when customer changes
    useEffect(() => {
+      setInvoicesFailed(false);
+      setInvoicesLoading(false);
       if(!entityId){setCustomerInvoices([]);return;}
       if (!selectedCustomer) {
          setCustomerInvoices([]);
@@ -69,10 +75,13 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
       }
       let live=true;
       setCustomerInvoices([]);
+      setInvoicesLoading(true);
       const loadInvoices = async () => {
          try {
             const profileData = await fetchCustomerProfileInformation(accountID, userID, selectedCustomer.customer_id, token,entityId,'invoices');
             if(!live)return;
+            // A failed lookup resolves with an error status; it is not a client with no invoices.
+            if (profileData?.status && profileData.status !== 200) throw new Error(profileData.message);
             const invoices = profileData?.customerInvoiceData?.customerInvoices || [];
             // Current chain(s) only — listing every row with a remaining balance
             // offered absorbed chains and intermediate snapshots with stale
@@ -87,12 +96,15 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
             }
          } catch (err) {
             console.error('Error loading customer invoices:', err);
+            if (live) setInvoicesFailed(true);
+         } finally {
+            if (live) setInvoicesLoading(false);
          }
       };
       loadInvoices();
       return()=>{live=false;};
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [selectedCustomer,entityId]);
+   }, [selectedCustomer,entityId,invoicesAttempt]);
 
    const handleSubmit = async () => {
       // A second click while a request is in flight, or after the success
@@ -232,8 +244,10 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                         isOptionEqualToValue={(option, value) => option.customer_invoice_id === value?.customer_invoice_id}
                         renderInput={params => <TextField {...params} label='Invoice' variant='standard' required />}
                         fullWidth
-                        noOptionsText={selectedCustomer ? 'No unpaid invoices' : 'Select a customer first'}
+                        loading={invoicesLoading}
+                        noOptionsText={invoicesFailed ? 'Invoices could not be loaded' : selectedCustomer ? 'No unpaid invoices' : 'Select a customer first'}
                      />
+                     {invoicesFailed && <LoadError message={`Invoices for ${selectedCustomer?.display_name} could not be loaded.`} onRetry={() => setInvoicesAttempt(n => n + 1)} />}
 
                      <Divider sx={{ my: 1 }} />
 

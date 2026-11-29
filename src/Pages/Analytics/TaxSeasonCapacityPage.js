@@ -16,7 +16,7 @@ import {
    LinearProgress,
    CircularProgress
 } from '@mui/material';
-import { Alert } from '@mui/material';
+import LoadError from '../../Components/LoadError';
 import { context } from '../../App';
 import { fetchTaxSeasonCapacity } from '../../Services/ApiCalls/AnalyticsCalls';
 import useExcludedCustomers from './useExcludedCustomers';
@@ -107,7 +107,8 @@ export default function TaxSeasonCapacityPage() {
    const [error, setError] = useState(null);
    const [year, setYear] = useState(new Date().getFullYear());
    const [data, setData] = useState(null);
-   const { ready, excludedIds, filter } = useExcludedCustomers();
+   const [attempt, setAttempt] = useState(0);
+   const { ready, excludedIds, filter, exclusionsError } = useExcludedCustomers();
 
    useEffect(() => {
       let cancelled = false;
@@ -131,7 +132,7 @@ export default function TaxSeasonCapacityPage() {
       return () => {
          cancelled = true;
       };
-   }, [accountID, userID, year, ready, excludedIds, entityId]);
+   }, [accountID, userID, year, ready, excludedIds, entityId, attempt]);
 
    // Always include the selected year so the controlled Select never holds a
    // value missing from its options.
@@ -180,9 +181,11 @@ export default function TaxSeasonCapacityPage() {
             </Stack>
          </Stack>
 
-         {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
+         {exclusionsError}
 
-         {loading || !data ? (
+         {!ready && exclusionsError ? null : error ? (
+            <LoadError message={error} onRetry={() => setAttempt(n => n + 1)} />
+         ) : loading || !data ? (
             <Stack alignItems='center' justifyContent='center' sx={{ height: 300 }}>
                <CircularProgress />
             </Stack>

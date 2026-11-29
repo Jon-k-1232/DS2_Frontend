@@ -5,8 +5,8 @@ import React, { useState, useEffect, useContext, useRef, useMemo } from 'react';
 import { Divider, Stack, Typography, TextField, Box, Button, Alert, FormControl, FormHelperText, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import LinearProgress from '@mui/material/LinearProgress';
 import CreateInvoiceGrid from '../InvoiceGrids/CreateInvoiceGrid';
-import { checksByClient, isBalanceEnvelope, scopedGrid } from '../InvoiceGrids/balanceRows';
-import { getOutstandingBalanceList, fetchFileDownload } from '../../../Services/ApiCalls/FetchCalls';
+import { checksByClient, isBalanceEnvelope, pendingCheckRows, scopedGrid, withChecks } from '../InvoiceGrids/balanceRows';
+import { getOutstandingBalanceList, getPreBillChecks, fetchFileDownload } from '../../../Services/ApiCalls/FetchCalls';
 import CreateInvoiceCheckBoxes from './SubComponents/CreateInvoiceCheckBoxes';
 import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
 import { createStatementDrafts, listStatementDrafts } from '../../../Services/ApiCalls/StatementDraftCalls';
@@ -25,6 +25,17 @@ const initialState = {
 // only while it matches the current selection.
 const balanceKey = (entityId, through) => (entityId && through ? `${entityId}|${through}` : null);
 const EMPTY_BALANCES = { key: null, entityId: null, data: null, error: null };
+// Most rows one pre-bill checks request may carry.
+const CHECKS_BATCH = 500;
+// A pending row whose answer will not come keeps what the grid itself showed.
+const unavailableChecks = row => ({ ...row.checks, status: 'unavailable' });
+// No further answers are coming for the stored grid: nothing stays pending.
+const abandonPendingChecks = balances => {
+   const grid = scopedGrid(balances.data?.outstandingBalanceList?.activeOutstandingBalancesData, balances.entityId);
+   const unanswered = pendingCheckRows(grid).filter(row => !balances.checks?.[row.key]);
+   if (!unanswered.length) return balances;
+   return { ...balances, checks: { ...balances.checks, ...Object.fromEntries(unanswered.map(row => [row.key, unavailableChecks(row)])) } };
+};
 
 // customerData (the prop) is intentionally not read — the invoicesList
 // update below always applies on top of the LATEST context via the
@@ -40,11 +51,18 @@ export default function CreateNewInvoices({ setCustomerData }) {
    const prepareCount=useRef(0);
    const [postStatus, setPostStatus] = useState(null);
    const [selectedRowsToInvoice, setSelectedRowsToInvoice] = useState(initialState);
-   // { key, entityId, data, error } — the last balance response for one business + date.
+   // { key, entityId, data, error, loadId, checks } — the last balance response
+   // for one business + date, and the pre-bill check answers received for it.
    const [balances, setBalances] = useState(EMPTY_BALANCES);
    const [loadingKey, setLoadingKey] = useState(null);
    const loadSeq = useRef(0);
    const latestLoad = useRef({});
+   // The checks still to be read for the grid on screen.
+   const checksJob = useRef(null);
+   // Selections (business|date) whose grid was refused and not yet replaced.
+   const rejectedKeys = useRef(new Set());
+   // Leaving the page makes every pending load and check answer stale.
+   useEffect(() => () => { latestLoad.current = {}; }, []);
    const [submitError, setSubmitError] = useState(null);
    const [isLoading, setIsLoading] = useState(false);
    const [openDialog, setOpenDialog] = useState(false);
@@ -102,13 +120,17 @@ export default function CreateNewInvoices({ setCustomerData }) {
    const outstandingBalanceData = shownBalances.data;
    const balanceError = shownBalances.error;
    const loadingList = currentKey !== null && loadingKey === currentKey;
-   const balancesReady = Boolean(outstandingBalanceData) && !loadingList;
+   // A rejected grid (its billing date changed) stays on screen while it is
+   // loaded again, but nothing may be billed from it.
+   const balancesReady = Boolean(outstandingBalanceData) && !loadingList && !shownBalances.rejected;
    // Rows are scoped to the business the list was loaded for (the list groups
    // balances by business + client) before `checks` is merged in; the grid,
    // drafts panel and confirm dialogs all read these same rows.
    const activeData = outstandingBalanceData?.outstandingBalanceList?.activeOutstandingBalancesData;
    const scopedEntity = shownBalances.entityId;
-   const enrichedGrid = useMemo(() => scopedGrid(activeData, scopedEntity), [activeData, scopedEntity]);
+   const checkAnswers = shownBalances.checks;
+   const loadedGrid = useMemo(() => scopedGrid(activeData, scopedEntity), [activeData, scopedEntity]);
+   const enrichedGrid = useMemo(() => withChecks(loadedGrid, checkAnswers), [loadedGrid, checkAnswers]);
    const gridRows = enrichedGrid?.rows;
    // Names of clients seen for each business, so a draft keeps its client's
    // name when the cutoff on screen no longer lists that client. Names only:
@@ -124,19 +146,70 @@ export default function CreateNewInvoices({ setCustomerData }) {
    // list as the panel, not from the balance rows.
    const waitingCustomerIds = shownDrafts.filter(isOpenDraft).map(d => d.customerId);
 
+   // Reads one grid load's pending pre-bill checks in batches, filling the grid
+   // as each answers. Nothing waits on this. Once a newer load is requested, or
+   // the selection moves on, an answer changes nothing.
+   const loadChecks = async job => {
+      const current = () => latestLoad.current[job.key] === job.loadId && currentKeyRef.current === job.key;
+      while (job.waiting.length && current()) {
+         const batch = job.waiting.slice(0, CHECKS_BATCH);
+         // Without the grid's billing date no request can be made.
+         const answer = job.billingDate
+            ? await getPreBillChecks(accountID, userID, token, { pairs: batch, billingDate: job.billingDate, workThroughDate: job.through })
+            : null;
+         if (!current()) return;
+         if (answer?.status === 409 && answer?.code === 'BILLING_DATE_CHANGED') {
+            rejectGrid(job);
+            return;
+         }
+         job.waiting = job.waiting.slice(batch.length);
+         const answers = Object.fromEntries(batch.map(row => [row.key, answer?.checksByRow?.[row.key] || unavailableChecks(row)]));
+         setBalances(prev => (prev.loadId === job.loadId ? { ...prev, checks: { ...prev.checks, ...answers } } : prev));
+      }
+   };
+
+   // Unchecks every row; typed notes stay.
+   const clearGridSelection = () => {
+      setSelectedRowsToInvoice(prev => ({ ...prev, invoicesToCreate: [] }));
+      setCompletedCustomerIds([]);
+      setBatchRevision(n => n + 1);
+   };
+
+   // The billing day changed under the grid on screen: close any open
+   // confirmation, drop the selection (typed notes stay) and load the whole
+   // grid again. If a billing date already refused in this chain of reloads is
+   // refused again, stop retrying and clear the grid; Refresh billing starts
+   // over.
+   const rejectGrid = job => {
+      checksJob.current = null;
+      setOpenDialog(false);
+      setChecksDialog(false);
+      clearGridSelection();
+      rejectedKeys.current.add(job.key);
+      if (job.rejectedDates.includes(job.billingDate)) {
+         setBalances(prev => (prev.loadId === job.loadId ? { key: job.key, entityId: job.entityId, data: null, error: 'the billing date changed again', loadId: job.loadId } : prev));
+         return;
+      }
+      setBalances(prev => (prev.loadId === job.loadId ? { ...prev, rejected: true } : prev));
+      setSubmitError('The billing date changed, so the balances must be loaded again. Review them and select invoices again.');
+      loadBalances(job.entityId, job.through, { rejectedDates: [...job.rejectedDates, job.billingDate] });
+   };
+
    // Loads balances for one business + date. Responses superseded by a newer
    // request for the same key, or arriving after the selection moved on, are
    // ignored. keepOnFailure keeps the on-screen data after a commit (the
-   // caller warns); any other failure clears the grid so nothing unreviewed
-   // stays selectable.
-   const loadBalances = async (forEntity, through, { keepOnFailure = false } = {}) => {
+   // caller warns) unless that data was rejected; any other failure clears the
+   // grid so nothing unreviewed stays selectable. Pre-bill checks follow
+   // separately (loadChecks). rejectedDates lists the billing dates already
+   // refused when this load replaces a rejected grid.
+   const loadBalances = async (forEntity, through, { keepOnFailure = false, rejectedDates = [] } = {}) => {
       const key = balanceKey(forEntity, through);
       const seq = ++loadSeq.current;
       latestLoad.current[key] = seq;
       setLoadingKey(key);
       let list;
       try {
-         list = await getOutstandingBalanceList(accountID, userID, token, forEntity, through);
+         list = await getOutstandingBalanceList(accountID, userID, token, forEntity, through, { deferChecks: true });
       } catch (error) {
          list = { message: error?.message };
       }
@@ -145,22 +218,38 @@ export default function CreateNewInvoices({ setCustomerData }) {
       // A 200 without grid rows and columns is as unusable as a failure.
       if (!isBalanceEnvelope(list)) {
          const message = list?.status === 200 ? 'the server returned an incomplete balance list' : list?.message || 'request failed';
-         setBalances(prev => (keepOnFailure && prev.key === key && prev.data ? prev : { key, entityId: forEntity, data: null, error: message }));
+         const kept = keepOnFailure && checksJob.current?.key === key ? { ...checksJob.current, loadId: seq } : null;
+         checksJob.current = kept;
+         setBalances(prev => (keepOnFailure && prev.key === key && prev.data && !prev.rejected ? { ...prev, loadId: seq } : { key, entityId: forEntity, data: null, error: message }));
+         // The grid that stays on screen still needs its remaining checks.
+         if (kept) loadChecks(kept);
          return { state: 'failed', message };
       }
-      setBalances({ key, entityId: forEntity, data: list, error: null });
+      setBalances({ key, entityId: forEntity, data: list, error: null, loadId: seq, checks: {} });
+      // Rows picked while a refused grid was still on screen never carry into
+      // its replacement: totals may differ.
+      if (rejectedKeys.current.delete(key)) clearGridSelection();
+      const grid = scopedGrid(list.outstandingBalanceList.activeOutstandingBalancesData, forEntity);
+      checksJob.current = { key, entityId: forEntity, through, loadId: seq, billingDate: list.billingDate, waiting: pendingCheckRows(grid), rejectedDates };
+      loadChecks(checksJob.current);
       return { state: 'ok' };
    };
 
    useEffect(() => {
       if (!entityId) return undefined;
+      // Preparing (again) supersedes the grid on screen from this moment: its
+      // pending load and checks answers change nothing.
+      latestLoad.current = {};
+      checksJob.current = null;
+      setLoadingKey(null);
       // Nothing is prepared (so no balances load) for an inactive business.
       if (inactive) { setPreparing(false);setRecurring(null);setSubmitError(null); return undefined; }
       let live = true;
       setPreparing(true);setRecurring(null);setSubmitError(null);
       recurringCall('/prepare','post',{entityId},crypto.randomUUID())
          .then(prepared => { if (live) { prepareCount.current += 1; setRecurring({ ...prepared, entityId, prepareId: prepareCount.current }); } })
-         .catch(error => { if (live) setSubmitError(recurringError(error)); })
+         // A failed preparation loads no new grid, so the old one stops "checking".
+         .catch(error => { if (live) { setSubmitError(recurringError(error)); setBalances(abandonPendingChecks); } })
          .finally(() => { if (live) setPreparing(false); });
       return () => { live = false; };
    }, [entityId,inactive,accountID,userID,token,reloadRevision]);
@@ -363,6 +452,9 @@ export default function CreateNewInvoices({ setCustomerData }) {
 
    const submitInvoice = async () => {
       if(inFlight.current)return;
+      // A confirmation can outlive the balances it was opened for.
+      const blocked = blockingError();
+      if (blocked) {setOpenDialog(false);setChecksDialog(false);setSubmitError(blocked);return;}
       inFlight.current=true;
       setIsLoading(true);
       setSubmitError(null);

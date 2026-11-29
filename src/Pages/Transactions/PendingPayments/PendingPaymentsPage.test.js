@@ -1,4 +1,5 @@
 import React from 'react';
+import axios from 'axios';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import dayjs from 'dayjs';
 import {DataGrid} from '@mui/x-data-grid';
@@ -71,6 +72,39 @@ test('import tabs use sentence case',async()=>{
  mount(PendingPaymentsPage);
  expect(await screen.findByRole('tab',{name:'New payments'})).toBeVisible();
  expect(screen.getByRole('tab',{name:'All payments'})).toBeVisible();
+});
+test('a failed counts read is reported, keeps loaded payments, and Retry restores the badges',async()=>{
+ // Run the real counts call so the test covers the service passing the failure on.
+ fetchPendingPaymentCounts.mockImplementation(jest.requireActual('../../../Services/ApiCalls/PendingPaymentsCalls').fetchPendingPaymentCounts);
+ const get=jest.spyOn(axios,'get').mockRejectedValueOnce(new Error('Counts failed')).mockResolvedValue({data:{counts:{newPayments:3,all:7}}});
+ fetchPendingPayments.mockResolvedValue({payments:[{payment_id:1,customer_name:'Loaded payer'}],pagination:{totalItems:1}});
+ mount(PendingPaymentsPage);
+ expect(await screen.findByRole('alert')).toHaveTextContent('Payment counts could not be loaded.');
+ expect(await screen.findByText('Loaded payer')).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+ await waitFor(()=>expect(screen.getByRole('tab',{name:/New payments/})).toHaveTextContent('3'));
+ expect(screen.getByRole('tab',{name:/All payments/})).toHaveTextContent('7');
+ expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+ expect(screen.getByText('Loaded payer')).toBeVisible();
+ expect(get).toHaveBeenCalledTimes(2);
+ expect(fetchPendingPayments).toHaveBeenCalledTimes(1);
+});
+test('an older counts failure arriving last cannot replace a newer recovery',async()=>{
+ let failOlder,finishNewer;
+ fetchPendingPaymentCounts.mockRejectedValueOnce(new Error('Counts failed'))
+  .mockImplementationOnce(()=>new Promise((_,reject)=>{failOlder=reject;}))
+  .mockImplementationOnce(()=>new Promise(resolve=>{finishNewer=resolve;}));
+ mount(PendingPaymentsPage);
+ await screen.findByRole('alert');
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+ await act(async()=>finishNewer({counts:{newPayments:3,all:7}}));
+ expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+ await act(async()=>failOlder(new Error('Older counts failed')));
+ expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+ expect(screen.getByRole('tab',{name:/New payments/})).toHaveTextContent('3');
+ expect(screen.getByRole('tab',{name:/All payments/})).toHaveTextContent('7');
+ expect(fetchPendingPaymentCounts).toHaveBeenCalledTimes(3);
 });
 test('other empty grids explain that the current selection has no records',async()=>{
  render(<ThemeConfig><DataGrid autoHeight rows={[]} columns={[{field:'name',headerName:'Name'}]}/></ThemeConfig>);

@@ -6,6 +6,7 @@ import { context } from '../../../App';
 import { uploadTimeTrackerFile, downloadLatestTimeTrackerTemplate, fetchTimeTrackingUsers } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import FileDropzone from '../../../Components/FileDropzone/FileDropzone';
 import LineFeedback from './LineFeedback';
+import LoadError from '../../../Components/LoadError';
 
 const acceptedExtensions = ['.csv', '.xls', '.xlsx', '.xlsm'];
 const MAX_FILE_SIZE_BYTES = 1024 * 1024;
@@ -43,6 +44,8 @@ const UploadTimeTracker = ({ setPageTitle }) => {
    const [submissionUserId, setSubmissionUserId] = useState(userID?.toString() || '');
    const [submissionUsers, setSubmissionUsers] = useState([]);
    const [loadingSubmissionUsers, setLoadingSubmissionUsers] = useState(canSubmitForOthers);
+   const [submissionUsersError, setSubmissionUsersError] = useState('');
+   const [submissionUsersAttempt, setSubmissionUsersAttempt] = useState(0);
 
    useEffect(() => {
       setPageTitle('Upload Time Tracker');
@@ -69,6 +72,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
 
       const loadUsers = async () => {
          setLoadingSubmissionUsers(true);
+         setSubmissionUsersError('');
          try {
             const users = await fetchTimeTrackingUsers(accountID, userID, token);
             if (isCancelled) return;
@@ -91,10 +95,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
             setSubmissionUserId(selectionExists ? currentSelection : fallbackSelection);
          } catch (error) {
             if (!isCancelled) {
-               setFeedback({
-                  type: 'error',
-                  message: error?.response?.data?.message || 'Unable to load team members for submission.'
-               });
+               setSubmissionUsersError(error?.response?.data?.message || 'Unable to load team members for submission.');
                setSubmissionUsers([]);
             }
          } finally {
@@ -110,7 +111,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
          isCancelled = true;
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [accountID, userID, token, canSubmitForOthers, displayName]);
+   }, [accountID, userID, token, canSubmitForOthers, displayName, submissionUsersAttempt]);
 
    const resetFeedback = () => setFeedback({ type: null, message: '' });
 
@@ -309,7 +310,11 @@ const UploadTimeTracker = ({ setPageTitle }) => {
                </Button>
             </Box>
 
-            {canSubmitForOthers && (
+            {canSubmitForOthers && submissionUsersError && (
+               <LoadError message={submissionUsersError} onRetry={() => setSubmissionUsersAttempt(n => n + 1)} />
+            )}
+
+            {canSubmitForOthers && !submissionUsersError && (
                <FormControl size='small' sx={{ minWidth: 260, maxWidth: 360 }}>
                   <InputLabel id='submission-user-select-label'>Submitting For</InputLabel>
                   <Select
@@ -373,7 +378,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
                size='large'
                fullWidth
                onClick={handleUpload}
-               disabled={uploading || !selectedFile || (canSubmitForOthers && loadingSubmissionUsers)}
+               disabled={uploading || !selectedFile || (canSubmitForOthers && (loadingSubmissionUsers || Boolean(submissionUsersError)))}
             >
                {uploading ? <CircularProgress size={22} color='inherit' /> : selectedFile ? `Submit ${selectedFile.name}` : 'Submit Tracker'}
             </Button>

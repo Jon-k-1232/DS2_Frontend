@@ -23,6 +23,7 @@ import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import DataGridTable from '../../../../Components/DataGrids/DataGrid';
+import NonBillableChip from '../../NonBillableChip';
 
 const initialState = {
   accountID: null,
@@ -123,6 +124,7 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
   return (
     <>
       <Box style={{ width: 'fit-content' }}>
+        <NonBillableChip isBillable={jobData?.is_billable} sx={{ mb: 1 }} />
         <TableContainer component={Paper}>
           <Table>
             <TableBody>

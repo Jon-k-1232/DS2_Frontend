@@ -32,6 +32,7 @@ import { context } from '../../App';
 import { fetchAuditableCustomers, runAccountAudits, pollAuditJob } from '../../Services/ApiCalls/AccountAuditCalls';
 import AuditDetailDialog from './AuditDetailDialog';
 import { fmtDateTime, formatCurrency } from './auditFormatters';
+import LoadError from '../../Components/LoadError';
 
 const FILTER_OPTIONS = [
    { value: null, label: 'All' },
@@ -71,6 +72,8 @@ export default function AccountAuditPage({ setPageTitle }) {
    const [pagination, setPagination] = useState({ totalPages: 1, totalCount: 0 });
    const [loading, setLoading] = useState(false);
    const [error, setError] = useState(null);
+   // A failed customer list replaces the results; `error` is for audit runs.
+   const [loadError, setLoadError] = useState(null);
    const [selected, setSelected] = useState(new Set());
    const [running, setRunning] = useState(false);
    const [jobProgress, setJobProgress] = useState(null); // { jobId, total, done }
@@ -93,6 +96,7 @@ export default function AccountAuditPage({ setPageTitle }) {
       const revision = ++loadRevision.current;
       setLoading(true);
       setError(null);
+      setLoadError(null);
       try {
          const data = await fetchAuditableCustomers(
             accountID,
@@ -106,7 +110,7 @@ export default function AccountAuditPage({ setPageTitle }) {
       } catch (e) {
          if (revision !== loadRevision.current) return;
          setRows([]);
-         setError(e.response?.data?.message || e.message || 'Failed to load customers.');
+         setLoadError(e.response?.data?.message || e.message || 'Failed to load customers.');
       } finally {
          if (revision === loadRevision.current) setLoading(false);
       }
@@ -231,7 +235,7 @@ export default function AccountAuditPage({ setPageTitle }) {
    }, [accountID, userID, token]);
 
    const runSelected = async (ids = null) => {
-      if (loading || error || running || rows.length === 0) return;
+      if (loading || error || loadError || running || rows.length === 0) return;
       const customerIds = ids || Array.from(selected);
       if (customerIds.length === 0) return;
       setRunning(true);
@@ -305,7 +309,7 @@ export default function AccountAuditPage({ setPageTitle }) {
                            variant='contained'
                            size='small'
                            startIcon={running ? <CircularProgress size={16} color='inherit' /> : <PlayArrowIcon />}
-                           disabled={loading || !!error || running || rows.length === 0 || selected.size === 0}
+                           disabled={loading || !!error || !!loadError || running || rows.length === 0 || selected.size === 0}
                            onClick={() => runSelected()}
                         >
                            Audit selected ({selected.size})
@@ -376,7 +380,9 @@ export default function AccountAuditPage({ setPageTitle }) {
             )}
 
             {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
+            {loadError && <LoadError message={loadError} onRetry={load} />}
 
+            {!loadError && (<>
             <Paper variant='outlined'>
                <Table size='small'>
                   <TableHead>
@@ -486,9 +492,13 @@ export default function AccountAuditPage({ setPageTitle }) {
             {/* Bottom bar — count · page jump · pagination · per-page selector */}
             <Stack direction='row' justifyContent='space-between' alignItems='center' flexWrap='wrap' gap={1}>
                <Typography variant='caption' color='text.secondary'>
-                  {pagination.totalCount} customer{pagination.totalCount === 1 ? '' : 's'}
-                  {search ? ` matching "${search}"` : ''}
-                  {filter ? ` · ${activeFilterLabel}` : ''}
+                  {!loading && (
+                     <>
+                        {pagination.totalCount} customer{pagination.totalCount === 1 ? '' : 's'}
+                        {search ? ` matching "${search}"` : ''}
+                        {filter ? ` · ${activeFilterLabel}` : ''}
+                     </>
+                  )}
                </Typography>
 
                <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
@@ -552,6 +562,7 @@ export default function AccountAuditPage({ setPageTitle }) {
                   </Stack>
                </Stack>
             </Stack>
+            </>)}
          </Stack>
 
          <Snackbar

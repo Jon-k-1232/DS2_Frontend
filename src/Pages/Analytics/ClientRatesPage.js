@@ -27,6 +27,8 @@ import { DataGrid } from '@mui/x-data-grid';
 import { context } from '../../App';
 import { fetchClientRates, downloadClientRatesCsv, saveRateAgreement } from '../../Services/ApiCalls/AnalyticsCalls';
 import useExcludedCustomers from './useExcludedCustomers';
+import ConfirmDialog from '../../Components/Dialogs/ConfirmDialog';
+import LoadError from '../../Components/LoadError';
 
 const fmtMoney = v => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const fmtRate = v => (v == null ? '—' : `$${Number(v).toFixed(2)}`);
@@ -52,9 +54,11 @@ export default function ClientRatesPage() {
    const [agreementYear, setAgreementYear] = useState(new Date().getFullYear());
    const [agreementRate, setAgreementRate] = useState('');
    const [savingAgreement, setSavingAgreement] = useState(false);
+   const [pendingAgreement, setPendingAgreement] = useState(null);
+   const [loadError, setLoadError] = useState(null);
 
    const [reloadTick, setReloadTick] = useState(0);
-   const { ready, excludedIds, filter } = useExcludedCustomers();
+   const { ready, excludedIds, filter, exclusionsError } = useExcludedCustomers();
 
    useEffect(() => {
       let cancelled = false;
@@ -62,14 +66,15 @@ export default function ClientRatesPage() {
          setLoading(true);
          setData(null);
          setError(null);
+         setLoadError(null);
          try {
             const res = await fetchClientRates(accountID, userID, { yearsBack, exclude: excludedIds, entityId });
             if (cancelled) return;
             if (res?.clientRates) setData(res.clientRates);
-            else setError(res?.message || 'Unable to load client rates.');
+            else setLoadError(res?.message || 'Unable to load client rates.');
          } catch (err) {
             console.error('Error fetching client rates:', err);
-            if (!cancelled) setError(err.response?.data?.message || err.message || 'Unable to load client rates.');
+            if (!cancelled) setLoadError(err.response?.data?.message || err.message || 'Unable to load client rates.');
          } finally {
             if (!cancelled) setLoading(false);
          }
@@ -170,6 +175,22 @@ export default function ClientRatesPage() {
       ];
    }, [years]);
 
+   const saveAgreement = async ({ customerId, year, agreedRate }) => {
+      setSavingAgreement(true);
+      try {
+         const res = await saveRateAgreement(accountID, userID, { customerId, year, agreedRate });
+         if (res?.status !== 200) setError(res?.message || 'Unable to save the agreed rate.');
+         else {
+            setDetailClient(null);
+            setReloadTick(t => t + 1);
+         }
+      } catch (err) {
+         setError(err.response?.data?.message || err.message || 'Unable to save the agreed rate.');
+      } finally {
+         setSavingAgreement(false);
+      }
+   };
+
    return (
       <Stack spacing={2}>
          <ReportingBasis kind="rates" />
@@ -199,6 +220,7 @@ export default function ClientRatesPage() {
                />
                <Button
                   startIcon={<DownloadIcon />}
+                  disabled={!ready}
                   onClick={() => downloadClientRatesCsv(accountID, userID, { yearsBack, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'CSV export failed.'))}
                >
                   CSV
@@ -207,6 +229,7 @@ export default function ClientRatesPage() {
          </Stack>
 
          {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
+         {exclusionsError}
 
          {firm && (
             <Paper variant='outlined' sx={{ p: 1.5 }}>
@@ -224,23 +247,27 @@ export default function ClientRatesPage() {
             </Paper>
          )}
 
-         <Box sx={{ height: 640, width: '100%' }}>
-            {loading ? (
-               <Stack alignItems='center' justifyContent='center' sx={{ height: '100%' }}>
-                  <CircularProgress />
-               </Stack>
-            ) : (
-               <DataGrid
-                  rows={rows}
-                  columns={columns}
-                  density='compact'
-                  disableRowSelectionOnClick
-                  onRowClick={params => setDetailClient(params.row)}
-                  initialState={{ sorting: { sortModel: [{ field: `rate_${years[years.length - 2] ?? years[years.length - 1]}`, sort: 'desc' }] } }}
-                  pageSizeOptions={[25, 50, 100]}
-               />
-            )}
-         </Box>
+         {!ready && exclusionsError ? null : loadError ? (
+            <LoadError message={loadError} onRetry={() => setReloadTick(t => t + 1)} />
+         ) : (
+            <Box sx={{ height: 640, width: '100%' }}>
+               {loading ? (
+                  <Stack alignItems='center' justifyContent='center' sx={{ height: '100%' }}>
+                     <CircularProgress />
+                  </Stack>
+               ) : (
+                  <DataGrid
+                     rows={rows}
+                     columns={columns}
+                     density='compact'
+                     disableRowSelectionOnClick
+                     onRowClick={params => setDetailClient(params.row)}
+                     initialState={{ sorting: { sortModel: [{ field: `rate_${years[years.length - 2] ?? years[years.length - 1]}`, sort: 'desc' }] } }}
+                     pageSizeOptions={[25, 50, 100]}
+                  />
+               )}
+            </Box>
+         )}
 
          <Dialog open={Boolean(detailClient)} onClose={() => setDetailClient(null)} maxWidth='md' fullWidth>
             <DialogTitle>{detailClient?.display_name} — billing history</DialogTitle>
@@ -318,25 +345,14 @@ export default function ClientRatesPage() {
                         size='small'
                         variant='contained'
                         disabled={savingAgreement || !(Number(agreementRate) > 0)}
-                        onClick={async () => {
-                           setSavingAgreement(true);
-                           try {
-                              const res = await saveRateAgreement(accountID, userID, {
-                                 customerId: detailClient.customer_id,
-                                 year: agreementYear,
-                                 agreedRate: Number(agreementRate)
-                              });
-                              if (res?.status !== 200) setError(res?.message || 'Unable to save the agreed rate.');
-                              else {
-                                 setDetailClient(null);
-                                 setReloadTick(t => t + 1);
-                              }
-                           } catch (err) {
-                              setError(err.response?.data?.message || err.message || 'Unable to save the agreed rate.');
-                           } finally {
-                              setSavingAgreement(false);
-                           }
-                        }}
+                        onClick={() =>
+                           setPendingAgreement({
+                              customerId: detailClient.customer_id,
+                              clientName: detailClient.display_name,
+                              year: agreementYear,
+                              agreedRate: Number(agreementRate)
+                           })
+                        }
                      >
                         {savingAgreement ? 'Saving…' : 'Save'}
                      </Button>
@@ -347,6 +363,19 @@ export default function ClientRatesPage() {
                </Paper>
             </DialogContent>
          </Dialog>
+
+         {pendingAgreement && (
+            <ConfirmDialog
+               title='Save agreed rate?'
+               description={`Save an agreed rate of ${fmtRate(pendingAgreement.agreedRate)}/hr for ${pendingAgreement.clientName} for ${pendingAgreement.year}?`}
+               confirmLabel='Save rate'
+               onCancel={() => setPendingAgreement(null)}
+               onConfirm={() => {
+                  setPendingAgreement(null);
+                  saveAgreement(pendingAgreement);
+               }}
+            />
+         )}
       </Stack>
    );
 }

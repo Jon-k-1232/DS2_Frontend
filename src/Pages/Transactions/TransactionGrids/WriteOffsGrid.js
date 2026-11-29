@@ -11,6 +11,7 @@ import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchWriteOffs } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
+import LoadError from '../../../Components/LoadError';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -25,13 +26,9 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
    const [loading, setLoading] = useState(false);
    const [searchInput, setSearchInput] = useState('');
    const [searchTerm, setSearchTerm] = useState('');
+   const [loadFailed, setLoadFailed] = useState(false);
 
-   // Request counter + a ref mirroring the live search input: a page fetch
-   // resolving after a newer one (or after the user has since typed something
-   // else) must be dropped instead of overwriting fresher rows/input.
    const requestRef = useRef(0);
-   const currentSearchRef = useRef(searchInput);
-   currentSearchRef.current = searchInput;
    const initializedRef = useRef(false);
    const previousSearchTermRef = useRef('');
    const searchInputRef = useRef(null);
@@ -154,9 +151,15 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
       if (!accountID || !userID || !token) return;
       const request = ++requestRef.current;
       setLoading(true);
+      setLoadFailed(false);
       try {
          const response = await fetchWriteOffs(accountID, userID, token, page, pageSize, searchValue, entityId);
-         if (request !== requestRef.current || searchValue.trim() !== currentSearchRef.current.trim()) return;
+         if (request !== requestRef.current) return;
+         // A failed fetch resolves with an error status and an empty grid.
+         if (response?.status >= 400) {
+            setLoadFailed(true);
+            return;
+         }
          if (response?.writeOffsList?.activeWriteOffsData) {
             const { writeOffsList } = response;
             applyFilteredGrid(writeOffsList.activeWriteOffsData);
@@ -164,6 +167,7 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
          }
       } catch (error) {
          console.error('Error fetching write-offs:', error);
+         if (request === requestRef.current) setLoadFailed(true);
       } finally {
          if (request === requestRef.current) setLoading(false);
       }
@@ -190,10 +194,12 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
       <>
          <Stack spacing={3}>
             {!admin && <Alert severity='info'>Only admins may apply, edit or remove write-offs.</Alert>}
+            {loadFailed && <LoadError message='Write-offs could not be loaded.' onRetry={() => fetchPageData()} />}
             <PaginationGrid
                title='Write Offs'
                passedHeight={window.innerHeight - 140}
-               tableData={gridData}
+               tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
+               emptyLabel={loadFailed ? 'Write-offs could not be loaded.' : undefined}
                checkboxSelection={false}
                enableSingleRowClick={admin}
                rowSelectionOnly

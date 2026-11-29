@@ -3,7 +3,7 @@ import ReportingBasis from './ReportingBasis';
 import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import React, { useState, useEffect, useContext, useMemo } from 'react';
 import { Box, Stack, Typography, TextField, Paper, Chip, CircularProgress } from '@mui/material';
-import { Alert } from '@mui/material';
+import LoadError from '../../Components/LoadError';
 import { DataGrid } from '@mui/x-data-grid';
 import dayjs from 'dayjs';
 import { context } from '../../App';
@@ -45,7 +45,8 @@ export default function WipAgingPage() {
    const [data, setData] = useState(null);
    const [search, setSearch] = useState('');
    const [activeOnly, setActiveOnly] = useState(true);
-   const { ready, excludedIds, filter } = useExcludedCustomers();
+   const [attempt, setAttempt] = useState(0);
+   const { ready, excludedIds, filter, exclusionsError } = useExcludedCustomers();
 
    useEffect(() => {
       let cancelled = false;
@@ -69,7 +70,7 @@ export default function WipAgingPage() {
       return () => {
          cancelled = true;
       };
-   }, [accountID, userID, ready, excludedIds, entityId, asOf, recordedThrough]);
+   }, [accountID, userID, ready, excludedIds, entityId, asOf, recordedThrough, attempt]);
 
    const rows = useMemo(() => {
       if (!data) return [];
@@ -157,31 +158,35 @@ export default function WipAgingPage() {
             </Stack>
          </Stack>
 
-         {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
+         {exclusionsError}
 
-         <Stack direction='row' spacing={2} flexWrap='wrap' useFlexGap>
-            <SummaryCard label='Total Unbilled' value={fmtMoney(summary.unbilled)} />
-            <SummaryCard label='Total Hours' value={fmtHours(summary.hours)} />
-            <SummaryCard label='Customers' value={rows.length.toLocaleString('en-US')} />
-            <SummaryCard label='Over 90 Days' value={fmtMoney(summary.over90)} hint='Oldest unbilled work' />
-         </Stack>
-
-         <Box sx={{ height: 640, width: '100%' }}>
-            {loading ? (
-               <Stack alignItems='center' justifyContent='center' sx={{ height: '100%' }}>
-                  <CircularProgress />
+         {!ready && exclusionsError ? null : loading ? (
+            <Stack alignItems='center' justifyContent='center' sx={{ height: 300 }}>
+               <CircularProgress />
+            </Stack>
+         ) : error ? (
+            <LoadError message={error} onRetry={() => setAttempt(n => n + 1)} />
+         ) : (
+            <>
+               <Stack direction='row' spacing={2} flexWrap='wrap' useFlexGap>
+                  <SummaryCard label='Total Unbilled' value={fmtMoney(summary.unbilled)} />
+                  <SummaryCard label='Total Hours' value={fmtHours(summary.hours)} />
+                  <SummaryCard label='Customers' value={rows.length.toLocaleString('en-US')} />
+                  <SummaryCard label='Over 90 Days' value={fmtMoney(summary.over90)} hint='Oldest unbilled work' />
                </Stack>
-            ) : (
-               <DataGrid
-                  rows={rows}
-                  columns={columns}
-                  density='compact'
-                  disableRowSelectionOnClick
-                  initialState={{ sorting: { sortModel: [{ field: 'days_old', sort: 'desc' }] } }}
-                  pageSizeOptions={[25, 50, 100]}
-               />
-            )}
-         </Box>
+
+               <Box sx={{ height: 640, width: '100%' }}>
+                  <DataGrid
+                     rows={rows}
+                     columns={columns}
+                     density='compact'
+                     disableRowSelectionOnClick
+                     initialState={{ sorting: { sortModel: [{ field: 'days_old', sort: 'desc' }] } }}
+                     pageSizeOptions={[25, 50, 100]}
+                  />
+               </Box>
+            </>
+         )}
       </Stack>
    );
 }

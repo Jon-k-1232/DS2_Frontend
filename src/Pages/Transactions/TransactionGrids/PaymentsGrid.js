@@ -11,6 +11,7 @@ import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchPayments } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
+import LoadError from '../../../Components/LoadError';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -24,16 +25,9 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
    const [loading, setLoading] = useState(false);
    const [searchInput, setSearchInput] = useState('');
    const [searchTerm, setSearchTerm] = useState('');
+   const [loadFailed, setLoadFailed] = useState(false);
 
-   // Request counter + a ref mirroring the live search input: a page fetch
-   // resolving after a newer one (or after the user has since typed something
-   // else) must be dropped instead of overwriting fresher rows/input. Both are
-   // refs, not state, so reading them inside an in-flight fetchPageData call
-   // always sees the CURRENT value rather than whatever was captured in that
-   // call's closure.
    const requestRef = useRef(0);
-   const currentSearchRef = useRef(searchInput);
-   currentSearchRef.current = searchInput;
    const initializedRef = useRef(false);
    const previousSearchTermRef = useRef('');
    const searchInputRef = useRef(null);
@@ -174,9 +168,15 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
       // over: it isn't the latest request AND the input has already moved on.
       const request = ++requestRef.current;
       setLoading(true);
+      setLoadFailed(false);
       try {
          const response = await fetchPayments(accountID, userID, token, page, pageSize, searchValue, entityId);
-         if (request !== requestRef.current || searchValue.trim() !== currentSearchRef.current.trim()) return;
+         if (request !== requestRef.current) return;
+         // A failed fetch resolves with an error status and an empty grid.
+         if (response?.status >= 400) {
+            setLoadFailed(true);
+            return;
+         }
          if (response?.paymentsList?.activePaymentsData) {
             const { paymentsList } = response;
             applyFilteredGrid(paymentsList.activePaymentsData);
@@ -188,6 +188,7 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
          }
       } catch (error) {
          console.error('Error fetching payments:', error);
+         if (request === requestRef.current) setLoadFailed(true);
       } finally {
          if (request === requestRef.current) setLoading(false);
       }
@@ -227,10 +228,12 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
       <>
          <Stack spacing={3}>
             <Button component={Link} to='/payments/receive' variant='contained'>Receive payment across invoices</Button>
+            {loadFailed && <LoadError message='Payments could not be loaded.' onRetry={() => fetchPageData()} />}
             <PaginationGrid
                title='Payments'
                passedHeight={window.innerHeight - 140}
-               tableData={gridData}
+               tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
+               emptyLabel={loadFailed ? 'Payments could not be loaded.' : undefined}
                checkboxSelection={false}
                enableSingleRowClick
                rowSelectionOnly

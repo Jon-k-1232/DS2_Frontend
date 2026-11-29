@@ -198,7 +198,7 @@
       {
         "title": "Billing businesses",
         "path": "/settings/entities",
-        "permission": "admin"
+        "permission": "manager"
       },
       {
         "title": "Account settings",

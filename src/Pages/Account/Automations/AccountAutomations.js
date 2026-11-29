@@ -5,6 +5,7 @@ import Checkbox from '@mui/material/Checkbox';
 import { context } from '../../../App';
 import { fetchAccountAutomations } from '../../../Services/ApiCalls/FetchCalls';
 import { updateAccountAutomationSetting } from '../../../Services/ApiCalls/PutCalls';
+import LoadError from '../../../Components/LoadError';
 
 const AccountAutomations = () => {
    const { accountID, userID, token } = useContext(context).loggedInUser;
@@ -12,18 +13,18 @@ const AccountAutomations = () => {
    const [availableUsers, setAvailableUsers] = useState([]);
    const [loading, setLoading] = useState(true);
    const [error, setError] = useState('');
+   const [loadError, setLoadError] = useState('');
    const [updatingKeys, setUpdatingKeys] = useState({});
    const previousRecipientsRef = useRef({});
 
    const loadAutomations = useCallback(async () => {
       setLoading(true);
       setError('');
+      setLoadError('');
       try {
          const response = await fetchAccountAutomations(accountID, userID, token);
          if (response.status !== 200) {
-            setAutomations(response.automations || []);
-            setAvailableUsers(response.availableUsers || []);
-            setError(response.message || 'Unable to load automation settings.');
+            setLoadError(response.message || 'Unable to load automation settings.');
          } else {
             const normalizedAutomations = (response.automations || []).map(automation => {
                const recipientUserIds = Array.isArray(automation.recipientUserIds) ? automation.recipientUserIds : [];
@@ -38,9 +39,7 @@ const AccountAutomations = () => {
             previousRecipientsRef.current = {};
          }
       } catch (err) {
-         setAutomations([]);
-         setAvailableUsers([]);
-         setError(err?.response?.data?.message || err.message || 'Unable to load automation settings.');
+         setLoadError(err?.response?.data?.message || err.message || 'Unable to load automation settings.');
       } finally {
          setLoading(false);
       }
@@ -219,6 +218,8 @@ const AccountAutomations = () => {
             <Stack alignItems='center' justifyContent='center' sx={{ minHeight: 160 }}>
                <CircularProgress />
             </Stack>
+         ) : loadError ? (
+            <LoadError message={loadError} onRetry={loadAutomations} />
          ) : automations.length ? (
             <Stack spacing={2}>
                {automations

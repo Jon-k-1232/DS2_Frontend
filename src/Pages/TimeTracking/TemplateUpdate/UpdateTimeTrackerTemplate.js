@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Paper, Stack, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import { context } from '../../../App';
 import FileDropzone from '../../../Components/FileDropzone/FileDropzone';
 import { deleteTimeTrackerTemplate, fetchTimeTrackerTemplates, uploadTimeTrackerTemplate } from '../../../Services/ApiCalls/TimeTrackingCalls';
+import LoadError from '../../../Components/LoadError';
 
 const acceptedExtensions = ['.xls', '.xlsx', '.xlsm', '.csv'];
 const MAX_FILE_SIZE_BYTES = 1024 * 1024;
@@ -20,7 +21,9 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
    const [feedback, setFeedback] = useState({ type: null, message: '' });
    const [templates, setTemplates] = useState([]);
    const [managedByOwnerAccount, setManagedByOwnerAccount] = useState(false);
-   const [loadingTemplates, setLoadingTemplates] = useState(false);
+   const [templatesStatus, setTemplatesStatus] = useState('loading'); // 'loading' | 'ready' | 'refreshing' | 'error'
+   const [templatesError, setTemplatesError] = useState('');
+   const templatesRequest = useRef(0);
    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
    const [templateToDelete, setTemplateToDelete] = useState(null);
    const [deleting, setDeleting] = useState(false);
@@ -29,25 +32,83 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
       setPageTitle('Update Tracker Template');
    }, [setPageTitle]);
 
-   useEffect(() => {
-      const loadTemplates = async () => {
-         if (!accountID || !userID) return;
+   const loadTemplates = useCallback(async () => {
+      if (!accountID || !userID) return;
 
-         try {
-            setLoadingTemplates(true);
-            const { templates: list, managedByOwnerAccount: managed } = await fetchTimeTrackerTemplates(accountID, userID, token);
-            setTemplates(list);
-            setManagedByOwnerAccount(managed);
-         } catch (error) {
-            const message = error?.response?.data?.message || 'Unable to load tracker templates.';
-            setFeedback({ type: 'error', message });
-         } finally {
-            setLoadingTemplates(false);
-         }
-      };
-
-      loadTemplates();
+      // Retry and post-upload/delete refreshes can overlap; only the latest request counts.
+      const request = ++templatesRequest.current;
+      // Refreshing after a successful read keeps the grid mounted, so its page, sort and filters survive.
+      setTemplatesStatus(status => (status === 'ready' || status === 'refreshing' ? 'refreshing' : 'loading'));
+      try {
+         const { templates: list, managedByOwnerAccount: managed } = await fetchTimeTrackerTemplates(accountID, userID, token);
+         if (request !== templatesRequest.current) return;
+         setTemplates(list);
+         setManagedByOwnerAccount(managed);
+         setTemplatesStatus('ready');
+      } catch (error) {
+         if (request !== templatesRequest.current) return;
+         setTemplatesError(error?.response?.data?.message || 'Unable to load tracker templates.');
+         setTemplatesStatus('error');
+      }
    }, [accountID, userID, token]);
+
+   useEffect(() => {
+      loadTemplates();
+   }, [loadTemplates]);
+
+   const columns = useMemo(
+      () => [
+         {
+            field: 'fileName',
+            headerName: 'File Name',
+            flex: 1,
+            minWidth: 250
+         },
+         {
+            field: 'uploadedAt',
+            headerName: 'Uploaded',
+            flex: 1,
+            minWidth: 200,
+            valueFormatter: params => {
+               if (!params.value) return '—';
+               return dayjs(params.value).format('MMMM D, YYYY h:mm:ss A');
+            }
+         },
+         {
+            field: 'size',
+            headerName: 'Size',
+            width: 130,
+            valueFormatter: params => {
+               const size = params.value;
+               if (!size && size !== 0) return '—';
+               if (size < 1024) return `${size} B`;
+               if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+               return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+            }
+         },
+         {
+            field: 'actions',
+            headerName: 'Actions',
+            width: 120,
+            sortable: false,
+            filterable: false,
+            renderCell: params => (
+               <Button
+                  color='error'
+                  startIcon={<DeleteIcon />}
+                  onClick={event => {
+                     event.stopPropagation();
+                     setTemplateToDelete(params.row);
+                     setDeleteDialogOpen(true);
+                  }}
+               >
+                  Delete
+               </Button>
+            )
+         }
+      ],
+      []
+   );
 
    const resetFeedback = () => setFeedback({ type: null, message: '' });
 
@@ -72,9 +133,7 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
          await uploadTimeTrackerTemplate(selectedFile, accountID, userID, token);
          setFeedback({ type: 'success', message: 'Template updated successfully.' });
          setSelectedFile(null);
-         const { templates: list, managedByOwnerAccount: managed } = await fetchTimeTrackerTemplates(accountID, userID, token);
-         setTemplates(list);
-         setManagedByOwnerAccount(managed);
+         await loadTemplates();
       } catch (error) {
          const message = error?.response?.data?.message || 'Unable to update the tracker template.';
          setFeedback({ type: 'error', message });
@@ -83,9 +142,12 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
       }
    };
 
+   const showTemplates = templatesStatus === 'ready' || templatesStatus === 'refreshing';
+   const showOwnerManagedMessage = showTemplates && managedByOwnerAccount;
+
    return (
       <Stack spacing={3}>
-         {managedByOwnerAccount && (
+         {showOwnerManagedMessage && (
             <Alert severity='info'>
                The shared tracker template is managed by the primary firm account. There is nothing to upload or delete here.
             </Alert>
@@ -143,73 +205,25 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
          >
             <Typography variant='h6'>Existing Tracker Templates</Typography>
             <Typography variant='body2' color='text.secondary'>
-               {managedByOwnerAccount
+               {showOwnerManagedMessage
                   ? 'Managed by the primary firm account — there are no templates to show here.'
                   : 'Older templates can be removed once they are no longer needed. Deleting a template permanently removes it from S3.'}
             </Typography>
-            <DataGrid
-               autoHeight
-               rows={templates}
-               columns={useMemo(
-                  () => [
-                     {
-                        field: 'fileName',
-                        headerName: 'File Name',
-                        flex: 1,
-                        minWidth: 250
-                     },
-                     {
-                        field: 'uploadedAt',
-                        headerName: 'Uploaded',
-                        flex: 1,
-                        minWidth: 200,
-                        valueFormatter: params => {
-                           if (!params.value) return '—';
-                           return dayjs(params.value).format('MMMM D, YYYY h:mm:ss A');
-                        }
-                     },
-                     {
-                        field: 'size',
-                        headerName: 'Size',
-                        width: 130,
-                        valueFormatter: params => {
-                           const size = params.value;
-                           if (!size && size !== 0) return '—';
-                           if (size < 1024) return `${size} B`;
-                           if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-                           return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-                        }
-                     },
-                     {
-                        field: 'actions',
-                        headerName: 'Actions',
-                        width: 120,
-                        sortable: false,
-                        filterable: false,
-                        renderCell: params => (
-                           <Button
-                              color='error'
-                              startIcon={<DeleteIcon />}
-                              onClick={event => {
-                                 event.stopPropagation();
-                                 setTemplateToDelete(params.row);
-                                 setDeleteDialogOpen(true);
-                              }}
-                           >
-                              Delete
-                           </Button>
-                        )
-                     }
-                  ],
-                  []
-               )}
-               disableRowSelectionOnClick
-               loading={loadingTemplates}
-               pageSizeOptions={[5, 10, 25]}
-               initialState={{
-                  pagination: { paginationModel: { pageSize: 10, page: 0 } }
-               }}
-            />
+            {templatesStatus === 'loading' && <CircularProgress aria-label='Loading tracker templates' sx={{ alignSelf: 'center' }} />}
+            {templatesStatus === 'error' && <LoadError message={templatesError} onRetry={loadTemplates} />}
+            {showTemplates && (
+               <DataGrid
+                  autoHeight
+                  loading={templatesStatus === 'refreshing'}
+                  rows={templates}
+                  columns={columns}
+                  disableRowSelectionOnClick
+                  pageSizeOptions={[5, 10, 25]}
+                  initialState={{
+                     pagination: { paginationModel: { pageSize: 10, page: 0 } }
+                  }}
+               />
+            )}
          </Paper>
 
          <Dialog
@@ -247,9 +261,7 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
                         setDeleting(true);
                         await deleteTimeTrackerTemplate(accountID, userID, templateToDelete.key, token);
                         setFeedback({ type: 'success', message: `${templateToDelete.fileName} deleted.` });
-                        const { templates: list, managedByOwnerAccount: managed } = await fetchTimeTrackerTemplates(accountID, userID, token);
-                        setTemplates(list);
-                        setManagedByOwnerAccount(managed);
+                        await loadTemplates();
                      } catch (error) {
                         const message = error?.response?.data?.message || 'Unable to delete the tracker template.';
                         setFeedback({ type: 'error', message });

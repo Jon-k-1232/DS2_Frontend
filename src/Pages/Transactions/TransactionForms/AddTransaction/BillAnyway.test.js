@@ -7,6 +7,7 @@ import { postTransaction } from '../../../../Services/ApiCalls/PostCalls';
 import { putEditTransaction } from '../../../../Services/ApiCalls/PutCalls';
 import { fetchSingleTransaction } from '../../../../Services/ApiCalls/FetchCalls';
 import { billAnywayPayload, savedTransactionToUpdateRequest } from '../../../../Components/BillingRules/BillableBlockedNotice';
+import { entitiesCall } from '../../../../Services/ApiCalls/BillingEntitiesCalls';
 
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../../Services/ApiCalls/PostCalls', () => ({ postTransaction: jest.fn() }));
@@ -79,6 +80,9 @@ const countAnnouncements = () => {
 };
 
 describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by a billing rule', (type, Component) => {
+   // Time is saved only once the submitted business (7) has been read.
+   beforeEach(() => entitiesCall.mockResolvedValue({ entities: [{ billing_entity_id: 7, billing_increment_minutes: 6 }] }));
+
    test('shows why it is not billable; an admin bills the same saved line exactly once', async () => {
       postTransaction.mockResolvedValue(blockedResponse(savedRow(type)));
       let finish;
@@ -121,12 +125,59 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       expect(postTransaction).toHaveBeenCalledTimes(1);
    });
 
+   const jobBlocker = [{ kind: 'job', id: 9, label: 'Pro bono audit' }];
+
+   test.each([
+      ['returned success that kept the line not billable', 'The server kept this line not billable.', () => putEditTransaction.mockResolvedValueOnce({ status: 200, billableBlockedBy: jobBlocker })],
+      ['returned refusal', 'Not billed.', () => putEditTransaction.mockResolvedValueOnce({ status: 409, message: 'Not billed.', billableBlockedBy: jobBlocker })],
+      ['thrown refusal', 'Not billed.', () => putEditTransaction.mockRejectedValueOnce({ response: { status: 409, data: { message: 'Not billed.', billableBlockedBy: jobBlocker } } })]
+   ])('an override %s names the job added since the save', async (_, message, refuse) => {
+      postTransaction.mockResolvedValue(blockedResponse(savedRow(type)));
+      refuse();
+      mount(Component, 'admin');
+      await submitBlocked();
+      const dialog = await billAnyway('Client asked');
+      expect(within(dialog).getByText(`${message} Job: Pro bono audit is not billable.`)).toBeVisible();
+      expect(putEditTransaction).toHaveBeenCalledTimes(1);
+   });
+
    test('a non-admin sees the reason but no Bill anyway', async () => {
       postTransaction.mockResolvedValue(blockedResponse(savedRow(type)));
       mount(Component, 'manager');
       await submitBlocked();
       expect(screen.getByText('Not billable: work type “Lunch”.')).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Bill anyway…' })).not.toBeInTheDocument();
+   });
+
+   const refusal = { message: 'Not saved.', billableBlockedBy: [{ kind: 'job', id: 9, label: 'Pro bono audit' }] };
+
+   test.each([
+      ['thrown', () => postTransaction.mockRejectedValueOnce({ response: { status: 409, data: refusal } })],
+      ['returned', () => postTransaction.mockResolvedValueOnce({ status: 409, ...refusal })]
+   ])('a %s rejection names the job, offers no Bill anyway and clears on the next save', async (_, reject) => {
+      postTransaction.mockResolvedValue({ status: 200, message: 'Transaction created.' });
+      reject();
+      mount(Component, 'admin');
+      await submitBlocked();
+      expect(screen.getByText('Not saved.')).toBeVisible();
+      expect(screen.getByText('Job: Pro bono audit is not billable.')).toBeVisible();
+      expect(screen.queryByText('The line was saved as not billable.')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Bill anyway…' })).not.toBeInTheDocument();
+
+      // The failed save kept the form values.
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+      expect(screen.getByText('Transaction created.')).toBeVisible();
+      expect(screen.queryByText('Job: Pro bono audit is not billable.')).not.toBeInTheDocument();
+   });
+
+   test('a rejected save leaves an earlier saved line’s Bill anyway in place', async () => {
+      postTransaction.mockResolvedValueOnce(blockedResponse(savedRow(type))).mockRejectedValueOnce({ response: { status: 409, data: refusal } });
+      mount(Component, 'admin');
+      await submitBlocked();
+      await submitBlocked();
+      expect(screen.getByText('Job: Pro bono audit is not billable.')).toBeVisible();
+      expect(screen.getByText('Not billable: work type “Lunch”.')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Bill anyway…' })).toBeEnabled();
    });
 
    test('an unblocked save shows no notice', async () => {

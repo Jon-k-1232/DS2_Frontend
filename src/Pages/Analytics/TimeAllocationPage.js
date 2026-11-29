@@ -23,6 +23,7 @@ import { Alert } from '@mui/material';
 import { context } from '../../App';
 import { fetchTimeAllocation, downloadTimeAllocationCsv, downloadYearEndPacket } from '../../Services/ApiCalls/AnalyticsCalls';
 import useExcludedCustomers from './useExcludedCustomers';
+import LoadError from '../../Components/LoadError';
 
 const fmtMoney = v => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 })}`);
 const fmtHours = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 }));
@@ -61,7 +62,10 @@ export default function TimeAllocationPage() {
    const [error, setError] = useState(null);
    const [year, setYear] = useState(new Date().getFullYear() - 1);
    const [data, setData] = useState(null);
-   const { ready, excludedIds, filter } = useExcludedCustomers();
+   // Report load failures are kept apart from export failures so only the former replace the report.
+   const [loadError, setLoadError] = useState(null);
+   const [attempt, setAttempt] = useState(0);
+   const { ready, excludedIds, filter, exclusionsError } = useExcludedCustomers();
 
    useEffect(() => {
       let cancelled = false;
@@ -69,14 +73,15 @@ export default function TimeAllocationPage() {
          setLoading(true);
          setData(null);
          setError(null);
+         setLoadError(null);
          try {
             const res = await fetchTimeAllocation(accountID, userID, { year, exclude: excludedIds, entityId });
             if (cancelled) return;
             if (res?.timeAllocation) setData(res.timeAllocation);
-            else setError(res?.message || 'Unable to load time allocation.');
+            else setLoadError(res?.message || 'Unable to load time allocation.');
          } catch (err) {
             console.error('Error fetching time allocation:', err);
-            if (!cancelled) setError(err.response?.data?.message || err.message || 'Unable to load time allocation.');
+            if (!cancelled) setLoadError(err.response?.data?.message || err.message || 'Unable to load time allocation.');
          } finally {
             if (!cancelled) setLoading(false);
          }
@@ -85,7 +90,7 @@ export default function TimeAllocationPage() {
       return () => {
          cancelled = true;
       };
-   }, [accountID, userID, year, ready, excludedIds, entityId]);
+   }, [accountID, userID, year, ready, excludedIds, entityId, attempt]);
 
    // Always include the selected year so the controlled Select never holds a
    // value missing from its options.
@@ -120,6 +125,7 @@ export default function TimeAllocationPage() {
                </TextField>
                <Button
                   startIcon={<DownloadIcon />}
+                  disabled={!ready}
                   onClick={() => downloadTimeAllocationCsv(accountID, userID, { year, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'CSV export failed.'))}
                >
                   CSV
@@ -127,6 +133,7 @@ export default function TimeAllocationPage() {
                <Button
                   startIcon={<DownloadIcon />}
                   variant='outlined'
+                  disabled={!ready}
                   onClick={() => downloadYearEndPacket(accountID, userID, { year, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'Packet export failed.'))}
                >
                   Year-End Packet
@@ -135,8 +142,11 @@ export default function TimeAllocationPage() {
          </Stack>
 
          {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
+         {exclusionsError}
 
-         {loading || !data ? (
+         {!ready && exclusionsError ? null : loadError ? (
+            <LoadError message={loadError} onRetry={() => setAttempt(n => n + 1)} />
+         ) : loading || !data ? (
             <Stack alignItems='center' justifyContent='center' sx={{ height: 300 }}>
                <CircularProgress />
             </Stack>

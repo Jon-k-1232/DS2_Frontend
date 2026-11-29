@@ -1,0 +1,91 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { context } from '../../App';
+import { entitiesCall } from '../../Services/ApiCalls/BillingEntitiesCalls';
+import { creditCall } from '../../Services/ApiCalls/ReceiptCalls';
+import { fetchCustomerProfileInformation } from '../../Services/ApiCalls/FetchCalls';
+import BillingEntitiesPage from './BillingEntitiesPage';
+import CreditTransferPage from './CreditTransferPage';
+
+jest.mock('../../App', () => ({ context: require('react').createContext({}) }));
+jest.mock('../../Services/ApiCalls/ReceiptCalls', () => ({ creditCall: jest.fn(), receiptError: e => e.message }));
+jest.mock('../../Services/ApiCalls/FetchCalls', () => ({ fetchCustomerProfileInformation: jest.fn() }));
+
+const mount = (page, accessLevel) =>
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, accessLevel } }}>
+         <MemoryRouter>{page}</MemoryRouter>
+      </context.Provider>
+   );
+const transfer = { client_name: 'Client One', source_name: 'Tax', destination_name: 'Advisory', amount: 25, reason: 'Moved' };
+
+beforeEach(() => creditCall.mockResolvedValue({ transfers: [], credits: [] }));
+
+test('a failed business list is not an empty table, and Retry shows the businesses', async () => {
+   entitiesCall.mockRejectedValueOnce(new Error('Businesses unavailable')).mockResolvedValue({ entities: [{ billing_entity_id: 1, name: 'Tax', invoice_prefix: 'TAX', active: true }] });
+   mount(<BillingEntitiesPage />, 'admin');
+   expect(await screen.findByRole('alert')).toHaveTextContent('Businesses unavailable');
+   expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+   expect(await screen.findByRole('link', { name: 'Edit Tax' })).toBeInTheDocument();
+   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+   expect(entitiesCall).toHaveBeenCalledTimes(2);
+});
+
+test('a failed retainer transfer history is not "No credit transfers", and Retry shows the records', async () => {
+   entitiesCall.mockRejectedValueOnce(new Error('History unavailable')).mockResolvedValue({ transfers: [{ ...transfer, transfer_id: 1 }] });
+   mount(<CreditTransferPage customerData={{}} />, 'manager');
+   expect(await screen.findByText('History unavailable')).toBeInTheDocument();
+   expect(screen.queryByText('No credit transfers.')).not.toBeInTheDocument();
+
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+   expect(await screen.findByText(/Client One · Tax → Advisory · \$25\.00 · Moved/)).toBeInTheDocument();
+   expect(screen.queryByText('History unavailable')).not.toBeInTheDocument();
+   expect(entitiesCall).toHaveBeenLastCalledWith('/transfers');
+});
+
+test('a failed available-credit lookup keeps the transfer form, and Retry loads the credit for that client', async () => {
+   entitiesCall.mockImplementation(async path => (path === '/transfers' ? { transfers: [] } : { entities: [{ billing_entity_id: 1, name: 'Tax', active: true }] }));
+   const retainer = { retainer_id: 5, billing_entity_id: 1, display_name: 'Deposit', current_amount: -80, is_retainer_active: true, created_at: '2026-01-01' };
+   fetchCustomerProfileInformation
+      .mockResolvedValueOnce({ status: 500, message: 'Credit lookup unavailable' })
+      .mockResolvedValue({ status: 200, customerRetainersData: { customerRetainers: [retainer] } });
+   const customerData = { customersList: { activeCustomerData: { activeCustomers: [{ customer_id: 7, display_name: 'Client One' }] } } };
+   mount(<CreditTransferPage customerData={customerData} />, 'admin');
+   await screen.findAllByRole('option', { name: 'Tax' });
+   fireEvent.change(screen.getByLabelText(/^Client/), { target: { value: '7' } });
+   fireEvent.change(screen.getByLabelText(/From business/), { target: { value: '1' } });
+   fireEvent.change(screen.getByLabelText(/Reason for transfer/), { target: { value: 'Move deposit' } });
+   expect(await screen.findByText('Credit lookup unavailable')).toBeInTheDocument();
+   expect(screen.getByLabelText(/Available credit/)).toBeDisabled();
+
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+   expect(await screen.findByRole('option', { name: 'Deposit — $80.00 available' })).toBeInTheDocument();
+   expect(screen.queryByText('Credit lookup unavailable')).not.toBeInTheDocument();
+   expect(screen.getByLabelText(/Available credit/)).toBeEnabled();
+   expect(screen.getByLabelText(/^Client/)).toHaveValue('7');
+   expect(screen.getByLabelText(/From business/)).toHaveValue('1');
+   expect(screen.getByLabelText(/Reason for transfer/)).toHaveValue('Move deposit');
+   expect(fetchCustomerProfileInformation).toHaveBeenCalledTimes(2);
+   expect(fetchCustomerProfileInformation).toHaveBeenLastCalledWith(9001, 90013, '7', undefined, null, 'retainers');
+   expect(entitiesCall.mock.calls.filter(([path]) => path === '/transfers')).toHaveLength(1);
+});
+
+test('a failed receipt credit history is not an empty history, and Retry shows the records', async () => {
+   entitiesCall.mockResolvedValue({ transfers: [] });
+   creditCall.mockRejectedValueOnce(new Error('Receipt history unavailable')).mockResolvedValue({ transfers: [{ ...transfer, event_id: 2, origin_receipt_id: 9 }] });
+   mount(<CreditTransferPage customerData={{}} />, 'manager');
+   expect(await screen.findByText('Receipt history unavailable')).toBeInTheDocument();
+   expect(screen.queryByText('No receipt credit transfers.')).not.toBeInTheDocument();
+
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+   expect(await screen.findByText(/Moved · Receipt #9/)).toBeInTheDocument();
+   expect(screen.queryByText('Receipt history unavailable')).not.toBeInTheDocument();
+   expect(creditCall).toHaveBeenCalledTimes(2);
+});

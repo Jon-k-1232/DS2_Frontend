@@ -7,6 +7,7 @@ import { postNewPayment } from '../../../../Services/ApiCalls/PostCalls';
 import { formObjectForPaymentPost, amountMagnitude, isPositiveAmount } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../../App';
+import LoadError from '../../../../Components/LoadError';
 import InvoiceConfirmation from './FormSubComponents/InvoiceConfirmation';
 import InformationDialog from '../../../../Components/Dialogs/InformationDialog';
 import { formatTotal } from '../../../../Services/SharedFunctions';
@@ -37,30 +38,40 @@ export default function Payment({ customerData, setCustomerData }) {
    const [postStatus, setPostStatus] = useState(null);
    const [submitting, setSubmitting] = useState(false);
    const [selectedItems, setSelectedItems] = useState(initialState);
-   const [customerProfileData, setCustomerProfileData] = useState([]);
+   const [invoiceLookup, setInvoiceLookup] = useState(null);
+   const [invoiceAttempt, setInvoiceAttempt] = useState(0);
 
    const { unitCost, quantity, selectedCustomer, note, entityId } = selectedItems;
+   const customerId = selectedCustomer?.customer_id;
+   const lookupKey = `${accountID}:${userID}:${customerId}:${entityId}:${invoiceAttempt}`;
+   const currentLookup = invoiceLookup?.key === lookupKey ? invoiceLookup : null;
+   const customerProfileData = currentLookup?.profile;
+   const invoicesUnavailable = Boolean(selectedCustomer && !customerProfileData);
+   const loadingHint = entityId ? 'Loading invoices…' : 'Select a billing business to load invoices.';
+   const currentUser = customerData.teamMembersList?.activeUserData?.activeUsers?.find(user => user.user_id === userID) ?? null;
 
    useEffect(() => {
-      let active=true;
-      setCustomerProfileData({});
-      if (selectedCustomer) {
-         const fetchCustomerData = async () => {
-            const customerInfo = await fetchCustomerProfileInformation(accountID, userID, selectedCustomer.customer_id, token, entityId, 'invoices');
-            if(!active)return;
-            setCustomerProfileData({ ...customerInfo });
+      if (customerId) setSelectedItems(prev => ({ ...prev, selectedTeamMember: currentUser }));
+   }, [customerId, currentUser]);
 
-            // Auto select the user. Functional update — the await above means any
-            // field the user touched in the meantime would be clobbered by a
-            // stale object spread.
-            const selectedUserObject = customerData.teamMembersList.activeUserData.activeUsers.find(user => user.user_id === userID);
-            setSelectedItems(prev => ({ ...prev, selectedTeamMember: selectedUserObject }));
-         };
-         fetchCustomerData();
-      }
-      return()=>{active=false;};
-      // eslint-disable-next-line
-   }, [selectedCustomer,entityId]);
+   useEffect(() => {
+      setInvoiceLookup(null);
+      if (!customerId || !entityId) return;
+      let active = true;
+      const loadInvoices = async () => {
+         try {
+            const profile = await fetchCustomerProfileInformation(accountID, userID, customerId, token, entityId, 'invoices');
+            if (profile?.status >= 400 || !Array.isArray(profile?.customerInvoiceData?.customerInvoices)) {
+               throw new Error(profile?.message || 'Missing invoice data.');
+            }
+            if (active) setInvoiceLookup({ key: lookupKey, profile });
+         } catch (error) {
+            if (active) setInvoiceLookup({ key: lookupKey, error: error.message || 'Request failed.' });
+         }
+      };
+      loadInvoices();
+      return () => { active = false; };
+   }, [accountID, userID, customerId, token, entityId, lookupKey]);
 
    const validatePayment = () => {
       if (!selectedItems.selectedCustomer) return 'Select a customer.';
@@ -121,14 +132,23 @@ export default function Payment({ customerData, setCustomerData }) {
                   setSelectedItems={data => setSelectedItems(data)}
                   customerProfileData={customerProfileData}
                   initialState={initialState}
+                  invoicePickerDisabled={invoicesUnavailable}
+                  invoicePickerHint={invoicesUnavailable && !currentLookup?.error ? loadingHint : undefined}
                   page='Payment'
-               />
+               >
+                  {currentLookup?.error && (
+                     <LoadError
+                        message={`Invoices for ${selectedCustomer.display_name || 'this client'} could not be loaded. ${currentLookup.error}`}
+                        onRetry={() => setInvoiceAttempt(n => n + 1)}
+                     />
+                  )}
+               </InitialSelectionOptions>
 
                <InvoiceConfirmation customerProfileData={customerProfileData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
                <PaymentOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-               {!selectedItems.selectedInvoice && (
+               {customerProfileData && !selectedItems.selectedInvoice && (
                   <FormControlLabel
                      control={
                         <Checkbox
@@ -136,7 +156,7 @@ export default function Payment({ customerData, setCustomerData }) {
                            onChange={e => setSelectedItems(prev => ({ ...prev, holdAsPrepayment: e.target.checked }))}
                         />
                      }
-                     label='No open invoice — hold this payment as a prepayment retainer'
+                     label='Hold this payment as a prepayment retainer'
                   />
                )}
 
@@ -169,7 +189,7 @@ export default function Payment({ customerData, setCustomerData }) {
                </Stack>
 
                <Box style={{ textAlign: 'center', marginTop: '18px', width: '100%', maxWidth: '350px' }}>
-                  <Button onClick={handleSubmit} disabled={submitting}>
+                  <Button onClick={handleSubmit} disabled={submitting || invoicesUnavailable}>
                      {submitting ? 'Submitting…' : 'Submit'}
                   </Button>
 

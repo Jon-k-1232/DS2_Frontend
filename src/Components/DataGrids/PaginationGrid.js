@@ -34,7 +34,8 @@ const DataGridTable = ({
    showQuickFilter = true,
    renderToolbarContent,
    renderExport,
-   initiallyHiddenColumns = []
+   initiallyHiddenColumns = [],
+   emptyLabel
 }) => {
    const navigate = useNavigate();
    const { rows = [], columns = [], totalCount = 0 } = tableData;
@@ -65,7 +66,8 @@ const DataGridTable = ({
 
    const gridProps = {
       density: 'compact',
-      localeText: {noRowsLabel:'No records to show for this selection.',noResultsOverlayLabel:'No records match these filters.'},
+      // emptyLabel replaces both messages when the rows are missing for a reason, such as a failed load.
+      localeText: {noRowsLabel:emptyLabel || 'No records to show for this selection.',noResultsOverlayLabel:emptyLabel || 'No records match these filters.'},
       // Toolbar must be a STABLE component reference (CustomToolbar itself),
       // not a new inline arrow function created on every render — DataGrid
       // treats a changed slot-component identity as a different component

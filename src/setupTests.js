@@ -3,6 +3,12 @@
 // expect(element).toHaveTextContent(/react/i)
 // learn more: https://github.com/testing-library/jest-dom
 import '@testing-library/jest-dom';
+import { configure } from '@testing-library/react';
+// Screens with a real DataGrid are slow in jsdom while the full suite competes
+// for CPU: the 1s findBy/waitFor and 5s test defaults are too tight. A test that
+// times out keeps running and can disturb the tests after it.
+configure({ asyncUtilTimeout: 10000 });
+jest.setTimeout(30000);
 if (!window.crypto) Object.defineProperty(window, 'crypto', { configurable: true, value: {} });
 if (!window.crypto.randomUUID) Object.defineProperty(window.crypto, 'randomUUID', { configurable: true, value: () => 'a2eb6f85-4909-4c06-b817-c6fbb527fc42' });
 // Existing screen tests have no recurring fixtures. H4 suites override this

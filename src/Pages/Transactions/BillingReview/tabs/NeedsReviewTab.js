@@ -6,6 +6,7 @@ import { fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities, tr
 import HoldReasonBadge from '../components/HoldReasonBadge';
 import ReviewBillingDialog from '../components/ReviewBillingDialog';
 import NoMatchingJobSuggestions from '../components/NoMatchingJobSuggestions';
+import LoadError from '../../../../Components/LoadError';
 
 const NA = 'Not Available';
 
@@ -45,7 +46,8 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
    const [total, setTotal] = useState(0);
    const [loading, setLoading] = useState(true);
    const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
-   const [error, setError] = useState('');
+   // Set while the latest completed list request failed: no count or "all clear" is shown then.
+   const [loadError, setLoadError] = useState('');
    const [selected, setSelected] = useState(null);
    const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -81,9 +83,19 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
 
    // Distinct entities for the dropdown
    const [entityOptions, setEntityOptions] = useState([]);
-   useEffect(() => {
-      fetchDistinctEntities(accountID, userID, token).then(setEntityOptions);
+   const [entitiesError, setEntitiesError] = useState('');
+   const loadEntities = useCallback(async () => {
+      try {
+         const entities = await fetchDistinctEntities(accountID, userID, token);
+         setEntityOptions(entities || []);
+         setEntitiesError('');
+      } catch (err) {
+         setEntitiesError(err.message || 'Request failed.');
+      }
    }, [accountID, userID, token]);
+   useEffect(() => {
+      loadEntities();
+   }, [loadEntities]);
 
    // Sort state
    const [sortField, setSortField] = useState('created_at');
@@ -115,23 +127,32 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
       setPage(0);
    };
 
+   // The pending count and eligibility are known only after a successful answer.
+   const [countLoaded, setCountLoaded] = useState(false);
+   const [countError, setCountError] = useState('');
    const refreshReprocessCount = useCallback(async () => {
       // No mode dropdown anymore — always count "all held". Filters narrow what's
       // visible in the table; multi-select still scopes the per-selection button.
       const r = await fetchReprocessCount(accountID, userID, token, { mode: 'all_held' });
+      setCountError(r?.error || '');
+      if (r?.error) return r;
+      setCountLoaded(true);
       setReprocessCount(Number(r?.count || 0));
       setReprocessEligible(Boolean(r?.eligible));
+      return r;
    }, [accountID, userID, token]);
+   const countKnown = countLoaded && !countError;
 
    // Only the most recent list request may apply rows, total and page
    // corrections; an older response (e.g. for filters since changed) is dropped.
    const reloadSeq = useRef(0);
+   // Counts successful list reads; the review dialog drops its entry locks on each.
+   const [heldListVersion, setHeldListVersion] = useState(0);
    const reload = useCallback(async () => {
       const mine = ++reloadSeq.current;
       const requestPage = page;
       const requestPageSize = pageSize;
       setLoading(true);
-      setError('');
       const res = await fetchPendingHeldEntries(accountID, userID, token, {
          page: page + 1,
          limit: pageSize,
@@ -149,7 +170,9 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
          sortDirection
       });
       if (mine !== reloadSeq.current) return { ...res, stale: true };
-      if (res?.error) setError(res.error);
+      // Cleared only by a successful answer, so a retry never flashes an empty queue.
+      setLoadError(res?.error || '');
+      if (!res?.error) setHeldListVersion(version => version + 1);
       const entries = res?.entries || [];
       const totalNow = Number(res?.total || 0);
       setRows(entries);
@@ -210,8 +233,10 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
    };
 
    const onApplied = useCallback(async () => {
-      await reload();
+      const list = await reload();
       await refreshReprocessCount();
+      // Tells the review dialog whether the rows were actually replaced.
+      return list;
    }, [reload, refreshReprocessCount]);
 
    // "Post to <job>" on a no_matching_job hold: the entry is no longer held, so
@@ -276,11 +301,14 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
          // the poll started, so calling reload() here would keep re-fetching
          // with whatever filters/sort/page were active at that moment even
          // after the user changed them.
-         await reloadRef.current();
-         const r = await fetchReprocessCount(accountID, userID, token, { mode: 'all_held' });
+         const list = await reloadRef.current();
+         const r = await refreshReprocessCount();
+         // A failed read says nothing about what is left, so it cannot report completion.
+         if (list?.error || r?.error) {
+            if (elapsed >= MAX_ELAPSED) finish('Auto-refresh stopped after 15 minutes. Click again if more remain.', false);
+            return;
+         }
          const currentCount = Number(r?.count || 0);
-         setReprocessCount(currentCount);
-         setReprocessEligible(Boolean(r?.eligible));
 
          if (lastCount !== null && currentCount === lastCount) stableTicks += 1;
          else stableTicks = 0;
@@ -332,43 +360,49 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
       <Stack spacing={2}>
          <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', md: 'center' }} justifyContent='space-between'>
             <Stack direction='row' alignItems='center' spacing={1}>
-               <Typography variant='subtitle2'>
-                  {total} held entr{total === 1 ? 'y' : 'ies'} need review
-                  {selectedIds.size > 0 && ` · ${selectedIds.size} selected`}
-               </Typography>
+               {!loadError && (
+                  <Typography variant='subtitle2'>
+                     {total} held entr{total === 1 ? 'y' : 'ies'} need review
+                     {selectedIds.size > 0 && ` · ${selectedIds.size} selected`}
+                  </Typography>
+               )}
                {loading && hasLoadedOnce && <CircularProgress size={14} thickness={5} />}
             </Stack>
-            <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
-               <Button
-                  variant='contained'
-                  color='secondary'
-                  size='small'
-                  disabled={reprocessing || !reprocessEligible || selectedIds.size === 0}
-                  onClick={onReprocessSelected}
-                  title={!reprocessEligible ? 'Ask an administrator about automated matching' : ''}
-               >
-                  {reprocessing ? 'Processing…' : `Run AI on ${selectedIds.size} selected`}
-               </Button>
-               <Button
-                  variant='contained'
-                  color='primary'
-                  size='small'
-                  disabled={reprocessing || !reprocessEligible || reprocessCount === 0}
-                  onClick={onReprocess}
-                  title={!reprocessEligible ? 'Ask an administrator about automated matching' : ''}
-               >
-                  {reprocessing ? 'Processing…' : `Run AI on ${reprocessCount} pending`}
-               </Button>
-            </Stack>
+            {!loadError && countKnown && (
+               <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
+                  <Button
+                     variant='contained'
+                     color='secondary'
+                     size='small'
+                     disabled={reprocessing || !reprocessEligible || selectedIds.size === 0}
+                     onClick={onReprocessSelected}
+                     title={!reprocessEligible ? 'Ask an administrator about automated matching' : ''}
+                  >
+                     {reprocessing ? 'Processing…' : `Run AI on ${selectedIds.size} selected`}
+                  </Button>
+                  <Button
+                     variant='contained'
+                     color='primary'
+                     size='small'
+                     disabled={reprocessing || !reprocessEligible || reprocessCount === 0}
+                     onClick={onReprocess}
+                     title={!reprocessEligible ? 'Ask an administrator about automated matching' : ''}
+                  >
+                     {reprocessing ? 'Processing…' : `Run AI on ${reprocessCount} pending`}
+                  </Button>
+               </Stack>
+            )}
          </Stack>
-         {!reprocessEligible && (
+         {!loadError && countKnown && !reprocessEligible && (
             <Alert severity='info'>
                Automated matching is unavailable for this account. Review held entries manually or ask an administrator for help.
             </Alert>
          )}
          {reprocessNotice && <Alert severity='info'>{reprocessNotice}</Alert>}
          {postedNotice && <Alert severity='success' onClose={() => setPostedNotice('')}>{postedNotice}</Alert>}
-         {error && <Alert severity='error'>{error}</Alert>}
+         {loadError && <LoadError message={`Held entries could not be loaded. ${loadError}`} onRetry={reload} />}
+         {countError && <LoadError message={`The pending count for automated matching could not be loaded. ${countError}`} onRetry={refreshReprocessCount} />}
+         {entitiesError && <LoadError message={`Entity choices could not be loaded. ${entitiesError}`} onRetry={loadEntities} />}
          <Box sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1, backgroundColor: 'grey.50' }}>
             <Stack direction='row' spacing={1} alignItems='center' sx={{ mb: 1 }}>
                <Typography variant='subtitle2'>Filters</Typography>
@@ -487,8 +521,8 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                />
             </Stack>
          </Box>
-         {rows.length === 0 ? (
-            <Alert severity='success'>0 rows match the current filters. Either everything's been applied or the filters are too narrow.</Alert>
+         {loadError ? null : rows.length === 0 ? (
+            !loading && <Alert severity='success'>0 rows match the current filters. Either everything's been applied or the filters are too narrow.</Alert>
          ) : (
             <Box sx={{ overflow: 'auto', maxWidth: '100%' }}>
                <Table size='small' stickyHeader sx={{ minWidth: 1700, '& th, & td': { px: 1.25, py: 0.75 } }}>
@@ -629,6 +663,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
             entry={selected}
             onClose={() => setDialogOpen(false)}
             onApplied={onApplied}
+            heldListVersion={heldListVersion}
             customerData={customerData}
             setCustomerData={setCustomerData}
          />

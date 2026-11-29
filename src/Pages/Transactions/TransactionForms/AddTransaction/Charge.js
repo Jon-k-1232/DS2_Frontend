@@ -10,7 +10,7 @@ import { formObjectForTransactionPost } from '../../../../Services/SharedPostObj
 import dayjs from 'dayjs';
 import { context } from '../../../../App';
 import { formatTotal } from '../../../../Services/SharedFunctions';
-import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromResponse, responseListsUpdate } from '../../../../Components/BillingRules/BillableBlockedNotice';
+import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromRejection, blockedFromResponse, responseListsUpdate } from '../../../../Components/BillingRules/BillableBlockedNotice';
 
 const initialState = {
    selectedCustomer: null,
@@ -43,24 +43,37 @@ export default function Charge({ customerData, setCustomerData }) {
       blockedId.current = next?.saved?.transaction_id ?? null;
       setBlocked(next);
    };
+   // The rules named by a rejected save. Separate from `blocked`, so an earlier
+   // saved line keeps its "Bill anyway".
+   const [rejected, setRejected] = useState(null);
    const { unitCost, quantity } = selectedItems;
 
-   const handleSubmit = () => submit(async () => {
-      const dataToPost = formObjectForTransactionPost(selectedItems, loggedInUser, 'Charge');
-      const postedItem = await postTransaction(dataToPost, accountID, userID);
+   const handleSubmit = () => {
+      setRejected(null);
+      return submit(async () => {
+         const dataToPost = formObjectForTransactionPost(selectedItems, loggedInUser, 'Charge');
+         let postedItem;
+         try {
+            postedItem = await postTransaction(dataToPost, accountID, userID);
+         } catch (error) {
+            setRejected(blockedFromRejection(error.response?.data));
+            throw error;
+         }
 
-      setPostStatus(postedItem);
+         setPostStatus(postedItem);
+         if (postedItem.status !== 200) setRejected(blockedFromRejection(postedItem));
 
-      if (postedItem.status === 200) {
-         showBlocked(blockedFromResponse(postedItem, dataToPost));
-         setSelectedItems(initialState);
-         // Only the lists the response returned, applied to the CURRENT
-         // workspace: an update that landed while the POST was pending survives.
-         setCustomerData(responseListsUpdate(postedItem));
-         // Same event Time sends, so the transactions grid reloads its current page.
-         announceTransactionsUpdated();
-      }
-   }, validateFinancialForm(selectedItems, 'Charge'));
+         if (postedItem.status === 200) {
+            showBlocked(blockedFromResponse(postedItem, dataToPost));
+            setSelectedItems(initialState);
+            // Only the lists the response returned, applied to the CURRENT
+            // workspace: an update that landed while the POST was pending survives.
+            setCustomerData(responseListsUpdate(postedItem));
+            // Same event Time sends, so the transactions grid reloads its current page.
+            announceTransactionsUpdated();
+         }
+      }, validateFinancialForm(selectedItems, 'Charge'));
+   };
 
    return (
       <>
@@ -81,6 +94,7 @@ export default function Charge({ customerData, setCustomerData }) {
          <Box style={{ textAlign: 'center' }}>
             <Button onClick={handleSubmit} disabled={submitting}>{submitting ? 'Submitting…' : 'Submit'}</Button>
             {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+            <BillableBlockedNotice blocked={rejected} />
             <BillableBlockedNotice
                key={blocked?.saved?.transaction_id || 'none'}
                blocked={blocked}

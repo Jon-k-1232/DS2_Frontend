@@ -12,7 +12,7 @@ import {
    LinearProgress,
    CircularProgress
 } from '@mui/material';
-import { Alert } from '@mui/material';
+import LoadError from '../../Components/LoadError';
 import { DataGrid } from '@mui/x-data-grid';
 import { context } from '../../App';
 import { fetchJobBudgets } from '../../Services/ApiCalls/AnalyticsCalls';
@@ -59,7 +59,8 @@ export default function JobBudgetsPage() {
    const [data, setData] = useState([]);
    const [search, setSearch] = useState('');
    const [openOnly, setOpenOnly] = useState(true);
-   const { ready, excludedIds, filter } = useExcludedCustomers();
+   const [attempt, setAttempt] = useState(0);
+   const { ready, excludedIds, filter, exclusionsError } = useExcludedCustomers();
 
    useEffect(() => {
       let cancelled = false;
@@ -83,7 +84,7 @@ export default function JobBudgetsPage() {
       return () => {
          cancelled = true;
       };
-   }, [accountID, userID, ready, excludedIds, entityId, asOf, recordedThrough]);
+   }, [accountID, userID, ready, excludedIds, entityId, asOf, recordedThrough, attempt]);
 
    const rows = useMemo(() => {
       const term = search.trim().toLowerCase();
@@ -188,13 +189,15 @@ export default function JobBudgetsPage() {
             </Stack>
          </Stack>
 
-         {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
+         {exclusionsError}
 
-         {loading ? (
+         {!ready && exclusionsError ? null : loading ? (
             <Stack alignItems='center' justifyContent='center' sx={{ height: 300 }}>
                <CircularProgress />
             </Stack>
-         ) : !error && data.length === 0 ? (
+         ) : error ? (
+            <LoadError message={error} onRetry={() => setAttempt(n => n + 1)} />
+         ) : data.length === 0 ? (
             <Paper variant='outlined' sx={{ p: 3 }}>
                <Typography variant='body2' color='text.secondary'>
                   No jobs have an agreed amount yet. Add an agreed job amount on a customer job to start tracking budget vs actual.

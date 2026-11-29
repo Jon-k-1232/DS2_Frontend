@@ -2,6 +2,7 @@ import PagedRegister from '../../../Components/Lookups/PagedRegister';
 import NewJob from '../JobForms/AddJob/NewJob';
 import AddIcon from '@mui/icons-material/Add';
 import palette from '../../../Theme/palette';
+import { jobGridColumnOverrides } from '../NonBillableChip';
 export default function JobsGrid({customerData,setCustomerData}) {
    const gridButtons = [
       {
@@ -15,6 +16,7 @@ export default function JobsGrid({customerData,setCustomerData}) {
    const displayColumnNames = [
       'customer_name',
       'job_description',
+      'is_billable',
       'customer_job_category',
       'agreed_job_amount',
       'current_job_total',
@@ -29,5 +31,5 @@ export default function JobsGrid({customerData,setCustomerData}) {
       'notes'
    ];
 
-   return <PagedRegister title='Jobs' path='/jobs/getJobs' listKey='accountJobsList' dataKey='activeJobData' rowsKey='activeJobs' idField='customer_job_id' route='/work/jobs/editJob' sortable columns={displayColumnNames} buttons={gridButtons} revision={customerData?.workspaceRevision || 0}/>;
+   return <PagedRegister title='Jobs' path='/jobs/getJobs' listKey='accountJobsList' dataKey='activeJobData' rowsKey='activeJobs' idField='customer_job_id' route='/work/jobs/editJob' sortable columns={displayColumnNames} columnOverrides={jobGridColumnOverrides}buttons={gridButtons} revision={customerData?.workspaceRevision || 0}/>;
 }

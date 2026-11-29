@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useState } from 'react';
 import { Alert, Button, CircularProgress, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { context } from '../../../../App';
 import { fetchPreInvoiceReview } from '../../../../Services/ApiCalls/BillingReviewCalls';
+import { formatBilledHours } from '../../TransactionForms/AddTransaction/FormSubComponents/TimeTrackingIncrements';
 
 export default function PreInvoiceTab() {
    const { accountID, userID, token } = useContext(context).loggedInUser;
@@ -70,7 +71,7 @@ export default function PreInvoiceTab() {
                            <TableCell>{r.transaction_date}</TableCell>
                            <TableCell>{r.general_work_description}</TableCell>
                            <TableCell>{r.logged_for_user_display_name || '—'}</TableCell>
-                           <TableCell align='right'>{Number(r.quantity).toFixed(2)}</TableCell>
+                           <TableCell align='right'>{formatBilledHours(r.quantity)}</TableCell>
                            <TableCell align='right'>${Number(r.total_transaction).toFixed(2)}</TableCell>
                         </TableRow>
                      ))}

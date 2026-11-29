@@ -70,7 +70,9 @@ test('employee navigation retains transfer history and their trackers; manager s
  expect(buildSidebarRoutes({accessLevel:'employee'}).flatMap(g=>g.children.map(x=>x.path))).toEqual(['/payments/transfers','/time-tracking/upload','/time-tracking/history']);
  const paths=buildSidebarRoutes({accessLevel:'manager'}).flatMap(g=>g.children.map(x=>x.path));
  expect(paths).toContain('/settings/job-types');expect(paths).toContain('/receivables/write-offs');
- for(const path of ['/settings/account','/settings/users','/settings/entities','/settings/automations','/settings/ai-monitoring','/work/review/entities'])expect(paths).not.toContain(path);
+ // Read-only for managers: each business and its billing increment.
+ expect(paths).toContain('/settings/entities');
+ for(const path of ['/settings/account','/settings/users','/settings/automations','/settings/ai-monitoring','/work/review/entities'])expect(paths).not.toContain(path);
  expect(canOpenPage({accessLevel:'manager'},'admin')).toBe(false);
  expect(canOpenPage({accessLevel:'AdMiN'},'admin')).toBe(true);
 });

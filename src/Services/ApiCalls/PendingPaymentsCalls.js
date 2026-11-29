@@ -34,7 +34,7 @@ export const fetchPendingPaymentCounts = async (accountID, userID, token) => {
       return response.data;
    } catch (error) {
       console.error('Error fetching pending payment counts:', error);
-      return { counts: { newPayments: 0, processed: 0, all: 0 } };
+      throw error;
    }
 };
 
@@ -116,7 +116,7 @@ export const fetchPaymentFiles = async (accountID, userID, token) => {
       return response.data;
    } catch (error) {
       console.error('Error fetching payment files:', error);
-      return { files: [] };
+      throw error;
    }
 };
 

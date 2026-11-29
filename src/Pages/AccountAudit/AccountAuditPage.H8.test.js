@@ -19,6 +19,16 @@ it('blocks selected audits while replacement data loads and after a failed read'
  expect(await screen.findByText('Cannot load current balances')).toBeVisible();expect(screen.getByRole('button',{name:'Audit selected (1)'})).toBeDisabled();
  expect(screen.queryByText('First client')).not.toBeInTheDocument();expect(runAccountAudits).not.toHaveBeenCalled();
 });
+it('a failed first load shows no empty result or count, and Retry restores the customers',async()=>{
+ fetchAuditableCustomers.mockRejectedValueOnce(new Error('Audit list unavailable')).mockResolvedValue(response('Recovered client'));open();
+ expect(await screen.findByRole('alert')).toHaveTextContent('Audit list unavailable');
+ expect(screen.queryByText('No customers match.')).not.toBeInTheDocument();
+ expect(screen.queryByText(/\d+ customers?/)).not.toBeInTheDocument();
+ expect(screen.queryByRole('table')).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+ expect(await screen.findByText('Recovered client')).toBeVisible();
+ expect(screen.queryByText('Audit list unavailable')).not.toBeInTheDocument();expect(fetchAuditableCustomers).toHaveBeenCalledTimes(2);
+});
 it('keeps the newest search when an older response finishes last',async()=>{
  fetchAuditableCustomers.mockResolvedValueOnce(response('First client'));let late;
  fetchAuditableCustomers.mockImplementationOnce(()=>new Promise(resolve=>{late=resolve;})).mockResolvedValueOnce(response('Newest client'));open();

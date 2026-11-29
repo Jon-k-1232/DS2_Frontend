@@ -15,7 +15,7 @@ export default function BillingPerformancePage(){
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Phoenix'});
  const [entityId,setEntityId]=useState(null),[start,setStart]=useState(`${today.slice(0,4)}-01-01`),[end,setEnd]=useState(today),[asOf,setAsOf]=useState(today),[recordedThrough,setRecordedThrough]=useState('');
  const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[reload,setReload]=useState(0),[exporting,setExporting]=useState(false);
- const {ready,excludedIds,filter}=useExcludedCustomers();
+ const {ready,excludedIds,filter,exclusionsError}=useExcludedCustomers();
  useEffect(()=>{let live=true;setData(null);setError('');
   if(!ready)return undefined;
   if(!start || !end || !asOf || start>end){setLoading(false);setError('Choose valid dates with start on or before end.');return undefined;}
@@ -38,7 +38,8 @@ export default function BillingPerformancePage(){
   <ReportHistoryFilter value={recordedThrough} onChange={setRecordedThrough}/>
   <Stack direction='row' spacing={1}>{filter}<Button onClick={()=>setReload(n=>n+1)}>Refresh</Button><Button disabled={!data || loading || exporting} onClick={()=>download('csv')}>CSV</Button><Button disabled={!data || loading || exporting} onClick={()=>download('pdf')}>PDF</Button></Stack>
   {error && <Alert severity='error'>{error}</Alert>}
-  {loading && <Typography role='status'>Loading billing performance…</Typography>}
+  {exclusionsError}
+  {loading && !(exclusionsError && !ready) && <Typography role='status'>Loading billing performance…</Typography>}
   {data && <>
    <Alert severity='info'>Work is attributed to the business it was worked for. Statements and receipts stay with the business that billed them. Legacy tracker attribution never moves a balance.</Alert>
    <Typography variant='caption'>Through {data.period.asOf}; known at {data.period.recordedThrough}. Amounts in USD.</Typography>

@@ -19,6 +19,8 @@ import {
    updateTimeTrackerStaffMember
 } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import DeleteIcon from '@mui/icons-material/Delete';
+import ConfirmDialog from '../../../Components/Dialogs/ConfirmDialog';
+import LoadError from '../../../Components/LoadError';
 
 const policyNote = 'Users can only submit their own time tracker files.';
 
@@ -35,6 +37,8 @@ const TimeTrackingSettings = () => {
    const [selectedUserIds, setSelectedUserIds] = useState([]);
    const [feedback, setFeedback] = useState({ type: null, message: '' });
    const [pendingAdd, setPendingAdd] = useState(null);
+   const [pendingRemove, setPendingRemove] = useState(null);
+   const [loadError, setLoadError] = useState('');
 
    const loadData = useCallback(async () => {
       const missingAccount = !accountID || accountID === 'undefined' || accountID === 'null';
@@ -48,6 +52,7 @@ const TimeTrackingSettings = () => {
 
       try {
          setLoading(true);
+         setLoadError('');
          if (!Number.isFinite(parsedAccountID) || !Number.isFinite(parsedUserID)) {
             setFeedback({ type: 'error', message: 'Invalid user session detected. Please sign out and sign back in.' });
             setLoading(false);
@@ -60,8 +65,7 @@ const TimeTrackingSettings = () => {
          setSelectedUserIds((data?.activeStaffUserIds || []).map(id => Number(id)));
          setFeedback({ type: null, message: '' });
       } catch (error) {
-         const message = error?.response?.data?.message || 'Unable to load time tracker staff.';
-         setFeedback({ type: 'error', message });
+         setLoadError(error?.response?.data?.message || 'Unable to load time tracker staff.');
       } finally {
          setLoading(false);
       }
@@ -121,7 +125,8 @@ const TimeTrackingSettings = () => {
                         size='small'
                         color='error'
                         disabled={saving}
-                        onClick={() => handleRemoveMember(params.row)}
+                        aria-label={`Remove ${params.row.name}`}
+                        onClick={() => setPendingRemove(params.row)}
                      >
                         <DeleteIcon fontSize='small' />
                      </IconButton>
@@ -130,7 +135,7 @@ const TimeTrackingSettings = () => {
             )
          }
       ],
-      [handleRemoveMember, saving]
+      [saving]
    );
 
    const handleAddMember = useCallback(
@@ -169,51 +174,57 @@ const TimeTrackingSettings = () => {
          >
             <Typography variant='h5'>Time Tracker Staff</Typography>
 
-            <Autocomplete
-               fullWidth
-               options={addableUsers}
-               getOptionLabel={option => option.display_name}
-               value={pendingAdd}
-               onChange={handleAddMember}
-               disabled={loading || saving || !addableUsers.length}
-               size='small'
-               isOptionEqualToValue={(option, value) => option.user_id === value.user_id}
-               renderInput={params => (
-                  <TextField
-                     {...params}
-                     label='Add Time Tracker Staff'
-                     placeholder={addableUsers.length ? 'Search users...' : 'All active users are assigned'}
+            {loadError ? (
+               <LoadError message={loadError} onRetry={loadData} />
+            ) : (
+               <>
+                  <Autocomplete
+                     fullWidth
+                     options={addableUsers}
+                     getOptionLabel={option => option.display_name}
+                     value={pendingAdd}
+                     onChange={handleAddMember}
+                     disabled={loading || saving || !addableUsers.length}
                      size='small'
+                     isOptionEqualToValue={(option, value) => option.user_id === value.user_id}
+                     renderInput={params => (
+                        <TextField
+                           {...params}
+                           label='Add Time Tracker Staff'
+                           placeholder={addableUsers.length ? 'Search users...' : 'All active users are assigned'}
+                           size='small'
+                        />
+                     )}
+                     noOptionsText='No additional active users available'
                   />
-               )}
-               noOptionsText='No additional active users available'
-            />
 
-            <Typography variant='body2' color='text.secondary'>
-               {policyNote}
-            </Typography>
+                  <Typography variant='body2' color='text.secondary'>
+                     {policyNote}
+                  </Typography>
 
-            <Box>
-               <Typography variant='subtitle1' sx={{ mb: 1 }}>
-                  Active Time Tracker Staff
-               </Typography>
-               <DataGrid
-                  rows={activeStaffRows}
-                  columns={staffColumns}
-                  autoHeight
-                  hideFooter
-                  disableColumnMenu
-                  disableRowSelectionOnClick
-                  loading={loading || saving}
-                  components={{
-                     NoRowsOverlay: () => (
-                        <Stack height='100%' alignItems='center' justifyContent='center'>
-                           {loading ? <CircularProgress size={24} /> : <Typography>No staff selected.</Typography>}
-                        </Stack>
-                     )
-                  }}
-               />
-            </Box>
+                  <Box>
+                     <Typography variant='subtitle1' sx={{ mb: 1 }}>
+                        Active Time Tracker Staff
+                     </Typography>
+                     <DataGrid
+                        rows={activeStaffRows}
+                        columns={staffColumns}
+                        autoHeight
+                        hideFooter
+                        disableColumnMenu
+                        disableRowSelectionOnClick
+                        loading={loading || saving}
+                        components={{
+                           NoRowsOverlay: () => (
+                              <Stack height='100%' alignItems='center' justifyContent='center'>
+                                 {loading ? <CircularProgress size={24} /> : <Typography>No staff selected.</Typography>}
+                              </Stack>
+                           )
+                        }}
+                     />
+                  </Box>
+               </>
+            )}
 
             {feedback.message && (
                <Alert severity={feedback.type || 'info'} onClose={() => setFeedback({ type: null, message: '' })}>
@@ -221,6 +232,19 @@ const TimeTrackingSettings = () => {
                </Alert>
             )}
          </Paper>
+
+         {pendingRemove && (
+            <ConfirmDialog
+               title='Remove tracker staff?'
+               description={`Remove ${pendingRemove.name} from time tracker staff?`}
+               confirmLabel='Remove'
+               onCancel={() => setPendingRemove(null)}
+               onConfirm={() => {
+                  setPendingRemove(null);
+                  handleRemoveMember(pendingRemove);
+               }}
+            />
+         )}
       </Stack>
    );
 };

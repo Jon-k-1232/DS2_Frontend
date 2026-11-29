@@ -56,9 +56,13 @@ const CHECK_TEXT = {
 };
 export const checkText = code => CHECK_TEXT[code] || String(code || '').replace(/_/g, ' ');
 export const checksCount = row => Number(row?.checks?.count) || 0;
-export const checksLabel = row => {
+export const checksCountLabel = row => {
    const count = checksCount(row);
    return count ? plural(count, 'check') : '';
 };
+// Deferred checks: a row is 'pending' until its answer arrives.
+const CHECKS_STATUS_TEXT = { pending: 'checking...', unavailable: 'checks unavailable' };
+export const checksStatusText = row => CHECKS_STATUS_TEXT[row?.checks?.status] || '';
+export const checksLabel = row => [checksCountLabel(row), checksStatusText(row)].filter(Boolean).join(', ');
 
 export const clientName = row => row?.display_name || row?.business_name || row?.customer_name || `Client #${row?.customer_id ?? row?.customerId}`;

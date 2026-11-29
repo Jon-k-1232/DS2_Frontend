@@ -3,9 +3,11 @@ import React, { useContext, useEffect,useState } from 'react';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import { fetchQuotesList } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
+import LoadError from '../../../Components/LoadError';
 
 export default function QuotesGrid({ customerData, setCustomerData }) {
   const [entityId,setEntityId]=useState(null);
+  const [loadFailed,setLoadFailed]=useState(false),[attempt,setAttempt]=useState(0);
   const { accountID, userID, token } = useContext(context).loggedInUser;
   const { quotesList: { activeQuoteData = {} } = {} } = customerData || {};
 
@@ -32,9 +34,14 @@ export default function QuotesGrid({ customerData, setCustomerData }) {
   useEffect(() => {
     let cancelled = false;
     const loadQuotes = async () => {
+      setLoadFailed(false);
       const data = await fetchQuotesList(accountID, userID, token);
-      if (!cancelled && data && data.activeQuoteData) {
+      if (cancelled) return;
+      // A failed fetch resolves without quote data.
+      if (data && data.activeQuoteData) {
         setCustomerData({ ...customerData, quotesList: { activeQuoteData: data.activeQuoteData } });
+      } else {
+        setLoadFailed(true);
       }
     };
     if (accountID && userID && customerData?.customersList && !customerData?.quotesList) loadQuotes();
@@ -42,9 +49,10 @@ export default function QuotesGrid({ customerData, setCustomerData }) {
       cancelled = true;
     };
     // eslint-disable-next-line
-  }, [accountID, userID, customerData?.customersList]);
+  }, [accountID, userID, customerData?.customersList, attempt]);
 
   if (!customerData || !customerData.quotesList || !customerData.quotesList.activeQuoteData) {
+    if (loadFailed) return <LoadError message='Quotes could not be loaded.' onRetry={() => setAttempt(n => n + 1)} />;
     // Still waiting on the dedicated fetch above.
     return <div>Loading...</div>;
   }

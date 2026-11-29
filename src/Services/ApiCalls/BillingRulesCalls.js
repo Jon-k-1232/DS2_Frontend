@@ -59,6 +59,16 @@ export const putEntityDefaultJobType = async (accountID, userID, { entityId, def
    }
 };
 
+/** Billing increment for a business, in minutes (1, 5, 6, 10 or 15). */
+export const putEntityBillingIncrement = async (accountID, userID, { entityId, billingIncrementMinutes, reason }) => {
+   try {
+      const response = await axios.put(`${config.API_ENDPOINT}/billing-rules/entity/${accountID}/${userID}`, { entityId, billingIncrementMinutes, reason });
+      return checked(response.data);
+   } catch (error) {
+      return rethrow(error);
+   }
+};
+
 export const putCategoryBusiness = async (accountID, userID, { categoryId, billingEntityId, reason }) => {
    try {
       const response = await axios.put(`${config.API_ENDPOINT}/billing-rules/category/${accountID}/${userID}`, { categoryId, billingEntityId, reason });

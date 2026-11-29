@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Stack } from '@mui/material';
+import { validId } from '../../../Routes/routePaths';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import LibraryAddIcon from '@mui/icons-material/LibraryAdd';
 import palette from '../../../Theme/palette';
@@ -10,7 +12,10 @@ import useBillingRules from '../../../Components/BillingRules/useBillingRules';
 import { BillingRulesContext, BusinessRulesBar, RuleChangeDialog, billableColumn, withRuleColumns } from '../../../Components/BillingRules/RuleControls';
 
 export default function WorkDescriptionsGrid({ customerData, setCustomerData }) {
-   const rules = useBillingRules();
+   // A link from a job names that job's billing business.
+   const [searchParams] = useSearchParams();
+   const linkedEntityId = searchParams.get('entityId');
+   const rules = useBillingRules(validId(linkedEntityId) ? Number(linkedEntityId) : null);
    const [request, setRequest] = useState(null);
 
    if (!customerData || !customerData.workDescriptionsList || !customerData.workDescriptionsList.activeWorkDescriptionsData) {

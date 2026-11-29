@@ -1,7 +1,8 @@
 import useJobSearch from '../../../../Components/Lookups/useJobSearch';
 import useJobChoices from '../../../../Components/Lookups/useJobChoices';
 import CustomerPicker from '../../../../Components/Lookups/CustomerPicker';
-import { Fragment, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import LoadError from '../../../../Components/LoadError';
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
    Alert,
    Box,
@@ -28,6 +29,8 @@ import { fetchConsolidatedTransactions, fetchDistinctEntities, fetchEarliestUnbi
 import CascadeImpactPanel from '../components/CascadeImpactPanel';
 import AutoCompleteWithDialog from '../../../../Components/Dialogs/AutoCompleteWithDialog';
 import NewJob from '../../../Jobs/JobForms/AddJob/NewJob';
+import { DEFAULT_BILLING_INCREMENT, billingHoursStep, formatBilledHours, hoursToMinutes, incrementHours, minutesToHoursText, priceTimeQuantity } from '../../TransactionForms/AddTransaction/FormSubComponents/TimeTrackingIncrements';
+import useBillingIncrement, { billingIncrementError } from '../../TransactionForms/AddTransaction/FormSubComponents/useBillingIncrement';
 
 const _todayISO = (offsetDays = 0) => {
    const d = new Date();
@@ -78,6 +81,41 @@ const _trim = (s, max = 90) => {
    return s.length > max ? `${s.slice(0, max)}…` : s;
 };
 
+// A row without a type counts as time only when it came from a tracker.
+const _isTimeRow = r => Boolean(r) && (r.transaction_type ? String(r.transaction_type).toUpperCase() === 'TIME' : r.tracker_id != null);
+
+// A saved time line's actual minutes, stored apart from its billed hours (12
+// minutes bill as 0.25 h at fifteen minutes). A historical row without them
+// falls back to the hours its box shows.
+const _hasActualMinutes = row => row.actual_duration_minutes != null && row.actual_duration_minutes !== '';
+const _savedMinutes = row => (_hasActualMinutes(row) ? Number(row.actual_duration_minutes) : hoursToMinutes(row.quantity));
+
+// The Hours box of an untouched time line shows its actual duration (12 minutes
+// as 0.20, not the billed 0.25), so typing the billed hours is a correction.
+const _savedHoursText = row => (_hasActualMinutes(row) ? minutesToHoursText(row.actual_duration_minutes) : row.quantity != null ? row.quantity : '');
+
+// The actual minutes of typed hours, or null when the text is not a duration.
+const _typedMinutes = text => (text !== null && text !== '' && Number(text) >= 0 ? hoursToMinutes(Number(text)) : null);
+
+// The edits for hours typed on a time line. Typing the saved duration again
+// restores the saved quantity and total (possibly adjusted by hand); any other
+// duration, even one that bills the saved hours, is billed at the increment and
+// sends its actual minutes (fractions kept), which the server stores apart from
+// the billed quantity. While the increment is unknown the total waits (and
+// Save is refused).
+const _withTypedHours = (edits, saved, text, increment) => {
+   const { minutes: _previous, ...rest } = edits;
+   if (text === '') return { ...rest, quantity: null };
+   const hours = Number(text);
+   if (!(hours >= 0)) return { ...rest, quantity: hours };
+   const minutes = hoursToMinutes(hours);
+   if (minutes === _savedMinutes(saved)) return { ...rest, quantity: saved.quantity, total_transaction: saved.total_transaction };
+   if (!increment) return { ...rest, quantity: hours, minutes };
+   const quantity = incrementHours(minutes, increment);
+   const total = priceTimeQuantity(quantity, edits.unit_cost);
+   return { ...rest, quantity, minutes, total_transaction: Number.isFinite(total) ? total : edits.total_transaction };
+};
+
 export default function ConsolidatedTab({ period, customerData, setCustomerData }) {
    const { accountID, userID, token } = useContext(context).loggedInUser;
    // Provisional start while we fetch the earliest unbilled month from the
@@ -96,6 +134,10 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
    const [editingCustomer, setEditingCustomer] = useState(null);
    const [edits, setEdits] = useState({});
    const [error, setError] = useState('');
+   // List failures are separate from save errors; totals show only after a successful read.
+   const [loadError, setLoadError] = useState('');
+   const [hasLoaded, setHasLoaded] = useState(false);
+   const reloadSeq = useRef(0);
    const [sideEffects, setSideEffects] = useState([]);
    // Default to AI-only — most reviewers care about what the AI just auto-applied,
    // not the long tail of manually-added rows.
@@ -120,25 +162,43 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
    useEffect(() => { const t = setTimeout(() => setDebouncedJob(filterJob), 300); return () => clearTimeout(t); }, [filterJob]);
    useEffect(() => { const t = setTimeout(() => setDebouncedNote(filterNote), 300); return () => clearTimeout(t); }, [filterNote]);
 
-   // Distinct entities for the Entity dropdown — fetched once on mount
+   // Distinct entities for the Entity dropdown — fetched on mount and on Retry
    const [entityOptions, setEntityOptions] = useState([]);
-   useEffect(() => {
-      fetchDistinctEntities(accountID, userID, token).then(setEntityOptions);
+   const [entitiesError, setEntitiesError] = useState('');
+   const loadEntities = useCallback(async () => {
+      try {
+         const entities = await fetchDistinctEntities(accountID, userID, token);
+         setEntityOptions(entities || []);
+         setEntitiesError('');
+      } catch (err) {
+         setEntitiesError(err.message || 'Request failed.');
+      }
    }, [accountID, userID, token]);
+   useEffect(() => {
+      loadEntities();
+   }, [loadEntities]);
 
-   // Default Start = first of the earliest unbilled month. Fetched once on
-   // mount; suppresses the initial reload (see below) so we don't fire two
-   // requests with different Starts back-to-back.
+   // Default Start = first of the earliest unbilled month. No transactions are
+   // queried until this lookup succeeds: starting from the provisional current
+   // month instead would hide older unbilled work behind a valid-looking total.
+   const [startError, setStartError] = useState('');
+   const [startAttempt, setStartAttempt] = useState(0);
    useEffect(() => {
       if (period !== 'unbilled') return;
       let cancelled = false;
-      fetchEarliestUnbilledMonth(accountID, userID, token).then(s => {
-         if (cancelled) return;
-         if (s && /^\d{4}-\d{2}-\d{2}$/.test(s)) setStart(s);
-         setStartInitialized(true);
-      });
+      setStartError('');
+      (async () => {
+         try {
+            const s = await fetchEarliestUnbilledMonth(accountID, userID, token);
+            if (cancelled) return;
+            if (s && /^\d{4}-\d{2}-\d{2}$/.test(s)) setStart(s);
+            setStartInitialized(true);
+         } catch (err) {
+            if (!cancelled) setStartError(err.message || 'Request failed.');
+         }
+      })();
       return () => { cancelled = true; };
-   }, [accountID, userID, token, period]);
+   }, [accountID, userID, token, period, startAttempt]);
 
    // Sort state
    const [sortField, setSortField] = useState('transaction_date');
@@ -171,10 +231,12 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
    };
 
    const reload = useCallback(async () => {
+      if (!startInitialized) return;
       if (!_isValidISODate(start) || !_isValidISODate(end)) {
          setError('');
          return;
       }
+      const mine = ++reloadSeq.current;
       setLoading(true);
       setError('');
       const res = await fetchConsolidatedTransactions(accountID, userID, token, {
@@ -195,13 +257,16 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
          page: page + 1,
          limit: pageSize
       });
-      if (res?.error) setError(res.error);
+      // An older answer must not replace, or clear the failure of, a newer request.
+      if (mine !== reloadSeq.current) return;
+      setLoadError(res?.error || '');
+      if (!res?.error) setHasLoaded(true);
       setRows(res?.transactions || []);
       setTotalSum(Number(res?.totalSum || 0));
       setTotalCount(Number(res?.totalCount || 0));
       setLoading(false);
    }, [
-      accountID, userID, token, start, end, aiOnly, page, pageSize,
+      accountID, userID, token, startInitialized, start, end, aiOnly, page, pageSize,
       filterCustomerId, filterEmployeeUserId, filterWorkDescId,
       debouncedJob, debouncedNote, filterEntity, filterAiMin, filterBillable,
       sortField, sortDirection
@@ -212,9 +277,8 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
    }, [filterCustomerId, filterEmployeeUserId, filterWorkDescId, debouncedJob, debouncedNote, filterEntity, filterAiMin, filterBillable, aiOnly]);
 
    useEffect(() => {
-      if (!startInitialized) return;
       reload();
-   }, [reload, startInitialized]);
+   }, [reload]);
 
    // Server-side filters now do unbilled + aiOnly. The page only renders what came back.
    const filteredRows = rows;
@@ -223,6 +287,30 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
       () => (editingId ? rows.find(x => x.transaction_id === editingId) : null),
       [editingId, rows]
    );
+
+   // A time line is repriced by its own business's increment. The text typed in
+   // the Hours box is kept apart from the billed quantity that gets saved.
+   const [typedHours, setTypedHours] = useState(null);
+   const timeRow = _isTimeRow(editingOriginal) ? editingOriginal : null;
+   const billing = useBillingIncrement(timeRow?.billing_entity_id);
+   // A line with no business keeps the six-minute default.
+   const rowIncrement = timeRow?.billing_entity_id ? billing.increment : DEFAULT_BILLING_INCREMENT;
+   const typedMinutes = timeRow ? _typedMinutes(typedHours) : null;
+   const durationChanged = typedMinutes !== null && typedMinutes !== _savedMinutes(timeRow);
+   // The Hours box shows actual hours; the billed hours are noted when they
+   // differ (not while a changed duration waits for the increment).
+   const shownHours = timeRow ? (typedHours !== null ? typedHours : _savedHoursText(timeRow)) : null;
+   const billedHint =
+      timeRow && edits.quantity != null && (!durationChanged || rowIncrement) && Number(edits.quantity) !== Number(shownHours)
+         ? `Billed ${formatBilledHours(edits.quantity)} h`
+         : undefined;
+
+   // Bills hours that were typed before the increment arrived.
+   useEffect(() => {
+      if (durationChanged && rowIncrement) setEdits(p => _withTypedHours(p, timeRow, typedHours, rowIncrement));
+      // Typing applies the hours itself.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [rowIncrement]);
 
    const startEdit = txn => {
       if (txn.sent_locked) return;
@@ -239,6 +327,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
          is_transaction_billable: txn.is_transaction_billable !== false,
          note: txn.note || ''
       });
+      setTypedHours(null);
       setSideEffects([]);
       setError('');
    };
@@ -249,6 +338,17 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
       // saving, rather than silently sending null and losing the job link.
       if (!edits.customer_job_id) {
          setError('Select a job for this transaction before saving.');
+         return;
+      }
+      // Hours typed on a time line must be a number of zero or more.
+      if (timeRow && typedHours !== null && !(typedHours.trim() !== '' && Number.isFinite(Number(typedHours)) && Number(typedHours) >= 0)) {
+         setError('Enter hours of zero or more before saving.');
+         return;
+      }
+      // Unrelated edits keep the saved hours and need no increment.
+      const incrementError = durationChanged && timeRow.billing_entity_id ? billingIncrementError(billing, timeRow.billing_entity_id) : null;
+      if (incrementError) {
+         setError(incrementError);
          return;
       }
       try {
@@ -274,13 +374,14 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
    const jobsForSelectedCustomer=jobChoices.rows;
 
    const employeeOptions = customerData?.teamMembersList?.activeUserData?.activeUsers || [];
+   const showResults = hasLoaded && !loadError;
 
    return (
       <Stack spacing={2}>
          <Stack direction='row' spacing={2} alignItems='center' flexWrap='wrap'>
-            <TextField label='Start' size='small' value={start} onChange={e => { setStart(e.target.value); setError(''); setPage(0); }} />
+            <TextField label='Start' size='small' value={startInitialized ? start : ''} disabled={!startInitialized} onChange={e => { setStart(e.target.value); setError(''); setPage(0); }} />
             <TextField label='End' size='small' value={end} onChange={e => { setEnd(e.target.value); setError(''); setPage(0); }} />
-            <Button variant='outlined' onClick={reload}>Refresh</Button>
+            <Button variant='outlined' onClick={reload} disabled={!startInitialized}>Refresh</Button>
             <FormControlLabel
                control={<Checkbox size='small' checked={aiOnly} onChange={e => setAiOnly(e.target.checked)} />}
                label='AI auto-inserted only (hide everything else)'
@@ -393,15 +494,22 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                </TextField>
             </Stack>
          </Box>
-         <Typography variant='subtitle2'>
-            {totalCount} matching transaction{totalCount === 1 ? '' : 's'} · ${totalSum.toFixed(2)} total
-            <Typography variant='caption' component='span' color='text.secondary' sx={{ ml: 1 }}>
-               (showing {filteredRows.length} on this page)
+         {showResults && (
+            <Typography variant='subtitle2'>
+               {totalCount} matching transaction{totalCount === 1 ? '' : 's'} · ${totalSum.toFixed(2)} total
+               <Typography variant='caption' component='span' color='text.secondary' sx={{ ml: 1 }}>
+                  (showing {filteredRows.length} on this page)
+               </Typography>
             </Typography>
-         </Typography>
-         {loading && <CircularProgress size={20} />}
+         )}
+         {(loading || (!startInitialized && !startError)) && <CircularProgress size={20} />}
          {error && <Alert severity='error'>{error}</Alert>}
+         {startError && !startInitialized && <LoadError message={`The earliest unbilled month could not be loaded, so no transactions are shown yet. ${startError}`} onRetry={() => setStartAttempt(n => n + 1)} />}
+         {entitiesError && <LoadError message={`Entity choices could not be loaded. ${entitiesError}`} onRetry={loadEntities} />}
+         {loadError && <LoadError message={`Transactions could not be loaded. ${loadError}`} onRetry={reload} />}
+         {billing.error && <LoadError message={`This business's billing increment could not be loaded, so changed hours cannot be saved yet. ${billing.error}`} onRetry={billing.retry} />}
          <CascadeImpactPanel sideEffects={sideEffects} />
+         {showResults && (<>
          <Box sx={{ overflow: 'auto', maxWidth: '100%' }}>
             <Table size='small' stickyHeader sx={{ minWidth: 1600, '& th, & td': { px: 1.25, py: 0.75 } }}>
                <TableHead>
@@ -593,9 +701,16 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                     <TextField
                                        size='small'
                                        type='number'
-                                       inputProps={{ step: '0.01', min: '0' }}
-                                       value={edits.quantity != null ? edits.quantity : ''}
+                                       inputProps={{ step: timeRow ? String(billingHoursStep(rowIncrement)) : '0.01', min: '0', 'aria-label': 'Hours' }}
+                                       value={timeRow ? shownHours : edits.quantity != null ? edits.quantity : ''}
+                                       helperText={billedHint}
                                        onChange={e => {
+                                          const text = e.target.value;
+                                          if (timeRow) {
+                                             setTypedHours(text);
+                                             setEdits(p => _withTypedHours(p, timeRow, text, rowIncrement));
+                                             return;
+                                          }
                                           const nextQuantity = e.target.value === '' ? null : Number(e.target.value);
                                           setEdits(p => {
                                              // Total = hours × rate — editing Hours alone used to leave a
@@ -611,7 +726,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                        sx={{ width: 90 }}
                                     />
                                  ) : r.quantity != null ? (
-                                    Number(r.quantity).toFixed(2)
+                                    formatBilledHours(r.quantity)
                                  ) : (
                                     NA
                                  )}
@@ -801,6 +916,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
             showFirstButton
             showLastButton
          />
+         </>)}
       </Stack>
    );
 }

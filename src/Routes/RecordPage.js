@@ -69,7 +69,8 @@ export default function RecordPage({ kind, customerData, setCustomerData }) {
  const {accountID,userID} = loggedInUser;
  const spec = types[kind];
  const [result,setResult] = useState(null), [retry,setRetry] = useState(0);
- const requestKey = `${kind}:${accountID}:${userID}:${customerId}:${recordId}`;
+ // The job form stays open after saving, so each job tab re-reads the record.
+ const requestKey = `${kind}:${accountID}:${userID}:${customerId}:${recordId}${kind==='job'?`:${action}`:''}`;
  const permitted = canOpenPage(loggedInUser, kind==='user'?'super':kind==='writeoff' || (kind==='payment' && action==='reverse')?'admin':'manager');
  const validAction = Object.keys(actionLabels).includes(action) && Boolean(spec[action]);
  const valid = validAction && validId(recordId) && (kind!=='transaction' || validId(customerId));

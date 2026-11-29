@@ -47,7 +47,7 @@ export const fetchPendingHeldEntries = async (
    if (sortDirection) params.sortDirection = sortDirection;
    try {
       const response = await axios.get(`${config.API_ENDPOINT}/billing-review/pending/${accountID}/${userID}`, { ..._headers(token), params });
-      return response.data;
+      return _checked(response.data);
    } catch (error) {
       console.error('Error fetching held entries:', error);
       return { entries: [], total: 0, error: error.message };
@@ -61,7 +61,7 @@ export const applyHeldEntry = async (accountID, userID, entryID, edits, token) =
    } catch (error) {
       console.error('Error applying held entry:', error);
       const data = error?.response?.data || {};
-      throw Object.assign(new Error(data.message || error.message), { code: data.code, field: data.field, status: error?.response?.status });
+      throw Object.assign(new Error(data.message || error.message), { code: data.code, field: data.field, status: error?.response?.status, billableBlockedBy: data.billableBlockedBy });
    }
 };
 
@@ -107,36 +107,44 @@ export const fetchConsolidatedTransactions = async (
    if (aiOnly) params.aiOnly = 'true';
    try {
       const response = await axios.get(`${config.API_ENDPOINT}/billing-review/weekly/${accountID}/${userID}`, { ..._headers(token), params });
-      return response.data;
+      return _checked(response.data);
    } catch (error) {
       console.error('Error fetching consolidated transactions:', error);
       return { transactions: [], totalSum: 0, totalCount: 0, error: error.message };
    }
 };
 
+// A refusal can arrive as an HTTP error or as an error status in the body.
+const _checked = data => {
+   if (data?.status >= 400) throw new Error(data.message || 'Request refused.');
+   return data;
+};
+
+// These two lookups throw on failure, so a failed read is never taken for an empty answer.
 export const fetchDistinctEntities = async (accountID, userID, token) => {
    try {
       const response = await axios.get(
          `${config.API_ENDPOINT}/billing-review/distinct-entities/${accountID}/${userID}`,
          _headers(token)
       );
-      return response.data?.entities || [];
+      return _checked(response.data)?.entities || [];
    } catch (error) {
       console.error('Error fetching distinct entities:', error);
-      return [];
+      throw new Error(error?.response?.data?.message || error.message);
    }
 };
 
+// Resolves to null when the lookup succeeds and there is no unbilled month.
 export const fetchEarliestUnbilledMonth = async (accountID, userID, token) => {
    try {
       const response = await axios.get(
          `${config.API_ENDPOINT}/billing-review/earliest-unbilled-month/${accountID}/${userID}`,
          _headers(token)
       );
-      return response.data?.start || null;
+      return _checked(response.data)?.start || null;
    } catch (error) {
       console.error('Error fetching earliest unbilled month:', error);
-      return null;
+      throw new Error(error?.response?.data?.message || error.message);
    }
 };
 
@@ -159,6 +167,7 @@ export const fetchReprocessCount = async (accountID, userID, token, { mode = 'un
          ..._headers(token),
          params: { mode }
       });
+      if (response.data?.status >= 400) return { count: 0, eligible: false, error: response.data.message || 'Request refused.' };
       return response.data;
    } catch (error) {
       return { count: 0, eligible: false, error: error.message };

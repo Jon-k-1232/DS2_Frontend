@@ -1,5 +1,6 @@
 import useFinancialSubmit, { validateFinancialForm } from './FormSubComponents/useFinancialSubmit';
-import { priceQuantity } from './FormSubComponents/TimeTrackingIncrements';
+import { priceTimeQuantity, withBilledHours } from './FormSubComponents/TimeTrackingIncrements';
+import useBillingIncrement, { billingIncrementError } from './FormSubComponents/useBillingIncrement';
 import React, { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import { Button, Typography, Alert, Box, TextField } from '@mui/material';
 import dayjs from 'dayjs';
@@ -10,7 +11,7 @@ import { postTransaction } from '../../../../Services/ApiCalls/PostCalls';
 import { context } from '../../../../App';
 import InformationDialog from '../../../../Components/Dialogs/InformationDialog';
 import RetainerSelection from './FormSubComponents/RetainerSelection';
-import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromResponse, responseListsUpdate } from '../../../../Components/BillingRules/BillableBlockedNotice';
+import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromRejection, blockedFromResponse, responseListsUpdate } from '../../../../Components/BillingRules/BillableBlockedNotice';
 
 // Import your shared populateState function
 import { populateState } from './FormSubComponents/SharedTransactionsFunctions';
@@ -41,7 +42,9 @@ export default function Time({
    onSuccess,
    submitLabel = 'Submit',
    secondaryButton = null,
-   helperText = null
+   helperText = null,
+   // Why the primary submit is not available at all, shown above the buttons.
+   blockedReason = null
 }) {
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = loggedInUser;
@@ -58,9 +61,13 @@ export default function Time({
       blockedId.current = next?.saved?.transaction_id ?? null;
       setBlocked(next);
    };
+   // The rules named by a rejected save. Separate from `blocked`, so an earlier
+   // saved line keeps its "Bill anyway".
+   const [rejected, setRejected] = useState(null);
 
    // Destructure selectedItems
    const { unitCost, quantity } = selectedItems;
+   const billing = useBillingIncrement(selectedItems.entityId);
 
    const suggestionDetails = useMemo(() => {
       const aiSuggestion = passedTransactionData?.ai_suggestion || {};
@@ -88,24 +95,35 @@ export default function Time({
    const employeeChanged = passedTransactionData.timesheet_entry_id && passedTransactionData.user_id && selectedItems.selectedTeamMember && Number(passedTransactionData.user_id) !== Number(selectedItems.selectedTeamMember.user_id);
    const employeeReasonError = employeeChanged && !selectedItems.costChangeReason?.trim() ? 'Enter a reason for changing the employee.' : null;
 
-   const handleSubmit = () => submit(async () => {
-      const dataToPost = formObjectForTransactionPost(selectedItems, loggedInUser);
-      const postedItem = await passedPostCall(dataToPost, accountID, userID);
-      setPostStatus(postedItem);
-
-      if (postedItem.status === 200) {
-         showBlocked(blockedFromResponse(postedItem, dataToPost));
-         setSelectedItems(initialState);
-         // Only the lists the response returned, applied to the CURRENT
-         // workspace: an update that landed while the POST was pending survives.
-         setCustomerData(responseListsUpdate(postedItem));
-         // Broadcast a lightweight event so any listeners (e.g., TransactionsGrid) can refetch current page
-         announceTransactionsUpdated();
-         if (onSuccess) {
-            onSuccess();
+   const handleSubmit = () => {
+      setRejected(null);
+      return submit(async () => {
+         // Billed hours come from the selected business's record, checked below.
+         const dataToPost = formObjectForTransactionPost(withBilledHours(selectedItems, billing.increment), loggedInUser);
+         let postedItem;
+         try {
+            postedItem = await passedPostCall(dataToPost, accountID, userID);
+         } catch (error) {
+            setRejected(blockedFromRejection(error.response?.data));
+            throw error;
          }
-      }
-   }, employeeReasonError || validateFinancialForm(selectedItems, 'Time'));
+         setPostStatus(postedItem);
+         if (postedItem.status !== 200) setRejected(blockedFromRejection(postedItem));
+
+         if (postedItem.status === 200) {
+            showBlocked(blockedFromResponse(postedItem, dataToPost));
+            setSelectedItems(initialState);
+            // Only the lists the response returned, applied to the CURRENT
+            // workspace: an update that landed while the POST was pending survives.
+            setCustomerData(responseListsUpdate(postedItem));
+            // Broadcast a lightweight event so any listeners (e.g., TransactionsGrid) can refetch current page
+            announceTransactionsUpdated();
+            if (onSuccess) {
+               onSuccess();
+            }
+         }
+      }, employeeReasonError || validateFinancialForm(selectedItems, 'Time') || billingIncrementError(billing, selectedItems.entityId));
+   };
 
    return (
       <>
@@ -127,6 +145,7 @@ export default function Time({
             customerData={customerData}
             selectedItems={selectedItems}
             setSelectedItems={data => setSelectedItems(data)}
+            billing={billing}
             fieldSuggestions={{ generalWorkDescription: suggestionDetails.generalWorkDescription, confidence: suggestionDetails.confidence }}
          />
 
@@ -134,15 +153,16 @@ export default function Time({
 
          <Typography variant='body1'>
             Total:
-            {(priceQuantity(quantity, unitCost))
+            {(priceTimeQuantity(quantity, unitCost))
                .toFixed(2)
                .toString()
                .replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
          </Typography>
 
          <Box style={{ textAlign: 'center' }}>
+            {blockedReason && <Alert severity='error' sx={{ mb: 1, textAlign: 'left' }}>{blockedReason}</Alert>}
             <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', flexWrap: 'wrap' }}>
-               <Button onClick={handleSubmit} variant='contained' disabled={submitting}>{submitting ? 'Submitting…' : submitLabel}</Button>
+               <Button onClick={handleSubmit} variant='contained' disabled={submitting || Boolean(blockedReason)}>{submitting ? 'Submitting…' : submitLabel}</Button>
                {secondaryButton && (
                   <Button
                      onClick={() => employeeReasonError ? setPostStatus({status:400,message:employeeReasonError}) : secondaryButton.onClick?.(selectedItems)}
@@ -159,6 +179,7 @@ export default function Time({
                </Typography>
             )}
             {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 1 }}>{postStatus.message}</Alert>}
+            <BillableBlockedNotice blocked={rejected} />
             <BillableBlockedNotice
                key={blocked?.saved?.transaction_id || 'none'}
                blocked={blocked}

@@ -14,6 +14,8 @@ import { clearPendingSend, readPendingSends, savePendingSend } from './pendingSe
 // Billing period, late work, pre-bill checks and statement drafts on Create
 // invoices, against the real grid (only network modules are mocked).
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
+// The grid load asks for deferred checks; a draft send's lookup does not.
+const GRID_LOAD = { deferChecks: true };
 // Only reached by the test that runs the real send call.
 jest.mock('axios', () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock('@mui/x-data-grid', () => {
@@ -85,14 +87,14 @@ describe('work-through date', () => {
       await mount();
       const through = defaultWorkThrough();
       expect(screen.getByLabelText('Work through')).toHaveValue(through);
-      expect(getOutstandingBalanceList).toHaveBeenCalledWith(9001, 90013, 'session', 900101, through);
+      expect(getOutstandingBalanceList).toHaveBeenCalledWith(9001, 90013, 'session', 900101, through, GRID_LOAD);
       expect(screen.getByText(`Work through ${longDate(through)}`)).toBeInTheDocument();
 
       selectRow(/Fresh/);
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
       expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings).toMatchObject({ entityId: 900101, workThroughDate: through, isCsvOnly: true });
       // The refresh after the batch keeps the same date.
-      expect(getOutstandingBalanceList).toHaveBeenLastCalledWith(9001, 90013, 'session', 900101, through);
+      expect(getOutstandingBalanceList).toHaveBeenLastCalledWith(9001, 90013, 'session', 900101, through, GRID_LOAD);
    });
 
    test('the preview (rough draft) payload carries the work-through date and the result shows it', async () => {
@@ -133,7 +135,7 @@ describe('work-through date', () => {
       await renderPage();
       await waitFor(() => expect(getOutstandingBalanceList).toHaveBeenCalledTimes(1));
       await act(async () => fireEvent.change(screen.getByLabelText('Work through'), { target: { value: '2026-01-15' } }));
-      await waitFor(() => expect(getOutstandingBalanceList).toHaveBeenLastCalledWith(9001, 90013, 'session', 900101, '2026-01-15'));
+      await waitFor(() => expect(getOutstandingBalanceList).toHaveBeenLastCalledWith(9001, 90013, 'session', 900101, '2026-01-15', GRID_LOAD));
       expect(await screen.findByRole('row', { name: /January Client/ })).toBeInTheDocument();
 
       // The slower response for the old date arrives last and must not replace the grid.
@@ -162,7 +164,7 @@ describe('work-through date', () => {
    test('a new date reloads only the list with that date; a future date is refused', async () => {
       await mount();
       await act(async () => fireEvent.change(screen.getByLabelText('Work through'), { target: { value: '2026-01-15' } }));
-      await waitFor(() => expect(getOutstandingBalanceList).toHaveBeenLastCalledWith(9001, 90013, 'session', 900101, '2026-01-15'));
+      await waitFor(() => expect(getOutstandingBalanceList).toHaveBeenLastCalledWith(9001, 90013, 'session', 900101, '2026-01-15', GRID_LOAD));
       expect(getOutstandingBalanceList).toHaveBeenCalledTimes(2);
       expect(screen.getByText('Work through Jan 15, 2026')).toBeInTheDocument();
       await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading balances for the work-through date' })).toBeNull());
@@ -848,7 +850,7 @@ describe('switching businesses', () => {
       await renderPage();
       await waitFor(() => expect(getOutstandingBalanceList).toHaveBeenCalledTimes(1));
       await chooseBusiness(900102);
-      await waitFor(() => expect(getOutstandingBalanceList).toHaveBeenLastCalledWith(9001, 90013, 'session', 900102, defaultWorkThrough()));
+      await waitFor(() => expect(getOutstandingBalanceList).toHaveBeenLastCalledWith(9001, 90013, 'session', 900102, defaultWorkThrough(), GRID_LOAD));
       expect(await screen.findByRole('row', { name: /Bravo/ })).toBeInTheDocument();
       await act(async () => first.resolve(envelope()));
       expect(screen.queryByRole('row', { name: /Acme/ })).toBeNull();
@@ -873,7 +875,7 @@ describe('switching businesses', () => {
 
       // Another business shows none of business 900101's drafts …
       await chooseBusiness(900102);
-      await waitFor(() => expect(getOutstandingBalanceList).toHaveBeenLastCalledWith(9001, 90013, 'session', 900102, defaultWorkThrough()));
+      await waitFor(() => expect(getOutstandingBalanceList).toHaveBeenLastCalledWith(9001, 90013, 'session', 900102, defaultWorkThrough(), GRID_LOAD));
       expect(screen.queryByRole('table', { name: 'Open statement drafts' })).toBeNull();
       expect(screen.queryByText(/Prepared 1 draft/)).toBeNull();
       // … and they are back when returning to it.

@@ -14,6 +14,7 @@ import palette from '../../../Theme/palette';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { fetchTransactions, exportAllTransactions } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
+import LoadError from '../../../Components/LoadError';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -53,13 +54,9 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
    const [exportingAll, setExportingAll] = useState(false);
    const [searchInput, setSearchInput] = useState(initialSearch);
    const [searchTerm, setSearchTerm] = useState(initialSearch);
+   const [loadFailed, setLoadFailed] = useState(false);
 
-   // Request counter + a ref mirroring the live search input: a page fetch
-   // resolving after a newer one (or after the user has since typed something
-   // else) must be dropped instead of overwriting fresher rows/input.
    const requestRef = useRef(0);
-   const currentSearchRef = useRef(searchInput);
-   currentSearchRef.current = searchInput;
    const initializedRef = useRef(false);
    const previousSearchTermRef = useRef('');
    const searchInputRef = useRef(null);
@@ -229,10 +226,16 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
 
       const request = ++requestRef.current;
       setLoading(true);
+      setLoadFailed(false);
       try {
          const response = await fetchTransactions(accountID, userID, token, page, pageSize, searchValue, entityId);
-         if (request !== requestRef.current || searchValue.trim() !== currentSearchRef.current.trim()) return;
+         if (request !== requestRef.current) return;
 
+         // A failed fetch resolves with an error status and an empty grid.
+         if (response?.status >= 400) {
+            setLoadFailed(true);
+            return;
+         }
          if (response?.transactionsList?.activeTransactionsData) {
             const { transactionsList } = response;
             applyFilteredGrid(transactionsList.activeTransactionsData);
@@ -240,6 +243,7 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
          }
       } catch (error) {
          console.error('Error fetching transactions:', error);
+         if (request === requestRef.current) setLoadFailed(true);
       } finally {
          if (request === requestRef.current) setLoading(false);
       }
@@ -271,10 +275,12 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
    return (
       <Stack spacing={3}>
          {searchParams.get('entry')==='time' && <GeneralDialog dialogTitle='Add Time' openDialogWindow onClose={closeTime}><Time customerData={customerData} setCustomerData={setCustomerData}/></GeneralDialog>}
+         {loadFailed && <LoadError message='Charges and time could not be loaded.' onRetry={() => fetchPageData()} />}
          <PaginationGrid
             title='Charges and Time'
             passedHeight={window.innerHeight - 140}
-            tableData={gridData}
+            tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
+            emptyLabel={loadFailed ? 'Charges and time could not be loaded.' : undefined}
             checkboxSelection={false}
             enableSingleRowClick
             rowSelectionOnly

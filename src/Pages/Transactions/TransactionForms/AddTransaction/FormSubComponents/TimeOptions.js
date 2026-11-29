@@ -1,11 +1,28 @@
 // TimeOptions.jsx
 
 import { useEffect, useState } from 'react';
-import { Box, TextField, Checkbox, FormControlLabel, Radio, RadioGroup, FormControl, Typography, Autocomplete } from '@mui/material';
+import { Box, TextField, Checkbox, FormControlLabel, Radio, RadioGroup, FormControl, Typography, Autocomplete, MenuItem } from '@mui/material';
 import dayjs from 'dayjs';
 import { handleTimeCalculation, useRecurringBillability } from './SharedTransactionsFunctions';
+import { billingHoursStep, billingIncrement, billingMinuteChoices, hoursToMinutes, incrementHours, minutesToHoursText } from './TimeTrackingIncrements';
+import useBillingIncrement from './useBillingIncrement';
+import LoadError from '../../../../../Components/LoadError';
 
-export default function TimeOptions({ customerData, selectedItems, setSelectedItems }) {
+// The hours box for a given duration. Text that already means these minutes
+// (to four decimals of an hour: typed text, a spinner step or a quick choice)
+// is kept, since rewriting it would pull the spinner back. Otherwise, e.g. for
+// minutes prefilled from a tracker, the box shows hours precise enough to give
+// back the exact minutes: 15.1 minutes is not shown as 0.25 h (15 minutes),
+// which would bill less if entered again.
+const hoursText = (current, minutes) => {
+   const meansMinutes = current !== '' && Number(Number(current).toFixed(4)) === Number((Number(minutes) / 60).toFixed(4));
+   return meansMinutes ? current : minutesToHoursText(minutes);
+};
+
+// `billing` is the parent form's useBillingIncrement result, so the preview and
+// the submit check read the same business record. Without it, it is read here.
+// `savedActualMinutes` is a saved line's actual duration, when it has one.
+export default function TimeOptions({ customerData, selectedItems, setSelectedItems, billing, savedActualMinutes }) {
    const [, setMinutes] = useState('');
    const [hoursInput, setHoursInput] = useState('');
    const [startTime, setStartTime] = useState(dayjs().format());
@@ -15,6 +32,12 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
 
    const { selectedTeamMember, isTransactionBillable, detailedJobDescription, isInAdditionToMonthlyCharge, selectedGeneralWorkDescription } = selectedItems;
    const covered = useRecurringBillability(customerData, selectedItems, setSelectedItems);
+   const ownBilling = useBillingIncrement(billing ? null : selectedItems.entityId);
+   const { increment, error: incrementError, retry: retryIncrement } = billing || ownBilling;
+   // The preview rounds to six minutes until the business's record is read; the
+   // parent form does not save new or changed time before then.
+   const previewIncrement = billingIncrement(increment);
+   const incrementPending = Boolean(selectedItems.entityId) && !increment && !incrementError;
 
    const updateSelectedItems = (key, value) => {
       setSelectedItems(prev => ({ ...prev, [key]: value }));
@@ -28,15 +51,23 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
       // avoids its select-a-team-member alert firing on member clear.
       if (selectedItems.minutes && selectedTeamMember) {
          setMinutes(selectedItems.minutes);
-         setHoursInput((Number(selectedItems.minutes) / 60).toFixed(2));
-         handleTimeCalculation(selectedItems.minutes, selectedTeamMember, startTime, endTime, updateSelectedItems);
+         setHoursInput(current => hoursText(current, selectedItems.minutes));
+         handleTimeCalculation(selectedItems.minutes, selectedTeamMember, startTime, endTime, updateSelectedItems, increment);
       }
+      // A saved line has no entered minutes until the user changes its time, so
+      // a different increment never reprices it on its own.
       // eslint-disable-next-line
-   }, [selectedItems.minutes, selectedTeamMember, startTime, endTime]);
+   }, [selectedItems.minutes, selectedTeamMember, startTime, endTime, increment]);
 
    useEffect(() => {
-      if (selectedItems.transactionID && !selectedItems.minutes) setHoursInput(String(selectedItems.quantity ?? ''));
-   }, [selectedItems.transactionID, selectedItems.quantity, selectedItems.minutes]);
+      // Only a saved line whose time was never touched (minutes undefined) shows
+      // its saved duration; a cleared or zero entry (null) is left as typed. A
+      // line with actual minutes shows those, not its billed hours: 12 minutes
+      // billed as 0.25 h opens at 0.20, so entering 0.25 is a change.
+      if (selectedItems.transactionID && selectedItems.minutes === undefined) {
+         setHoursInput(Number.isFinite(savedActualMinutes) ? minutesToHoursText(savedActualMinutes) : String(selectedItems.quantity ?? ''));
+      }
+   }, [selectedItems.transactionID, selectedItems.quantity, selectedItems.minutes, savedActualMinutes]);
 
    useEffect(() => {
       // After a save the form resets minutes to its initial '' (typing never
@@ -44,6 +75,16 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
       // the next entry does not show the last line's hours while it bills none.
       if (selectedItems.minutes === '' && !selectedItems.transactionID) setHoursInput('');
    }, [selectedItems.minutes, selectedItems.transactionID]);
+
+   const enterDuration = (hoursStr, minutesValue) => {
+      setHoursInput(hoursStr);
+      setStartTime(dayjs().format());
+      setEndTime(dayjs().format());
+      setMinutes(minutesValue);
+      handleTimeCalculation(minutesValue, selectedTeamMember, dayjs().format(), dayjs().format(), updateSelectedItems, increment);
+   };
+   const minuteChoices = billingMinuteChoices(previewIncrement);
+   const chosenMinutes = minuteChoices.includes(Number(selectedItems.minutes)) ? Number(selectedItems.minutes) : '';
 
    return (
       <Box sx={{ display: 'grid', gap: 2 }}>
@@ -67,26 +108,42 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
             onChange={e => updateSelectedItems('detailedJobDescription', e.target.value)}
          />
 
+         {incrementError && <LoadError message={`This business's billing increment could not be loaded, so new or changed time cannot be saved yet. ${incrementError}`} onRetry={retryIncrement} />}
+
          <TextField
             variant='standard'
             sx={{ width: '100%', maxWidth: 350 }}
             type='number'
             label='Time (hours)'
-            helperText='Decimal hours from your tracker (e.g. 0.25 = 15 min, 1.05 = 1h 3m). Rounded up to the next 0.1 hour (6-minute increments).'
-            inputProps={{ step: '0.1', min: '0' }}
+            helperText={`Decimal hours from your tracker (e.g. 0.25 = 15 min, 1.05 = 1h 3m). ${incrementPending ? "Loading this business's billing increment…" : `Rounded up to the next ${incrementHours(previewIncrement, previewIncrement)} hour (${previewIncrement}-minute increments).`}`}
+            inputProps={{ step: String(billingHoursStep(previewIncrement)), min: '0' }}
             value={hoursInput}
             disabled={!selectedTeamMember}
             onChange={e => {
                const hoursStr = e.target.value;
-               setHoursInput(hoursStr);
                const hoursNum = Number(hoursStr);
-               const minutesValue = Number.isFinite(hoursNum) ? Math.round(hoursNum * 60) : '';
-               setStartTime(dayjs().format());
-               setEndTime(dayjs().format());
-               setMinutes(minutesValue);
-               handleTimeCalculation(minutesValue, selectedTeamMember, dayjs().format(), dayjs().format(), updateSelectedItems);
+               // Fractions of a minute are kept: rounding first would bill 0.09 h
+               // (5.4 min) at a five-minute business as 5 minutes, not 10.
+               enterDuration(hoursStr, Number.isFinite(hoursNum) ? hoursToMinutes(hoursNum) : '');
             }}
          />
+
+         <TextField
+            select
+            variant='standard'
+            sx={{ width: '100%', maxWidth: 350 }}
+            label='Minutes (quick choice)'
+            value={chosenMinutes}
+            disabled={!selectedTeamMember || incrementPending}
+            onChange={e => {
+               const minutesValue = Number(e.target.value);
+               // Full hours, not the four-decimal billed ones: 0.0833 sits below
+               // the 5-minute step, so one spinner step up gave 5 minutes again.
+               enterDuration(String(minutesValue / 60), minutesValue);
+            }}
+         >
+            {minuteChoices.map(choice => <MenuItem key={choice} value={choice}>{`${choice} min (${incrementHours(choice, previewIncrement)} h)`}</MenuItem>)}
+         </TextField>
 
          <FormControlLabel control={<Checkbox checked={isTransactionBillable} onChange={e => updateSelectedItems('isTransactionBillable', e.target.checked)} />} label='Billable' />
 

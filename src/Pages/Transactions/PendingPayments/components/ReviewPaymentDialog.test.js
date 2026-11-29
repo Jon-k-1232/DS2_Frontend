@@ -44,6 +44,36 @@ beforeEach(() => {
    window.matchMedia = () => ({ matches: false, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {} });
 });
 
+test('a failed invoice lookup is an error with Retry, and the recovered invoice becomes selectable', async () => {
+   jest.spyOn(console, 'error').mockImplementation(() => {});
+   const customerData = { customersList: { activeCustomerData: { activeCustomers: [{ customer_id: 20, display_name: 'Acme' }] } } };
+   fetchCustomerProfileInformation.mockResolvedValue({ status: 500, message: 'Unable to load customer.' });
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session' } }}>
+         <ReviewPaymentDialog customerData={customerData} open pendingPayment={{ ...pending, customer_invoice_id: null }} onClose={jest.fn()} onApproved={jest.fn()} setCustomerData={jest.fn()} />
+      </context.Provider>
+   );
+   expect(await screen.findByText('Invoices for Acme could not be loaded.')).toBeInTheDocument();
+   const invoice = screen.getByRole('combobox', { name: /^Invoice/ });
+   fireEvent.keyDown(invoice, { key: 'ArrowDown' });
+   expect(screen.getByText('Invoices could not be loaded')).toBeInTheDocument();
+   expect(screen.queryByText('No unpaid invoices')).not.toBeInTheDocument();
+   fireEvent.keyDown(invoice, { key: 'Escape' });
+
+   fetchCustomerProfileInformation.mockClear();
+   fetchCustomerProfileInformation.mockResolvedValue({
+      status: 200,
+      customerInvoiceData: { customerInvoices: [{ customer_invoice_id: 88, billing_entity_id: 900101, invoice_number: 'INV-88', parent_invoice_id: null, remaining_balance_on_invoice: 100, notes: '' }] }
+   });
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+   await waitFor(() => expect(screen.queryByText('Invoices for Acme could not be loaded.')).not.toBeInTheDocument());
+   expect(fetchCustomerProfileInformation).toHaveBeenCalledWith(9001, 90013, 20, 'session', 900101, 'invoices');
+
+   fireEvent.keyDown(invoice, { key: 'ArrowDown' });
+   fireEvent.click(await screen.findByRole('option', { name: 'INV-88 — $100.00 remaining' }));
+   expect(invoice).toHaveValue('INV-88 — $100.00 remaining');
+});
+
 test('approval explains a missing business and can proceed once one is chosen', async () => {
    entitiesCall.mockResolvedValue({ entities: [
       { billing_entity_id: 900101, name: 'Tax', active: true },
