@@ -14,7 +14,7 @@ jest.mock('../../../../Components/InitialSelectionOptions/InitialSelectionForms/
 jest.mock('../../../../Components/InitialSelectionOptions/InitialSelectionForms/JobDropWithCurrentCycleJobAmount', () => () => null);
 jest.mock('./FormSubComponents/InvoiceConfirmation', () => () => null);
 jest.mock('./FormSubComponents/RetainerSelection', () => () => null);
-jest.mock('./FormSubComponents/InitialSelectionOptions', () => ({setSelectedItems}) => <button onClick={()=>setSelectedItems(s=>({...s,selectedCustomer:{customer_id:123},selectedInvoice:{customer_invoice_id:1,remaining_balance_on_invoice:100},selectedJob:{customer_job_id:1},selectedTeamMember:{user_id:90013},selectedGeneralWorkDescription:{general_work_description_id:1},selectedDate:require('dayjs')('2026-08-31'),unitCost:5,quantity:1,minutes:60,formOfPayment:'Check',paymentReferenceNumber:'local',writeoffReason:'Courtesy',typeOfHold:'Retainer',displayName:'Local receipt'}))}>Use valid fixture</button>);
+jest.mock('./FormSubComponents/InitialSelectionOptions', () => ({setSelectedItems}) => <><button onClick={()=>setSelectedItems(s=>({...s,selectedCustomer:{customer_id:123},selectedInvoice:{customer_invoice_id:1,remaining_balance_on_invoice:100},selectedJob:{customer_job_id:1},selectedTeamMember:{user_id:90013},selectedGeneralWorkDescription:{general_work_description_id:1},selectedDate:require('dayjs')('2026-08-31'),unitCost:5,quantity:1,minutes:60,formOfPayment:'Check',paymentReferenceNumber:'local',writeoffReason:'Courtesy',typeOfHold:'Retainer',displayName:'Local receipt'}))}>Use valid fixture</button><button onClick={()=>setSelectedItems(s=>({...s,selectedDate:require('dayjs')().add(1,'day')}))}>Use tomorrow</button></>);
 jest.mock('./FormSubComponents/WriteOffOptions', () => () => null);
 jest.mock('./FormSubComponents/ChargeOptions', () => () => null);
 jest.mock('./FormSubComponents/TimeOptions', () => () => null);
@@ -31,6 +31,14 @@ test('a payment that rounds to zero shows the amount error without posting', asy
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Enter a payment amount.');
   expect(postNewPayment).not.toHaveBeenCalled();
+});
+test('a write-off dated after today is refused before any request', async () => {
+  mount(WriteOff);
+  await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
+  await act(async () => fireEvent.click(screen.getByText('Use tomorrow')));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+  expect(screen.getByRole('alert')).toHaveTextContent("A write-off can't be dated after today.");
+  expect(postNewWriteOff).not.toHaveBeenCalled();
 });
 test.each(cases)('%s serializes a pending submit and preserves a server refusal for retry',async(_,Component,post)=>{
   let resolve;

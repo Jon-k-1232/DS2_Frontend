@@ -34,6 +34,19 @@ test('failed preparation refuses invoicing and refresh retries preparation befor
    await selectFixtureRow();
    expect(getOutstandingBalanceList).toHaveBeenCalledTimes(1);
 });
+test('plans skipped by preparation are listed with their notices without blocking billing',async()=>{
+   recurringCall.mockResolvedValue({...ready,skippedPlans:[
+      {planId:11,reason:'job_closed',notice:'Fixture bookkeeping was skipped because its job is closed.'},
+      {planId:12,reason:'client_inactive',notice:'Fixture payroll was skipped because the client is inactive.'}
+   ]});
+   mount();
+   await selectFixtureRow();
+   expect(screen.getByText('Fixture bookkeeping was skipped because its job is closed.')).toBeVisible();
+   expect(screen.getByText('Fixture payroll was skipped because the client is inactive.')).toBeVisible();
+   expect(screen.getByText('Skipped 2 recurring plans:')).toBeVisible();
+   submitFinalize();
+   expect(await screen.findByRole('dialog',{name:'Confirm finalization'})).toBeVisible();
+});
 test('catch-up blocks invoice submission until reviewed',async()=>{
    recurringCall.mockResolvedValue({...ready,catchUpRequired:true,remaining:2});
    mount();

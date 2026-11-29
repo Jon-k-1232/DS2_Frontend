@@ -97,7 +97,7 @@ export const populateState = (passedTransactionData, customerData, initialState)
          return (company && display === company) || (fullNameSpace && display === fullNameSpace) || (fullNameComma && display === fullNameComma);
       }) || null;
 
-   const foundTeamMember = activeUsers.find(u => u.user_id === user_id);
+   const foundTeamMember = user_id != null && activeUsers.find(u => u.user_id === user_id);
    const foundWorkDescription =
       workDescriptions.find(jobType => jobType.general_work_description_id === ai_suggestion?.suggested_general_work_description_id) ||
       workDescriptions.find(jobType => jobType.general_work_description?.toLowerCase() === (category || '').toLowerCase());

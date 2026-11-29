@@ -13,7 +13,8 @@ const COLORS = {
    ambiguous_customer_match: { bg: '#00796b', label: 'Ambiguous customer match' },
    missing_current_year_job: { bg: '#5d4037', label: 'No job for the requested tax year' },
    no_matching_job: { bg: '#6d4c41', label: 'No matching job' },
-   transaction_deleted: { bg: '#0277bd', label: 'Transaction deleted — review again' }
+   transaction_deleted: { bg: '#0277bd', label: 'Transaction deleted — review again' },
+   not_processed: { bg: '#546e7a', label: 'Not processed yet' }
 };
 
 export default function HoldReasonBadge({ reason }) {

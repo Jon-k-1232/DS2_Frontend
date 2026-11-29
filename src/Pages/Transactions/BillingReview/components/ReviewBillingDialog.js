@@ -2,6 +2,7 @@ import useReviewReferences from '../../../../Components/Lookups/useReviewReferen
 import { useContext, useMemo, useState } from 'react';
 import { Alert, Box, Chip, Dialog, DialogContent, DialogTitle, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { context } from '../../../../App';
+import resolveEmployee from '../resolveEmployee';
 import HoldReasonBadge from './HoldReasonBadge';
 import AiSuggestionChip from './AiSuggestionChip';
 import Time from '../../TransactionForms/AddTransaction/Time';
@@ -30,7 +31,8 @@ const HOLD_EXPLANATIONS = {
    ambiguous_customer_match: "The tracker's customer name matched more than one plausible customer.",
    missing_current_year_job: 'No job exists yet for the tax year this entry needs.',
    no_matching_job: "No allowed job matched this entry and DS2 could not safely pick one. Use a suggested job type in the Work review list, or choose the job below.",
-   transaction_deleted: 'The transaction created from this row was deleted, so it is back here for review.'
+   transaction_deleted: 'The transaction created from this row was deleted, so it is back here for review.',
+   not_processed: 'Not processed yet. This tracker row has not been through processing.'
 };
 
 // auto-ingest-orchestrator.js's _safePayload strips PII before persisting
@@ -89,10 +91,12 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
    const [reprocessOutcome, setReprocessOutcome] = useState(null);
    const [reprocessing, setReprocessing] = useState(false);
 
+   const activeUsers = customerData?.teamMembersList?.activeUserData?.activeUsers;
+   const employee = useMemo(() => resolveEmployee(entry, activeUsers ?? []), [entry, activeUsers]);
+
    const passedTransactionData = useMemo(() => {
       if (!entry) return {};
       const customers = customerData?.customersList?.activeCustomerData?.activeCustomers || [];
-      const users = customerData?.teamMembersList?.activeUserData?.activeUsers || [];
       const workDescriptions = customerData?.workDescriptionsList?.activeWorkDescriptionsData?.workDescriptions || [];
       const norm = v => (typeof v === 'string' ? v.trim().toLowerCase() : '');
 
@@ -106,12 +110,6 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
          : customerSearchString
          ? customers.find(c => norm(c.display_name) === norm(customerSearchString))
          : null;
-
-      let resolvedUserId = entry.matched_user_id || null;
-      if (!resolvedUserId && entry.employee_name) {
-         const u = users.find(u => norm(u.display_name) === norm(entry.employee_name));
-         if (u) resolvedUserId = u.user_id;
-      }
 
       const wordsOf = s => norm(s).split(/\s+/).filter(w => w.length >= 4);
       const bestWorkDescriptionByWords = source => {
@@ -157,7 +155,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
          date: entry.date || '',
          duration: entry.duration || 0,
          notes: entry.notes || '',
-         user_id: resolvedUserId,
+         user_id: employee?.userId ?? null,
          timesheet_entry_id: entry.timesheet_entry_id,
          ai_suggestion: {
             suggested_general_work_description_id: resolvedWorkDescId,
@@ -171,7 +169,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
          first_name: entry.first_name || '',
          last_name: entry.last_name || ''
       };
-   }, [entry, customerData]);
+   }, [entry, customerData, employee]);
 
    const summary = useMemo(() => {
       if (!entry) return '';
@@ -182,7 +180,6 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
       if (!entry) return { rows: [], unmatchedRequired: [] };
       const customers = customerData?.customersList?.activeCustomerData?.activeCustomers || [];
       const workDescriptions = customerData?.workDescriptionsList?.activeWorkDescriptionsData?.workDescriptions || [];
-      const users = customerData?.teamMembersList?.activeUserData?.activeUsers || [];
       const norm = v => (typeof v === 'string' ? v.trim().toLowerCase() : '');
 
       const resolveCustomer = () => {
@@ -244,27 +241,8 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
          return { value: null, source: 'none', trackerText: entry.category, aiText: entry.ai_suggested_category };
       };
 
-      const resolveEmployee = () => {
-         if (entry.matched_user_id) {
-            const hit = users.find(u => u.user_id === entry.matched_user_id);
-            if (hit) return { value: hit.display_name, source: 'ai' };
-         }
-         if (entry.employee_name) {
-            const trackName = norm(entry.employee_name);
-            const exact = users.find(u => norm(u.display_name) === trackName);
-            if (exact) return { value: exact.display_name, source: 'tracker' };
-            const partial = users.find(u => {
-               const dn = norm(u.display_name);
-               return dn && (dn.includes(trackName) || trackName.includes(dn));
-            });
-            if (partial) return { value: partial.display_name, source: 'tracker' };
-         }
-         return { value: null, source: 'none' };
-      };
-
       const customerR = resolveCustomer();
       const workDescR = resolveWorkDesc();
-      const employeeR = resolveEmployee();
       const minutes = Number(entry.duration || 0);
       const hours = minutes ? (minutes / 60).toFixed(2) : null;
 
@@ -349,9 +327,9 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
             field: 'Employee',
             required: true,
             tracker: entry.employee_name || NA,
-            applied: employeeR.value,
-            source: employeeR.source,
-            unmatchedNote: employeeR.source === 'none' && entry.employee_name ? `"${entry.employee_name}" is not an active user.` : null
+            applied: employee?.displayName,
+            source: employee?.source || 'none',
+            unmatchedNote: !employee || employee.source === 'none' ? 'No matched employee. Choose the employee below.' : null
          }
       ];
 
@@ -365,7 +343,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, c
            )
          : [];
       return { rows, unmatchedRequired, resolvedCustomerObj, customerOpenJobs };
-   }, [entry, customerData]);
+   }, [entry, customerData, employee]);
 
    // Effective customer for the Quick-Add-Job UI: prefer whatever's currently
    // picked in the Time form below (manualCustomer), fall back to the AI/tracker

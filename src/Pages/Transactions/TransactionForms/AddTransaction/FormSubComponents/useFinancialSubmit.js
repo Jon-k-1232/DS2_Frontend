@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import dayjs from 'dayjs';
 
 // A ref closes the interval before React renders the disabled button. Failed
 // requests preserve form values and release the guard for an explicit retry.
@@ -17,9 +18,15 @@ export default function useFinancialSubmit(setPostStatus) {
   return { submitting, submit };
 }
 
+// The date picker's maxDate does not stop a typed date.
+export function writeOffDateError(items) {
+  return items.selectedDate?.isAfter?.(dayjs(), 'day') ? "A write-off can't be dated after today." : null;
+}
+
 export function validateFinancialForm(items, kind) {
   if (!items.selectedCustomer) return 'Select a customer.';
   if (!items.selectedDate?.isValid?.()) return 'Select a valid transaction date.';
+  if (kind === 'WriteOff' && writeOffDateError(items)) return writeOffDateError(items);
   const number = v => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));
   if (kind === 'Time' || kind === 'Charge') {
     if (!items.selectedJob) return 'Select a job.';

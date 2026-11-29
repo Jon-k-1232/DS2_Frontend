@@ -691,7 +691,16 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                  ) : (
                                     <Stack>
                                        {r.sent_locked && <Typography variant='caption'>Sent — locked · {r.locked_invoice_number}</Typography>}
-                                       <Button size='small' onClick={() => startEdit(r)} disabled={r.sent_locked || r.is_invoice_paid_in_full}>Edit</Button>
+                                       {/* Recurring charges carry no work description; the server refuses to edit them here. */}
+                                       {r.general_work_description_id === null ? (
+                                          <Tooltip title="Edit recurring charges from the client's recurring plan.">
+                                             <Stack component='span' tabIndex={0}>
+                                                <Button size='small' disabled>Edit</Button>
+                                             </Stack>
+                                          </Tooltip>
+                                       ) : (
+                                          <Button size='small' onClick={() => startEdit(r)} disabled={r.sent_locked || r.is_invoice_paid_in_full}>Edit</Button>
+                                       )}
                                     </Stack>
                                  )}
                               </TableCell>

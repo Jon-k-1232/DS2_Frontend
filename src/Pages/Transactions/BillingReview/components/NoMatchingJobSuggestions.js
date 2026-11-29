@@ -2,6 +2,7 @@ import { useContext, useRef, useState } from 'react';
 import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import { context } from '../../../../App';
 import { createJobAndPost } from '../../../../Services/ApiCalls/BillingRulesCalls';
+import resolveEmployee from '../resolveEmployee';
 import { canCreateAndPost, isAmbiguousFailure } from '../../../../Components/BillingRules/ruleHelpers';
 
 /** hold_detail may arrive as an object or a JSON string; older rows keep it in ai_payload.hold. */
@@ -81,14 +82,16 @@ export const __resetIdempotencyMemoryForTests = () => memoryKeys.clear();
 
 /**
  * Suggestions for a `no_matching_job` hold, each with "Post to <label>".
+ * The button needs the manager role and an entry with a matched employee.
  * The server may reuse an open job of that type, so the wording never claims a
  * job was created. Only decision === 'auto_insert' counts as posted.
  * `onPosted(entryId, text)` runs after a successful post.
  */
-export default function NoMatchingJobSuggestions({ entry, onPosted }) {
+export default function NoMatchingJobSuggestions({ entry, employees = [], onPosted }) {
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = loggedInUser || {};
    const allowed = canCreateAndPost(loggedInUser);
+   const employeeMatched = resolveEmployee(entry, employees);
    const [busy, setBusy] = useState(null);
    const [outcome, setOutcome] = useState(null);
    const inFlight = useRef(false);
@@ -136,7 +139,7 @@ export default function NoMatchingJobSuggestions({ entry, onPosted }) {
             <Stack spacing={0.5} sx={{ mt: 0.5 }}>
                {suggestions.map(s => (
                   <Box key={s.job_type_id}>
-                     {allowed ? (
+                     {allowed && employeeMatched ? (
                         <Button size='small' variant='outlined' disabled={busy !== null} onClick={() => post(s)}>
                            {busy === s.job_type_id ? 'Posting…' : `Post to ${s.label}`}
                         </Button>
@@ -148,7 +151,10 @@ export default function NoMatchingJobSuggestions({ entry, onPosted }) {
                ))}
             </Stack>
          )}
-         {outcome && <Alert severity={outcome.severity} sx={{ mt: 0.5 }}>{outcome.text}</Alert>}
+         {allowed && !employeeMatched && suggestions.length > 0 && (
+            <Typography variant='caption' component='div' color='text.secondary'>No matched employee. Open the entry to choose one.</Typography>
+         )}
+         {outcome &&<Alert severity={outcome.severity} sx={{ mt: 0.5 }}>{outcome.text}</Alert>}
       </Box>
    );
 }

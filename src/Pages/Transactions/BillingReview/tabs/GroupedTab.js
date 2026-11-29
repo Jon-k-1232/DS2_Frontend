@@ -13,6 +13,9 @@ const MAX_ENTRIES = 200;
 // each UUID to the entire request, including entry order and the audit reason.
 const pendingKeys = new Map();
 
+// Unprocessed tracker rows have no suggestion yet, so no job is created for them.
+const isNotProcessed = group => group.key === 'not_processed' || group.label === 'Not processed yet';
+
 function actionLabel(action, count) {
    switch (action?.type) {
       case 'post_not_billable': return `Post these ${count} as not billable`;
@@ -78,7 +81,8 @@ function GroupList({ accountID, userID, entityId }) {
       {groups?.length > 0 && <TableContainer><Table size='small' aria-label='Held work by reason'>
          <TableHead><TableRow>{['Hold reason', 'Lines', 'Hours', 'Estimated amount', 'Action'].map(label => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
          <TableBody>{groups.map(group => {
-            const label = actionLabel(group.suggestedAction, Math.min(group.entryIds.length, MAX_ENTRIES));
+            const blocked = isNotProcessed(group) && group.suggestedAction?.type === 'create_job_and_post';
+            const label = blocked ? null : actionLabel(group.suggestedAction, Math.min(group.entryIds.length, MAX_ENTRIES));
             return <TableRow key={group.key}>
                <TableCell>{group.label}</TableCell>
                <TableCell>{group.count}</TableCell>

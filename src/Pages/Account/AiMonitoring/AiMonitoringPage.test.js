@@ -133,6 +133,15 @@ test('clicking a number lists the row IDs as plain text with a single link to Wo
    expect(within(ids).queryByRole('link')).toBeNull();
 });
 
+test('the not_processed hold reason is shown as "Not processed yet"', async () => {
+   fetchAiMonitoringSummary.mockResolvedValue({ days: [{ ...days[1], heldByReason: { not_processed: 3 } }] });
+   fetchAiMonitoringRows.mockResolvedValue({ rows: [{ entryId: 501, reasonCode: 'not_processed' }] });
+   await mount();
+   expect(await screen.findByText('Held – Not processed yet: 3')).toBeInTheDocument();
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show held rows for 2026-11-21' })));
+   expect(await screen.findByRole('list', { name: 'Row IDs' })).toHaveTextContent('Row 501 – Not processed yet');
+});
+
 test('while a new business loads, the old counts are hidden; drill-down uses the business of the numbers shown', async () => {
    const next = deferred();
    fetchAiMonitoringSummary.mockResolvedValueOnce({ days }).mockImplementationOnce(() => next.promise);

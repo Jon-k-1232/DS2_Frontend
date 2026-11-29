@@ -486,6 +486,16 @@ export default function CreateNewInvoices({ setCustomerData }) {
 
             <Divider />
             {preparing && <LinearProgress aria-label='Preparing recurring charges' />}
+            {recurring?.skippedPlans?.length > 0 && (
+               <Alert severity='warning'>
+                  Skipped {recurring.skippedPlans.length} recurring plan{recurring.skippedPlans.length === 1 ? '' : 's'}:
+                  <Box component='ul' sx={{ margin: '4px 0 0', paddingLeft: '20px' }}>
+                     {recurring.skippedPlans.map(skipped => (
+                        <li key={skipped.planId}>{skipped.notice}</li>
+                     ))}
+                  </Box>
+               </Alert>
+            )}
             {recurring && <RecurringCharges plans={recurring.plans || []} disabled={isLoading || preparing} onChanged={()=>{setSelectedRowsToInvoice(initialState);setBatchRevision(n=>n+1);setReloadRevision(n=>n+1);}} />}
             <Box style={{ maxWidth: '820px', display: 'flex', flexDirection: 'column', alignSelf: 'center' }}>
                <Box display='flex' alignItems='end' gap={4}>

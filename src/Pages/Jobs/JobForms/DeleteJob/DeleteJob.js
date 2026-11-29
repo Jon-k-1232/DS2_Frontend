@@ -189,6 +189,7 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
                     title='Linked Transactions'
                     tableData={mappedTransactions}
                     passedHeight='350px'
+                    rowSelectionOnly
                     enableSingleRowClick
                     routeToPass={'/work/entries/editTransaction'}
                   />

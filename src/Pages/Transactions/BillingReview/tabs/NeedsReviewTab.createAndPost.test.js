@@ -1,21 +1,30 @@
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
 import { context } from '../../../../App';
 import NeedsReviewTab from './NeedsReviewTab';
-import { fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities, triggerReprocess } from '../../../../Services/ApiCalls/BillingReviewCalls';
+import { fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities, triggerReprocess, applyHeldEntry } from '../../../../Services/ApiCalls/BillingReviewCalls';
 import { createJobAndPost } from '../../../../Services/ApiCalls/BillingRulesCalls';
 import { __resetIdempotencyMemoryForTests } from '../components/NoMatchingJobSuggestions';
 
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
-jest.mock('../../../../Services/ApiCalls/BillingReviewCalls', () => ({ fetchPendingHeldEntries: jest.fn(), fetchReprocessCount: jest.fn(), fetchDistinctEntities: jest.fn(), triggerReprocess: jest.fn() }));
+jest.mock('../../../../Services/ApiCalls/BillingReviewCalls', () => ({ fetchPendingHeldEntries: jest.fn(), fetchReprocessCount: jest.fn(), fetchDistinctEntities: jest.fn(), triggerReprocess: jest.fn(), applyHeldEntry: jest.fn() }));
 jest.mock('../../../../Services/ApiCalls/BillingRulesCalls', () => ({ createJobAndPost: jest.fn() }));
-jest.mock('../components/ReviewBillingDialog', () => () => null);
-jest.mock('../../../../Components/Lookups/CustomerPicker', () => () => null);
+jest.mock('../../../../Components/Lookups/CustomerPicker', () => ({
+   __esModule: true,
+   default: () => null,
+   useCustomerChoices: workspace => ({ rows: workspace.customersList?.activeCustomerData?.activeCustomers || [] })
+}));
+jest.mock('../../../../Components/Lookups/useJobChoices', () => () => ({
+   rows: [{ customer_id: 5, customer_job_id: 10, job_description: 'Payroll' }]
+}));
+jest.mock('../../TransactionForms/AddTransaction/FormSubComponents/RetainerSelection', () => () => null);
 
 const held = {
    timesheet_entry_id: 77,
    date: '2026-11-20',
    hold_reason: 'no_matching_job',
    notes: 'Partnership return work',
+   employee_name: 'Synthetic Employee',
+   matched_user_id: 90013,
    hold_detail: {
       reason: 'no_matching_job',
       requested_tax_year: 2025,
@@ -42,10 +51,10 @@ afterEach(() => {
    __resetIdempotencyMemoryForTests();
 });
 
-const mount = (role = 'manager') =>
+const mount = (role = 'manager', customerData = {}) =>
    render(
       <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session', accessLevel: role } }}>
-         <NeedsReviewTab customerData={{}} />
+         <NeedsReviewTab customerData={customerData} setCustomerData={jest.fn()} />
       </context.Provider>
    );
 
@@ -243,6 +252,66 @@ test('a posted entry leaves the selection; other selected entries stay selected 
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Run AI on 1 selected' })));
    expect(triggerReprocess).toHaveBeenCalledTimes(1);
    expect(triggerReprocess).toHaveBeenCalledWith(9001, 90013, 'session', { ids: [1] });
+});
+
+const team = { teamMembersList: { activeUserData: { activeUsers: [{ user_id: 90013, display_name: 'Synthetic Employee' }] } } };
+
+test.each([
+   ['no employee', null],
+   ['an employee name that matches no active user', 'Someone Else']
+])('a row with job suggestions but %s offers no post button', async (_label, employeeName) => {
+   fetchPendingHeldEntries.mockResolvedValue({ entries: [{ ...held, employee_name: employeeName, matched_user_id: null }], total: 1 });
+   mount('manager', team);
+   expect(await screen.findByText('2025 Partnership Return')).toBeVisible();
+   expect(screen.getByText('Bookkeeping')).toBeVisible();
+   expect(screen.getByText('No matched employee. Open the entry to choose one.')).toBeVisible();
+   expect(screen.queryByRole('button', { name: /Post to/ })).not.toBeInTheDocument();
+   expect(createJobAndPost).not.toHaveBeenCalled();
+});
+
+test('an employee name matching an active user counts as a match', async () => {
+   fetchPendingHeldEntries.mockResolvedValue({ entries: [{ ...held, employee_name: ' synthetic employee ', matched_user_id: null }], total: 1 });
+   mount('manager', team);
+   expect(await screen.findByRole('button', { name: 'Post to Bookkeeping' })).toBeEnabled();
+});
+
+test('a shared employee name requires the reviewer to choose an employee before posting', async () => {
+   const entry = { ...held, matched_user_id: null, company_name: 'Fixture Client', category: 'Payroll', duration: 60 };
+   fetchPendingHeldEntries.mockResolvedValue({ entries: [entry], total: 1 });
+   applyHeldEntry.mockResolvedValue({});
+   const activeUsers = [
+      { user_id: 90013, display_name: 'Synthetic Employee', user_name: 'employee.one', billing_rate: 100 },
+      { user_id: 90014, display_name: ' synthetic employee ', user_name: 'employee.two', billing_rate: 110 }
+   ];
+   mount('manager', {
+      teamMembersList: { activeUserData: { activeUsers } },
+      customersList: { activeCustomerData: { activeCustomers: [{ customer_id: 5, display_name: 'Fixture Client' }] } },
+      workDescriptionsList: { activeWorkDescriptionsData: { workDescriptions: [{ general_work_description_id: 1, general_work_description: 'Payroll' }] } }
+   });
+   expect(await screen.findByText('2025 Partnership Return')).toBeVisible();
+   expect(screen.getByText('Bookkeeping')).toBeVisible();
+   expect(screen.getByText('No matched employee. Open the entry to choose one.')).toBeVisible();
+   expect(screen.queryByRole('button', { name: /Post to/ })).not.toBeInTheDocument();
+   expect(createJobAndPost).not.toHaveBeenCalled();
+
+   fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+   const dialog = within(await screen.findByRole('dialog'));
+   const comparisonRow = dialog.getByRole('row', { name: /^Employee/ });
+   expect(within(comparisonRow).getByText('manual required')).toBeVisible();
+   expect(within(comparisonRow).getByText(/choose the employee below/i)).toBeVisible();
+   const employee = dialog.getByRole('combobox', { name: 'Select Team Member' });
+   expect(employee).toHaveValue('');
+   const submit = dialog.getByRole('button', { name: 'Manual Submission' });
+   fireEvent.click(submit);
+   expect(dialog.getByText('Select a team member.')).toBeVisible();
+   expect(applyHeldEntry).not.toHaveBeenCalled();
+
+   fireEvent.mouseDown(employee);
+   fireEvent.click(await screen.findByRole('option', { name: 'employee.two' }));
+   expect(employee).toHaveValue('employee.two');
+   await act(async () => fireEvent.click(submit));
+   expect(applyHeldEntry).toHaveBeenCalledTimes(1);
+   expect(applyHeldEntry).toHaveBeenCalledWith(9001, 90013, 77, expect.objectContaining({ logged_for_user_id: 90014 }), 'session');
 });
 
 test('staff below manager see the suggestions without a post button', async () => {

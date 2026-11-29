@@ -13,6 +13,11 @@ describe('AiSuggestionChip', () => {
       expect(container).toBeEmptyDOMElement();
    });
 
+   it('renders nothing for an entry with no suggestion data', () => {
+      const { container } = render(<AiSuggestionChip entry={{ ai_suggested_category: null, ai_confidence: null, ai_reason: null, suggested_customer_id: null }} />);
+      expect(container).toBeEmptyDOMElement();
+   });
+
    it('falls back to suggested customer name when no category', () => {
       render(<AiSuggestionChip entry={{ suggested_customer_display_name: 'Acme Corp', ai_confidence: 0.91 }} />);
       expect(screen.getByText(/Acme Corp/)).toBeInTheDocument();

@@ -85,6 +85,14 @@ test.each([503, undefined])('keeps the same request on ambiguous failure (%s), t
    }
 });
 
+test('a not-processed group never offers to create a job and post', async () => {
+   axios.get.mockResolvedValue({ data: [{ ...group, key: 'not_processed', label: 'Not processed yet' }] });
+   mount();
+   const row = within(await screen.findByRole('row', { name: /Not processed yet/ }));
+   expect(row.getByText(/Open one by one/)).toBeVisible();
+   expect(row.queryByRole('button')).toBeNull();
+});
+
 test('loading and a failed group fetch allow a retry', async () => {
    axios.get.mockRejectedValueOnce(new Error('Groups unavailable')).mockResolvedValueOnce({ data: [] });
    mount();

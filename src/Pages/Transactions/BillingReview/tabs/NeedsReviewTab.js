@@ -35,7 +35,8 @@ const HOLD_REASON_OPTIONS = [
    { value: 'ambiguous_customer_match', label: 'Ambiguous customer match' },
    { value: 'missing_current_year_job', label: 'No job for the requested tax year' },
    { value: 'no_matching_job', label: 'No matching job' },
-   { value: 'transaction_deleted', label: 'Transaction deleted — review again' }
+   { value: 'transaction_deleted', label: 'Transaction deleted — review again' },
+   { value: 'not_processed', label: 'Not processed yet' }
 ];
 
 export default function NeedsReviewTab({ customerData, setCustomerData }) {
@@ -575,7 +576,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                               </TableCell>
                               <TableCell>
                                  <HoldReasonBadge reason={r.hold_reason} />
-                                 {r.hold_reason === 'no_matching_job' && <NoMatchingJobSuggestions entry={r} onPosted={onPosted} />}
+                                 {r.hold_reason === 'no_matching_job' && <NoMatchingJobSuggestions entry={r} employees={employees} onPosted={onPosted} />}
                               </TableCell>
                               <TableCell align='right'>{hours != null ? hours : NA}</TableCell>
                               {/* Total — no billing rate locked in until apply */}

@@ -4,7 +4,7 @@ import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Button, Typography, Alert } from '@mui/material';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
-import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
+import useFinancialSubmit, { writeOffDateError } from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import { postEditWriteOff } from '../../../../Services/ApiCalls/PutCalls';
 import WriteOffOptions from '../AddTransaction/FormSubComponents/WriteOffOptions';
 import { formObjectForWriteOffPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
@@ -80,7 +80,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
          setCustomerData({ ...customerData, writeOffsList: postedItem.writeOffsList, invoicesList: postedItem.invoicesList });
          navigate('/receivables/write-offs');
       }
-   });
+   }, writeOffDateError(selectedItems));
 
    if (writeOffData?.sent_locked) return <SentInvoiceNotice row={writeOffData} />;
 

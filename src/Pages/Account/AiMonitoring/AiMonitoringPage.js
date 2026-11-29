@@ -101,6 +101,7 @@ const METRICS = [
 ];
 const rowId = r => r.entryId ?? r.timesheetEntryId ?? r.rowId ?? r.id;
 const rowCodes = r => (Array.isArray(r.reasonCodes) ? r.reasonCodes : Array.isArray(r.codes) ? r.codes : [r.reasonCode || r.holdReason || r.reason].filter(Boolean));
+const reasonText = (code, fallback = code) => (code === 'not_processed' ? 'Not processed yet' : fallback);
 
 export default function AiMonitoringPage() {
    const { loggedInUser: { accountID, userID } } = useContext(context);
@@ -205,7 +206,7 @@ export default function AiMonitoringPage() {
                </Box>
                {Object.keys(totals.heldByReason || {}).length > 0 && (
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }} aria-label='Held by reason'>
-                     {Object.entries(totals.heldByReason).map(([reason, count]) => <Chip key={reason} size='small' label={`Held – ${reason.replace(/_/g, ' ')}: ${count}`} />)}
+                     {Object.entries(totals.heldByReason).map(([reason, count]) => <Chip key={reason} size='small' label={`Held – ${reasonText(reason, reason.replace(/_/g, ' '))}: ${count}`} />)}
                   </Box>
                )}
 
@@ -264,7 +265,7 @@ export default function AiMonitoringPage() {
                               {drill.rows.map(r => (
                                  <li key={rowId(r)}>
                                     {`Row ${rowId(r)}`}
-                                    {rowCodes(r).length > 0 && ` – ${rowCodes(r).join(', ')}`}
+                                    {rowCodes(r).length > 0 && ` – ${rowCodes(r).map(code => reasonText(code)).join(', ')}`}
                                  </li>
                               ))}
                            </Box>
