@@ -4,6 +4,7 @@ import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Button, Typography, Alert } from '@mui/material';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
+import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import { postEditWriteOff } from '../../../../Services/ApiCalls/PutCalls';
 import WriteOffOptions from '../AddTransaction/FormSubComponents/WriteOffOptions';
 import { formObjectForWriteOffPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
@@ -30,13 +31,14 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
    const { accountID, userID } = loggedInUser;
 
    const [postStatus, setPostStatus] = useState(null);
+   const { submitting, submit } = useFinancialSubmit(setPostStatus);
    const [selectedItems, setSelectedItems] = useState(initialState);
    const { unitCost, quantity } = selectedItems;
    const {
-      customersList: { activeCustomerData: { activeCustomers } = [] } = [],
-      accountJobsList: { activeJobData: { activeJobs } = [] } = [],
-      teamMembersList: { activeUserData: { activeUsers } = [] } = [],
-      invoicesList: { activeInvoiceData: { activeInvoices } = [] } = []
+      customersList: { activeCustomerData: { activeCustomers = [] } = {} } = {},
+      accountJobsList: { activeJobData: { activeJobs = [] } = {} } = {},
+      teamMembersList: { activeUserData: { activeUsers = [] } = {} } = {},
+      invoicesList: { activeInvoiceData: { activeInvoices = [] } = {} } = {}
    } = { ...customerData };
 
    const { account_id, created_at, created_by_user_id, customer_id, customer_invoice_id, customer_job_id, note, transaction_type, writeoff_amount, writeoff_date, writeoff_id, writeoff_reason } =
@@ -57,7 +59,8 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
             unitCost: writeoff_amount,
             transactionType: transaction_type,
             selectedCustomer: activeCustomers.find(customer => customer.customer_id === customer_id),
-            selectedInvoice: activeInvoices.find(invoice => invoice.customer_invoice_id === customer_invoice_id),
+            selectedInvoice: activeInvoices.find(invoice => invoice.customer_invoice_id === customer_invoice_id)
+               || (customer_invoice_id ? { customer_invoice_id } : null),
             selectedJob: activeJobs.find(job => job.customer_job_id === customer_job_id),
             note
          });
@@ -65,7 +68,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
       // eslint-disable-next-line
    }, [writeOffData]);
 
-   const handleSubmit = async () => {
+   const handleSubmit = () => submit(async () => {
       const dataToPost = formObjectForWriteOffPost(selectedItems, loggedInUser);
       const postedItem = await postEditWriteOff(dataToPost, accountID, userID);
 
@@ -77,7 +80,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
          setCustomerData({ ...customerData, writeOffsList: postedItem.writeOffsList, invoicesList: postedItem.invoicesList });
          navigate('/receivables/write-offs');
       }
-   };
+   });
 
    if (writeOffData?.sent_locked) return <SentInvoiceNotice row={writeOffData} />;
 
@@ -113,7 +116,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
             <Typography>Total: {formatTotal(quantity * unitCost)}</Typography>
 
             <Box style={{ textAlign: 'center' }}>
-               <Button onClick={handleSubmit}>Submit</Button>
+               <Button onClick={handleSubmit} disabled={submitting}>Submit</Button>
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
             </Box>
          </Box>

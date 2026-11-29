@@ -34,7 +34,9 @@ const InvoiceDropWithInvoiceAmounts = ({ customerData, selectedItems, setSelecte
          sx={{ width: 350 }}
          value={selectedInvoice || null}
          onChange={(_, value) => setSelectedItems(previous=>({...previous,selectedInvoice:value,selectedJob:null}))}
-         getOptionLabel={option => `${option.invoice_number} Remaining:$${option.remaining_balance_on_invoice}`}
+         getOptionLabel={option => option.remaining_balance_on_invoice == null
+            ? String(option.invoice_number || `#${option.customer_invoice_id}`)
+            : `${option.invoice_number} Remaining:$${option.remaining_balance_on_invoice}`}
          renderOption={(props, option) => (
             <li {...props}>
                <SplitOptionLabel alignLeft={option.invoice_number} alignRight={`Remaining:$${option.remaining_balance_on_invoice}`} />

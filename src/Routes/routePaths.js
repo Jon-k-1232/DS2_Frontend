@@ -4,7 +4,7 @@ export const editorRoutes = {
    '/work/entries': { key: 'transaction_id', customer: true, actions: { editTransaction: 'edit', deleteTimeOrCharge: 'delete' } },
    '/payments/receipts': { key: 'payment_id', base: '/payments/receipts/legacy', actions: { deletePayment: 'delete', reversePayment: 'reverse' } },
    '/payments/retainers': { key: 'retainer_id', actions: { deleteRetainer: 'delete' } },
-   '/receivables/write-offs': { key: 'writeoff_id', actions: { deleteWriteOff: 'delete' } },
+   '/receivables/write-offs': { key: 'writeoff_id', actions: { editWriteOff: 'edit', deleteWriteOff: 'delete' } },
    '/work/jobs': { key: 'customer_job_id', actions: { editJob: 'edit', deleteJob: 'delete' } },
    '/settings/job-types': { key: 'job_type_id', actions: { editJobType: 'edit', deleteJobType: 'delete' } },
    '/settings/job-categories': { key: 'customer_job_category_id', actions: { editJobCategory: 'edit', deleteJobCategory: 'delete' } },

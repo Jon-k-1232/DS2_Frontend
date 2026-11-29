@@ -12,6 +12,7 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
    } = useContext(context);
 
    const [currentBalance, setCurrentBalance] = useState(null);
+   const [historyRevision, setHistoryRevision] = useState(0);
    const { invoiceDetails = {} } = invoiceData ?? {};
 
    const {
@@ -154,8 +155,8 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
             </Box>
          </Stack>
          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-         <InvoiceHistory invoiceID={customer_invoice_id} onBalanceChange={setCurrentBalance} />
-         <InvoiceCorrections invoiceID={customer_invoice_id} />
+         <InvoiceHistory invoiceID={customer_invoice_id} onBalanceChange={setCurrentBalance} revision={historyRevision} />
+         <InvoiceCorrections invoiceID={customer_invoice_id} onChanged={() => setHistoryRevision(previous => previous + 1)} />
          <Divider style={styles.divider} />
       </>
    );

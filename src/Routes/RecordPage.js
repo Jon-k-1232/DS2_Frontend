@@ -32,6 +32,7 @@ const DeleteTimeOrCharge=lazy(()=>import('../Pages/Transactions/TransactionForms
 const DeletePayment=lazy(()=>import('../Pages/Transactions/TransactionForms/DeleteTransaction/DeletePayment'));
 const ReversePayment=lazy(()=>import('../Pages/Transactions/TransactionForms/ReversePayment/ReversePayment'));
 const DeleteRetainer=lazy(()=>import('../Pages/Transactions/TransactionForms/DeleteTransaction/DeleteRetainer'));
+const EditWriteOff=lazy(()=>import('../Pages/Transactions/TransactionForms/EditTransaction/EditWriteOff'));
 const DeleteWriteOff=lazy(()=>import('../Pages/Transactions/TransactionForms/DeleteTransaction/DeleteWriteOff'));
 const EditJob=lazy(()=>import('../Pages/Jobs/JobForms/EditJob/EditJob'));
 const DeleteJob=lazy(()=>import('../Pages/Jobs/JobForms/DeleteJob/DeleteJob'));
@@ -48,7 +49,7 @@ const types = {
  transaction: {base:'/work/entries', label:'Transaction', prop:'transactionData', key:'transaction_id', url:(a,u,id,c)=>`/transactions/getSingleTransaction/${c}/${id}/${a}/${u}`, pick:d=>d.activeTransactionsData?.transactionData?.[0], edit:EditTransaction, delete:DeleteTimeOrCharge},
  payment: {base:'/payments/receipts/legacy', label:'Payment', prop:'paymentData', key:'payment_id', url:(a,u,id)=>`/payments/getSinglePayment/${id}/${a}/${u}`, pick:d=>d.activePaymentData?.activePayments?.[0], delete:DeletePayment, reverse:ReversePayment},
  retainer: {base:'/payments/retainers', label:'Retainer', prop:'retainerData', key:'retainer_id', url:(a,u,id)=>`/retainers/getSingleRetainer/${id}/${a}/${u}`, pick:d=>d.activeRetainerData?.activeRetainer?.[0], delete:DeleteRetainer},
- writeoff: {base:'/receivables/write-offs', label:'Write Off', prop:'writeOffData', key:'writeoff_id', url:(a,u,id)=>`/writeOffs/getSingleWriteOff/${id}/${a}/${u}`, pick:d=>d.activeWriteOffsData?.activeWriteOffs?.[0], delete:DeleteWriteOff},
+ writeoff: {base:'/receivables/write-offs', label:'Write Off', prop:'writeOffData', key:'writeoff_id', url:(a,u,id)=>`/writeOffs/getSingleWriteOff/${id}/${a}/${u}`, pick:d=>d.activeWriteOffsData?.activeWriteOffs?.[0], edit:EditWriteOff, delete:DeleteWriteOff},
  job: {base:'/work/jobs', label:'Job', prop:'jobData', key:'customer_job_id', url:(a,u,id)=>`/jobs/getSingleJob/${id}/${a}/${u}`, pick:d=>d.activeJobData?.activeJobs?.[0], edit:EditJob, delete:DeleteJob},
  jobType: {base:'/settings/job-types', label:'Job Type', prop:'jobTypeData', key:'job_type_id', url:(a,u,id)=>`/jobTypes/getSingleJobType/${id}/${a}/${u}`, pick:d=>d.activeJobData?.activeJobs?.[0], edit:EditJobTypes, delete:DeleteJobTypes},
  jobCategory: {base:'/settings/job-categories', label:'Job Category', prop:'jobCategoryData', key:'customer_job_category_id', url:(a,u,id)=>`/jobCategories/getSingleJobCategory/${id}/${a}/${u}`, pick:d=>d.activeJobCategoriesData?.activeJobCategory?.[0], edit:EditJobCategory, delete:DeleteJobCategory},

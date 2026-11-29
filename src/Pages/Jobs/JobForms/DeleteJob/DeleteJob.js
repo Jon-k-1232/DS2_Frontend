@@ -177,6 +177,7 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
                     title='Linked Write Offs'
                     tableData={mappedWriteOffs}
                     passedHeight='350px'
+                    rowSelectionOnly
                     enableSingleRowClick
                     routeToPass={'/receivables/write-offs/editWriteOff'}
                   />

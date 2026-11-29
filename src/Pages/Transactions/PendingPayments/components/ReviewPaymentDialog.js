@@ -100,7 +100,10 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
       // approval: the backend would refuse it as already processed and that
       // refusal would replace the success message the accountant just read.
       if (submitting || feedback?.type === 'success') return;
-      if(!entityId){setCustomerInvoices([]);return;}
+      if (!entityId) {
+         setFeedback({ type: 'error', field: 'business', message: 'Pick a business to approve this payment.' });
+         return;
+      }
       if (!selectedCustomer) {
          setFeedback({ type: 'error', message: 'Please select a customer.' });
          return;
@@ -210,7 +213,11 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                      {/* Customer selection */}
                      <CustomerPicker customerData={customerData} label='Customer' required size='small' fullWidth value={selectedCustomer} onChange={value=>{setSelectedCustomer(value);setSelectedInvoice(null);setSelectedJob(null);}}/>
 
-                     <EntityPicker value={entityId} customerId={selectedCustomer?.customer_id} onChange={v=>{setEntityId(v);setSelectedInvoice(null);}} />
+                     <EntityPicker value={entityId} customerId={selectedCustomer?.customer_id} onChange={value => {
+                        setEntityId(value);
+                        setSelectedInvoice(null);
+                        if (value && feedback?.field === 'business') setFeedback(null);
+                     }} />
                      {/* Invoice selection */}
                      <Autocomplete
                         size='small'

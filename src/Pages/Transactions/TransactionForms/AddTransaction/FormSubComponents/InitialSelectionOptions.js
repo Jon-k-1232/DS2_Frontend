@@ -153,6 +153,7 @@ export default function InitialSelectionOptions({
                className='myDatePicker'
                required
                label='Select Transaction Date'
+               maxDate={page === 'WriteOff' ? dayjs() : undefined}
                value={dateValue}
                onChange={handleDateChange}
                slotProps={{ textField: { variant: 'outlined' } }}

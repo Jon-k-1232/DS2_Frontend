@@ -1,10 +1,10 @@
 import ActorName from '../../../Components/Workspace/ActorName';
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, FormControlLabel, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { context } from '../../../App';
 import { invoiceExceptionCall } from '../../../Services/ApiCalls/InvoiceExceptionCalls';
 import { fetchFileDownload } from '../../../Services/ApiCalls/FetchCalls';
-export default function InvoiceHistory({ invoiceID, onBalanceChange }) {
+export default function InvoiceHistory({ invoiceID, onBalanceChange, revision }) {
    const { accountID, userID, accessLevel } = useContext(context).loggedInUser;
    const admin=['admin','super admin'].includes((accessLevel || '').toLowerCase());
    const [history, setHistory] = useState(null);
@@ -14,13 +14,20 @@ export default function InvoiceHistory({ invoiceID, onBalanceChange }) {
    const [busy, setBusy] = useState(false);
    const [error, setError] = useState('');
    const [open, setOpen] = useState(false);
+   const latestRequest = useRef(0);
    const load = useCallback(async () => {
+      const request = ++latestRequest.current;
       const result = await invoiceExceptionCall({ accountID, userID, invoiceID });
+      if (request !== latestRequest.current) return;
       if (result.status !== 200) { setError(result.message); return; }
+      setError('');
       setHistory(result);
       if (onBalanceChange) onBalanceChange(result.current_remaining_balance);
    }, [accountID, userID, invoiceID, onBalanceChange]);
-   useEffect(() => { if (invoiceID) load(); }, [invoiceID, load]);
+   useEffect(() => {
+      if (invoiceID) load();
+      return () => { latestRequest.current += 1; };
+   }, [invoiceID, load, revision]);
    const active = history?.exceptions?.find(e => ['flagged', 'reversed'].includes(e.state));
    const act = async (operation, body) => {
       setBusy(true); setError('');

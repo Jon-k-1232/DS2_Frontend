@@ -35,6 +35,33 @@ const configs=[
 ];
 function mount(c,role='SUPER ADMIN',path=c[1]){return render(<MemoryRouter initialEntries={[{pathname:path,state:{rowData:{customer_job_id:88}}}]}><context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:role}}}><Link to={c[1].replace('/7/','/8/')}>Next record</Link><Location/><Routes><Route path={c[2]} element={<RecordPage kind={c[0]} customerData={{}} setCustomerData={jest.fn()}/>}/><Route path='/payments/receipts/:receiptId' element={<div>Receipt detail</div>}/></Routes></context.Provider></MemoryRouter>);}
 beforeEach(()=>jest.clearAllMocks());
+afterEach(() => jest.restoreAllMocks());
+test('a linked write-off opens its populated admin editor without cached invoice lists', async () => {
+   const DeleteJob = jest.requireActual('../Pages/Jobs/JobForms/DeleteJob/DeleteJob').default;
+   jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) });
+   const customerData = {
+      teamMembersList: { activeUserData: { activeUsers: [] } },
+      customersList: { activeCustomerData: { activeCustomers: [] } },
+      jobTypesList: { activeJobTypesData: { jobTypesData: [] } }
+   };
+   const jobData = { customer_job_id: 9, dependencies: { writeoffs: [{ writeoff_id: 7, writeoff_reason: 'Courtesy' }] } };
+   const row = { writeoff_id: 7, writeoff_reason: 'Courtesy', writeoff_date: '2026-08-01',
+      writeoff_amount: 5, customer_invoice_id: 19, billing_entity_id: 900101 };
+   axios.get.mockResolvedValueOnce({ data: { activeWriteOffsData: { activeWriteOffs: [row] } } });
+   render(<MemoryRouter initialEntries={['/work/jobs/9/delete']}>
+      <context.Provider value={{ loggedInUser: { accountID: 1, userID: 2, accessLevel: 'admin' } }}>
+         <Location />
+         <Routes>
+            <Route path='/work/jobs/:recordId/delete' element={<DeleteJob customerData={customerData} jobData={jobData} />} />
+            <Route path='/receivables/write-offs/:recordId/:action' element={<RecordPage kind='writeoff' customerData={customerData} />} />
+         </Routes>
+      </context.Provider>
+   </MemoryRouter>);
+   fireEvent.click(await screen.findByRole('cell', { name: 'Courtesy' }));
+   expect(screen.getByTestId('location')).toHaveTextContent('/receivables/write-offs/7/edit');
+   expect(await screen.findByDisplayValue('Courtesy')).toBeVisible();
+   expect(await screen.findByDisplayValue('#19')).toHaveAccessibleName('Select Prior Invoice');
+});
 test.each(configs)('%s editor loads the URL record without browser state',async(...c)=>{
  axios.get.mockResolvedValue({data:{status:200,...c[3]}});mount(c);
  expect(screen.getByRole('status')).toHaveTextContent('Loading record');
