@@ -1,5 +1,4 @@
 const { test, expect } = require('../lib/fixtures');
-const { choose } = require('../lib/ui');
 const { rows, sql, literal } = require('../lib/db');
 
 // UpdateAccount and UpdateAccountAddress render side by side on the same
@@ -62,27 +61,20 @@ test.describe('Account Settings', () => {
     try {
       await page.goto('/settings/account');
 
-      // Business settings form (UpdateAccount.js) never pre-loads the current
-      // account, so every submit resends all of its fields regardless of what
-      // the user touched — reproduce the current real values so this save is
-      // a faithful resave rather than a blanking write, then restore the row
-      // unconditionally below regardless (account_type's stored 'business' is
-      // lowercase; the Autocomplete only offers 'Business'/'Individual', and
-      // account_invoice_template_option is blank with only one possible
-      // non-blank option ('Template One') — restoring afterward is required
-      // either way, exactly as the task anticipates).
-      await page.getByLabel('Business Name', { exact: true }).fill(accountBefore.account_name);
-      await choose(page, page, 'Account Type', accountBefore.account_type.toLowerCase() === 'business' ? 'Business' : 'Individual');
-      await page.getByLabel('Statement To Appear On Invoices', { exact: true }).fill(accountBefore.account_statement || '');
-      await page.getByLabel('Interest Statement To Appear On Invoices', { exact: true }).fill(accountBefore.account_interest_statement || '');
-      await page.getByLabel('Interest Rate On Unpaid Invoices', { exact: true }).fill(String(accountBefore.account_invoice_interest_rate ?? ''));
+      // Business settings form (UpdateAccount.js) pre-loads the current
+      // account and saves only the changed fields; an untouched Submit sends
+      // no request. Wait for the loaded value, then make one real change. The
+      // finally block below restores the row.
+      const statement = page.getByLabel('Statement To Appear On Invoices', { exact: true });
+      await expect(statement).toHaveValue(accountBefore.account_statement || '');
+      await statement.fill(`${accountBefore.account_statement || ''} E2E`);
       const businessResult = await submitNth(page, '/account/updateAccount', 0);
       expect(businessResult.status).toBe(200);
 
       let [accountAfterBusiness] = rows('SELECT is_account_active FROM accounts WHERE account_id=9001');
       // DEFECT-if-observed: business settings save must not touch
       // is_account_active. See accountObjects.js's restoreDataTypesAccountOnUpdate
-      // (hasField() guard) and UpdateAccount.js's formObjectForUpdateAccountPost
+      // (hasField() guard) and UpdateAccount.js's changedFields
       // (which never includes is_account_active at all).
       expect(accountAfterBusiness.is_account_active, 'business settings save changed is_account_active').toBe(true);
 
