@@ -11,7 +11,7 @@ test('keeps help text visible without blocking excluded-customer options',async(
  render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><Probe/></context.Provider>);
  const input=screen.getByRole('combobox',{name:'Filter out (exclude)'});
  fireEvent.mouseOver(input);const tooltip=await screen.findByRole('tooltip');
- expect(tooltip).toHaveTextContent('Customers excluded from every analytics page.');
+ expect(tooltip).toHaveTextContent('Clients excluded from every analytics page.');
  expect(window.getComputedStyle(tooltip).pointerEvents).toBe('none');
  fireEvent.change(input,{target:{value:'Acme'}});fireEvent.click(await screen.findByRole('option',{name:/Acme Corp/}));
  await waitFor(()=>expect(sessionStorage.getItem('ds2_analytics_exclude_9001')).toBe('[1]'));

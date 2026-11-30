@@ -30,7 +30,7 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
    return (
       <>
          <Box>
-            <CustomerPicker customerData={customerData} label='Select Customer' value={selectedCustomer} onChange={value=>setSelectedItems(items=>({...items,selectedCustomer:value}))} size='small' sx={{width:350}}/>
+            <CustomerPicker customerData={customerData} label='Select Client' value={selectedCustomer} onChange={value=>setSelectedItems(items=>({...items,selectedCustomer:value}))} size='small' sx={{width:350}}/>
             <TextField
                sx={{ width: '350px' }}
                variant='standard'

@@ -24,16 +24,16 @@ const _trim = (s, max = 80) => {
 
 const HOLD_REASON_OPTIONS = [
    { value: '', label: '(any)' },
-   { value: 'no_matching_customer', label: 'No matching customer' },
+   { value: 'no_matching_customer', label: 'No matching client' },
    { value: 'low_ai_confidence', label: 'Low AI confidence' },
    { value: 'missing_required_field', label: 'Missing required field' },
    { value: 'ambiguous_category', label: 'Ambiguous category' },
-   { value: 'new_customer_needs_addition', label: 'New customer needs addition' },
+   { value: 'new_customer_needs_addition', label: 'New client needs addition' },
    { value: 'employee_not_matched', label: 'Employee not matched' },
    { value: 'bedrock_error', label: 'Bedrock error' },
    { value: 'ai_cost_cap_reached', label: 'AI cost cap reached' },
    { value: 'legacy_pre_ai', label: 'Legacy (pre-AI)' },
-   { value: 'ambiguous_customer_match', label: 'Ambiguous customer match' },
+   { value: 'ambiguous_customer_match', label: 'Ambiguous client match' },
    { value: 'missing_current_year_job', label: 'No job for the requested tax year' },
    { value: 'no_matching_job', label: 'No matching job' },
    { value: 'transaction_deleted', label: 'Transaction deleted — review again' },
@@ -452,7 +452,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                <CustomerPicker menu customerData={customerData}
                   
                   size='small'
-                  label='Customer'
+                  label='Client'
                   value={filterCustomerId}
                   onChange={value=> setFilterCustomerId(value)}
                   sx={{ minWidth: 220 }}
@@ -543,7 +543,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                            <TableSortLabel {...sortHeaderProps('entity')}>Entity</TableSortLabel>
                         </TableCell>
                         <TableCell sx={{ minWidth: 200 }}>
-                           <TableSortLabel {...sortHeaderProps('customer')}>Customer</TableSortLabel>
+                           <TableSortLabel {...sortHeaderProps('customer')}>Client</TableSortLabel>
                         </TableCell>
                         <TableCell sx={{ minWidth: 140 }}>Job</TableCell>
                         <TableCell sx={{ minWidth: 180 }}>

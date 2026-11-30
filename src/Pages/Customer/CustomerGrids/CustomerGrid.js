@@ -51,7 +51,7 @@ export default function Customers({ customerData, setCustomerData }) {
             onKeyUp={stopToolbarKeyEvent}
             onKeyUpCapture={stopToolbarKeyEvent}
             onKeyPress={stopToolbarKeyEvent}
-            placeholder='Search customers'
+            placeholder='Search clients'
             size='small'
             variant='standard'
             inputRef={searchInputRef}
@@ -63,7 +63,7 @@ export default function Customers({ customerData, setCustomerData }) {
                )
             }}
             sx={{ minWidth: 220, mr: 1 }}
-            aria-label='Search customers'
+            aria-label='Search clients'
          />
       ),
       [searchInput, stopToolbarKeyEvent]
@@ -71,7 +71,7 @@ export default function Customers({ customerData, setCustomerData }) {
 
    const gridButtons = [
       {
-         dialogTitle: 'New Customer',
+         dialogTitle: 'New Client',
          tooltipText: 'Add client',
          icon: () => <AddIcon style={{ color: palette.primary.main }} />,
          component: () => <NewCustomer customerData={customerData} setCustomerData={data => setCustomerData(data)} />
@@ -187,11 +187,11 @@ export default function Customers({ customerData, setCustomerData }) {
    return (
       <>
          <Stack spacing={3}>
-            {loadFailed && <LoadError message='Customers could not be loaded.' onRetry={() => fetchPageData()} />}
+            {loadFailed && <LoadError message='Clients could not be loaded.' onRetry={() => fetchPageData()} />}
             <PaginationGrid
-               title='Customers'
+               title='Clients'
                tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
-               emptyLabel={loadFailed ? 'Customers could not be loaded.' : undefined}
+               emptyLabel={loadFailed ? 'Clients could not be loaded.' : undefined}
                checkboxSelection={false}
                arrayOfButtons={gridButtons}
                enableSingleRowClick

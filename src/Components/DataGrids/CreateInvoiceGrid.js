@@ -341,7 +341,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
          return (
             <Checkbox
                inputProps={{
-                  'aria-label': 'Select all visible debit or zero customers not billed today',
+                  'aria-label': 'Select all visible debit or zero clients not billed today',
                   // Explicit tri-state ARIA value — DataGrid's own header
                   // checkbox derives this automatically, but this replacement
                   // Checkbox does not, so screen readers previously heard only
@@ -424,7 +424,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
 
    return (
       <Box>
-         <Typography variant='body2' sx={{ mb: 1 }}>Credit balances are not selected by Select all. Select each credit customer to issue a credit statement; skipped activity stays pending. Drafts stay editable. Finalize means sent and locks the statement and its items.</Typography>
+         <Typography variant='body2' sx={{ mb: 1 }}>Credit balances are not selected by Select all. Select each credit client to issue a credit statement; skipped activity stays pending. Drafts stay editable. Finalize means sent and locks the statement and its items.</Typography>
          {/* Filter toolbar */}
          <Stack direction='row' spacing={2} alignItems='center' sx={{ mb: 1 }}>
             <TextField

@@ -72,7 +72,7 @@ export default function NewCustomer({ customerData, setCustomerData }) {
             });
          }
       } catch (error) {
-         const message = error?.response?.data?.message || error?.message || 'Unable to save customer.';
+         const message = error?.response?.data?.message || error?.message || 'Unable to save client.';
          setPostStatus({
             status: error?.response?.status || 500,
             message: error?.response ? message : `${message} Check the client list before submitting again.`

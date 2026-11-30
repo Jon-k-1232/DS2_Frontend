@@ -6,7 +6,7 @@ const markers={
  '/reports/time-allocation':['heading','Time Allocation'], '/reports/client-rates':['heading','Client Rates'],
  '/reports/wip-aging':['heading','WIP / Unbilled Aging'], '/reports/job-budgets':['heading','Job Budgets'],
  '/reports/tax-capacity':['heading','Tax Season Capacity'],
- '/clients':['placeholder','Search customers'], '/work/entries':['placeholder','Search transactions'],
+ '/clients':['placeholder','Search clients'], '/work/entries':['placeholder','Search transactions'],
  '/work/review':['heading','Transaction Review'], '/work/review/entities':['heading','Business assignments needing review'],
  '/billing/create':['heading','Create New Invoices'], '/payments/receive':['heading','Receive payment'],
  '/payments/receipts':['heading','Payment receipts'], '/payments/credits':['heading','Client credits and refunds'],
@@ -39,10 +39,10 @@ for(const group of groups)for(const leaf of group.children){
  });
 }
 test('cookie session survives reload on the canonical client list',async({page,context})=>{
- await page.goto('/clients');await expect(page.getByPlaceholder('Search customers')).toBeVisible();
+ await page.goto('/clients');await expect(page.getByPlaceholder('Search clients')).toBeVisible();
  expect((await context.cookies()).find(c=>c.name==='ds2_auth')).toMatchObject({httpOnly:true,sameSite:'Strict',domain:'localhost'});
  expect(await page.evaluate(()=>document.cookie.includes('ds2_auth'))).toBe(false);
- await page.reload();await expect(page.getByPlaceholder('Search customers')).toBeVisible();await expect(page).toHaveURL('/clients');
+ await page.reload();await expect(page.getByPlaceholder('Search clients')).toBeVisible();await expect(page).toHaveURL('/clients');
 });
 test('expired session marker redirects a protected request to login',async({browser})=>{
  const context=await browser.newContext();try{await authenticate(context,'admin',true);const page=await context.newPage();await page.goto('http://localhost:3003/transactions/customerTransactions');await expect(page).toHaveURL(/\/login$/);await expect(page.getByRole('heading',{name:'Sign in to DS2'})).toBeVisible();}finally{await context.close();}

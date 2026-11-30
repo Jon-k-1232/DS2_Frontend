@@ -13,7 +13,7 @@ test('billed hours show up to four decimals and money two', async () => {
          <PreInvoiceTab />
       </context.Provider>
    );
-   for (const [label, value] of [['Customer ID', '5'], ['Period start', '2026-11-01'], ['Period end', '2026-11-30']]) {
+   for (const [label, value] of [['Client ID', '5'], ['Period start', '2026-11-01'], ['Period end', '2026-11-30']]) {
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
    }
    fireEvent.click(screen.getByRole('button', { name: 'Run check' }));

@@ -102,7 +102,7 @@ export default function WipAgingPage() {
          valueFormatter: params => fmtMoney(params.value)
       });
       return [
-         { field: 'display_name', headerName: 'Customer', flex: 1, minWidth: 220 },
+         { field: 'display_name', headerName: 'Client', flex: 1, minWidth: 220 },
          moneyCol('unbilled_amount', 'Unbilled $', 130),
          moneyCol('held_amount', 'Held work $', 130),
          {
@@ -171,7 +171,7 @@ export default function WipAgingPage() {
                <Stack direction='row' spacing={2} flexWrap='wrap' useFlexGap>
                   <SummaryCard label='Total Unbilled' value={fmtMoney(summary.unbilled)} />
                   <SummaryCard label='Total Hours' value={fmtHours(summary.hours)} />
-                  <SummaryCard label='Customers' value={rows.length.toLocaleString('en-US')} />
+                  <SummaryCard label='Clients' value={rows.length.toLocaleString('en-US')} />
                   <SummaryCard label='Over 90 Days' value={fmtMoney(summary.over90)} hint='Oldest unbilled work' />
                </Stack>
 

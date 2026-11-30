@@ -442,7 +442,7 @@ export default function TimeAllocationPage() {
                   <Grid item xs={12} md={5}>
                      <Paper variant='outlined' sx={{ p: 2 }}>
                         <Typography variant='subtitle1' sx={{ mb: 1 }}>
-                           Top Customers by Hours
+                           Top Clients by Hours
                         </Typography>
                         <Table size='small'>
                            <TableBody>

@@ -337,7 +337,7 @@ const expectJkaLegacyFigures = () => {
       ['Jan', '', '29.5'],
       ['Feb', '', '23']
    ]);
-   expect(legacyRows('Top Customers by Hours')).toEqual([
+   expect(legacyRows('Top Clients by Hours')).toEqual([
       ['Client Gamma (#21)', '33.5', '$5,200'],
       ['Client Delta (#22)', '19', '$1,250']
    ]);

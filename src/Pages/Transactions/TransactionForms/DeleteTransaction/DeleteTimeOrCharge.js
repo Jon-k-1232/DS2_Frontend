@@ -144,7 +144,7 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
                         <TableCell>{dayjs(selectedDate).format('MMMM DD, YYYY')}</TableCell>
                      </TableRow>
                      <TableRow>
-                        <TableCell>Customer Name:</TableCell>
+                        <TableCell>Client Name:</TableCell>
                         <TableCell>{selectedCustomer?.display_name || 'N/A'}</TableCell>
                      </TableRow>
                      <TableRow>

@@ -19,7 +19,7 @@ test('remote inline billing review changes client with scoped jobs and preserves
  });
  await page.goto('/work/review');await page.getByRole('tab',{name:'Processed & not billed',exact:true}).click();
  await page.getByRole('checkbox',{name:'AI auto-inserted only (hide everything else)',exact:true}).uncheck();
- const filter=page.getByRole('combobox',{name:'Customer',exact:true});await filter.fill(source.name);
+ const filter=page.getByRole('combobox',{name:'Client',exact:true});await filter.fill(source.name);
  await page.getByRole('option',{name:source.name,exact:true}).click();
  const row=page.getByRole('row').filter({hasText:source.name}).filter({has:page.getByRole('button',{name:'Edit',exact:true})});
  await expect(row).toHaveCount(1);await row.getByRole('button',{name:'Edit',exact:true}).click();

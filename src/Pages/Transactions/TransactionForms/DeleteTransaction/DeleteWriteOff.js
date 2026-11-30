@@ -93,7 +93,7 @@ function DeleteWriteOffForm({ customerData, setCustomerData, writeOffData }) {
                         <TableCell>{writeoffDate ? dayjs(writeoffDate).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
                      </TableRow>
                      <TableRow>
-                        <TableCell>Customer ID:</TableCell>
+                        <TableCell>Client ID:</TableCell>
                         <TableCell>{customerID?.display_name || 'N/A'}</TableCell>
                      </TableRow>
                      <TableRow>

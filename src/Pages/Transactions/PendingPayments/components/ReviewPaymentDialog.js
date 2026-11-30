@@ -117,7 +117,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
          return;
       }
       if (!selectedCustomer) {
-         setFeedback({ type: 'error', message: 'Please select a customer.' });
+         setFeedback({ type: 'error', message: 'Please select a client.' });
          return;
       }
       if (!selectedInvoice) {
@@ -214,7 +214,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                   <Stack spacing={2}>
                      {/* Original OCR name (read-only) */}
                      <TextField
-                        label='Original Customer Name (OCR)'
+                        label='Original Client Name (OCR)'
                         value={pendingPayment.customer_name || ''}
                         variant='standard'
                         fullWidth
@@ -223,7 +223,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                      />
 
                      {/* Customer selection */}
-                     <CustomerPicker customerData={customerData} label='Customer' required size='small' fullWidth value={selectedCustomer} onChange={value=>{setSelectedCustomer(value);setSelectedInvoice(null);setSelectedJob(null);}}/>
+                     <CustomerPicker customerData={customerData} label='Client' required size='small' fullWidth value={selectedCustomer} onChange={value=>{setSelectedCustomer(value);setSelectedInvoice(null);setSelectedJob(null);}}/>
 
                      <EntityPicker value={entityId} customerId={selectedCustomer?.customer_id} onChange={value => {
                         setEntityId(value);
@@ -245,7 +245,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                         renderInput={params => <TextField {...params} label='Invoice' variant='standard' required />}
                         fullWidth
                         loading={invoicesLoading}
-                        noOptionsText={invoicesFailed ? 'Invoices could not be loaded' : selectedCustomer ? 'No unpaid invoices' : 'Select a customer first'}
+                        noOptionsText={invoicesFailed ? 'Invoices could not be loaded' : selectedCustomer ? 'No unpaid invoices' : 'Select a client first'}
                      />
                      {invoicesFailed && <LoadError message={`Invoices for ${selectedCustomer?.display_name} could not be loaded.`} onRetry={() => setInvoicesAttempt(n => n + 1)} />}
 

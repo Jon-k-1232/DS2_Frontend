@@ -62,7 +62,7 @@ test('account 1 Customers grid searches real data', async ({page}) => {
   // The grid fetches an unfiltered page 1 on mount, then a debounced, separate
   // fetch for the search term. Waiting for the specific search response (rather
   // than a fixed timeout or the row appearing) avoids the two requests racing.
-  await searchAndWait(page, 'Search customers', '/customer/activeCustomers/', customer.display_name);
+  await searchAndWait(page, 'Search clients', '/customer/activeCustomers/', customer.display_name);
   await expect(page.getByRole('grid').getByRole('row').filter({hasText:customer.display_name}).first()).toBeVisible();
   await healthy(page);
 });

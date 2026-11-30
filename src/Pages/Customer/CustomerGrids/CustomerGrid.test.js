@@ -13,13 +13,13 @@ it('ignores a slow earlier search that answers after a newer one failed, so Retr
  render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,token:'synthetic'}}}><Customers customerData={{}} setCustomerData={()=>{}}/></context.Provider>);
  await act(async()=>{});
  const pending=[];fetchCustomers.mockImplementation(()=>new Promise(resolve=>pending.push(resolve)));
- const search=screen.getByPlaceholderText('Search customers');
+ const search=screen.getByPlaceholderText('Search clients');
  fireEvent.change(search,{target:{value:'Ac'}});await waitFor(()=>expect(pending).toHaveLength(1));
  fireEvent.change(search,{target:{value:'Acme'}});await waitFor(()=>expect(pending).toHaveLength(2));
  await act(async()=>pending[1]({status:500,...page('Acme',[])}));
  await act(async()=>pending[0](page('Ac',[{customer_id:1,customer_name:'Obsolete client'}])));
  expect(search).toHaveValue('Acme');
- expect(screen.getByRole('alert')).toHaveTextContent('Customers could not be loaded.');
+ expect(screen.getByRole('alert')).toHaveTextContent('Clients could not be loaded.');
  fireEvent.click(screen.getByRole('button',{name:'Retry'}));
  expect(screen.queryByText('Obsolete client')).not.toBeInTheDocument();
  expect(fetchCustomers).toHaveBeenLastCalledWith(9001,90013,'synthetic',1,20,'Acme');
@@ -28,12 +28,12 @@ it('ignores a slow earlier search that answers after a newer one failed, so Retr
 });
 it.each([
  ['rows',{customersList:{activeCustomerData:{grid:{rows:[{customer_id:1,customer_name:'First client'}],columns:[{field:'customer_name'}]},pagination:{totalItems:1}}}},'First client'],
- ['a failure',{status:500},'Customers could not be loaded.']
+ ['a failure',{status:500},'Clients could not be loaded.']
 ])('keeps %s that arrive while typed text is cleared again before the debounce',async(_name,response,shown)=>{
  jest.useFakeTimers();
  const pending=[];fetchCustomers.mockImplementation(()=>new Promise(resolve=>pending.push(resolve)));
  render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,token:'synthetic'}}}><Customers customerData={{}} setCustomerData={()=>{}}/></context.Provider>);
- const requested=pending.length,search=screen.getByPlaceholderText('Search customers');
+ const requested=pending.length,search=screen.getByPlaceholderText('Search clients');
  fireEvent.change(search,{target:{value:'A'}});
  await act(async()=>pending[requested-1](response));
  fireEvent.change(search,{target:{value:''}});
@@ -47,7 +47,7 @@ it('keeps focus and entered text in an open form when a delayed customer page ar
  render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,token:'synthetic'}}}><Customers customerData={{}} setCustomerData={()=>{}} /><div role='dialog'><input aria-label='First name' /></div></context.Provider>);
  const first=screen.getByLabelText('First name');first.focus();fireEvent.change(first,{target:{value:'Mary Ann'}});
  await act(async()=>{for(const resolve of pending)resolve({customersList:{activeCustomerData:{grid:{rows:[],columns:[]},pagination:{totalItems:0}}}});});
- expect(first).toHaveFocus();expect(first).toHaveValue('Mary Ann');expect(screen.getByPlaceholderText('Search customers')).toHaveValue('');
+ expect(first).toHaveFocus();expect(first).toHaveValue('Mary Ann');expect(screen.getByPlaceholderText('Search clients')).toHaveValue('');
 });
 
 it('a delayed customer page respects an already focused header action',async()=>{

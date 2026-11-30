@@ -35,7 +35,7 @@ for (const type of Object.keys(types)) {
     const c = await customerFor(page,prefix,type);
     let d = await openForm(page,t.route,t.button);
     await d.getByRole('button',{name:'Submit',exact:true}).click();
-    await expect(d.getByRole('alert')).toContainText(/select|customer|required|invalid/i);
+    await expect(d.getByRole('alert')).toContainText('Select a client.');
     expect(saved(type,c)).toHaveLength(0);
     await closeForm(page);
     d = await prepare(page,c,type);

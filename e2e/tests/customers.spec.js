@@ -9,7 +9,7 @@ test('create, open profile, edit and preserve a multi-word customer name', async
   await page.getByLabel('City',{exact:true}).fill('Scottsdale');
   await submit(page,page,'/customer/updateCustomer/', 'Submit Edit');
   await page.goto(routes.customers);
-  await page.getByPlaceholder('Search customers').fill(prefix);
+  await page.getByPlaceholder('Search clients').fill(prefix);
   await expect(page.getByRole('row').filter({hasText:c.name})).toContainText('Scottsdale');
   await require('../lib/ui').deleteCustomer(page,c);
 });
@@ -28,7 +28,7 @@ test('a delayed customer-grid refresh preserves focus and text in the open custo
   await dialog.getByLabel('Last Name',{exact:true}).fill('Van Buren');
   for(const [label,value] of Object.entries({'Street Address':'123 Sandbox Lane',City:'Phoenix',State:'AZ',Zip:'85001',Phone:'6025550100',Email:`${prefix.toLowerCase()}@example.com`}))await dialog.getByLabel(label,{exact:true}).fill(value);
   await submit(page,dialog,'/customer/createCustomer/');await require('../lib/ui').closeForm(page);
-  await page.getByPlaceholder('Search customers').fill(prefix);
+  await page.getByPlaceholder('Search clients').fill(prefix);
   await expect(page.getByRole('row').filter({hasText:`${prefix} Mary Ann Van Buren`})).toBeVisible();
 });
 

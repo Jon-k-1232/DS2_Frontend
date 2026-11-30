@@ -24,7 +24,7 @@ test.describe('Customer profile', () => {
     const [invoice] = rows(`SELECT invoice_number FROM customer_invoices WHERE account_id=9001 AND customer_id=${customer.id} AND parent_invoice_id IS NULL`);
 
     let d = await openForm(page, routes.payments, 'New Payment');
-    await choose(page, d, 'Select Customer', customer.name);
+    await choose(page, d, 'Select Client', customer.name);
     await d.getByRole('combobox', { name: 'Select Invoice For Invoice Payment', exact: true }).fill(invoice.invoice_number);
     await page.getByRole('option').filter({ hasText: invoice.invoice_number }).click();
     await choose(page, d, 'Select Team Member', 'Admin Person');
@@ -35,7 +35,7 @@ test.describe('Customer profile', () => {
     await closeForm(page);
 
     d = await openForm(page, routes.retainers, 'New Retainer');
-    await choose(page, d, 'Select Customer', customer.name);
+    await choose(page, d, 'Select Client', customer.name);
     await choose(page, d, 'Select Team Member', 'Admin Person');
     await choose(page, d, 'Form Of Payment', 'Cash');
     await d.getByLabel('Payment Amount', { exact: true }).fill('15');
@@ -48,7 +48,7 @@ test.describe('Customer profile', () => {
     // Clicking a customer row (CustomerGrid's routeToPass) lands directly on
     // the Invoices sub-tab.
     await page.goto(routes.customers);
-    await page.getByPlaceholder('Search customers').fill(prefix);
+    await page.getByPlaceholder('Search clients').fill(prefix);
     await page.getByRole('row').filter({ hasText: customer.name }).click();
     await expect(page).toHaveURL(new RegExp(`clients/${customer.id}/statements`));
     await expect(page.getByRole('heading', { name: customer.name, exact: true })).toBeVisible();
@@ -112,7 +112,7 @@ test.describe('Customer profile: multi-word first name', () => {
     }
     await submit(page, dialog, '/customer/createCustomer/');
     await closeForm(page);
-    await page.getByPlaceholder('Search customers').fill(prefix);
+    await page.getByPlaceholder('Search clients').fill(prefix);
     const row = page.getByRole('row').filter({ hasText: name });
     await expect(row).toBeVisible();
     await row.click();

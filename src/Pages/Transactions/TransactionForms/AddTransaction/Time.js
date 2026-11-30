@@ -201,6 +201,6 @@ export default function Time({
 }
 
 const dialogText = [
-   `To input time, select a customer, job, and team member first. The dollar amount and time are calculated based on the team member's billing rate.`,
+   `To input time, select a client, job, and team member first. The dollar amount and time are calculated based on the team member's billing rate.`,
    'Work completed on the job will not appear on the bill. This is used to provide additional context of what the job entailed in one sentence length.'
 ];

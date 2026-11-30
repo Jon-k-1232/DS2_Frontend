@@ -40,7 +40,7 @@ const page = (list, active, rows, status) => ({
 });
 
 const registers = [
-   ['Customers', Customers, fetchCustomers, 'customersList', 'activeCustomerData', 'Customers could not be loaded.'],
+   ['Clients', Customers, fetchCustomers, 'customersList', 'activeCustomerData', 'Clients could not be loaded.'],
    ['Invoices', InvoicesGrid, fetchInvoices, 'invoicesList', 'activeInvoiceData', 'Invoices could not be loaded.'],
    ['Work entries', TransactionsGrid, fetchTransactions, 'transactionsList', 'activeTransactionsData', 'Charges and time could not be loaded.'],
    ['Payments', PaymentsGrid, fetchPayments, 'paymentsList', 'activePaymentsData', 'Payments could not be loaded.'],

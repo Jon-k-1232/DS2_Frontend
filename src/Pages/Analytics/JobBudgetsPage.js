@@ -108,7 +108,7 @@ export default function JobBudgetsPage() {
 
    const columns = useMemo(
       () => [
-         { field: 'customer_name', headerName: 'Customer', flex: 1, minWidth: 180 },
+         { field: 'customer_name', headerName: 'Client', flex: 1, minWidth: 180 },
          { field: 'job_description', headerName: 'Job', flex: 1, minWidth: 180 },
          {
             field: 'budget',
@@ -179,7 +179,7 @@ export default function JobBudgetsPage() {
             </Box>
             <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap' useFlexGap>
                {filter}
-               <TextField size='small' label='Search customer or job' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 220 }} />
+               <TextField size='small' label='Search client or job' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 220 }} />
                <Chip
                   label={openOnly ? 'Open jobs' : 'All jobs'}
                   color={openOnly ? 'primary' : 'default'}
@@ -200,7 +200,7 @@ export default function JobBudgetsPage() {
          ) : data.length === 0 ? (
             <Paper variant='outlined' sx={{ p: 3 }}>
                <Typography variant='body2' color='text.secondary'>
-                  No jobs have an agreed amount yet. Add an agreed job amount on a customer job to start tracking budget vs actual.
+                  No jobs have an agreed amount yet. Add an agreed job amount on a client job to start tracking budget vs actual.
                </Typography>
             </Paper>
          ) : (

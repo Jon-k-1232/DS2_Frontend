@@ -32,10 +32,10 @@ export default function PreInvoiceTab() {
    return (
       <Stack spacing={2}>
          <Typography variant='body2' color='text.secondary'>
-            Spot-check the next invoice before it goes out. Customer's spike/drop vs. the trailing 6-period average is flagged automatically.
+            Spot-check the next invoice before it goes out. Client's spike/drop vs. the trailing 6-period average is flagged automatically.
          </Typography>
          <Stack direction='row' spacing={2}>
-            <TextField label='Customer ID' size='small' value={customerId} onChange={e => setCustomerId(e.target.value)} />
+            <TextField label='Client ID' size='small' value={customerId} onChange={e => setCustomerId(e.target.value)} />
             <TextField label='Period start' size='small' value={start} onChange={e => setStart(e.target.value)} />
             <TextField label='Period end' size='small' value={end} onChange={e => setEnd(e.target.value)} />
             <Button variant='contained' onClick={run} disabled={loading || !customerId || !start || !end}>Run check</Button>

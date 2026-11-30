@@ -5,6 +5,7 @@ import { context } from '../../../App';
 import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
 import { fetchAiMonitoringRows, fetchAiMonitoringSummary } from '../../../Services/ApiCalls/AiMonitoringCalls';
 import { phoenixToday } from '../../Invoices/CreateNewInvoice/billingPeriod';
+import { CLIENT_REASON_LABELS } from '../../Transactions/BillingReview/components/HoldReasonBadge';
 
 export const MAX_DAYS = 92;
 const DAY_MS = 86400000;
@@ -101,7 +102,7 @@ const METRICS = [
 ];
 const rowId = r => r.entryId ?? r.timesheetEntryId ?? r.rowId ?? r.id;
 const rowCodes = r => (Array.isArray(r.reasonCodes) ? r.reasonCodes : Array.isArray(r.codes) ? r.codes : [r.reasonCode || r.holdReason || r.reason].filter(Boolean));
-const reasonText = (code, fallback = code) => (code === 'not_processed' ? 'Not processed yet' : fallback);
+const reasonText = (code, fallback = code) => (code === 'not_processed' ? 'Not processed yet' : CLIENT_REASON_LABELS[code] || fallback);
 
 export default function AiMonitoringPage() {
    const { loggedInUser: { accountID, userID } } = useContext(context);

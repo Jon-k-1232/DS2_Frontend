@@ -68,6 +68,6 @@ test.each(cases)('%s catches a failed request and re-enables submission without 
 test.each(cases)('%s refuses an empty form without a request',async(_,Component,post)=>{
   mount(Component);
   await act(async()=>fireEvent.click(screen.getByRole('button',{name:'Submit',exact:true})));
-  expect(screen.getByRole('alert')).toHaveTextContent(/customer/i);
+  expect(screen.getByRole('alert')).toHaveTextContent(/client/i);
   expect(post).not.toHaveBeenCalled();
 });

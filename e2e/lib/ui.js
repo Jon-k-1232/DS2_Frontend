@@ -54,15 +54,15 @@ async function createCustomer(page, prefix) {
   for (const [label, value] of Object.entries({ 'Street Address':'123 Sandbox Lane', City:'Phoenix', State:'AZ', Zip:'85001', Phone:'6025550100', Email:`${prefix.toLowerCase()}@example.com` })) await dialog.getByLabel(label, {exact:true}).fill(value);
   await submit(page, dialog, '/customer/createCustomer/');
   await closeForm(page);
-  await page.getByPlaceholder('Search customers').fill(prefix);
+  await page.getByPlaceholder('Search clients').fill(prefix);
   await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
   const [customer] = rows(`SELECT customer_id FROM customers WHERE account_id=9001 AND display_name=${literal(name)}`);
   expect(customer).toBeTruthy();
   return { name, id: customer.customer_id, prefix };
 }
 async function createJob(page, customer) {
-  const d = await openForm(page, routes.jobs, 'Add New Customer Job');
-  await choose(page,d,'Select Customer',customer.name);
+  const d = await openForm(page, routes.jobs, 'Add New Client Job');
+  await choose(page,d,'Select Client',customer.name);
   await choose(page,d,'Filter Job Types By Category','Tax Compliance');
   await choose(page,d,'Type Of Job','1040 Individual Return');
   await d.getByLabel('Job Notes').fill(customer.prefix);
@@ -71,7 +71,7 @@ async function createJob(page, customer) {
 }
 async function addTransaction(page, customer, type='Time') {
   const d = await openForm(page, routes.transactions, type === 'Time' ? 'Add Time' : 'New charge');
-  await choose(page,d,'Select Customer',customer.name);
+  await choose(page,d,'Select Client',customer.name);
   await choose(page,d,'Select Job','1040 Individual Return');
   await choose(page,d,'Select Team Member','Eliza Smith');
   await choose(page,d,'General Work Description','Tax Return Preparation');
@@ -232,12 +232,13 @@ async function invoicePreview(page, customer, testInfo, {entityId,expectedTotal=
 }
 async function deleteCustomer(page, customer) {
   await page.goto(routes.customers);
-  await page.getByPlaceholder('Search customers').fill(customer.prefix);
+  await page.getByPlaceholder('Search clients').fill(customer.prefix);
   await page.getByRole('row').filter({hasText:customer.name}).click();
   await page.getByRole('tab',{name:'Edit client'}).click();
   await expect(page.getByLabel('First Name',{exact:true})).not.toHaveValue('');
-  await submit(page,page,'/customer/deleteCustomer/','Delete Customer');
+  await page.getByRole('button',{name:'Delete Client',exact:true}).click();
+  await submit(page,page.getByRole('dialog',{name:'Delete client?'}),'/customer/deleteCustomer/','Delete client');
   await expect(page).toHaveURL(/clients$/);
-  await page.getByPlaceholder('Search customers').fill(customer.prefix);
+  await page.getByPlaceholder('Search clients').fill(customer.prefix);
   await expect(page.getByRole('row').filter({hasText:customer.name})).toHaveCount(0);
 }

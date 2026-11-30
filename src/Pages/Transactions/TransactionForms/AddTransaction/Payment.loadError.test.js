@@ -26,7 +26,7 @@ const selectClient = async () => {
          <Payment customerData={customerData} setCustomerData={jest.fn()} />
       </context.Provider>
    );
-   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select Customer' }));
+   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select Client' }));
    fireEvent.click(await screen.findByRole('option', { name: 'Client One' }));
 };
 

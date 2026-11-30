@@ -66,7 +66,7 @@ export const fetchCustomerProfileInformation = async (accountID, userID, custome
       // doesn't exist"; every consumer just spun on Loading… forever instead.
       return {
          status: error?.response?.data?.status || error?.response?.status || 500,
-         message: error?.response?.data?.message || error?.message || 'Unable to load customer.'
+         message: error?.response?.data?.message || error?.message || 'Unable to load client.'
       };
    }
 };
@@ -124,7 +124,7 @@ export const fetchCustomers = async (accountID, userID, token, page = 1, limit =
       console.error('Error fetching customers:', error);
       return {
          status: 500,
-         message: error.message || 'Unable to fetch customers.',
+         message: error.message || 'Unable to fetch clients.',
          customersList: {
             activeCustomerData: {
                grid: { rows: [], columns: [] },

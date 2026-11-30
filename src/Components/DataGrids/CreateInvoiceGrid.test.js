@@ -24,7 +24,7 @@ const gridData = {
 // entirely (guard only fired when more than one id was added at once) and
 // submitted it anyway.
 describe('CreateInvoiceGrid — bulk selection excludes billed-today rows, individual selection does not', () => {
-   const headerCheckbox = () => screen.getByRole('checkbox', { name: 'Select all visible debit or zero customers not billed today' });
+   const headerCheckbox = () => screen.getByRole('checkbox', { name: 'Select all visible debit or zero clients not billed today' });
 
    it('header select-all with one fresh and one billed-today row submits only the fresh one, and the UI shows the same', () => {
       const setSelectedRowsToInvoice = jest.fn();
@@ -92,7 +92,7 @@ describe('CreateInvoiceGrid — header checkbox keyboard operation and accessibl
          { customer_id: 20, display_name: 'Billed', invoice_total: 100, billed_today: true }
       ]
    };
-   const headerCheckbox = () => screen.getByRole('checkbox', { name: 'Select all visible debit or zero customers not billed today' });
+   const headerCheckbox = () => screen.getByRole('checkbox', { name: 'Select all visible debit or zero clients not billed today' });
 
    it('Space on the focused header checkbox selects all eligible rows, and Space again deselects them', () => {
       const setSelectedRowsToInvoice = jest.fn();
@@ -191,7 +191,7 @@ describe('owner decision 2: explicit credit selection', () => {
       const onSelect=jest.fn();render(<CreateInvoiceGridTable gridData={creditGrid} setSelectedRowsToInvoice={onSelect}/>);
       expect(onSelect.mock.calls.at(-1)[0]).toEqual([]);
       expect(screen.getByText(/Credit balances are not selected/)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('checkbox',{name:'Select all visible debit or zero customers not billed today'}));
+      fireEvent.click(screen.getByRole('checkbox',{name:'Select all visible debit or zero clients not billed today'}));
       expect(onSelect.mock.calls.at(-1)[0].map(r=>r.customer_id)).toEqual([1]);
       const row=screen.getByRole('row',{name:/Credit client/});
       fireEvent.click(within(row).getByRole('checkbox',{name:'Select row'}));
@@ -202,7 +202,7 @@ describe('owner decision 2: explicit credit selection', () => {
    });
    it('never selects a sole credit by keyboard bulk selection',()=>{
       const onSelect=jest.fn();render(<CreateInvoiceGridTable gridData={{...creditGrid,rows:[creditGrid.rows[1]]}} setSelectedRowsToInvoice={onSelect}/>);
-      const header=screen.getByRole('checkbox',{name:'Select all visible debit or zero customers not billed today'});
+      const header=screen.getByRole('checkbox',{name:'Select all visible debit or zero clients not billed today'});
       expect(header).toBeDisabled();fireEvent.keyDown(header,{key:' '});expect(onSelect.mock.calls.at(-1)[0]).toEqual([]);
    });
 });
@@ -210,7 +210,7 @@ describe('owner decision 2: explicit credit selection', () => {
 it('a selected debit becoming credit after refresh does not silently gain credit authorization',()=>{
  const onSelect=jest.fn();const positive={columns:[{field:'display_name',headerName:'Customer'}],rows:[{customer_id:1,display_name:'Changing balance',invoice_total:25}]};
  const {rerender}=render(<CreateInvoiceGridTable gridData={positive} setSelectedRowsToInvoice={onSelect}/>);
- fireEvent.click(screen.getByRole('checkbox',{name:'Select all visible debit or zero customers not billed today'}));
+ fireEvent.click(screen.getByRole('checkbox',{name:'Select all visible debit or zero clients not billed today'}));
  const credit={...positive,rows:[{...positive.rows[0],invoice_total:-25}]};
  rerender(<CreateInvoiceGridTable gridData={credit} setSelectedRowsToInvoice={onSelect}/>);
  expect(onSelect.mock.calls.at(-1)[0][0].includeCreditStatement).toBe(false);

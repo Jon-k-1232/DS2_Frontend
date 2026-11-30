@@ -19,8 +19,8 @@ export default function RecurringCustomers({ customerData, setCustomerData }) {
 
    const gridButtons = [
       {
-         dialogTitle: 'New Recurring Customer',
-         tooltipText: 'Add New Recurring Customer',
+         dialogTitle: 'New Recurring Client',
+         tooltipText: 'Add New Recurring Client',
          icon: () => <AddIcon style={{ color: palette.primary.main }} />,
          component: () => <AddRecurringCustomer customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       }
@@ -30,7 +30,7 @@ export default function RecurringCustomers({ customerData, setCustomerData }) {
       <><EntityPicker all value={entityId} onChange={setEntityId} />
          <Stack spacing={3}>
             <DataGridTable
-               title='Recurring Customers'
+               title='Recurring Clients'
                passedHeight={window.innerHeight - 140}
                tableData={filterEntityGrid(activeRecurringCustomersData.grid,entityId)}
                checkboxSelection={false}

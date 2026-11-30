@@ -23,7 +23,7 @@ function financial(customer) {
 async function prepare(page, c, type, value = types[type].value) {
   const t = types[type];
   const d = await openForm(page, t.route, t.button);
-  await choose(page, d, 'Select Customer', c.name);
+  await choose(page, d, 'Select Client', c.name);
   if (type === 'charge' || type === 'time') {
     await choose(page, d, 'Select Job', '1040 Individual Return');
     await choose(page, d, 'Select Team Member', 'Eliza Smith');

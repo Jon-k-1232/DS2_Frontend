@@ -74,7 +74,7 @@ export default function Payment({ customerData, setCustomerData }) {
    }, [accountID, userID, customerId, token, entityId, lookupKey]);
 
    const validatePayment = () => {
-      if (!selectedItems.selectedCustomer) return 'Select a customer.';
+      if (!selectedItems.selectedCustomer) return 'Select a client.';
       if (!selectedItems.selectedInvoice && !selectedItems.holdAsPrepayment)
          return 'Select the invoice this payment applies to, or check "Hold as prepayment".';
       if (!selectedItems.formOfPayment) return 'Select a form of payment.';
@@ -206,9 +206,9 @@ export default function Payment({ customerData, setCustomerData }) {
 }
 
 const helpText = [
-   `Select the customer, then the invoice the payment applies to. The dropdown shows only the customer's CURRENT statement — the newest invoice carries the full balance owed (older invoices were rolled into it), so there is normally exactly one to pick.`,
+   `Select the client, then the invoice the payment applies to. The dropdown shows only the client's CURRENT statement — the newest invoice carries the full balance owed (older invoices were rolled into it), so there is normally exactly one to pick.`,
    `If the check references an older invoice number, still select the current invoice — the system applies the money to the current balance and records the referenced invoice number on the payment automatically.`,
    `The invoice number fills in automatically from your selection. Re-type it in the confirmation field to confirm you are applying the payment to the right statement.`,
-   `A payment cannot exceed the remaining balance on the current invoice. If the customer paid more than they owe, or has no open invoice, record the funds as a Retainer/Prepayment from the Retainers page and apply it to a future bill.`,
+   `A payment cannot exceed the remaining balance on the current invoice. If the client paid more than they owe, or has no open invoice, record the funds as a Retainer/Prepayment from the Retainers page and apply it to a future bill.`,
    `Optionally select a job to make a job-specific payment — this eases payment tracking per job and improves analytics.`
 ];

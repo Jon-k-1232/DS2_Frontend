@@ -129,13 +129,13 @@ export default function InitialSelectionOptions({
    };
 
    const customerAutoCompleteProps = {
-      autoCompleteLabel: 'Select Customer',
+      autoCompleteLabel: 'Select Client',
       autoCompleteOptionsList: clients.rows,
       onSearch:setCustomerSearch,loading:clients.loading,error:clients.error,remote:clients.remote,
       onChangeKey: 'selectedCustomer',
       optionLabelProperty: 'display_name',
       valueTestProperty: 'customer_id',
-      addedOptionLabel: 'Add New Customer',
+      addedOptionLabel: 'Add New Client',
       selectedOption: selectedCustomer,
       handleAutocompleteChange
    };
@@ -146,7 +146,7 @@ export default function InitialSelectionOptions({
    const openInvoices = page === 'Payment' && !invoicePickerDisabled ? getOpenInvoicesForPayment(customerInvoiceData) : [];
 
    let invoiceEmptyText = 'No matching invoice';
-   if (!selectedCustomer) invoiceEmptyText = 'Select a customer first';
+   if (!selectedCustomer) invoiceEmptyText = 'Select a client first';
    else if (!invoicePickerDisabled && !openInvoices.length) {
       invoiceEmptyText = 'No open invoice — the current statement shows $0 due. Record the funds as a retainer/prepayment, or audit the account.';
    }
@@ -169,7 +169,7 @@ export default function InitialSelectionOptions({
 
             {/* Removed customer suggestion pill per requirements */}
 
-            <AutoCompleteWithDialog dialogTitle='New Customer' dialogOpen={customerDialogOpen} setDialogOpen={setCustomerDialogOpen} autoCompleteProps={customerAutoCompleteProps}>
+            <AutoCompleteWithDialog dialogTitle='New Client' dialogOpen={customerDialogOpen} setDialogOpen={setCustomerDialogOpen} autoCompleteProps={customerAutoCompleteProps}>
                {/* NewCustomer is the child form for adding a new customer */}
                <NewCustomer customerData={customerData} setCustomerData={setCustomerData} />
             </AutoCompleteWithDialog>
@@ -198,7 +198,7 @@ export default function InitialSelectionOptions({
                         />
                      </AutoCompleteWithDialog>
                   </Box>
-                  <Tooltip title={selectedCustomer ? 'Refresh jobs list for this customer' : 'Pick a customer first'}>
+                  <Tooltip title={selectedCustomer ? 'Refresh jobs list for this client' : 'Pick a client first'}>
                      <span>
                         <IconButton
                            size='small'
@@ -252,7 +252,7 @@ export default function InitialSelectionOptions({
                      options={customerJobs || []}
                      onInputChange={(_,v,reason)=>{if(reason==='input'||reason==='clear')setJobSearch(v);}}
                      filterOptions={x=>x}
-                     noOptionsText={selectedCustomer ? 'No jobs found for this customer' : 'Select a customer first'}
+                     noOptionsText={selectedCustomer ? 'No jobs found for this client' : 'Select a client first'}
                      renderInput={params => (
                         <TextField
                            {...params}

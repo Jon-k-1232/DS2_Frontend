@@ -39,7 +39,7 @@ test.describe('same-day skip feedback', () => {
     await finalize(page,c);
     const [invoice] = parents(c);
     await finalize(page,c,{duplicate:true});
-    const skipAlert = page.getByRole('alert').filter({hasText:/skipped 1 customer/i});
+    const skipAlert = page.getByRole('alert').filter({hasText:/skipped 1 client/i});
     await expect(skipAlert).toBeVisible();
     await expect(skipAlert).toContainText(invoice.invoice_number);
     await expect(page.getByRole('progressbar')).toHaveCount(0);

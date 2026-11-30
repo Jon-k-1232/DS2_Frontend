@@ -421,7 +421,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                <CustomerPicker menu customerData={customerData}
                   
                   size='small'
-                  label='Customer'
+                  label='Client'
                   value={filterCustomerId}
                   onChange={value=> setFilterCustomerId(value)}
                   sx={{ minWidth: 220 }}
@@ -522,7 +522,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                         <TableSortLabel {...sortHeaderProps('entity')}>Entity</TableSortLabel>
                      </TableCell>
                      <TableCell sx={{ minWidth: 200 }}>
-                        <TableSortLabel {...sortHeaderProps('customer')}>Customer</TableSortLabel>
+                        <TableSortLabel {...sortHeaderProps('customer')}>Client</TableSortLabel>
                      </TableCell>
                      <TableCell sx={{ minWidth: 180 }}>
                         <TableSortLabel {...sortHeaderProps('job')}>Job</TableSortLabel>
@@ -606,7 +606,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                  )}
                                  {isEditing && Number(edits.customer_id) !== Number(r.customer_id) && (
                                     <Typography variant='caption' component='div' color='warning.dark'>
-                                       Changing customer clears the invoice + job link.
+                                       Changing the client clears the invoice + job link.
                                     </Typography>
                                  )}
                               </TableCell>

@@ -24,7 +24,7 @@ export function writeOffDateError(items) {
 }
 
 export function validateFinancialForm(items, kind) {
-  if (!items.selectedCustomer) return 'Select a customer.';
+  if (!items.selectedCustomer) return 'Select a client.';
   if (!items.selectedDate?.isValid?.()) return 'Select a valid transaction date.';
   if (kind === 'WriteOff' && writeOffDateError(items)) return writeOffDateError(items);
   const number = v => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));

@@ -109,7 +109,7 @@ export default function CustomerProfileAIAudit({ profileData }) {
                      {!loading && loaded && audits.length === 0 && (
                         <TableRow>
                            <TableCell colSpan={6} align='center' sx={{ py: 4, color: 'text.secondary' }}>
-                              No audits yet for this customer.
+                              No audits yet for this client.
                            </TableCell>
                         </TableRow>
                      )}

@@ -102,7 +102,7 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
                   <TableCell>{paymentDate ? dayjs(paymentDate).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
                </TableRow>
                <TableRow>
-                  <TableCell>Customer Name:</TableCell>
+                  <TableCell>Client Name:</TableCell>
                   <TableCell>{selectedCustomer?.display_name || 'N/A'}</TableCell>
                </TableRow>
                <TableRow>

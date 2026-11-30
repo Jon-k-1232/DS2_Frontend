@@ -23,16 +23,16 @@ const _formatDateMDY = d => {
 };
 
 const HOLD_EXPLANATIONS = {
-   no_matching_customer: "AI couldn't find a customer in your list matching the tracker's company name (or first + last name).",
-   new_customer_needs_addition: 'AI thinks this is a new customer that must be added before billing.',
+   no_matching_customer: "AI couldn't find a client in your list matching the tracker's company name (or first + last name).",
+   new_customer_needs_addition: 'AI thinks this is a new client that must be added before billing.',
    employee_not_matched: "The submitter's name didn't match any user in the system.",
    low_ai_confidence: "AI's category confidence was below the auto-insert threshold.",
    ambiguous_category: "AI couldn't pick a single work-description category from the note.",
-   missing_required_field: 'A required field (customer / job / category) was missing from the AI suggestion.',
+   missing_required_field: 'A required field (client / job / category) was missing from the AI suggestion.',
    bedrock_error: 'Bedrock returned an error while processing this row.',
    ai_cost_cap_reached: 'The per-account Bedrock cost cap was hit before this row could be processed.',
    legacy_pre_ai: 'This row pre-dates the AI pipeline and was never processed.',
-   ambiguous_customer_match: "The tracker's customer name matched more than one plausible customer.",
+   ambiguous_customer_match: "The tracker's client name matched more than one plausible client.",
    missing_current_year_job: 'No job exists yet for the tax year this entry needs.',
    no_matching_job: "No allowed job matched this entry and DS2 could not safely pick one. Use a suggested job type in the Work review list, or choose the job below.",
    transaction_deleted: 'The transaction created from this row was deleted, so it is back here for review.',
@@ -319,12 +319,12 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
          null;
       const rows = [
          {
-            field: 'Customer',
+            field: 'Client',
             required: true,
             tracker: trackerCustomerLabel || NA,
             applied: customerR.value,
             source: customerR.source,
-            unmatchedNote: customerR.source === 'none' && trackerCustomerLabel ? `"${trackerCustomerLabel}" is not in your active customer list — add it or pick another.` : null
+            unmatchedNote: customerR.source === 'none' && trackerCustomerLabel ? `"${trackerCustomerLabel}" is not in your active client list — add it or pick another.` : null
          },
          {
             field: 'Work description',
@@ -338,7 +338,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                        workDescR.trackerText || workDescR.aiText
                           ? `"${workDescR.trackerText || workDescR.aiText}"`
                           : 'No category text'
-                    } has no word-overlap match in your General Work Descriptions list — semantic synonyms (e.g. "Computer Maintenance" → "IT") need Bedrock; pick one manually or add it under Customers → Work Descriptions.`
+                    } has no word-overlap match in your General Work Descriptions list — semantic synonyms (e.g. "Computer Maintenance" → "IT") need Bedrock; pick one manually or add it under Settings → Work descriptions.`
                   : null
          },
          {
@@ -594,11 +594,11 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                               <Typography variant='caption'><strong>AI confidence:</strong> {Number(entry.ai_confidence).toFixed(2)}</Typography>
                            )}
                            {aiCustomerGuess && (
-                              <Typography variant='caption'><strong>AI customer guess:</strong> {aiCustomerGuess}</Typography>
+                              <Typography variant='caption'><strong>AI client guess:</strong> {aiCustomerGuess}</Typography>
                            )}
                            {entry.entity && (
                               <Typography variant='caption' color='text.secondary'>
-                                 <strong>Logged for entity:</strong> {entry.entity} <em>(employer, not the customer)</em>
+                                 <strong>Logged for entity:</strong> {entry.entity} <em>(employer, not the client)</em>
                               </Typography>
                            )}
                         </Stack>
@@ -614,7 +614,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                         )}
                         {candidateNames.length > 0 && (
                            <Typography variant='caption' component='div' sx={{ mt: 0.5 }}>
-                              <strong>Possible customers:</strong> {candidateNames.join(', ')}
+                              <strong>Possible clients:</strong> {candidateNames.join(', ')}
                            </Typography>
                         )}
                         {requestedTaxYear && (

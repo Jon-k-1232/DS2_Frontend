@@ -6,8 +6,8 @@ import { jobGridColumnOverrides } from '../NonBillableChip';
 export default function JobsGrid({customerData,setCustomerData}) {
    const gridButtons = [
       {
-         dialogTitle: 'New Customer Job',
-         tooltipText: 'Add New Customer Job',
+         dialogTitle: 'New Client Job',
+         tooltipText: 'Add New Client Job',
          icon: () => <AddIcon style={{ color: palette.primary.main }} />,
          component: () => <NewJob customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       }

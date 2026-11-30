@@ -142,6 +142,18 @@ test('the not_processed hold reason is shown as "Not processed yet"', async () =
    expect(await screen.findByRole('list', { name: 'Row IDs' })).toHaveTextContent('Row 501 – Not processed yet');
 });
 
+test('client-related hold codes are shown with client wording in the summary and drill-down', async () => {
+   fetchAiMonitoringSummary.mockResolvedValue({ days: [{ ...days[1], heldByReason: { no_matching_customer: 3, new_customer_needs_addition: 2 } }] });
+   fetchAiMonitoringRows.mockResolvedValue({ rows: [{ entryId: 501, reasonCodes: ['no_matching_customer', 'new_customer_needs_addition', 'ambiguous_customer_match'] }] });
+   await mount();
+   expect(await screen.findByText('Held – No client match: 3')).toBeInTheDocument();
+   expect(screen.getByText('Held – New client – needs to be added: 2')).toBeInTheDocument();
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show held rows for 2026-11-21' })));
+   const ids = await screen.findByRole('list', { name: 'Row IDs' });
+   expect(ids).toHaveTextContent('Row 501 – No client match, New client – needs to be added, Ambiguous client match');
+   expect(ids).not.toHaveTextContent(/customer/i);
+});
+
 test('while a new business loads, the old counts are hidden; drill-down uses the business of the numbers shown', async () => {
    const next = deferred();
    fetchAiMonitoringSummary.mockResolvedValueOnce({ days }).mockImplementationOnce(() => next.promise);

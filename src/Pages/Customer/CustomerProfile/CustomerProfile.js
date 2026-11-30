@@ -130,7 +130,7 @@ export default function CustomerProfile({ profileData, entityId:parentEntityId }
          <Stack style={styles.header} direction='row' spacing={2} alignItems='center' justifyContent='space-between'>
             <Typography variant='h3'>{business_name || customer_name}</Typography>
             <Typography variant='h5'>{is_customer_active ? 'Active' : 'Inactive'}</Typography>
-            <Typography variant='h5'>Customer Type: {is_commercial_customer ? 'Commercial' : 'Individual'}</Typography>
+            <Typography variant='h5'>Client Type: {is_commercial_customer ? 'Commercial' : 'Individual'}</Typography>
             <Typography variant='h5'>Client: {customer_id}</Typography>
          </Stack>
 
@@ -270,7 +270,7 @@ export default function CustomerProfile({ profileData, entityId:parentEntityId }
             <table style={styles.tableWrapper}>
                <tbody>
                   <tr>
-                     <th style={styles.thStyle}>Recurring Customer:</th>
+                     <th style={styles.thStyle}>Recurring Client:</th>
                      <td style={styles.tdStyle}>{is_recurring ? 'Yes' : 'No'}</td>
                   </tr>
                   <tr>

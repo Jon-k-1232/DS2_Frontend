@@ -15,7 +15,7 @@ test('remote client and job type-ahead selects real identities and clears stale 
  const getClient=async id=>(await (await page.request.get(`${api}/customer/lookup/1/21?customerId=${id}`)).json()).customers[0];
  const first=await getClient(6),second=await getClient(5);
  await page.goto('/work/entries?entry=time');const form=page.getByRole('dialog');
- const client=form.getByRole('combobox',{name:'Select Customer',exact:true});
+ const client=form.getByRole('combobox',{name:'Select Client',exact:true});
  const job=form.getByRole('combobox',{name:'Select Job',exact:true});
  await client.fill(first.display_name);
  const loaded=page.waitForResponse(r=>r.url().includes('/jobs/getActiveCustomerJobs/1/21/6?'));

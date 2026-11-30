@@ -641,11 +641,11 @@ export default function CreateNewInvoices({ setCustomerData }) {
                         )}
                         {Array.isArray(postStatus.skippedCustomers) && postStatus.skippedCustomers.length > 0 && (
                            <Alert severity='warning' sx={{ width: '100%' }}>
-                              Skipped {postStatus.skippedCustomers.length} customer{postStatus.skippedCustomers.length === 1 ? '' : 's'}:
+                              Skipped {postStatus.skippedCustomers.length} client{postStatus.skippedCustomers.length === 1 ? '' : 's'}:
                               <Box component='ul' sx={{ margin: '4px 0 0', paddingLeft: '20px' }}>
                                  {postStatus.skippedCustomers.map(skipped => (
                                     <li key={skipped.customer_id}>
-                                       {skipped.display_name || `Customer #${skipped.customer_id}`}
+                                       {skipped.display_name || `Client #${skipped.customer_id}`}
                                        {skipped.invoice_number ? ` (${skipped.invoice_number})` : ''}
                                        {skipped.reason ? ` — ${skipped.reason}` : ''}
                                     </li>
@@ -701,10 +701,10 @@ export default function CreateNewInvoices({ setCustomerData }) {
             <DialogContent>
                <DialogContentText>
                   {allowSameDayRebill
-                     ? "You are finalizing these invoices. Finalize means sent and locked. This carries forward one or more customers' statements already issued today — their earlier statement will be absorbed into this new one instead of staying outstanding on its own. Please confirm."
+                     ? "You are finalizing these invoices. Finalize means sent and locked. This carries forward one or more clients' statements already issued today — their earlier statement will be absorbed into this new one instead of staying outstanding on its own. Please confirm."
                      : 'Finalizing means sent. These statements and their items will be locked. Drafts stay editable and write nothing to the ledger.'}
                </DialogContentText>
-               {invoicesToCreate.some(row => row.includeCreditStatement) && <DialogContentText>Selected credit statements show no payment due and carry the credit forward. Unselected credit customers keep their pending activity.</DialogContentText>}
+               {invoicesToCreate.some(row => row.includeCreditStatement) && <DialogContentText>Selected credit statements show no payment due and carry the credit forward. Unselected credit clients keep their pending activity.</DialogContentText>}
                <DialogContentText>{`Work through ${longDate(workThroughDate)}: work dated after this stays unbilled for the next statement.`}</DialogContentText>
                {flaggedSelected.length > 0 && (
                   <>

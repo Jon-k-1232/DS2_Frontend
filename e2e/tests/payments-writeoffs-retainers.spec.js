@@ -7,7 +7,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   await finalize(page,c);
   const [invoice] = rows(`SELECT invoice_number FROM customer_invoices WHERE account_id=9001 AND customer_id=${c.id} AND parent_invoice_id IS NULL`);
   let d = await openForm(page,routes.payments,'New Payment');
-  await choose(page,d,'Select Customer',c.name);
+  await choose(page,d,'Select Client',c.name);
   await d.getByRole('combobox',{name:'Select Invoice For Invoice Payment',exact:true}).fill(invoice.invoice_number);
   await page.getByRole('option').filter({hasText:invoice.invoice_number}).click();
   await choose(page,d,'Select Team Member','Admin Person');
@@ -23,7 +23,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   expect(Number(payment.payment_amount)).toBe(-5);
 
   d = await openForm(page,routes.writeoffs,'New write-off');
-  await choose(page,d,'Select Customer',c.name);
+  await choose(page,d,'Select Client',c.name);
   await d.getByRole('combobox',{name:'Select Prior Invoice'}).fill(invoice.invoice_number);
   await page.getByRole('option').filter({hasText:invoice.invoice_number}).click();
   await choose(page,d,'Select Team Member','Admin Person');
@@ -76,7 +76,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
 test('create a negative retainer credit and delete it through the UI', async ({page,prefix}) => {
   const c = await createCustomer(page,prefix);
   const d = await openForm(page,routes.retainers,'New Retainer');
-  await choose(page,d,'Select Customer',c.name);
+  await choose(page,d,'Select Client',c.name);
   await choose(page,d,'Select Team Member','Admin Person');
   await choose(page,d,'Form Of Payment','Cash');
   await d.getByLabel('Payment Amount',{exact:true}).fill('25');
@@ -111,7 +111,7 @@ test('current-cycle write-off jobs search on demand, recover from a failed looku
   });
   const d=await openForm(page,routes.writeoffs,'New write-off');
   const invoiceLoad=page.waitForResponse(r=>r.url().includes(`/customer/activeCustomers/customerByID/9001/90013/${c.id}`)&&new URL(r.url()).searchParams.get('section')==='invoices');
-  await choose(page,d,'Select Customer',c.name);
+  await choose(page,d,'Select Client',c.name);
   expect(Object.keys(await (await invoiceLoad).json()).sort()).toEqual(['customerInvoiceData','status']);
   await expect(d.getByText('Temporary current-cycle lookup failure')).toBeVisible();
   fail=false;

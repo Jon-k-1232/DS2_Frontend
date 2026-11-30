@@ -2,7 +2,7 @@ import dayjs from 'dayjs';
 import { validateFinancialForm } from './useFinancialSubmit';
 const good={selectedCustomer:{customer_id:1},selectedJob:{customer_job_id:1},selectedTeamMember:{user_id:1},selectedGeneralWorkDescription:{general_work_description_id:1},selectedDate:dayjs('2026-08-31'),quantity:2,unitCost:10,minutes:18};
 test.each([
- ['Time',{selectedCustomer:null},'Select a customer.'],
+ ['Time',{selectedCustomer:null},'Select a client.'],
  ['Charge',{selectedDate:null},'Select a valid transaction date.'],
  ['Charge',{selectedDate:dayjs('invalid')},'Select a valid transaction date.'],
  ['Time',{selectedJob:null},'Select a job.'],

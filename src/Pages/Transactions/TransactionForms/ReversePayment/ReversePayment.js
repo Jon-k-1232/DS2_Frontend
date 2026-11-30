@@ -77,7 +77,7 @@ export default function ReversePayment({ paymentData, customerData, setCustomerD
                   {dayjs(paymentData.payment_date).format('MM/DD/YYYY')}
                </Typography>
                <Typography variant='caption' color='text.secondary'>
-                  Reversing restores {fmtMoney(paymentData.payment_amount)} to the customer's current invoice balance. The original payment record is kept and
+                  Reversing restores {fmtMoney(paymentData.payment_amount)} to the client's current invoice balance. The original payment record is kept and
                   annotated — nothing is deleted.
                </Typography>
             </Paper>

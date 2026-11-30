@@ -84,7 +84,7 @@ export const CollapsibleTable = ({ data }) => {
                   {data.map((userTime, index) => (
                      <CollapsibleRow key={index} row={userTime.user}>
                         <Box margin={1}>
-                           <Table size='small' aria-label='customers'>
+                           <Table size='small' aria-label='clients'>
                               <TableBody>
                                  {userTime.customers.map((customer, i) => (
                                     <ClientRow key={i} row={customer} />

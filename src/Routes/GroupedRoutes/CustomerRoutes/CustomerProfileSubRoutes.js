@@ -106,7 +106,7 @@ export default function CustomerProfileSubRoutes({ customerData, setCustomerData
       return (
          <>
             {navigation}
-            <LoadError message={profileData.message || 'Customer not found.'} onRetry={() => setCallProfileData(new Date())} />
+            <LoadError message={profileData.message || 'Client not found.'} onRetry={() => setCallProfileData(new Date())} />
          </>
       );
    }

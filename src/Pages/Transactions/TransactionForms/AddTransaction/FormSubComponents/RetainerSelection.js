@@ -69,7 +69,7 @@ export default function RetainerSelection({ selectedItems, setSelectedItems }) {
                      {...params}
                      label='Apply Retainer or Pre-Payment'
                      variant='standard'
-                     helperText='If a prepayment has been made or there is a retainer for this customers job, select the prepayment or retainer that should apply.'
+                     helperText="If a prepayment has been made or there is a retainer for this client's job, select the prepayment or retainer that should apply."
                   />
                )}
             />

@@ -61,6 +61,7 @@ it('remote inline client search clears the old job, keeps the business scope and
  fireEvent.change(screen.getByRole('combobox',{name:'Select Job',exact:true}),{target:{value:'Old search'}});
  fireEvent.change(client,{target:{value:'Replacement'}});
  fireEvent.click(await screen.findByRole('option',{name:'Replacement client',exact:true}));
+ expect(screen.getByText('Changing the client clears the invoice + job link.')).toBeInTheDocument();
  expect(useJobChoices).toHaveBeenLastCalledWith(2,9,'',0,null);
  expect(screen.getByRole('combobox',{name:'Select Job',exact:true})).toHaveValue('');
  fireEvent.click(screen.getByRole('button',{name:'Save',exact:true}));

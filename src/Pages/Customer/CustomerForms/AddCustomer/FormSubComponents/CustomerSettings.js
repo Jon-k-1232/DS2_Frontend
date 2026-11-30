@@ -14,7 +14,7 @@ export default function CustomerSettings({ selectedItems, setSelectedItems }) {
                 onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isCustomerActive: e.target.checked }))}
               />
             }
-            label='Customer Active'
+            label='Client Active'
           />
           <FormControlLabel
             control={
@@ -23,7 +23,7 @@ export default function CustomerSettings({ selectedItems, setSelectedItems }) {
                 onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isCustomerBillable: e.target.checked }))}
               />
             }
-            label='Customer Billable'
+            label='Client Billable'
           />
           <FormControlLabel
             control={

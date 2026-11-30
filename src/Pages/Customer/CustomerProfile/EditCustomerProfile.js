@@ -157,7 +157,7 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
       } catch (error) {
          setPostStatus({
             status: error.response?.status || 500,
-            message: error.response?.data?.message || error.message || 'An error occurred while updating the customer.'
+            message: error.response?.data?.message || error.message || 'An error occurred while updating the client.'
          });
          return;
       }
@@ -214,7 +214,7 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
             {isCustomerRecurring && createForm(RecurringCustomerForm)}
             <Box style={{ display: 'flex', justifyContent: 'center' }}>
                <Box style={{ marginRight: '10px' }}>
-                  <Button onClick={() => setConfirmingDelete(true)}>Delete Customer</Button>
+                  <Button onClick={() => setConfirmingDelete(true)}>Delete Client</Button>
                </Box>
                <Box>
                   <Button style={{ marginLeft: '10px' }} onClick={handleSubmit}>

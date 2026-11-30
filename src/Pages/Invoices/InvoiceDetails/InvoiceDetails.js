@@ -67,7 +67,7 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
                      </td>
                   </tr>
                   <tr>
-                     <th style={styles.thStyle}>Customer Phone:</th>
+                     <th style={styles.thStyle}>Client Phone:</th>
                      <td style={styles.tdStyle}>{customer_phone}</td>
                   </tr>
                   <tr>
@@ -75,11 +75,11 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
                      <td style={styles.tdStyle}>{customer_email}</td>
                   </tr>
                   <tr>
-                     <th style={styles.thStyle}>Customer ID Row ID:</th>
+                     <th style={styles.thStyle}>Client ID Row ID:</th>
                      <td style={styles.tdStyle}>{customer_id}</td>
                   </tr>
                   <tr>
-                     <th style={styles.thStyle}>Customer Address Row ID:</th>
+                     <th style={styles.thStyle}>Client Address Row ID:</th>
                      <td style={styles.tdStyle}>{customer_info_id}</td>
                   </tr>
                </tbody>

@@ -63,7 +63,7 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
 
       if (readOnly) return;
       if (!customer_id) {
-         setLinkedPaymentsError('Unable to check linked payments without a customer. Reload to retry.');
+         setLinkedPaymentsError('Unable to check linked payments without a client. Reload to retry.');
          setLoadingLinkedPayments(false);
          return undefined;
       }
@@ -127,7 +127,7 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
          <Table>
             <TableBody>
                <TableRow>
-                  <TableCell>Customer:</TableCell>
+                  <TableCell>Client:</TableCell>
                   <TableCell>{selectedCustomer ? selectedCustomer.display_name : 'N/A'}</TableCell>
                </TableRow>
                <TableRow>
@@ -177,7 +177,7 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
                   <Box style={{ marginTop: '10px' }}>
                      <CircularProgress size={20} />
                      <Typography variant='caption' style={{ marginLeft: '8px' }}>
-                        Checking this customer's payments for links to this retainer…
+                        Checking this client's payments for links to this retainer…
                      </Typography>
                   </Box>
                )}

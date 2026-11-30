@@ -177,7 +177,7 @@ export default function AuditPrintView({ audit }) {
 
          <SectionHeader>Discrepancies ({discrepancies.length})</SectionHeader>
          {discrepancies.length === 0 ? (
-            <Typography variant='body2'>None detected. Customer ledger is internally consistent.</Typography>
+            <Typography variant='body2'>None detected. Client ledger is internally consistent.</Typography>
          ) : (
             discrepancies.map((d, i) => (
                <Box key={i} sx={{ borderLeft: `4px solid ${severityColor(d.severity)}`, pl: 1.5, mb: 1.5 }}>

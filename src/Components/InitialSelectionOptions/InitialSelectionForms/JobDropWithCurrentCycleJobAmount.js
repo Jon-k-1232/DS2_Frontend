@@ -27,7 +27,7 @@ export default function JobDropWithCurrentCycleJobAmount({ customerData, selecte
             </li>
          )}
          options={choices.rows}
-         noOptionsText={selectedCustomer ? 'No matching jobs. Try a different search.' : 'Select a customer first'}
+         noOptionsText={selectedCustomer ? 'No matching jobs. Try a different search.' : 'Select a client first'}
          renderInput={params => <TextField {...params} label={dropDownPlaceholderText} variant='standard' error={Boolean(choices.error)} helperText={choices.error || helperText} />}
       />
    );

@@ -36,7 +36,7 @@ export default function PossibleDuplicates(){
    <Button disabled={busy || !reason.trim() || !/^[1-9]\d*$/.test(manual.recordId) || (!!manual.canonicalId && !/^[1-9]\d*$/.test(manual.canonicalId))} onClick={()=>act('flag',{body:{...manual,canonicalId:manual.canonicalId || undefined}})}>Flag possible duplicate</Button>
   </Stack>
   {loadError ? <LoadError message={loadError} onRetry={load}/> : <>
-  <Table size='small'><TableHead><TableRow>{['Review','Customer / Kind','Candidate','Original','Status'].map(t=><TableCell key={t}>{t}</TableCell>)}</TableRow></TableHead><TableBody>{rows.map(r=><TableRow key={r.duplicate_id} selected={selected===r.duplicate_id}>
+  <Table size='small'><TableHead><TableRow>{['Review','Client / Kind','Candidate','Original','Status'].map(t=><TableCell key={t}>{t}</TableCell>)}</TableRow></TableHead><TableBody>{rows.map(r=><TableRow key={r.duplicate_id} selected={selected===r.duplicate_id}>
    <TableCell><Button onClick={()=>{setSelected(r.duplicate_id);setConfirm(null);}}>Review #{r.duplicate_id}</Button></TableCell><TableCell>{r.customer_name || 'Client name not recorded'} / {r.kind==='payment_receipt'?'Receipt':r.kind}</TableCell><TableCell>#{r.record_id}: {details(r.record)}</TableCell><TableCell>{r.canonical_id ? `#${r.canonical_id}: ${details(r.canonical)}`:'Not specified'}</TableCell><TableCell>{r.status}{r.locked_invoice_number && ` · Sent — locked ${r.locked_invoice_number}`}</TableCell>
   </TableRow>)}</TableBody></Table>
   {loaded && !rows.length && <Typography>No possible duplicates in this view.</Typography>}

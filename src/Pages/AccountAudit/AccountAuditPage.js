@@ -46,7 +46,7 @@ const FILTER_OPTIONS = [
 // Columns that support server-side sort. The 'field' is the backend sort key.
 const SORTABLE_COLUMNS = {
    customer_id: 'ID',
-   display_name: 'Customer',
+   display_name: 'Client',
    last_audit_at: 'Last audit',
    last_audit_balance: 'Audit balance',
    last_app_invoice_total: 'App balance',
@@ -142,7 +142,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
       } catch (e) {
          if (revision !== loadRevision.current) return;
          setRows([]);
-         setLoadError(e.response?.data?.message || e.message || 'Failed to load customers.');
+         setLoadError(e.response?.data?.message || e.message || 'Failed to load clients.');
       } finally {
          if (revision === loadRevision.current) setLoading(false);
       }
@@ -300,8 +300,8 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
             <Box>
                <EntityPicker all disabled={running} value={entityId} onChange={v=>{setEntityId(v);setPage(1);setSelected(new Set());setRunResults(null);}} /><Typography variant='h5'>Account Audit</Typography>
                <Typography variant='caption' color='text.secondary'>
-                  Independent recomputation of each customer's ledger. Auditor: <strong>{displayName}</strong>. Results are stored
-                  and reviewable from the customer profile.
+                  Independent recomputation of each client's ledger. Auditor: <strong>{displayName}</strong>. Results are stored
+                  and reviewable from the client profile.
                </Typography>
             </Box>
 
@@ -312,7 +312,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
                      <Box component='form' onSubmit={handleSearchSubmit} sx={{ flex: 1, display: 'flex', gap: 1 }}>
                         <TextField
                            size='small'
-                           placeholder='Search by name or customer ID'
+                           placeholder='Search by name or client ID'
                            value={searchInput}
                            onChange={e => setSearchInput(e.target.value)}
                            fullWidth
@@ -456,7 +456,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
                      {!loading && rows.length === 0 && (
                         <TableRow>
                            <TableCell colSpan={8} align='center' sx={{ py: 4, color: 'text.secondary' }}>
-                              No customers match.
+                              No clients match.
                            </TableCell>
                         </TableRow>
                      )}
@@ -529,7 +529,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
                <Typography variant='caption' color='text.secondary'>
                   {!loading && (
                      <>
-                        {pagination.totalCount} customer{pagination.totalCount === 1 ? '' : 's'}
+                        {pagination.totalCount} client{pagination.totalCount === 1 ? '' : 's'}
                         {search ? ` matching "${search}"` : ''}
                         {filter ? ` · ${activeFilterLabel}` : ''}
                      </>

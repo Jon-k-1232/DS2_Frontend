@@ -8,7 +8,7 @@ import ErrorBoundary from '../../../Components/ErrorBoundary';
 
 export default function CustomerRoutes({ setPageTitle, customerData, setCustomerData }) {
   useEffect(() => {
-    setPageTitle('Customers');
+    setPageTitle('Clients');
   }, [setPageTitle]);
 
   return (

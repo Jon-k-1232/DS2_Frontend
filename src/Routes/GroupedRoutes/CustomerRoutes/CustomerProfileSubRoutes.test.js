@@ -95,7 +95,7 @@ describe('CustomerProfileSubRoutes — gates children on a successful load', () 
 
       await act(async () => renderAt(999999));
 
-      expect(screen.getByText('Customer not found.')).toBeInTheDocument();
+      expect(screen.getByText('Client not found.')).toBeInTheDocument();
    });
 
    it('renders the tab content on a genuine successful load', async () => {
@@ -105,7 +105,7 @@ describe('CustomerProfileSubRoutes — gates children on a successful load', () 
 
       expect(screen.getByText('InvoicesTab')).toBeInTheDocument();
       expect(screen.getByText('CustomerProfileHeader:Jane Doe')).toBeInTheDocument();
-      expect(screen.queryByText('Customer not found.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Client not found.')).not.toBeInTheDocument();
    });
 
    it('discards an obsolete response: navigating to a second customer before the first resolves only ever shows the second', async () => {

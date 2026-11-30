@@ -4,7 +4,7 @@ const keys=['customer_id','transaction_id','customer_job_id','payment_id','write
 export function gridFor(rows=[]) {
  const fields=Object.keys(rows[0] || {});
  const key=keys.find(k=>rows.length && rows.every(r=>r[k]!=null) && new Set(rows.map(x=>x[k])).size===rows.length);
- return {columns:fields.map(field=>({field,headerName:field.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())})),rows:rows.map((r,i)=>({...r,id:key?r[key]:i}))};
+ return {columns:fields.map(field=>({field,headerName:field.replace(/_/g,' ').replace(/\bcustomer(?=s?\b)/gi,'client').replace(/\b\w/g,c=>c.toUpperCase())})),rows:rows.map((r,i)=>({...r,id:key?r[key]:i}))};
 }
 const clientFields=['customer_id','account_id','display_name','customer_name','business_name','is_recurring','is_customer_active'];
 const clientIdentity=row=>Object.fromEntries(clientFields.filter(k=>k in row).map(k=>[k,row[k]]));

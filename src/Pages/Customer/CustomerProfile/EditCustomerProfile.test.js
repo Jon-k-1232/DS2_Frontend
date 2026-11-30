@@ -169,7 +169,7 @@ describe('EditCustomerProfile — stored flags and save handling', () => {
    it('loads a non-billable client unchecked, keeps stored flags in the PUT body, and stays on the client', async () => {
       putEditCustomer.mockResolvedValue({ status: 200, message: 'Successfully updated customer.' });
       renderAtEditRoute(nonBillable());
-      expect(screen.getByRole('checkbox', { name: 'Customer Billable' })).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Client Billable' })).not.toBeChecked();
 
       submit();
 

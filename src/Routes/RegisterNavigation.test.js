@@ -116,7 +116,7 @@ test.each([
 });
 
 test.each([
-   [Customers, 'Add client', 'New Customer'], [Transactions, 'New charge', 'New Charge'],
+   [Customers, 'Add client', 'New Client'], [Transactions, 'New charge', 'New Charge'],
    [WriteOffs, 'New write-off', 'New Write Off'], [Users, 'Add user', 'New user']
 ])('%p shows its add action with a visible label and icon', async (Grid, label, dialogTitle) => {
    mountPage(<Grid customerData={data} setCustomerData={jest.fn()} />);

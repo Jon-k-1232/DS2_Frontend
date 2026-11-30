@@ -40,7 +40,7 @@ test('opened from an Explain fix (?customerId=&entityId=), the list starts on th
    await screen.findByText('Dummy Client');
    expect(fetchAuditableCustomers).toHaveBeenCalledTimes(1);
    expect(fetchAuditableCustomers.mock.calls[0][2]).toEqual(expect.objectContaining({ search: '10', entityId: 4 }));
-   expect(screen.getByPlaceholderText('Search by name or customer ID')).toHaveValue('10');
+   expect(screen.getByPlaceholderText('Search by name or client ID')).toHaveValue('10');
    expect(screen.getByRole('link', { name: 'Explain' })).toHaveAttribute('href', '/clients/10/explain?entityId=4');
 });
 

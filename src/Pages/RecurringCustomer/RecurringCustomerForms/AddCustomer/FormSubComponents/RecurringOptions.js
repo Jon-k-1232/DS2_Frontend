@@ -38,7 +38,7 @@ export default function RecurringOptions({ customerData, selectedItems, setSelec
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <Stack direction='column' spacing={{ xs: 1, sm: 2 }}>
-        <CustomerPicker customerData={customerData} label='Select Customer' value={selectedCustomer} onChange={value=>handleAutocompleteChange('selectedCustomer')(null,value)}/>
+        <CustomerPicker customerData={customerData} label='Select Client' value={selectedCustomer} onChange={value=>handleAutocompleteChange('selectedCustomer')(null,value)}/>
         {renderAutocomplete(selectedBillingDay, handleAutocompleteChange('selectedBillingDay'), billingDays, 'Select Billing Day')}
         {renderAutocomplete(selectedFrequency, handleAutocompleteChange('selectedFrequency'), frequencies, 'Select Billing Frequency')}
 

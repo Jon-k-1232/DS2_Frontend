@@ -220,7 +220,7 @@ export default function AccountsReceivablePage() {
                      <Box component='form' onSubmit={handleSearchSubmit} sx={{ flex: 1, display: 'flex', gap: 1 }}>
                         <TextField
                            size='small'
-                           placeholder='Search by business name, customer name, display name, or ID'
+                           placeholder='Search by business name, client name, display name, or ID'
                            value={searchInput}
                            onChange={e => setSearchInput(e.target.value)}
                            fullWidth
@@ -409,7 +409,7 @@ export default function AccountsReceivablePage() {
 
             <Stack direction='row' justifyContent='space-between' alignItems='center' flexWrap='wrap' gap={1}>
                <Typography variant='caption' color='text.secondary'>
-                  {pagination.totalItems} customer{pagination.totalItems === 1 ? '' : 's'} with outstanding balance
+                  {pagination.totalItems} client{pagination.totalItems === 1 ? '' : 's'} with outstanding balance
                   {search ? ` matching "${search}"` : ''}
                   {filter ? ` · ${AGE_FILTERS.find(f => f.value === filter)?.label}` : ''}
                </Typography>
