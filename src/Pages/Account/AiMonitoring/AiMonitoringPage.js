@@ -63,6 +63,15 @@ export const correctedRows = bucket => {
    return num(bucket?.autoPosted) === 0 ? 0 : null;
 };
 
+// Cloud and on-prem usage, shown for the period, each day and each business.
+// Older backends do not send these fields, so a missing one counts as 0.
+const PROVIDER_FIGURES = [
+   ['Cloud AI calls (Bedrock)', b => num(b.providerCalls?.bedrock), 'AI calls sent to Bedrock. Client names are never sent to cloud AI.'],
+   ['On-prem AI calls (office Nemotron)', b => num(b.providerCalls?.local), 'AI calls run on the office server.'],
+   ['On-prem failures', b => num(b.local?.failed), 'On-prem failures mean the line went to human review.'],
+   ['Blocked by the name guard', b => num(b.piiBlocked), 'Calls stopped because a known client or staff name was found in the prompt.']
+];
+
 // Combine daily buckets when the server sends no totals. Correction rates are
 // combined weighted by auto-posted rows (via corrected-row counts).
 export const aggregate = days => days.reduce((t, d) => {
@@ -74,9 +83,13 @@ export const aggregate = days => days.reduce((t, d) => {
       correctedByField: mergeCounts(t.correctedByField, d.correctedByField),
       corrected: corrected == null || t.corrected == null ? null : t.corrected + corrected,
       judge: { ...mergeCounts(t.judge, { agree: d.judge?.agree, disagree: d.judge?.disagree, unsure: d.judge?.unsure, unavailable: d.judge?.unavailable }), mode: d.judge?.mode || t.judge.mode },
-      bedrock: mergeBedrock([t.bedrock, d.bedrock || []])
+      bedrock: mergeBedrock([t.bedrock, d.bedrock || []]),
+      providerCalls: mergeCounts(t.providerCalls, d.providerCalls),
+      local: mergeCounts(t.local, d.local),
+      piiBlocked: t.piiBlocked + num(d.piiBlocked)
    };
-}, { processed: 0, autoPosted: 0, heldByReason: {}, correctedByField: {}, corrected: 0, judge: { agree: 0, disagree: 0, unsure: 0, unavailable: 0, mode: null }, bedrock: [] });
+}, { processed: 0, autoPosted: 0, heldByReason: {}, correctedByField: {}, corrected: 0, judge: { agree: 0, disagree: 0, unsure: 0, unavailable: 0, mode: null }, bedrock: [],
+   providerCalls: { bedrock: 0, local: 0 }, local: { calls: 0, succeeded: 0, failed: 0 }, piiBlocked: 0 });
 
 // Prefer the server's rates; fall back to the documented definitions.
 export const ratesFor = bucket => {
@@ -173,7 +186,8 @@ export default function AiMonitoringPage() {
       ['Correction rate (auto-posted)', pct(rates.correctionRate), 'Share of auto-posted rows a reviewer later corrected.'],
       ['Judge disagreement rate', pct(rates.judgeDisagreementRate), `Judge mode: ${totals.judge?.mode || 'unknown'}. Unavailable: ${num(totals.judge?.unavailable)}.`],
       ['Bedrock errors', String(errors), `${calls} calls, ${fallbacks} fallbacks.`],
-      ['Bedrock cost', costSummary(bedrock), 'Unknown when Bedrock did not report a price for a model.']
+      ['Bedrock cost', costSummary(bedrock), 'Unknown when Bedrock did not report a price for a model.'],
+      ...PROVIDER_FIGURES.map(([label, value, hint]) => [label, String(value(totals)), hint])
    ] : [];
 
    return (
@@ -221,6 +235,7 @@ export default function AiMonitoringPage() {
                            {METRICS.map(([key, label]) => <TableCell key={key} align='right'>{label}</TableCell>)}
                            <TableCell align='right'>Auto-post rate</TableCell>
                            <TableCell align='right'>Cost</TableCell>
+                           {PROVIDER_FIGURES.map(([label]) => <TableCell key={label} align='right'>{label}</TableCell>)}
                         </TableRow>
                      </TableHead>
                      <TableBody>
@@ -239,6 +254,7 @@ export default function AiMonitoringPage() {
                               })}
                               <TableCell align='right'>{pct(ratesFor(d).autoPostRate)}</TableCell>
                               <TableCell align='right'>{costSummary(d.bedrock)}</TableCell>
+                              {PROVIDER_FIGURES.map(([label, value]) => <TableCell key={label} align='right'>{value(d)}</TableCell>)}
                            </TableRow>
                         ))}
                      </TableBody>
@@ -314,7 +330,7 @@ export default function AiMonitoringPage() {
                         <Table size='small' aria-label='AI accuracy by business'>
                            <TableHead>
                               <TableRow>
-                                 {['Business', 'Processed', 'Auto-post rate', 'Correction rate', 'Judge disagreement'].map(h => <TableCell key={h}>{h}</TableCell>)}
+                                 {['Business', 'Processed', 'Auto-post rate', 'Correction rate', 'Judge disagreement', ...PROVIDER_FIGURES.map(([label]) => label)].map(h => <TableCell key={h}>{h}</TableCell>)}
                               </TableRow>
                            </TableHead>
                            <TableBody>
@@ -327,6 +343,7 @@ export default function AiMonitoringPage() {
                                        <TableCell>{pct(r.autoPostRate)}</TableCell>
                                        <TableCell>{pct(r.correctionRate)}</TableCell>
                                        <TableCell>{pct(r.judgeDisagreementRate)}</TableCell>
+                                       {PROVIDER_FIGURES.map(([label, value]) => <TableCell key={label}>{value(b)}</TableCell>)}
                                     </TableRow>
                                  );
                               })}

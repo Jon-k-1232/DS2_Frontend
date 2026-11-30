@@ -17,6 +17,12 @@ ENV REACT_APP_API_PROD_ENDPOINT=$REACT_APP_API_PROD_ENDPOINT
 ENV REACT_APP_GOOGLE_CLIENT_ID=$REACT_APP_GOOGLE_CLIENT_ID
 ENV GENERATE_SOURCEMAP=false
 
+# deploy.sh passes REACT_APP_GOOGLE_CLIENT_ID as a --build-arg. Without it nobody can sign in, so stop here.
+RUN case "$REACT_APP_GOOGLE_CLIENT_ID" in \
+    *.apps.googleusercontent.com) ;; \
+    *) echo "ERROR: build argument REACT_APP_GOOGLE_CLIENT_ID is empty or does not end with .apps.googleusercontent.com" >&2; exit 1 ;; \
+  esac
+
 RUN npm run build
 
 # Stage 2: lean static-server runtime

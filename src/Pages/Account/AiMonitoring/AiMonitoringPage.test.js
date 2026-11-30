@@ -99,6 +99,47 @@ test('shows KPI cards for the default 30-day range, with null cost as unknown', 
    expect(within(models).getAllByText('n/a')).toHaveLength(2);
 });
 
+const PROVIDER_LABELS = ['Cloud AI calls (Bedrock)', 'On-prem AI calls (office Nemotron)', 'On-prem failures', 'Blocked by the name guard'];
+// The last four cells of a table row are the provider figures.
+const providerCells = (table, rowIndex) => within(within(table).getAllByRole('row')[rowIndex]).getAllByRole('cell').slice(-4).map(c => c.textContent);
+const usage = (bedrock, local, failed, piiBlocked) => ({ providerCalls: { bedrock, local }, local: { calls: local, succeeded: local - failed, failed }, piiBlocked });
+
+test('shows cloud, on-prem and name-guard figures for the period, each day and each business', async () => {
+   fetchAiMonitoringSummary.mockResolvedValue({
+      totals: { ...aggregate(days), ...usage(30, 20, 4, 5) },
+      days: [{ ...days[0], ...usage(12, 9, 3, 2) }, { ...days[1], ...usage(18, 11, 1, 3) }],
+      businesses: [{ entityId: 1, name: 'First business', ...usage(21, 14, 2, 1) }]
+   });
+   await mount();
+   const cards = await screen.findByRole('list', { name: 'Key figures' });
+   [30, 20, 4, 5].forEach((n, i) => expect(within(cards).getByRole('listitem', { name: `${PROVIDER_LABELS[i]}: ${n}` })).toBeInTheDocument());
+   const daily = screen.getByRole('table', { name: 'Daily AI accuracy' });
+   const byBusiness = screen.getByRole('table', { name: 'AI accuracy by business' });
+   PROVIDER_LABELS.forEach(label => {
+      expect(within(daily).getByRole('columnheader', { name: label })).toBeInTheDocument();
+      expect(within(byBusiness).getByRole('columnheader', { name: label })).toBeInTheDocument();
+   });
+   expect(providerCells(daily, 1)).toEqual(['12', '9', '3', '2']);
+   expect(providerCells(daily, 2)).toEqual(['18', '11', '1', '3']);
+   expect(providerCells(byBusiness, 1)).toEqual(['21', '14', '2', '1']);
+});
+
+test('provider figures missing from an older backend show as 0', async () => {
+   // Totals exactly as an older server sends them, without the new fields.
+   const { providerCalls, local, piiBlocked, ...oldTotals } = aggregate(days);
+   fetchAiMonitoringSummary.mockResolvedValue({ totals: oldTotals, days, businesses: [{ entityId: 1, name: 'First business' }] });
+   await mount();
+   const cards = await screen.findByRole('list', { name: 'Key figures' });
+   PROVIDER_LABELS.forEach(label => expect(within(cards).getByRole('listitem', { name: `${label}: 0` })).toBeInTheDocument());
+   expect(providerCells(screen.getByRole('table', { name: 'Daily AI accuracy' }), 1)).toEqual(['0', '0', '0', '0']);
+   expect(providerCells(screen.getByRole('table', { name: 'AI accuracy by business' }), 1)).toEqual(['0', '0', '0', '0']);
+});
+
+test('provider figures are summed from the days when the server sends no totals', () => {
+   const totals = aggregate([{ ...days[0], ...usage(12, 9, 3, 2) }, days[1], { ...days[1], ...usage(18, 11, 1, 3) }]);
+   expect(totals).toMatchObject({ providerCalls: { bedrock: 30, local: 20 }, local: { calls: 20, succeeded: 16, failed: 4 }, piiBlocked: 5 });
+});
+
 test('a range longer than 92 days is refused without calling the server', async () => {
    fetchAiMonitoringSummary.mockResolvedValue({ days });
    await mount();
