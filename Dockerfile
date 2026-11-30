@@ -1,7 +1,7 @@
 # Multi-stage build: keeps the runtime image lean and free of dev/build tooling.
 
 # Stage 1: build the React app
-FROM node:20.18.0-alpine AS build
+FROM node:24.21.0-alpine AS build
 WORKDIR /app
 
 COPY package*.json ./
@@ -20,7 +20,7 @@ ENV GENERATE_SOURCEMAP=false
 RUN npm run build
 
 # Stage 2: lean static-server runtime
-FROM node:20.18.0-alpine
+FROM node:24.21.0-alpine
 RUN apk add --no-cache curl tini
 
 ENV TZ=America/Phoenix
