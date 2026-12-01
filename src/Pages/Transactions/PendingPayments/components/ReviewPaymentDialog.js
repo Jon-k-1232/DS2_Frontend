@@ -20,7 +20,8 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser;
 
-   const clientChoices=useCustomerChoices(customerData,open?(pendingPayment?.customer_name||''):'',pendingPayment?.customer_id);
+   const importedClientId = pendingPayment?.matched_customer_id || pendingPayment?.customer_id;
+   const clientChoices=useCustomerChoices(customerData,open?(pendingPayment?.customer_name||''):'',importedClientId);
    const customers=clientChoices.rows;
    const [entityId,setEntityId]=useState(null);
    const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -69,8 +70,8 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
       setSelectedInvoice(null);
       setSelectedJob(null);
       setFeedback(null);
-      awaitedClientRef.current = Number(pendingPayment.matched_customer_id || pendingPayment.customer_id) || null;
-   }, [pendingPayment, open]);
+      awaitedClientRef.current = Number(importedClientId) || null;
+   }, [pendingPayment, open, importedClientId]);
 
    // Client choices can arrive after the dialog opens; they fill only a client still unresolved.
    useEffect(() => {

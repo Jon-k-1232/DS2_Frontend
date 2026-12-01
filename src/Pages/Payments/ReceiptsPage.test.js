@@ -101,6 +101,37 @@ test('a search covers the selected business, and a failed page can be retried',a
  expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=2&limit=100&entityId=2');
 },15000);
 
+test('sorting, paging and CSV export cover every loaded search match',async()=>{
+ const receipts=Array.from({length:7},(_,i)=>receipt(i+1,'Client',`REF-${i+1}`,i===6?'ach':'check'));
+ receiptCall.mockImplementation(async path=>({receipts:path.includes('page=2')?receipts.slice(5):receipts.slice(0,5),totalCount:7}));
+ window.URL.createObjectURL=jest.fn(()=>'blob:receipts');
+ window.URL.revokeObjectURL=jest.fn();
+ const click=jest.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+ try{
+  mount();
+  await screen.findByRole('link',{name:'Receipt #1'});
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'check'}});
+  await screen.findByRole('link',{name:'Receipt #6'});
+  fireEvent.mouseDown(screen.getByRole('combobox',{name:/rows per page/i}));
+  fireEvent.click(await screen.findByRole('option',{name:'5'}));
+  expect(shown()).toEqual(['Receipt #1','Receipt #2','Receipt #3','Receipt #4','Receipt #5']);
+  const sort=within(screen.getByRole('columnheader',{name:/Received/})).getByText('Received');
+  fireEvent.click(sort);
+  fireEvent.click(sort);
+  expect(shown()).toEqual(['Receipt #6','Receipt #5','Receipt #4','Receipt #3','Receipt #2']);
+  fireEvent.click(screen.getByRole('button',{name:/next page/i}));
+  expect(shown()).toEqual(['Receipt #1']);
+  fireEvent.click(screen.getByRole('button',{name:'Export'}));
+  fireEvent.click(await screen.findByRole('menuitem',{name:'Download as CSV'}));
+  const csv=await new Promise(resolve=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result);
+   reader.readAsText(window.URL.createObjectURL.mock.calls[0][0]);
+  });
+  expect(csv.match(/REF-\d+/g)).toEqual(['REF-6','REF-5','REF-4','REF-3','REF-2','REF-1']);
+ }finally{click.mockRestore();}
+});
+
 test('clicking a row opens its receipt',async()=>{
  receiptCall.mockResolvedValue(two);mount();
  await screen.findByRole('link',{name:'Receipt #2'});

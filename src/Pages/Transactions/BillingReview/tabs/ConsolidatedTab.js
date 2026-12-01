@@ -3,6 +3,7 @@ import useJobChoices from '../../../../Components/Lookups/useJobChoices';
 import CustomerPicker from '../../../../Components/Lookups/CustomerPicker';
 import LoadError from '../../../../Components/LoadError';
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
    Alert,
    Box,
@@ -808,11 +809,16 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                        {r.sent_locked && <Typography variant='caption'>Sent — locked · {r.locked_invoice_number}</Typography>}
                                        {/* Recurring charges carry no work description; the server refuses to edit them here. */}
                                        {r.general_work_description_id === null ? (
-                                          <Tooltip title="Edit recurring charges from the client's recurring plan.">
-                                             <Stack component='span' tabIndex={0}>
-                                                <Button size='small' disabled>Edit</Button>
-                                             </Stack>
-                                          </Tooltip>
+                                          <>
+                                             <Tooltip title="Edit recurring charges from the client's recurring plan.">
+                                                <Stack component='span' tabIndex={0}>
+                                                   <Button size='small' disabled>Edit</Button>
+                                                </Stack>
+                                             </Tooltip>
+                                             {r.recurring_plan_id != null && (
+                                                <Button size='small' component={Link} to={`/billing/recurring/${r.recurring_plan_id}`}>Open recurring plan</Button>
+                                             )}
+                                          </>
                                        ) : (
                                           <Button size='small' onClick={() => startEdit(r)} disabled={r.sent_locked || r.is_invoice_paid_in_full}>Edit</Button>
                                        )}

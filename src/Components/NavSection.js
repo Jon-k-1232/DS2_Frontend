@@ -44,6 +44,7 @@ function NavGroup({group,pathname}) {
     {group.children.map(page=><ListItemButton key={page.path} component={Link} to={page.path}
      aria-current={active?.path===page.path?'page':undefined} selected={active?.path===page.path}
      sx={{pl:6,pr:2,minHeight:44,color:active?.path===page.path?'primary.light':'grey.300'}}>
+     <ListItemIcon sx={{minWidth:28,color:'inherit'}}><Icon icon={icons[page.icon] || icons[group.icon]} width={18} aria-hidden='true'/></ListItemIcon>
      <ListItemText primary={page.title}/>
     </ListItemButton>)}
    </List>

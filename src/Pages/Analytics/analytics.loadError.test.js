@@ -41,7 +41,7 @@ jest.mock('@mui/x-data-grid', () => ({
    )
 }));
 
-const noDefaults = 'The default exclusions could not be loaded, so the report has not been run.';
+const noDefaults = "Couldn't load the client filter list; showing all clients.";
 const exclusions = { exclusions: { customers: [{ customer_id: 7, display_name: 'Firm entity' }], defaultExcludedIds: [7] } };
 const billing = {
    period: { asOf: '2026-09-26', recordedThrough: '2026-09-26T17:00:00Z' },
@@ -79,18 +79,17 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-test.each(reports)('%s: a failed first visit holds the report, and Retry restores the firm defaults', async (_, Page, fetch, __, loaded) => {
+test.each(reports)('%s: a failed first visit shows all clients, and Retry restores the firm defaults', async (_, Page, fetch, __, loaded) => {
    api.fetchExclusions.mockRejectedValueOnce(new Error('Offline'));
    mount(Page);
-   expect(await screen.findByText(noDefaults)).toBeInTheDocument();
-   expect(api[fetch]).not.toHaveBeenCalled();
-   expect(screen.queryByText(loaded)).not.toBeInTheDocument();
+   expect((await screen.findByText(noDefaults)).closest('[role="alert"]')).toBeVisible();
+   expect(await screen.findByText(loaded)).toBeVisible();
+   expect(api[fetch]).toHaveBeenCalledWith(9001, 90013, expect.objectContaining({ exclude: [] }));
 
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
    expect(await screen.findByText(loaded)).toBeInTheDocument();
-   expect(api[fetch]).toHaveBeenCalledTimes(1);
-   expect(api[fetch]).toHaveBeenCalledWith(9001, 90013, expect.objectContaining({ exclude: [7] }));
+   await waitFor(() => expect(api[fetch]).toHaveBeenLastCalledWith(9001, 90013, expect.objectContaining({ exclude: [7] })));
    expect(screen.queryByText(noDefaults)).not.toBeInTheDocument();
 });
 

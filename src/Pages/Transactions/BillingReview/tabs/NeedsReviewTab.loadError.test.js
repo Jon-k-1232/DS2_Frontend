@@ -114,6 +114,40 @@ test('a second selection can run after the first clears, while the count still f
    view.unmount();
 });
 
+test.each(['list', 'count'])('a deferred %s from the first selection cannot finish the second run', async stage => {
+   jest.useFakeTimers();
+   const entries = [held, { ...held, timesheet_entry_id: 2, notes: 'Second entry' }];
+   fetchPendingHeldEntries.mockResolvedValue({ entries, total: 2 });
+   fetchReprocessCount.mockResolvedValue({ count: 2, eligible: true });
+   triggerReprocess.mockResolvedValue({ queued: 1 });
+   mount();
+   await screen.findByText('Second entry');
+   const queueSelection = async index => {
+      fireEvent.click(screen.getAllByRole('checkbox')[index]);
+      fireEvent.click(screen.getByRole('button', { name: 'Run AI on 1 selected' }));
+      await screen.findByRole('button', { name: 'Run AI on 0 selected' });
+   };
+   await queueSelection(1);
+   let finish;
+   const deferredRead = stage === 'list' ? fetchPendingHeldEntries : fetchReprocessCount;
+   deferredRead.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+   await act(async () => { jest.advanceTimersByTime(4000); });
+   await queueSelection(2);
+
+   const countReads = fetchReprocessCount.mock.calls.length;
+   await act(async () => finish(stage === 'list' ? { entries: [], total: 0 } : { count: 0, eligible: false }));
+   expect(fetchReprocessCount).toHaveBeenCalledTimes(countReads);
+   expect(screen.queryByText(/Reprocess complete|Automated matching is unavailable/)).not.toBeInTheDocument();
+   expect(screen.getByText('Second entry')).toBeVisible();
+   fireEvent.click(screen.getAllByRole('checkbox')[2]);
+   expect(screen.queryByRole('button', { name: 'Run AI on 1 selected' })).not.toBeInTheDocument();
+
+   fetchReprocessCount.mockResolvedValue({ count: 0, eligible: true });
+   await act(async () => { jest.advanceTimersByTime(4000); });
+   expect(screen.getByText('Reprocess complete. 0 entries still need review.')).toBeVisible();
+   expect(screen.getByRole('button', { name: 'Run AI on 1 selected' })).toBeEnabled();
+});
+
 test('a failed entity lookup keeps the work visible and Retry fetches the choices again', async () => {
    fetchPendingHeldEntries.mockResolvedValue({ entries: [held], total: 1 });
    fetchReprocessCount.mockResolvedValue({ count: 1, eligible: true });

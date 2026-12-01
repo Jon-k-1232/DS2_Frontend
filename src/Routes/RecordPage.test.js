@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,act} from '@testing-library/react';
+import {render,screen,fireEvent,act,within} from '@testing-library/react';
 import {MemoryRouter,Routes,Route,Link,useLocation} from 'react-router-dom';
 import axios from 'axios';
 import {context} from '../App';
@@ -6,7 +6,6 @@ import RecordPage from './RecordPage';
 jest.mock('axios',()=>({get:jest.fn()}));
 jest.mock('../App',()=>({context:require('react').createContext({})}));
 jest.mock('../Pages/Transactions/TransactionForms/EditTransaction/EditTransaction',()=>props=><div data-testid='editor'>EditTransaction:{JSON.stringify(props)}</div>);
-jest.mock('../Pages/Transactions/TransactionForms/DeleteTransaction/DeleteTimeOrCharge',()=>props=><div data-testid='editor'>DeleteTimeOrCharge:{JSON.stringify(props)}</div>);
 jest.mock('../Pages/Transactions/TransactionForms/DeleteTransaction/DeletePayment',()=>props=><div data-testid='editor'>DeletePayment:{JSON.stringify(props)}</div>);
 jest.mock('../Pages/Transactions/TransactionForms/ReversePayment/ReversePayment',()=>props=><div data-testid='editor'>ReversePayment:{JSON.stringify(props)}</div>);
 jest.mock('../Pages/Transactions/TransactionForms/DeleteTransaction/DeleteRetainer',()=>props=><div data-testid='editor'>DeleteRetainer:{JSON.stringify(props)}</div>);
@@ -69,6 +68,22 @@ test.each(configs)('%s editor loads the URL record without browser state',async(
 });
 test.each(configs)('%s editor refuses a missing or foreign record without rendering a write form',async(...c)=>{
  axios.get.mockResolvedValue({data:{status:404,message:'Record not found.'}});mount(c);expect(await screen.findByRole('alert')).toHaveTextContent('Record not found.');expect(screen.queryByTestId('editor')).not.toBeInTheDocument();
+});
+test.each([
+ [{sent_locked:true,locked_invoice_number:'INV-7'},'Sent — locked · INV-7'],
+ [{recurring_plan_id:21},'This charge belongs to a recurring period']
+])('a locked work entry at its edit URL shows its details with the notice %s',async(lock,notice)=>{
+ const row={transaction_id:7,customer_id:3,total_transaction:75,...lock};
+ axios.get.mockResolvedValueOnce({data:{activeTransactionsData:{transactionData:[row]}}})
+  .mockResolvedValueOnce({data:{customers:[{customer_id:3,display_name:'Ledger client'}]}});
+ mount(configs[0]);
+ const details=within(await screen.findByRole('table'));
+ expect(screen.getByRole('alert')).toHaveTextContent(notice);
+ expect(details.getAllByRole('row')).toHaveLength(11);
+ expect(await details.findByRole('row',{name:'Client Name: Ledger client'})).toBeVisible();
+ expect(details.getByRole('row',{name:'Total Transaction: 75'})).toBeVisible();
+ expect(screen.queryByRole('button',{name:/save|delete|submit/i})).not.toBeInTheDocument();
+ expect(screen.queryByRole('tab',{name:/edit|delete/i})).not.toBeInTheDocument();
 });
 test.each(configs)('%s editor can retry a failed request at the same URL',async(...c)=>{
  axios.get.mockRejectedValueOnce({response:{data:{message:'Unavailable'}}}).mockResolvedValue({data:{status:200,...c[3]}});mount(c);

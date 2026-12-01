@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import AiSuggestionChip from './AiSuggestionChip';
 
 describe('AiSuggestionChip', () => {
@@ -13,9 +13,12 @@ describe('AiSuggestionChip', () => {
       expect(container).toBeEmptyDOMElement();
    });
 
-   it('renders nothing for an entry with no suggestion data', () => {
-      const { container } = render(<AiSuggestionChip entry={{ ai_suggested_category: null, ai_confidence: null, ai_reason: null, suggested_customer_id: null }} />);
-      expect(container).toBeEmptyDOMElement();
+   it('explains why an entry has no AI suggestion', async () => {
+      render(<AiSuggestionChip entry={{ ai_suggested_category: null, ai_confidence: null, ai_reason: null, suggested_customer_id: null }} />);
+      const chip = screen.getByText('No AI suggestion');
+      expect(chip).toBeVisible();
+      fireEvent.mouseOver(chip);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('This entry was not processed by AI or AI was unavailable.');
    });
 
    it('falls back to suggested customer name when no category', () => {

@@ -62,6 +62,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
    const [reprocessNotice, setReprocessNotice] = useState('');
    const [selectedIds, setSelectedIds] = useState(new Set());
    const reprocessPollRef = useRef(null);
+   const pollGeneration = useRef(0);
    const [page, setPage] = useState(0);
    const [pageSize, setPageSize] = useState(50);
 
@@ -135,10 +136,11 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
    // The pending count and eligibility are known only after a successful answer.
    const [countLoaded, setCountLoaded] = useState(false);
    const [countError, setCountError] = useState('');
-   const refreshReprocessCount = useCallback(async () => {
+   const refreshReprocessCount = useCallback(async (generation) => {
       // No mode dropdown anymore — always count "all held". Filters narrow what's
       // visible in the table; multi-select still scopes the per-selection button.
       const r = await fetchReprocessCount(accountID, userID, token, { mode: 'all_held' });
+      if (generation !== undefined && generation !== pollGeneration.current) return r;
       setCountError(r?.error || '');
       if (r?.error) return r;
       setCountLoaded(true);
@@ -154,7 +156,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
    const reloadSeq = useRef(0);
    // Counts successful list reads; the review dialog drops its entry locks on each.
    const [heldListVersion, setHeldListVersion] = useState(0);
-   const reload = useCallback(async () => {
+   const reload = useCallback(async (generation) => {
       const mine = ++reloadSeq.current;
       const requestPage = page;
       const requestPageSize = pageSize;
@@ -175,7 +177,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
          sortField,
          sortDirection
       });
-      if (mine !== reloadSeq.current) return { ...res, stale: true };
+      if (mine !== reloadSeq.current || (generation !== undefined && generation !== pollGeneration.current)) return { ...res, stale: true };
       // Cleared only by a successful answer, so a retry never flashes an empty queue.
       setLoadError(res?.error || '');
       if (!res?.error) setHeldListVersion(version => version + 1);
@@ -229,6 +231,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
 
    useEffect(() => {
       return () => {
+         pollGeneration.current += 1;
          if (reprocessPollRef.current) clearInterval(reprocessPollRef.current);
       };
    }, []);
@@ -289,9 +292,12 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
       const POLL_INTERVAL_MS = 4000;
       const STABLE_TICKS = 8; // 32s of unchanged count
       const MAX_ELAPSED = 900; // 15 min hard cap
+      const generation = ++pollGeneration.current;
+      const isCurrent = () => generation === pollGeneration.current;
       if (reprocessPollRef.current) clearInterval(reprocessPollRef.current);
 
       const finish = (msg, autoDismiss = true) => {
+         if (!isCurrent()) return;
          if (reprocessPollRef.current) {
             clearInterval(reprocessPollRef.current);
             reprocessPollRef.current = null;
@@ -299,17 +305,20 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
          setRunningAll(false);
          setRunningIds(new Set());
          setReprocessNotice(msg);
-         if (autoDismiss) setTimeout(() => setReprocessNotice(''), 5000);
+         if (autoDismiss) setTimeout(() => { if (isCurrent()) setReprocessNotice(''); }, 5000);
       };
 
       reprocessPollRef.current = setInterval(async () => {
+         if (!isCurrent()) return;
          elapsed += POLL_INTERVAL_MS / 1000;
          // reloadRef, not reload directly — this closure was created once when
          // the poll started, so calling reload() here would keep re-fetching
          // with whatever filters/sort/page were active at that moment even
          // after the user changed them.
-         const list = await reloadRef.current();
-         const r = await refreshReprocessCount();
+         const list = await reloadRef.current(generation);
+         if (!isCurrent()) return;
+         const r = await refreshReprocessCount(generation);
+         if (!isCurrent()) return;
          // A failed read says nothing about what is left, so it cannot report completion.
          if (list?.error || r?.error) {
             if (elapsed >= MAX_ELAPSED) finish('Auto-refresh stopped after 15 minutes. Click again if more remain.', false);
@@ -419,8 +428,8 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
          )}
          {reprocessNotice && <Alert severity='info'>{reprocessNotice}</Alert>}
          {postedNotice && <Alert severity='success' onClose={() => setPostedNotice('')}>{postedNotice}</Alert>}
-         {loadError && <LoadError message={`Held entries could not be loaded. ${loadError}`} onRetry={reload} />}
-         {countError && <LoadError message={`The pending count for automated matching could not be loaded. ${countError}`} onRetry={refreshReprocessCount} />}
+         {loadError && <LoadError message={`Held entries could not be loaded. ${loadError}`} onRetry={() => reload()} />}
+         {countError && <LoadError message={`The pending count for automated matching could not be loaded. ${countError}`} onRetry={() => refreshReprocessCount()} />}
          {entitiesError && <LoadError message={`Entity choices could not be loaded. ${entitiesError}`} onRetry={loadEntities} />}
          <Box sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1, backgroundColor: 'grey.50' }}>
             <Stack direction='row' spacing={1} alignItems='center' sx={{ mb: 1 }}>

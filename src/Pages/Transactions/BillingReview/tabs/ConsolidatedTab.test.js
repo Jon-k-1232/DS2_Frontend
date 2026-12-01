@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import axios from 'axios';
 import useJobChoices from '../../../../Components/Lookups/useJobChoices';
 import { context } from '../../../../App';
@@ -23,13 +24,14 @@ it('disables Edit for a recurring charge and says where to edit it',async()=>{
  const base={customer_id:1,customer_display_name:'Synthetic customer',transaction_date:'2026-09-25',quantity:1,unit_cost:100,total_transaction:100};
  fetchDistinctEntities.mockResolvedValue([]);
  fetchConsolidatedTransactions.mockResolvedValue({transactions:[
-  {...base,transaction_id:20,general_work_description_id:null,general_work_description:'Recurring charge'},
+  {...base,transaction_id:20,general_work_description_id:null,general_work_description:'Recurring charge',recurring_plan_id:42},
   {...base,transaction_id:21,general_work_description_id:5,general_work_description:'Bookkeeping'}
  ],totalCount:2,totalSum:200});
- render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,token:'local'}}}><ConsolidatedTab period='month' customerData={{}} setCustomerData={()=>{}}/></context.Provider>);
+ render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013,token:'local'}}}><ConsolidatedTab period='month' customerData={{}} setCustomerData={()=>{}}/></context.Provider></MemoryRouter>);
  expect(await screen.findByText('Recurring charge')).toBeVisible();
  const [recurring,ordinary]=screen.getAllByRole('button',{name:'Edit',exact:true});
  expect(recurring).toBeDisabled();
+ expect(screen.getByRole('link',{name:'Open recurring plan'})).toHaveAttribute('href','/billing/recurring/42');
  expect(ordinary).toBeEnabled();
  fireEvent.mouseOver(screen.getByLabelText("Edit recurring charges from the client's recurring plan."));
  expect(await screen.findByRole('tooltip')).toHaveTextContent("Edit recurring charges from the client's recurring plan.");
@@ -41,6 +43,7 @@ it('shows where to edit a recurring charge when reached by keyboard',async()=>{
  render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,token:'local'}}}><ConsolidatedTab period='month' customerData={{}} setCustomerData={()=>{}}/></context.Provider>);
  expect(await screen.findByText('Recurring charge')).toBeVisible();
  const wrapper=screen.getByLabelText("Edit recurring charges from the client's recurring plan.");
+ expect(screen.queryByRole('link',{name:'Open recurring plan'})).not.toBeInTheDocument();
  for(let i=0;i<100&&document.activeElement!==wrapper;i+=1)userEvent.tab();
  expect(wrapper).toHaveFocus();
  await waitFor(()=>expect(screen.getByRole('tooltip')).toHaveTextContent("Edit recurring charges from the client's recurring plan."));

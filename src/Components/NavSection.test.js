@@ -43,3 +43,15 @@ test('deep links open the correct category and employee menus contain only permi
  mount('/time-tracking/history','employee');
  expect(group('Time Tracking')).toHaveAttribute('aria-expanded','true');expect(screen.getAllByRole('link')).toHaveLength(2);expect(screen.getByRole('link',{name:'Your trackers'})).toHaveAttribute('aria-current','page');expect(screen.queryByRole('button',{name:'Settings'})).not.toBeInTheDocument();
 });
+test('each child link displays its own icon or inherits the group icon',()=>{
+ const group=buildSidebarRoutes({accessLevel:'employee'}).find(g=>g.title==='Time Tracking');
+ const [upload,history]=group.children;
+ render(<MemoryRouter initialEntries={[upload.path]}><NavSection navConfig={[{...group,children:[upload,{...history,icon:'eva:clock-fill'}]}]}/></MemoryRouter>);
+ const icon=title=>screen.getByRole('link',{name:title}).querySelector('svg[aria-hidden="true"]');
+ const parentIcon=screen.getByRole('button',{name:group.title,exact:true}).querySelector('svg');
+ const shape=svg=>svg.querySelector('path').getAttribute('d');
+ expect(icon(upload.title)).toBeVisible();
+ expect(shape(icon(upload.title))).toEqual(shape(parentIcon));
+ expect(icon(history.title)).toBeVisible();
+ expect(shape(icon(history.title))).not.toEqual(shape(parentIcon));
+});

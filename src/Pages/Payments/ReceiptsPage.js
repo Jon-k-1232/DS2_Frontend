@@ -1,8 +1,10 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {Link} from 'react-router-dom';
-import {Alert,Button,Stack,TextField,Typography} from '@mui/material';
+import {Link,useNavigate} from 'react-router-dom';
+import {Alert,Box,Button,Stack,TextField,Typography} from '@mui/material';
+import {DataGrid} from '@mui/x-data-grid';
 import EntityPicker from '../../Components/BillingEntities/EntityPicker';
-import PaginationGrid from '../../Components/DataGrids/PaginationGrid';
+import CustomToolbar from '../../Components/DataGrids/CustomToolbar';
+import getDynamicColumnWidths from '../../Components/DataGrids/DynamicColumnSizing';
 import {receiptCall,receiptError} from '../../Services/ApiCalls/ReceiptCalls';
 
 const PAGE_SIZE=100;
@@ -26,6 +28,8 @@ const matches=(row,term)=>[row.client,row.reference,row.method].some(value=>Stri
 const receiptsPath=(page,pageSize,scope)=>`/receipts?page=${page}&limit=${pageSize}${scope}`;
 
 export default function ReceiptsPage({customerId=null,billingEntityId=null}){
+ const navigate=useNavigate();
+ const openReceipt=({row})=>navigate(`/payments/receipts/${row.receipt_id}`,{state:{rowData:row}});
  const [entityId,setEntityId]=useState(null),[retry,setRetry]=useState(0);
  const scopeEntity=customerId?billingEntityId:entityId;
  const scope=`${scopeEntity?`&entityId=${scopeEntity}`:''}${customerId?`&customerId=${customerId}`:''}`;
@@ -95,11 +99,10 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null}){
  const browseLoading=result.key!==requestKey;
  const busy=searching?!current.done:browseLoading;
  const error=searching?current.error:browseLoading?'':result.error;
- const matchedPage=useMemo(()=>matched.slice(searchPage*searchPaging.pageSize,(searchPage+1)*searchPaging.pageSize),[matched,searchPage,searchPaging.pageSize]);
- const rows=searching?matchedPage:browseLoading?NO_ROWS:result.rows;
+ const rows=searching?matched:browseLoading?NO_ROWS:result.rows;
  // Kept while a page loads or fails, so the pager can still reach the other pages.
- const totalCount=searching?matched.length:total.scope===scope?total.count:0;
- const tableData=useMemo(()=>({rows,columns,totalCount}),[rows,totalCount]);
+ const totalCount=total.scope===scope?total.count:0;
+ const gridColumns=useMemo(()=>rows.length?getDynamicColumnWidths(rows,columns):columns,[rows]);
  // The grid compares this model by identity, so it changes only with its values.
  const paginationModel=useMemo(()=>({page,pageSize}),[page,pageSize]);
  const changePage=next=>{
@@ -115,7 +118,16 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null}){
   {error && <Alert severity='error'>{error}{searching && ' The search is incomplete.'}<Button onClick={()=>searching?setSearchRetry(n=>n+1):setRetry(n=>n+1)}>Try again</Button></Alert>}
   {busy && <Typography role='status'>{searching?'Searching all receipts…':'Loading receipts…'}</Typography>}
   {!busy && !error && !rows.length && <Alert severity='info'>{searching?'No receipts match this search.':'No receipts match this business. Receive a payment to record one.'}</Alert>}
-  <Typography variant='caption'>Search covers every receipt for the selected business and client. Sorting, filters and export cover the receipts on the page shown.</Typography>
-  <PaginationGrid tableData={tableData} passedHeight={customerId?420:undefined} enableSingleRowClick rowSelectionOnly showQuickFilter={false} routeToPass={row=>`/payments/receipts/${row.receipt_id}`} paginationModel={paginationModel} onPaginationModelChange={changePage} loading={busy && !rows.length} emptyLabel={error?'Receipts could not be loaded.':undefined}/>
+  <Typography variant='caption'>Search covers every receipt for the selected business and client. Sorting, filters and export cover {searching?'all loaded matches':'the receipts on the page shown'}.</Typography>
+  <Box sx={{height:customerId?420:680,width:'100%'}}>
+   <DataGrid rows={rows} columns={gridColumns} density='compact' disableRowSelectionOnClick
+    slots={{toolbar:CustomToolbar}} slotProps={{toolbar:{showQuickFilter:false}}}
+    paginationMode={searching?'client':'server'} rowCount={searching?undefined:totalCount}
+    paginationModel={paginationModel} onPaginationModelChange={changePage} pageSizeOptions={[5,10,20,25,50,100]}
+    loading={busy && !rows.length} localeText={{noRowsLabel:error?'Receipts could not be loaded.':'No records to show for this selection.',noResultsOverlayLabel:'No records match these filters.'}}
+    onRowClick={openReceipt} onCellKeyDown={(params,event)=>{
+     if(event.key==='Enter' && event.target===event.currentTarget){event.preventDefault();openReceipt(params);}
+    }}/>
+  </Box>
  </Stack>;
 }

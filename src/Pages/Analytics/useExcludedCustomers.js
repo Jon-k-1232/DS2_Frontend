@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useContext, useMemo, useCallback } from 'react';
-import { Autocomplete, TextField, Checkbox, Tooltip } from '@mui/material';
+import { Alert, Autocomplete, Button, TextField, Checkbox, Tooltip } from '@mui/material';
 import { context } from '../../App';
 import { fetchExclusions } from '../../Services/ApiCalls/AnalyticsCalls';
-import LoadError from '../../Components/LoadError';
 
 const storageKey = accountID => `ds2_analytics_exclude_${accountID}`;
 
@@ -28,8 +27,8 @@ const readStored = accountID => {
  * Returns `{ ready, excludedIds, filter, exclusionsError }`. Pages gate their
  * data fetch on `ready`, pass `excludedIds` to the fetch (and include it in the
  * effect deps), drop `filter` into their toolbar and show `exclusionsError` (an
- * error with Retry, or null). `ready` stays false after a failed load unless
- * this session already holds a selection: without one the exclusions are unknown.
+ * alert with Retry, or null). If the list is unavailable, use the session's
+ * selection or show all clients until the list can be loaded.
  */
 export default function useExcludedCustomers() {
    const { loggedInUser } = useContext(context);
@@ -39,13 +38,13 @@ export default function useExcludedCustomers() {
    const [excludedIds, setExcludedIds] = useState([]);
    const [ready, setReady] = useState(false);
    const [loadedAccount, setLoadedAccount] = useState(null);
-   const [loadFailed, setLoadFailed] = useState(false);
+   const [loadWarning, setLoadWarning] = useState('');
    const [attempt, setAttempt] = useState(0);
 
    useEffect(() => {
       let cancelled = false;
       setReady(false);
-      setLoadFailed(false);
+      setLoadWarning('');
       setCustomers([]);
       setExcludedIds([]);
       const load = async () => {
@@ -67,9 +66,10 @@ export default function useExcludedCustomers() {
             const stored = readStored(accountID);
             setCustomers([]);
             setExcludedIds(stored ?? []);
-            setLoadFailed(true);
-            // Only a selection already made here is known without the server.
-            setReady(stored !== null);
+            setLoadWarning(stored === null
+               ? "Couldn't load the client filter list; showing all clients."
+               : 'The exclusion list could not be loaded. Your saved exclusions still apply.');
+            setReady(true);
          } finally {
             if (!cancelled) setLoadedAccount(accountID);
          }
@@ -96,7 +96,7 @@ export default function useExcludedCustomers() {
       <Tooltip disableInteractive title='Clients excluded from every analytics page. Defaults to the firm’s own related entities.'>
          <Autocomplete
             multiple
-            disabled={loadFailed}
+            disabled={Boolean(loadWarning)}
             size='small'
             limitTags={1}
             sx={{ minWidth: 280, maxWidth: 460 }}
@@ -126,11 +126,10 @@ export default function useExcludedCustomers() {
 
    const current = loadedAccount === accountID;
    const exclusionsError =
-      current && loadFailed ? (
-         <LoadError
-            message={ready ? 'The exclusion list could not be loaded. Your saved exclusions still apply.' : 'The default exclusions could not be loaded, so the report has not been run.'}
-            onRetry={() => setAttempt(n => n + 1)}
-         />
+      current && loadWarning ? (
+         <Alert severity='warning' action={<Button color='inherit' size='small' onClick={() => setAttempt(n => n + 1)}>Retry</Button>}>
+            {loadWarning}
+         </Alert>
       ) : null;
 
    return { ready: ready && current, excludedIds: current ? excludedIds : [], filter, exclusionsError };

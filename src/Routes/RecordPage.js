@@ -9,8 +9,6 @@ import { validId } from './routePaths';
 import { canOpenPage } from './SidebarRoutes';
 import SelectionRecovery from '../Components/Workspace/SelectionRecovery';
 import PageNavigationHeader from '../Components/PageNavigationHeader/PageNavigationHeader';
-import SentInvoiceNotice from '../Components/SentInvoiceNotice';
-import RecurringWorkNotice from '../Components/RecurringWorkNotice';
 
 
 
@@ -117,13 +115,8 @@ export default function RecordPage({ kind, customerData, setCustomerData }) {
  if(kind==='payment' && result.row.receipt_id && !historicalView)return <Navigate replace to={`/payments/receipts/${result.row.receipt_id}`}/>;
  const base=`${spec.base}/${kind==='transaction'?customerId+'/':''}${recordId}`;
  const locked = kind==='transaction' && (result.row.sent_locked || result.row.recurring_plan_id);
- const menuOptions=Object.keys(actionLabels).filter(a=>spec[a] && !(locked && a==='edit') && (a!=='reverse' || canOpenPage(loggedInUser,'admin'))).map(a=>({value:a,display:a==='reverse'?'Reverse Payment (NSF)':`${actionLabels[a]} ${spec.label}`,route:`${base}/${a}`}));
- if (locked && action === 'edit') {
-    return result.row.sent_locked
-       ? <SentInvoiceNotice row={result.row} />
-       : <RecurringWorkNotice planId={result.row.recurring_plan_id} />;
- }
- const Form=spec[action];
+ const menuOptions=Object.keys(actionLabels).filter(a=>spec[a] && (a!=='reverse' || canOpenPage(loggedInUser,'admin'))).map(a=>({value:a,display:a==='reverse'?'Reverse Payment (NSF)':`${actionLabels[a]} ${spec.label}`,route:`${base}/${a}`}));
+ const Form=locked ? DeleteTimeOrCharge : spec[action];
  const references=result.references||{};
  const recordData=deriveViews({...customerData,
    customersList:{activeCustomerData:{...customerData?.customersList?.activeCustomerData,scope:'record',activeCustomers:[...(references.customers||[]),...(customerData?.customersList?.activeCustomerData?.activeCustomers||[]).filter(c=>!references.customers?.some(r=>r.customer_id===c.customer_id))]}},
@@ -133,7 +126,7 @@ export default function RecordPage({ kind, customerData, setCustomerData }) {
  return <Stack spacing={2}>
   {historicalView && result.row.receipt_id
     ? <Link to={`/payments/receipts/${result.row.receipt_id}`}>Back to receipt #{result.row.receipt_id}</Link>
-    : <PageNavigationHeader menuOptions={menuOptions}/>}
+    : !locked && <PageNavigationHeader menuOptions={menuOptions}/>}
   {kind === 'payment' && !canOpenPage(loggedInUser, 'admin') && <Typography>{reversalNotice}</Typography>}
   <Suspense fallback={<RouteLoading/>}><Form readOnly={action === 'view'} key={`${requestKey}:${action}`} {...{customerData:recordData,setCustomerData,[spec.prop]:result.row,customerProfileData:result.profile}}/></Suspense></Stack>;
 }

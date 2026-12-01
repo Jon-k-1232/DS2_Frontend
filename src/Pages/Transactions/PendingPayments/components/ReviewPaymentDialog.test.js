@@ -166,6 +166,18 @@ const element = props => (
 const invoiceBox = () => screen.getByRole('combobox', { name: /^Invoice/ });
 const invoiceAnswer = (...rows) => ({ customerInvoiceData: { customerInvoices: rows } });
 
+test('prefills the matched client when only the ID lookup finds it', async () => {
+   const customerData = { customersList: { activeCustomerData: { remote: true, activeCustomers: [] } } };
+   axios.get.mockImplementation(async (_url, { params }) => ({
+      data: { customers: params.customerId === 20 ? [{ customer_id: 20, display_name: 'Matched client' }] : [] }
+   }));
+   fetchCustomerProfileInformation.mockResolvedValue(invoiceAnswer(openInvoice(88, 900101)));
+   render(element({ customerData, pendingPayment: { ...pending, customer_name: 'Unknown OCR name', customer_id: 12 } }));
+   expect(await screen.findByDisplayValue('Matched client')).toHaveAccessibleName(/^Client/);
+   expect(axios.get).toHaveBeenCalledWith(expect.stringContaining('/customer/lookup/'), expect.objectContaining({ params: { customerId: 20 } }));
+   await waitFor(() => expect(invoiceBox()).toHaveValue('INV-88 — $100.00 remaining'));
+});
+
 test('reopening a payment reads its invoices again and shows the new balance', async () => {
    entitiesCall.mockResolvedValue(twoBusinesses(900101));
    const customerData = directory([20, 'Acme']);

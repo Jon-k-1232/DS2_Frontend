@@ -1,6 +1,6 @@
 import {lazy,Suspense} from 'react';
 import RouteLoading from './RouteLoading';
-import { Route } from "react-router-dom";
+import { Navigate, Route, useLocation } from "react-router-dom";
 import ManagerGuard from "./ManagerAndAdminProtectedAccess";
 import AdminGuard from "./AdminProtectedAccess";
 import SuperGuard from "./SuperAdminAccess";
@@ -56,6 +56,10 @@ const TimeTrackingSettings = lazy(() => import('../Pages/Account/TimeTrackingSet
 
 const protect = (permission, page) => permission === "admin" ? <AdminGuard>{page}</AdminGuard> : permission === "super" ? <SuperGuard>{page}</SuperGuard> : permission === "manager" ? <ManagerGuard>{page}</ManagerGuard> : page;
 const guard=(permission,page)=>protect(permission,<Suspense fallback={<RouteLoading/>}>{page}</Suspense>);
+function TimeTrackingRedirect() {
+ const {search, hash, state} = useLocation();
+ return <Navigate replace to={{pathname: '/time-tracking/upload', search, hash}} state={state}/>;
+}
 export default function workspaceRoutes(props) {
  return [
   <Route key='/clients' path='/clients' element={guard('manager', <Customers {...props}/>)}/>,
@@ -93,7 +97,8 @@ export default function workspaceRoutes(props) {
   <Route key='/reports/account-audit' path='/reports/account-audit' element={guard('super', <AccountAuditPage {...props}/>)}/>,
   <Route key='/time-tracking/upload' path='/time-tracking/upload' element={guard('staff', <UploadTimeTracker {...props}/>)}/>,
   <Route key='/time-tracking/history' path='/time-tracking/history' element={guard('staff', <TimeTrackerHistory {...props}/>)}/>,
-  <Route key='/time-tracking/trackingAdministration/*' path='/time-tracking/trackingAdministration/*' element={guard('manager', <EmployeeTimeTrackerSubRoutes {...props}/>)}/>,
+  <Route key='/time-tracking/trackingAdministration' path='/time-tracking/trackingAdministration' element={guard('manager', <EmployeeTimeTrackerSubRoutes {...props}/>)}/>,
+  <Route key='/time-tracking/*' path='/time-tracking/*' element={<TimeTrackingRedirect/>}/>,
   <Route key='/settings/entities' path='/settings/entities' element={guard('manager', <BillingEntitiesPage {...props}/>)}/>,
   <Route key='/settings/entities/cutover' path='/settings/entities/cutover' element={guard('admin', <CutoverPage {...props}/>)}/>,
   <Route key='/settings/entities/:entityId' path='/settings/entities/:entityId' element={guard('manager', <BillingEntitiesPage {...props}/>)}/>,
@@ -125,6 +130,6 @@ export default function workspaceRoutes(props) {
   <Route key='/settings/users/:recordId/:action' path='/settings/users/:recordId/:action' element={guard('super', <RecordPage kind='user' {...props}/>)}/>,
   <Route key='/settings/users/selected' path='/settings/users/selected' element={guard('super', <SelectionRecovery/>)}/>,
   ...Object.keys(editorRoutes).flatMap(base => Object.keys(editorRoutes[base].actions).map(action => <Route key={base+action} path={`${base}/${action}`} element={<LegacyRedirect/>}/>)),
-  ...[...Object.keys(legacyRoutes), "/customers", "/transactions", "/invoices", "/jobs", "/analytics", "/account"].map(path => <Route key={path} path={`${path}/*`} element={<LegacyRedirect/>}/>),
+  ...[...Object.keys(legacyRoutes), "/customers", "/transactions", "/invoices", "/jobs", "/analytics", "/account"].map(path => <Route key={path} path={path.startsWith('/time-tracking/') ? path : `${path}/*`} element={<LegacyRedirect/>}/>),
  ];
 }
