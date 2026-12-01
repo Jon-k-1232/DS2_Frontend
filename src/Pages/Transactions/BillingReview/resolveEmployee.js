@@ -1,4 +1,4 @@
-const normalizeName = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
+export const normalizeName = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
 
 export default function resolveEmployee(entry, activeUsers = []) {
    if (entry?.matched_user_id != null && entry.matched_user_id !== '') {

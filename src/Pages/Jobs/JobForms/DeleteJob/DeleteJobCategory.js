@@ -1,5 +1,6 @@
 import ActorName from '../../../../Components/Workspace/ActorName';
 import useJobDependencies from '../../../../Components/Lookups/useJobDependencies';
+import LinkedRecordCount from '../../../../Components/Lookups/LinkedRecordCount';
 import React, { useState, useContext, useEffect } from 'react';
 import {
   Box,
@@ -92,7 +93,7 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
     <>
       {dependencies.error && <Alert severity='error'>{dependencies.error}</Alert>}
       {dependencies.loading && <Typography role='status'>Loading linked jobs…</Typography>}
-      {dependencies.total>100 && <Typography>Showing the first 100 of {dependencies.total} linked jobs.</Typography>}
+      {(dependencies.total>100 || dependencies.hasMore) && <LinkedRecordCount noun='jobs' shown={mappedJobs.rows.length} total={dependencies.total} hasMore={dependencies.hasMore} busy={dependencies.loadingMore} onLoadMore={dependencies.loadMore} loadLabel={dependencies.stalled?'Retry':undefined}/>}
       <Box style={{ width: 'fit-content' }}>
         <TableContainer component={Paper}>
           <Table>

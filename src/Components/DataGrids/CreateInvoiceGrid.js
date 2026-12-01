@@ -174,21 +174,8 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
    // Audit column — "Passed Audit Today" (green ✅) if the most recent audit
    // was today AND it passed, "Passed Audit [date]" muted if passed on a prior
    // day, blank if the most recent audit failed or none has ever run.  Backend
-   // only sends last_audit_at when the most recent audit passed. A row already
-   // billed today takes priority over all of that — it's a same-day-rebill
-   // hazard, not an audit result, so it gets its own warning chip instead.
-   const AuditRenderer = ({ row }) => {
-      if (row.billed_today) {
-         return (
-            <Chip
-               size='small'
-               color='warning'
-               icon={<WarningAmberIcon fontSize='small' />}
-               label='Billed today'
-            />
-         );
-      }
-
+   // only sends last_audit_at when the most recent audit passed.
+   const AuditResult = ({ row }) => {
       const val = row.last_audit_at;
       if (!val) return null;
 
@@ -215,6 +202,23 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
             {'Passed Audit '}
             {auditDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
          </Typography>
+      );
+   };
+
+   // A row already billed today is a same-day-rebill hazard, not an audit
+   // result, so its warning chip sits above the audit status.
+   const AuditRenderer = ({ row }) => {
+      if (!row.billed_today) return <AuditResult row={row} />;
+      return (
+         <Stack spacing={0.25} alignItems='flex-start'>
+            <Chip
+               size='small'
+               color='warning'
+               icon={<WarningAmberIcon fontSize='small' />}
+               label='Billed today'
+            />
+            <AuditResult row={row} />
+         </Stack>
       );
    };
 
@@ -299,6 +303,8 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
       field: 'last_audit_at',
       headerName: 'Audit Status',
       width: 160,
+      // Room for "Passed Audit <date>" on one line.
+      minWidth: 190,
       renderCell: params => <AuditRenderer row={params.row} />,
       sortable: true
    };

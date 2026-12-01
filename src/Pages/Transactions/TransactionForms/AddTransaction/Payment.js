@@ -3,6 +3,7 @@ import { Box, Button, Typography, Alert, Stack, TextField, Checkbox, FormControl
 import dayjs from 'dayjs';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
 import PaymentOptions from './FormSubComponents/PaymentOptions';
+import usePreferredPaymentEntity from './FormSubComponents/usePreferredPaymentEntity';
 import { postNewPayment } from '../../../../Services/ApiCalls/PostCalls';
 import { formObjectForPaymentPost, amountMagnitude, isPositiveAmount } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/FetchCalls';
@@ -47,7 +48,9 @@ export default function Payment({ customerData, setCustomerData }) {
    const currentLookup = invoiceLookup?.key === lookupKey ? invoiceLookup : null;
    const customerProfileData = currentLookup?.profile;
    const invoicesUnavailable = Boolean(selectedCustomer && !customerProfileData);
-   const loadingHint = entityId ? 'Loading invoices…' : 'Select a billing business to load invoices.';
+   // The business is picked for the user when the client's open invoices point to one.
+   const business = usePreferredPaymentEntity(customerId);
+   const loadingHint = entityId || business.pending ? 'Loading invoices…' : 'Select a billing business to load invoices.';
    const currentUser = customerData.teamMembersList?.activeUserData?.activeUsers?.find(user => user.user_id === userID) ?? null;
 
    useEffect(() => {
@@ -134,8 +137,16 @@ export default function Payment({ customerData, setCustomerData }) {
                   initialState={initialState}
                   invoicePickerDisabled={invoicesUnavailable}
                   invoicePickerHint={invoicesUnavailable && !currentLookup?.error ? loadingHint : undefined}
+                  preferredEntityId={business.preferredId}
+                  awaitingPreferredEntity={business.pending || Boolean(business.error)}
                   page='Payment'
                >
+                  {business.error && !entityId && (
+                     <LoadError
+                        message={`The billing business for ${selectedCustomer?.display_name || 'this client'} could not be worked out. ${business.error} Retry, or choose the billing business.`}
+                        onRetry={business.retry}
+                     />
+                  )}
                   {currentLookup?.error && (
                      <LoadError
                         message={`Invoices for ${selectedCustomer.display_name || 'this client'} could not be loaded. ${currentLookup.error}`}

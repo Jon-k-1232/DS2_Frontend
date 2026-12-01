@@ -1,7 +1,8 @@
 import {sameEntity} from '../../../../../Components/BillingEntities/EntityPicker';
 import { useState, useEffect, useContext } from 'react';
-import { TextField, Autocomplete, Box } from '@mui/material';
+import { TextField, Autocomplete, Box, Typography } from '@mui/material';
 import LoadError from '../../../../../Components/LoadError';
+import { entitiesCall } from '../../../../../Services/ApiCalls/BillingEntitiesCalls';
 import { fetchCustomerRetainerAndPrepaymentList } from '../../../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../../../App';
 import SplitOptionLabel from '../../../../../Components/SplitOptionLabel';
@@ -23,6 +24,36 @@ export default function RetainerSelection({ selectedItems, setSelectedItems }) {
    const answered = Boolean(selectedCustomer) && result.customerId === selectedCustomer.customer_id;
    const customerRetainersAndPrePayments = answered ? result.rows : [];
    const loadError = answered ? result.error : '';
+
+   // Only the chosen business's funds can be applied; say so when the client holds more elsewhere.
+   const { entityId } = selectedItems;
+   const otherBusinessIds = entityId
+      ? [...new Set(customerRetainersAndPrePayments.filter(r => r.billing_entity_id != null && !sameEntity(r, entityId)).map(r => Number(r.billing_entity_id)))]
+      : [];
+   const hasOtherBusinesses = otherBusinessIds.length > 0;
+   // null until the business list answers; empty if it could not be read.
+   const [businesses, setBusinesses] = useState(null);
+   useEffect(() => {
+      if (!hasOtherBusinesses) return;
+      let cancelled = false;
+      const fetchBusinesses = async () => {
+         try {
+            const data = await entitiesCall();
+            if (!cancelled) setBusinesses(data?.entities || []);
+         } catch (err) {
+            if (!cancelled) setBusinesses([]);
+         }
+      };
+      fetchBusinesses();
+      return () => {
+         cancelled = true;
+      };
+   }, [hasOtherBusinesses, accountID]);
+   const otherBusinessNames = otherBusinessIds
+      .map(id => customerRetainersAndPrePayments.find(r => Number(r.billing_entity_id) === id)?.billing_entity_name
+         || businesses?.find(b => Number(b.billing_entity_id) === id)?.name
+         || (businesses && 'another business'))
+      .filter(Boolean);
 
    // Fetch retainers based on the selected customer
    useEffect(() => {
@@ -73,6 +104,11 @@ export default function RetainerSelection({ selectedItems, setSelectedItems }) {
                   />
                )}
             />
+         )}
+         {otherBusinessNames.length > 0 && (
+            <Typography variant='caption' color='text.secondary' sx={{ mt: 0.5 }}>
+               This client also has retainers under {[...new Set(otherBusinessNames)].join(', ')}.
+            </Typography>
          )}
       </>
    );

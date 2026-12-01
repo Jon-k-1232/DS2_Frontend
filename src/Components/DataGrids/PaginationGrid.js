@@ -7,11 +7,15 @@ import { useNavigate } from 'react-router-dom';
 import { DataGrid } from '@mui/x-data-grid';
 import CustomToolbar from './CustomToolbar';
 import getDynamicColumnWidths from './DynamicColumnSizing';
+import useColumnVisibility from './useColumnVisibility';
 
 const DataGridTable = ({
    tableData,
    passedHeight,
    checkboxSelection = false,
+   rowSelectionModel,
+   onRowSelectionChange,
+   keepNonExistentRowsSelected = false,
    rowSelectionOnly = false,
    enableSingleRowClick = false,
    setArrayOfSelectedRows,
@@ -95,7 +99,11 @@ const DataGridTable = ({
       },
       checkboxSelection,
       disableRowSelectionOnClick: !checkboxSelection,
+      // Controlled only when the caller holds the selection.
+      ...(rowSelectionModel ? { rowSelectionModel } : {}),
+      keepNonExistentRowsSelected,
       onRowSelectionModelChange: newSelection => {
+         onRowSelectionChange?.(newSelection);
          if (checkboxSelection && !rowSelectionOnly) {
             const selectedRowsData = newSelection.map(id => rows.find(row => deriveRowId(row) === id));
             setArrayOfSelectedRows?.(selectedRowsData);
@@ -139,15 +147,12 @@ const DataGridTable = ({
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const dynamicColumns = useMemo(() => (rows.length && columns.length ? getDynamicColumnWidths(rows, presentationColumns(columns)) : presentationColumns(columns)), [rows, columns]);
 
-   // Build initial column visibility model: columns listed are hidden (false), others default to true
-   const columnVisibilityModel = (initiallyHiddenColumns || []).reduce((acc, col) => {
-      acc[col] = false;
-      return acc;
-   }, {});
+   // Listed columns and post-June ID columns start hidden; others default to visible.
+   const columnVisibility = useColumnVisibility(columns, initiallyHiddenColumns);
 
    return (
       <Box ref={scrollRef} sx={{ height: passedHeight || 680, width: '100%' }}>
-         <DataGrid rows={rows} columns={withSentLockColumn(dynamicColumns, rows)} initialState={{ columns: { columnVisibilityModel } }} {...gridProps} />
+         <DataGrid rows={rows} columns={withSentLockColumn(dynamicColumns, rows)} {...columnVisibility} {...gridProps} />
       </Box>
    );
 };

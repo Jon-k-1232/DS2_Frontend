@@ -42,6 +42,10 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
       total_write_offs
    } = invoiceDetails;
 
+   let dueDate = dayjs(due_date).format('MMMM DD, YYYY');
+   // A credit statement keeps its recorded date; without one there is no date to show.
+   if (Number(total_amount_due) < 0) dueDate = due_date ? `${dueDate} (No payment due)` : 'No payment due';
+
    const handleSubmit = async () => {
       // Re download the invoice file
       const downloadedPdfFile = await fetchFileDownload(invoice_file_location, 'zipped_invoice.zip', accountID, userID);
@@ -97,7 +101,7 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
                   </tr>
                   <tr>
                      <th style={styles.thStyle}>Invoice Due Date:</th>
-                     <td style={styles.tdStyle}>{Number(total_amount_due) < 0 ? 'No payment due' : dayjs(due_date).format('MMMM DD, YYYY')}</td>
+                     <td style={styles.tdStyle}>{dueDate}</td>
                   </tr>
                   <tr>
                      <th style={styles.thStyle}>Data Start Date:</th>
@@ -143,6 +147,10 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
                   <tr>
                      <th style={styles.thStyle}>{Number(total_amount_due) < 0 ? 'Issued credit balance:' : 'Total Amount Due:'}</th>
                      <td style={styles.tdStyle}>{total_amount_due}</td>
+                  </tr>
+                  <tr>
+                     <th style={styles.thStyle}>Amount Remaining:</th>
+                     <td style={styles.tdStyle}>{remaining_balance_on_invoice}</td>
                   </tr>
                   <tr>
                      <th style={styles.thStyle}>Current balance:</th>

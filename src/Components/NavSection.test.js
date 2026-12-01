@@ -3,12 +3,43 @@ import {MemoryRouter,useLocation} from 'react-router-dom';
 import NavSection from './NavSection';
 import {buildSidebarRoutes} from '../Routes/SidebarRoutes';
 function Location(){return <output>{useLocation().pathname}</output>;}
-test('category controls expose expansion without changing the route; leaves are real links',()=>{
- render(<MemoryRouter initialEntries={['/clients']}><NavSection navConfig={buildSidebarRoutes({accessLevel:'admin'})}/><Location/></MemoryRouter>);
- const button=screen.getByRole('button',{name:'Billing',exact:true});expect(button).toHaveAttribute('aria-expanded','false');fireEvent.click(button);expect(button).toHaveAttribute('aria-expanded','true');expect(screen.getByText('/clients')).toBeVisible();
- fireEvent.click(screen.getByRole('link',{name:'Create invoices',exact:true}));expect(screen.getByText('/billing/create')).toBeVisible();expect(screen.getByRole('link',{name:'Create invoices',exact:true})).toHaveAttribute('aria-current','page');
+const mount=(path,accessLevel)=>render(<MemoryRouter initialEntries={[path]}><NavSection navConfig={buildSidebarRoutes({accessLevel})}/><Location/></MemoryRouter>);
+const group=title=>screen.getByRole('button',{name:title,exact:true});
+test('clicking a group opens its first page and expands it; leaves are real links',()=>{
+ mount('/clients','admin');
+ const first=buildSidebarRoutes({accessLevel:'admin'}).find(g=>g.title==='Billing').children[0];
+ expect(group('Billing')).toHaveAttribute('aria-expanded','false');
+ fireEvent.click(group('Billing'));
+ expect(group('Billing')).toHaveAttribute('aria-expanded','true');
+ expect(screen.getByRole('status')).toHaveTextContent(first.path);
+ expect(screen.getByRole('link',{name:first.title,exact:true})).toHaveAttribute('aria-current','page');
+ fireEvent.click(screen.getByRole('link',{name:'Recurring plans',exact:true}));
+ expect(screen.getByRole('status')).toHaveTextContent('/billing/recurring');
+ expect(screen.getByRole('link',{name:'Recurring plans',exact:true})).toHaveAttribute('aria-current','page');
+ // Clicking the open group again returns to its first page and keeps it open.
+ fireEvent.click(group('Billing'));
+ expect(screen.getByRole('status')).toHaveTextContent(first.path);
+ expect(group('Billing')).toHaveAttribute('aria-expanded','true');
+});
+test('the chevron expands and collapses a group without changing the page',()=>{
+ mount('/clients','admin');
+ fireEvent.click(screen.getByRole('button',{name:'Expand Billing menu'}));
+ expect(group('Billing')).toHaveAttribute('aria-expanded','true');
+ expect(screen.getByRole('link',{name:'Recurring plans',exact:true})).toBeInTheDocument();
+ expect(screen.getByRole('status')).toHaveTextContent('/clients');
+ fireEvent.click(screen.getByRole('button',{name:'Collapse Billing menu'}));
+ expect(group('Billing')).toHaveAttribute('aria-expanded','false');
+ expect(screen.getByRole('button',{name:'Expand Billing menu'})).toHaveAttribute('aria-expanded','false');
+ expect(screen.getByRole('status')).toHaveTextContent('/clients');
+});
+test('a group opens the first page this role may see',()=>{
+ mount('/time-tracking/upload','employee');
+ const payments=buildSidebarRoutes({accessLevel:'employee'}).find(g=>g.title==='Payments & Credits');
+ fireEvent.click(group('Payments & Credits'));
+ expect(screen.getByRole('status')).toHaveTextContent(payments.children[0].path);
+ expect(screen.queryByRole('link',{name:'Receive payment',exact:true})).not.toBeInTheDocument();
 });
 test('deep links open the correct category and employee menus contain only permitted links',()=>{
- render(<MemoryRouter initialEntries={['/time-tracking/history']}><NavSection navConfig={buildSidebarRoutes({accessLevel:'employee'})}/></MemoryRouter>);
- expect(screen.getByRole('button',{name:'Time Tracking'})).toHaveAttribute('aria-expanded','true');expect(screen.getAllByRole('link')).toHaveLength(2);expect(screen.getByRole('link',{name:'Your trackers'})).toHaveAttribute('aria-current','page');expect(screen.queryByRole('button',{name:'Settings'})).not.toBeInTheDocument();
+ mount('/time-tracking/history','employee');
+ expect(group('Time Tracking')).toHaveAttribute('aria-expanded','true');expect(screen.getAllByRole('link')).toHaveLength(2);expect(screen.getByRole('link',{name:'Your trackers'})).toHaveAttribute('aria-current','page');expect(screen.queryByRole('button',{name:'Settings'})).not.toBeInTheDocument();
 });

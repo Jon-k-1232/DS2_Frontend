@@ -1,16 +1,29 @@
 import React, { useCallback } from 'react';
 import { MenuItem } from '@mui/material';
-import { GridToolbarExportContainer, useGridApiContext } from '@mui/x-data-grid';
+import { GridToolbarExportContainer, gridFilteredSortedRowIdsSelector, useGridApiContext } from '@mui/x-data-grid';
+
+/**
+ * The selected rows among those shown, or every shown row when none of them is
+ * selected. For grids that keep a selection across server pages: the grid's own
+ * default would export nothing from a page without a selected row.
+ */
+export const pageRowsToExport = ({ apiRef }) => {
+   const shown = gridFilteredSortedRowIdsSelector(apiRef);
+   const selected = apiRef.current.getSelectedRows();
+   const chosen = shown.filter(id => selected.has(id));
+   return chosen.length ? chosen : shown;
+};
 
 /**
  * Reusable export menu that augments the MUI DataGrid toolbar.
  *
  * @param {object} props
- * @param {Function} [props.onExportAll] handler invoked when "Export All" is selected.
+ * @param {Function} [props.onExportAll] handler invoked with the grid apiRef when "Export All" is selected.
  * @param {boolean} [props.exportingAll] when true, disables the export-all option.
  * @param {object} [props.labels] override default menu labels.
+ * @param {Function} [props.getRowsToExport] chooses the rows for "Export this page" and "Print".
  */
-const ServerExportMenu = ({ onExportAll, exportingAll = false, labels }) => {
+const ServerExportMenu = ({ onExportAll, exportingAll = false, labels, getRowsToExport }) => {
    const apiRef = useGridApiContext();
    const mergedLabels = {
       exportAll: 'Export All',
@@ -24,12 +37,12 @@ const ServerExportMenu = ({ onExportAll, exportingAll = false, labels }) => {
    }
 
    const handleExportFiltered = useCallback(() => {
-      apiRef.current?.exportDataAsCsv();
-   }, [apiRef]);
+      apiRef.current?.exportDataAsCsv(...(getRowsToExport ? [{ getRowsToExport }] : []));
+   }, [apiRef, getRowsToExport]);
 
    const handlePrint = useCallback(() => {
-      apiRef.current?.printExport();
-   }, [apiRef]);
+      apiRef.current?.exportDataAsPrint(...(getRowsToExport ? [{ getRowsToExport }] : []));
+   }, [apiRef, getRowsToExport]);
 
    return (
       <GridToolbarExportContainer>
@@ -38,7 +51,7 @@ const ServerExportMenu = ({ onExportAll, exportingAll = false, labels }) => {
                label={mergedLabels.exportAll}
                busyLabel={mergedLabels.exporting}
                exporting={exportingAll}
-               onClick={onExportAll}
+               onClick={() => onExportAll(apiRef)}
             />
          ) : null}
          <ExportFilteredMenuItem label={mergedLabels.exportFiltered} onClick={handleExportFiltered} />

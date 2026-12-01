@@ -45,7 +45,7 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
    const { retainer_id, customer_id, type_of_hold, starting_amount, current_amount, form_of_payment, payment_reference_number, is_retainer_active, created_by_user_id, note } = retainerData || {};
 
    useEffect(() => {
-      if (!retainer_id || (retainerData.sent_locked && !readOnly)) return;
+      if (!retainer_id) return;
 
       setSelectedItems(prev => ({
          ...prev,
@@ -61,7 +61,6 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
          note: note
       }));
 
-      if (readOnly) return;
       if (!customer_id) {
          setLinkedPaymentsError('Unable to check linked payments without a client. Reload to retry.');
          setLoadingLinkedPayments(false);
@@ -70,10 +69,12 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
 
       // Fetch the customer's FULL payment history (not the paginated grid's
       // current page) so a retainer only ever gets cleared to delete once none
-      // of the customer's payments — anywhere — still reference it.
+      // of the customer's payments — anywhere — still reference it. The View tab
+      // and a locked retainer show the same linked payments, read-only.
       let cancelled = false;
       setLoadingLinkedPayments(true);
       setLinkedPaymentsError(null);
+      setPaymentsWithMatchingRetainer({ columns: [], rows: [] });
       const failedCheck = message => {
          if (cancelled) return;
          setLinkedPaymentsError(`${message || 'Unable to check linked payments.'} Reload to retry.`);
@@ -120,7 +121,9 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
       setIsConfirmationOpen(false);
    };
 
-   if (retainerData?.sent_locked && !readOnly) return <SentInvoiceNotice row={retainerData} />;
+   const sentLocked = Boolean(retainerData?.sent_locked);
+   // The View tab and a sent retainer are read-only: the same record and links, with no delete controls.
+   const canDelete = !readOnly && !sentLocked;
 
    const details = (
       <TableContainer component={Paper}>
@@ -162,20 +165,19 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
          </Table>
       </TableContainer>
    );
-   if (readOnly) return <Box sx={{ width: 'fit-content' }}>
-      {retainerData?.sent_locked && <SentInvoiceNotice row={retainerData} />}
-      {details}
-   </Box>;
 
    return (
       <>
          <Box style={{ width: 'fit-content' }}>
+            {sentLocked && <SentInvoiceNotice row={retainerData} />}
             {details}
 
             <Box style={{ margin: '10px', textAlign: 'center' }}>
-               <Button disabled={!retainerID || submitting || loadingLinkedPayments || !!linkedPaymentsError || paymentsWithMatchingRetainer.rows.length > 0} onClick={handleSubmit}>
-                  Delete Retainer
-               </Button>
+               {canDelete && (
+                  <Button disabled={!retainerID || submitting || loadingLinkedPayments || !!linkedPaymentsError || paymentsWithMatchingRetainer.rows.length > 0} onClick={handleSubmit}>
+                     Delete Retainer
+                  </Button>
+               )}
                {loadingLinkedPayments && (
                   <Box style={{ marginTop: '10px' }}>
                      <CircularProgress size={20} />
@@ -190,11 +192,15 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
 
             {paymentsWithMatchingRetainer.rows.length > 0 && (
                <Box style={{ width: '100vh' }}>
-                  <Typography variant='h6' style={{ color: 'red' }}>
-                     Before deletion, please remove the following items:
-                  </Typography>
+                  {canDelete && (
+                     <>
+                        <Typography variant='h6' style={{ color: 'red' }}>
+                           Before deletion, please remove the following items:
+                        </Typography>
 
-                  <Divider />
+                        <Divider />
+                     </>
+                  )}
 
                   <Box style={{ margin: '20px 0px' }}>
                      <DataGridTable

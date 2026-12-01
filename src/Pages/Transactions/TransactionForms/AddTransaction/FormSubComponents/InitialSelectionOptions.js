@@ -27,7 +27,9 @@ export default function InitialSelectionOptions({
    passedSelectedDate,
    page,
    children,
-   fieldSuggestions = {}
+   fieldSuggestions = {},
+   preferredEntityId,
+   awaitingPreferredEntity = false
 }) {
    // Combine data from various sources
    const combinedData = { ...customerData, ...selectedItems, ...customerProfileData };
@@ -153,7 +155,7 @@ export default function InitialSelectionOptions({
 
    return (
       <>
-         <EntityPicker disabled={selectedItems.entityLocked} value={selectedItems.entityId} preferredId={selectedItems.selectedJob?.billing_entity_id} customerId={selectedItems.selectedCustomer?.customer_id} onChange={entityId=>setSelectedItems(prev=>({...prev,entityId,...(prev.entityId && prev.entityId!==entityId?{selectedJob:null,selectedInvoice:null,selectedRetainer:null,foundInvoiceID:null,customerInvoicesID:null}:{})}))} />
+         <EntityPicker disabled={selectedItems.entityLocked} value={selectedItems.entityId} preferredId={preferredEntityId || selectedItems.selectedJob?.billing_entity_id} awaitingPreference={awaitingPreferredEntity} ignoreSaved={page==='Payment'} customerId={selectedItems.selectedCustomer?.customer_id} onChange={entityId=>setSelectedItems(prev=>({...prev,entityId,...(prev.entityId && prev.entityId!==entityId?{selectedJob:null,selectedInvoice:null,selectedRetainer:null,foundInvoiceID:null,customerInvoicesID:null}:{})}))} />
          <LocalizationProvider dateAdapter={AdapterDayjs}>
             {/* Use local dateValue for DateTimePicker */}
             <DateTimePicker

@@ -5,7 +5,9 @@ import {context} from '../../App';
 import {entitiesCall,entityError} from '../../Services/ApiCalls/BillingEntitiesCalls';
 export const sameEntity=(row,entityId,shared=false)=>!entityId || Number(row.billing_entity_id)===Number(entityId) || (shared && row.billing_entity_id==null);
 export const filterEntityGrid=(grid,entityId)=>({...grid,rows:(grid?.rows || []).filter(r=>sameEntity(r,entityId,true)).map(r=>({...r,...(r.children?{children:filterEntityGrid({rows:r.children},entityId).rows}:{})}))});
-export default function EntityPicker({value,onChange,all=false,allowInactive=false,disabled=false,customerId,preferredId,label='Billing business'}) {
+// awaitingPreference holds back the automatic choice while the caller is still working out preferredId.
+// ignoreSaved skips the business remembered from earlier work: preferredId, else the account default.
+export default function EntityPicker({value,onChange,all=false,allowInactive=false,disabled=false,customerId,preferredId,awaitingPreference=false,ignoreSaved=false,label='Billing business'}) {
  const {loggedInUser}=useContext(context);const accountId=loggedInUser?.accountID;
  const [entities,setEntities]=useState([]),[error,setError]=useState('');
  const [retryCount,setRetryCount]=useState(0);
@@ -20,7 +22,7 @@ export default function EntityPicker({value,onChange,all=false,allowInactive=fal
     });
     return ()=>{live=false;};
  },[accountId,retryCount]);
- useEffect(()=>{if(all || value || disabled || !entities.length)return;const saved=sessionStorage.getItem(`ds2.business.${accountId}.${customerId || 'account'}`);const selected=entities.find(e=>e.active && Number(e.billing_entity_id)===Number(preferredId || saved)) || entities.find(e=>e.active && e.is_default);if(selected)onChange(selected.billing_entity_id);},[all,value,disabled,entities,accountId,customerId,preferredId,onChange]);
+ useEffect(()=>{if(all || value || disabled || awaitingPreference || !entities.length)return;const saved=ignoreSaved?null:sessionStorage.getItem(`ds2.business.${accountId}.${customerId || 'account'}`);const selected=entities.find(e=>e.active && Number(e.billing_entity_id)===Number(preferredId || saved)) || entities.find(e=>e.active && e.is_default);if(selected)onChange(selected.billing_entity_id);},[all,value,disabled,awaitingPreference,ignoreSaved,entities,accountId,customerId,preferredId,onChange]);
  // A manual choice also passes the chosen business, so a page that allows inactive ones can tell them apart.
  const change=e=>{const v=e.target.value?Number(e.target.value):null;if(v)sessionStorage.setItem(`ds2.business.${accountId}.${customerId || 'account'}`,String(v));onChange(v,entities.find(x=>Number(x.billing_entity_id)===v));};
  return <Box sx={{minWidth:220}}>{error && <LoadError message={error} onRetry={()=>setRetryCount(count=>count+1)}/>}<TextField select SelectProps={{native:true}} fullWidth size='small' label={label} value={value || ''} onChange={change} disabled={disabled || !entities.length} required={!all} InputLabelProps={{shrink:true}} helperText={all?'Balances are kept separately for each business.':disabled?'This record keeps its original business.':'Choose the business receiving this work or payment.'}>

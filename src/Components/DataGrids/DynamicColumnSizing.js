@@ -27,6 +27,11 @@ const getDynamicColumnWidths = (rows, columns) => {
          return { ...column, width: 150 };
       }
 
+      // A control column has no cell values to measure.
+      if (column.field === 'job_versions') {
+         return { ...column, width: 110 };
+      }
+
       const headerWidth = ctx.measureText(column.headerName).width;
       const maxWidth = rows.reduce((maxWidth, row) => {
          const textWidth = ctx.measureText(row[column.field]).width;

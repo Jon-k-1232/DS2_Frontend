@@ -1,6 +1,6 @@
 import CustomerPicker,{useCustomerChoices} from '../../../../Components/Lookups/CustomerPicker';
 import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useRef } from 'react';
 import { Dialog, DialogTitle, DialogContent, Box, Button, TextField, Autocomplete, Stack, Alert, Typography, Divider } from '@mui/material';
 import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
@@ -11,6 +11,7 @@ import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/F
 import { formObjectForPaymentPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { getOpenInvoicesForPayment } from '../../../../Services/SharedFunctions';
 import PaymentPdfPreview from './PaymentPdfPreview';
+import usePreferredPaymentEntity from '../../TransactionForms/AddTransaction/FormSubComponents/usePreferredPaymentEntity';
 import LoadError from '../../../../Components/LoadError';
 
 const PAYMENT_METHODS = ['Cash', 'Check', 'Credit Card', 'Debit Card', 'ACH', 'Other'];
@@ -30,55 +31,70 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
    const [formOfPayment, setFormOfPayment] = useState('Check');
    const [referenceNumber, setReferenceNumber] = useState('');
    const [note, setNote] = useState('');
-   const [invoiceNumber, setInvoiceNumber] = useState('');
+   // The payment the draft below belongs to; null while the dialog is closed.
+   const [draftPaymentId, setDraftPaymentId] = useState(null);
    const [customerInvoices, setCustomerInvoices] = useState([]);
    const [invoicesLoading, setInvoicesLoading] = useState(false);
    const [invoicesFailed, setInvoicesFailed] = useState(false);
    const [invoicesAttempt, setInvoicesAttempt] = useState(0);
    const [submitting, setSubmitting] = useState(false);
    const [feedback, setFeedback] = useState(null);
+   const prefilledPaymentRef = useRef(null);
+   // The imported record's client, until the directory supplies it or the user chooses one.
+   const awaitedClientRef = useRef(null);
+   // An imported record without a business gets the one the client's invoices point to.
+   const business = usePreferredPaymentEntity(open && !pendingPayment?.billing_entity_id ? selectedCustomer?.customer_id : null, pendingPayment?.customer_invoice_id);
 
-   // Pre-fill form when pending payment changes
+   // Fill the draft once per opened payment: later refreshes never overwrite the user's changes.
    useEffect(() => {
-      if (!pendingPayment || !open) return;
+      if (!pendingPayment || !open) {
+         prefilledPaymentRef.current = null;
+         awaitedClientRef.current = null;
+         setDraftPaymentId(null);
+         return;
+      }
+      if (prefilledPaymentRef.current === pendingPayment.payment_id) return;
+      prefilledPaymentRef.current = pendingPayment.payment_id;
+      setDraftPaymentId(pendingPayment.payment_id);
 
       const amount = pendingPayment.payment_amount ? Math.abs(Number(pendingPayment.payment_amount)) : '';
-      setEntityId(v=>pendingPayment.billing_entity_id || v);
+      // Never carry the previous record's business into a newly opened one.
+      setEntityId(pendingPayment.billing_entity_id || null);
       setPaymentAmount(amount);
       setPaymentDate(pendingPayment.payment_date ? dayjs(pendingPayment.payment_date) : dayjs());
       setFormOfPayment(pendingPayment.form_of_payment || 'Check');
       setReferenceNumber(pendingPayment.payment_reference_number || '');
       setNote(pendingPayment.note || '');
-      setInvoiceNumber(pendingPayment.customer_invoice_id || '');
+      setSelectedCustomer(null);
       setSelectedInvoice(null);
       setSelectedJob(null);
       setFeedback(null);
+      awaitedClientRef.current = Number(pendingPayment.matched_customer_id || pendingPayment.customer_id) || null;
+   }, [pendingPayment, open]);
 
-      // Try to match customer
-      const matchedId = pendingPayment.matched_customer_id || pendingPayment.customer_id;
-      if (matchedId) {
-         const matched = customers.find(c => c.customer_id === Number(matchedId));
-         setSelectedCustomer(matched || null);
-      } else {
-         setSelectedCustomer(null);
-      }
+   // Client choices can arrive after the dialog opens; they fill only a client still unresolved.
+   useEffect(() => {
+      if (!open || !awaitedClientRef.current) return;
+      const matched = customers.find(c => Number(c.customer_id) === awaitedClientRef.current);
+      if (!matched) return;
+      awaitedClientRef.current = null;
+      setSelectedCustomer(matched);
    }, [pendingPayment, open, customers]);
 
-   // Load customer invoices when customer changes
+   const customerId = selectedCustomer?.customer_id;
+   const invoiceReference = pendingPayment?.customer_invoice_id || '';
+
+   // Open invoices are read afresh for each opening, payment, invoice reference, client and business.
    useEffect(() => {
       setInvoicesFailed(false);
       setInvoicesLoading(false);
-      if(!entityId){setCustomerInvoices([]);return;}
-      if (!selectedCustomer) {
-         setCustomerInvoices([]);
-         return;
-      }
-      let live=true;
       setCustomerInvoices([]);
+      if (!draftPaymentId || !entityId || !customerId) return;
+      let live=true;
       setInvoicesLoading(true);
       const loadInvoices = async () => {
          try {
-            const profileData = await fetchCustomerProfileInformation(accountID, userID, selectedCustomer.customer_id, token,entityId,'invoices');
+            const profileData = await fetchCustomerProfileInformation(accountID, userID, customerId, token,entityId,'invoices');
             if(!live)return;
             // A failed lookup resolves with an error status; it is not a client with no invoices.
             if (profileData?.status && profileData.status !== 200) throw new Error(profileData.message);
@@ -89,14 +105,17 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
             const outstandingInvoices = getOpenInvoicesForPayment(invoices.filter(r=>Number(r.billing_entity_id)===Number(entityId)));
             setCustomerInvoices(outstandingInvoices);
 
-            // Auto-match invoice if pending payment has one
-            if (invoiceNumber) {
-               const matchingInv = outstandingInvoices.find(inv => String(inv.invoice_number) === String(invoiceNumber) || String(inv.customer_invoice_id) === String(invoiceNumber));
-               if (matchingInv) setSelectedInvoice(matchingInv);
-            }
+            // Keep a choice that is still open (with its fresh balance), else match the pending payment's invoice.
+            const matching = invoiceReference
+               ? outstandingInvoices.find(inv => String(inv.invoice_number) === String(invoiceReference) || String(inv.customer_invoice_id) === String(invoiceReference))
+               : null;
+            setSelectedInvoice(current => outstandingInvoices.find(inv => inv.customer_invoice_id === current?.customer_invoice_id) || matching || null);
          } catch (err) {
             console.error('Error loading customer invoices:', err);
-            if (live) setInvoicesFailed(true);
+            if (live) {
+               setInvoicesFailed(true);
+               setSelectedInvoice(null);
+            }
          } finally {
             if (live) setInvoicesLoading(false);
          }
@@ -104,7 +123,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
       loadInvoices();
       return()=>{live=false;};
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [selectedCustomer,entityId,invoicesAttempt]);
+   }, [draftPaymentId,invoiceReference,customerId,entityId,invoicesAttempt]);
 
    const handleSubmit = async () => {
       // A second click while a request is in flight, or after the success
@@ -223,13 +242,24 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                      />
 
                      {/* Customer selection */}
-                     <CustomerPicker customerData={customerData} label='Client' required size='small' fullWidth value={selectedCustomer} onChange={value=>{setSelectedCustomer(value);setSelectedInvoice(null);setSelectedJob(null);}}/>
+                     <CustomerPicker customerData={customerData} label='Client' required size='small' fullWidth value={selectedCustomer} onChange={value=>{
+                        // A different client needs its business worked out again.
+                        if (selectedCustomer) setEntityId(pendingPayment.billing_entity_id || null);
+                        awaitedClientRef.current = null;
+                        setSelectedCustomer(value);setSelectedInvoice(null);setSelectedJob(null);
+                     }}/>
 
-                     <EntityPicker value={entityId} customerId={selectedCustomer?.customer_id} onChange={value => {
+                     <EntityPicker ignoreSaved value={entityId} customerId={selectedCustomer?.customer_id} preferredId={business.preferredId} awaitingPreference={!selectedCustomer || business.pending || Boolean(business.error)} onChange={value => {
                         setEntityId(value);
                         setSelectedInvoice(null);
                         if (value && feedback?.field === 'business') setFeedback(null);
                      }} />
+                     {business.error && !entityId && (
+                        <LoadError
+                           message={`The billing business for ${selectedCustomer?.display_name} could not be worked out. ${business.error} Retry, or choose the billing business.`}
+                           onRetry={business.retry}
+                        />
+                     )}
                      {/* Invoice selection */}
                      <Autocomplete
                         size='small'

@@ -9,6 +9,7 @@ import { IconButton, Box } from '@mui/material';
 import CustomToolbar from './CustomToolbar';
 import { filterGridByColumnName } from '../../Services/SharedFunctions';
 import getDynamicColumnWidths from './DynamicColumnSizing';
+import useColumnVisibility from './useColumnVisibility';
 
 const ExpandableGrid = ({
    tableData,
@@ -47,9 +48,11 @@ const ExpandableGrid = ({
       // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [treeGrid, displayColumnNames && displayColumnNames.join(',')]);
 
+   // Listed columns, unlisted IDs and post-June ID columns start hidden.
+   const columnVisibility = useColumnVisibility(columns, initiallyHiddenColumns);
+
    const gridProps = {
       density: 'compact',
-      initialState: { columns: { columnVisibilityModel: Object.fromEntries(initiallyHiddenColumns.map(field => [field, false])) } },
       // Toolbar must stay a stable component reference (see PaginationGrid.js
       // for the full explanation) — an inline arrow function here remounts
       // CustomToolbar on every ExpandableGrid re-render, silently closing any
@@ -154,7 +157,7 @@ const ExpandableGrid = ({
 
    return (
       <Box sx={{ height: passedHeight ? passedHeight : 680, width: 1 }}>
-         <DataGrid rows={flattenedData ? flattenedData : []} columns={withSentLockColumn(columns ? dynamicColumns : [], flattenedData || [])} {...gridProps} />
+         <DataGrid rows={flattenedData ? flattenedData : []} columns={withSentLockColumn(columns ? dynamicColumns : [], flattenedData || [])} {...columnVisibility} {...gridProps} />
       </Box>
    );
 };

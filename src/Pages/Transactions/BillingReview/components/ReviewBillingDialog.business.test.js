@@ -49,6 +49,49 @@ test('a held entry without a business is not priced as the default one and canno
 }, 15000);
 
 test.each([
+   ['Pat Nobody', '"Pat Nobody" does not match an active user. Choose the employee below.'],
+   // Matching stays exact: part of an active user's name is not that user.
+   ['Synthetic', '"Synthetic" does not match an active user. Choose the employee below.'],
+   ['', 'No matched employee. Choose the employee below.']
+])('the unmatched employee warning names what the tracker said (%s)', async (employeeName, warning) => {
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session', accessLevel: 'manager' } }}>
+         <ReviewBillingDialog open entry={{ ...held, matched_user_id: null, employee_name: employeeName }} onClose={jest.fn()} onApplied={jest.fn()} customerData={data} setCustomerData={jest.fn()} />
+      </context.Provider>
+   );
+   expect(await screen.findByText(warning)).toBeInTheDocument();
+}, 15000);
+
+test('a matched user who is no longer available is not reported as an unmatched name', async () => {
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session', accessLevel: 'manager' } }}>
+         <ReviewBillingDialog open entry={{ ...held, matched_user_id: 404, employee_name: 'Synthetic Employee' }} onClose={jest.fn()} onApplied={jest.fn()} customerData={data} setCustomerData={jest.fn()} />
+      </context.Provider>
+   );
+   expect(await screen.findByText('The matched user (ID 404) is not available as an active user. Choose the employee below.')).toBeInTheDocument();
+   expect(screen.queryByText(/does not match an active user/)).not.toBeInTheDocument();
+   // The one active user with that name is not substituted: the choice stays manual.
+   expect(screen.getByText(/Manual fix required/).parentElement).toHaveTextContent('Employee');
+}, 15000);
+
+test('a name shared by two active users is reported as shared and left for the user to choose', async () => {
+   const twins = {
+      ...data,
+      teamMembersList: { activeUserData: { activeUsers: [
+         { user_id: 1, display_name: 'Sam Twin', user_name: 'sam.one', billing_rate: 100 },
+         { user_id: 2, display_name: 'sam twin', user_name: 'sam.two', billing_rate: 100 }
+      ] } }
+   };
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session', accessLevel: 'manager' } }}>
+         <ReviewBillingDialog open entry={{ ...held, matched_user_id: null, employee_name: 'Sam Twin' }} onClose={jest.fn()} onApplied={jest.fn()} customerData={twins} setCustomerData={jest.fn()} />
+      </context.Provider>
+   );
+   expect(await screen.findByText('"Sam Twin" matches more than one active user. Choose the employee below.')).toBeInTheDocument();
+   expect(screen.queryByText(/does not match an active user/)).not.toBeInTheDocument();
+}, 15000);
+
+test.each([
    [2, '25.01'],
    [3, '37.50']
 ])('a held entry of business %s is priced by that business, which cannot be changed', async (businessId, total) => {

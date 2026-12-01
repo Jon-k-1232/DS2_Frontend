@@ -2,7 +2,8 @@ import RecurringWorkNotice from '../../../../Components/RecurringWorkNotice';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext, useEffect } from 'react';
-import { Box, Alert, Button, Dialog, DialogTitle, DialogContent, DialogActions, Table, TableBody, TableCell, TableContainer, TableRow, Paper } from '@mui/material';
+import { Box, Alert, Button, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
+import WorkEntryDetails from './WorkEntryDetails';
 import { deleteChargeOrTimeTransaction } from '../../../../Services/ApiCalls/DeleteCalls';
 import { formObjectForTransactionPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { context } from '../../../../App';
@@ -72,7 +73,7 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
    } = transactionData || {};
 
    useEffect(() => {
-      if (transaction_id && !transactionData.sent_locked) {
+      if (transaction_id) {
          setSelectedItems({
             ...initialState,
             transactionID: transaction_id,
@@ -130,65 +131,31 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
       setIsConfirmationOpen(false);
    };
 
-   if (transactionData?.sent_locked) return <SentInvoiceNotice row={transactionData} />;
-   if (transactionData?.recurring_plan_id) return <RecurringWorkNotice planId={transactionData.recurring_plan_id} />;
+   // A locked record stays readable below its notice; only the delete controls are withheld.
+   let lockNotice = null;
+   if (transactionData?.sent_locked) lockNotice = <SentInvoiceNotice row={transactionData} />;
+   else if (transactionData?.recurring_plan_id) lockNotice = <RecurringWorkNotice planId={transactionData.recurring_plan_id} />;
 
    return (
       <>
          <Box style={{ width: 'fit-content' }}>
-            <TableContainer component={Paper}>
-               <Table>
-                  <TableBody>
-                     <TableRow>
-                        <TableCell>Selected Date:</TableCell>
-                        <TableCell>{dayjs(selectedDate).format('MMMM DD, YYYY')}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Client Name:</TableCell>
-                        <TableCell>{selectedCustomer?.display_name || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Job Description:</TableCell>
-                        <TableCell>{selectedJob?.job_description || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Detailed Job Description:</TableCell>
-                        <TableCell>{detailedJobDescription}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Team Member:</TableCell>
-                        <TableCell>{selectedTeamMember?.display_name || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Is In Addition to Monthly Charge:</TableCell>
-                        <TableCell>{isInAdditionToMonthlyCharge !== null ? String(isInAdditionToMonthlyCharge) : 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Is Transaction Billable:</TableCell>
-                        <TableCell>{isTransactionBillable !== null ? String(isTransactionBillable) : 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Transaction Type:</TableCell>
-                        <TableCell>{transactionType}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Quantity:</TableCell>
-                        <TableCell>{quantity}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Unit Cost:</TableCell>
-                        <TableCell>{unitCost}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Total Transaction:</TableCell>
-                        <TableCell>{totalTransaction}</TableCell>
-                     </TableRow>
-                  </TableBody>
-               </Table>
-            </TableContainer>
+            {lockNotice}
+            <WorkEntryDetails
+               selectedDate={selectedDate}
+               customerName={selectedCustomer?.display_name}
+               jobDescription={selectedJob?.job_description}
+               detailedJobDescription={detailedJobDescription}
+               teamMemberName={selectedTeamMember?.display_name}
+               isInAdditionToMonthlyCharge={isInAdditionToMonthlyCharge}
+               isTransactionBillable={isTransactionBillable}
+               transactionType={transactionType}
+               quantity={quantity}
+               unitCost={unitCost}
+               totalTransaction={totalTransaction}
+            />
 
             <Box style={{ margin: '10px', textAlign: 'center' }}>
-               <Button onClick={handleSubmit} disabled={submitting}>Delete Transaction</Button>
+               {!lockNotice && <Button onClick={handleSubmit} disabled={submitting}>Delete Transaction</Button>}
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                {postStatus?.warning && (
                   <Alert severity='info' sx={{ mt: 1 }}>

@@ -1,14 +1,115 @@
-import {act,render,screen,fireEvent} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import {act,render,screen,fireEvent,waitFor,within} from '@testing-library/react';
+import {MemoryRouter,useLocation} from 'react-router-dom';
 import ReceiptsPage from './ReceiptsPage';
 import {receiptCall} from '../../Services/ApiCalls/ReceiptCalls';
 jest.mock('../../Services/ApiCalls/ReceiptCalls',()=>({receiptCall:jest.fn(),receiptError:e=>e.message}));
 jest.mock('../../Components/BillingEntities/EntityPicker',()=>({onChange})=><button onClick={()=>onChange(2)}>Business 2</button>);
-const mount=()=>render(<MemoryRouter><ReceiptsPage/></MemoryRouter>);
+// jsdom has no layout: render every column.
+jest.mock('@mui/x-data-grid',()=>{const actual=jest.requireActual('@mui/x-data-grid');return {...actual,DataGrid:props=><actual.DataGrid {...props} disableVirtualization/>};});
+beforeAll(()=>{HTMLCanvasElement.prototype.getContext=()=>({measureText:text=>({width:String(text).length*7})});});
+const Where=()=><span data-testid='where'>{useLocation().pathname}</span>;
+const mount=()=>render(<MemoryRouter><ReceiptsPage/><Where/></MemoryRouter>);
 beforeEach(()=>jest.clearAllMocks());
 test('loading, empty state and legacy application entry remain distinct',async()=>{
- let finish;receiptCall.mockReturnValue(new Promise(resolve=>finish=resolve));mount();expect(screen.getByRole('status')).toHaveTextContent('Loading receipts');await act(async()=>finish({receipts:[],totalCount:0}));expect(screen.getByRole('alert')).toHaveTextContent('No receipts match');expect(screen.getByRole('link',{name:'Legacy payments & applications'})).toHaveAttribute('href','/payments/receipts/legacy');
+ let finish;receiptCall.mockReturnValue(new Promise(resolve=>finish=resolve));mount();expect(screen.getByText('Loading receipts…')).toHaveAttribute('role','status');await act(async()=>finish({receipts:[],totalCount:0}));expect(screen.getByRole('alert')).toHaveTextContent('No receipts match');expect(screen.getByRole('link',{name:'Legacy payments & applications'})).toHaveAttribute('href','/payments/receipts/legacy');
 });
 test('failure is retryable and late business results cannot replace the current list',async()=>{
  let finish;receiptCall.mockRejectedValueOnce(new Error('Offline')).mockImplementationOnce(()=>new Promise(resolve=>finish=resolve)).mockResolvedValue({receipts:[{receipt_id:2,customer_id:7,display_name:'Client Two',amount:20,receipt_date:'2026-09-01'}],totalCount:1});mount();expect(await screen.findByRole('alert')).toHaveTextContent('Offline');fireEvent.click(screen.getByRole('button',{name:'Try again'}));fireEvent.click(screen.getByRole('button',{name:'Business 2'}));await screen.findByRole('link',{name:'Receipt #2'});await act(async()=>finish({receipts:[],totalCount:0}));expect(screen.getByRole('link',{name:'Client Two'})).toHaveAttribute('href','/clients/7/receipts');expect(screen.queryByText(/No receipts match/)).not.toBeInTheDocument();
+ expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=2');
+});
+
+const receipt=(receipt_id,display_name,reference,method,billing_entity_name='Tax')=>({receipt_id,customer_id:receipt_id,display_name,reference,method,billing_entity_name,amount:10*receipt_id,receipt_date:'2026-09-01'});
+const two={receipts:[receipt(1,'Alpha Client','CHK-100','check'),receipt(2,'Beta Client','WIRE-200','ach')],totalCount:2};
+const shown=()=>screen.queryAllByRole('link',{name:/^Receipt #/}).map(link=>link.textContent);
+
+test('the grid offers sorting, filters, columns and export of the loaded rows',async()=>{
+ receiptCall.mockResolvedValue(two);mount();
+ await screen.findByRole('link',{name:'Receipt #2'});
+ expect(receiptCall.mock.calls).toEqual([['/receipts?page=1&limit=100']]);
+ expect(shown()).toEqual(['Receipt #1','Receipt #2']);
+ for(const name of [/columns/i,/filters/i,/export/i])expect(screen.getByRole('button',{name})).toBeInTheDocument();
+ const header=screen.getByRole('columnheader',{name:/Received/});
+ fireEvent.click(within(header).getByText('Received'));
+ fireEvent.click(within(header).getByText('Received'));
+ await waitFor(()=>expect(shown()).toEqual(['Receipt #2','Receipt #1']));
+});
+
+test('each server page is shown on its own; a later page that fails leaves the earlier one reachable',async()=>{
+ receiptCall.mockImplementation(async path=>{
+  if(path.includes('page=2'))throw new Error('Page two is offline');
+  return {receipts:two.receipts,totalCount:150};
+ });
+ mount();
+ await screen.findByRole('link',{name:'Receipt #1'});
+ expect(receiptCall).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole('button',{name:/next page/i}));
+ expect(await screen.findByText('Page two is offline')).toBeInTheDocument();
+ // Retry reads only the page that failed.
+ fireEvent.click(screen.getByRole('button',{name:'Try again'}));
+ await screen.findByText('Page two is offline');
+ expect(receiptCall.mock.calls.map(call=>call[0])).toEqual(['/receipts?page=1&limit=100','/receipts?page=2&limit=100','/receipts?page=2&limit=100']);
+ fireEvent.click(screen.getByRole('button',{name:/previous page/i}));
+ expect(await screen.findByRole('link',{name:'Receipt #1'})).toBeInTheDocument();
+ expect(screen.queryByText('Page two is offline')).not.toBeInTheDocument();
+});
+
+test.each([['client','beta'],['reference','WIRE-2'],['method','ach']])('search finds a receipt by %s',async(_,term)=>{
+ receiptCall.mockResolvedValue(two);mount();
+ await screen.findByRole('link',{name:'Receipt #1'});
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:term}});
+ await waitFor(()=>expect(shown()).toEqual(['Receipt #2']));
+});
+
+test('search leaves out columns other than client, reference and method',async()=>{
+ receiptCall.mockResolvedValue(two);mount();
+ await screen.findByRole('link',{name:'Receipt #1'});
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:'Tax'}});
+ expect(await screen.findByText('No receipts match this search.')).toBeInTheDocument();
+ expect(shown()).toEqual([]);
+});
+
+// A short first page keeps the grid small; the third receipt is only on page two.
+const firstPage=[receipt(1,'Alpha Client','CHK-100','check'),receipt(2,'Beta Client','CHK-200','check')];
+const paged=async path=>path.includes('page=2')?{receipts:[receipt(101,'Zulu Client','WIRE-999','ach')],totalCount:3}:{receipts:firstPage,totalCount:3};
+
+test.each([['client','zulu'],['reference','WIRE-999'],['method','ach']])('search finds a receipt by %s that is only on page two',async(_,term)=>{
+ receiptCall.mockImplementation(paged);mount();
+ await screen.findByRole('link',{name:'Receipt #1'});
+ // Ordinary browsing reads one page.
+ expect(receiptCall.mock.calls).toEqual([['/receipts?page=1&limit=100']]);
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:term}});
+ await waitFor(()=>expect(shown()).toEqual(['Receipt #101']),{timeout:5000});
+ expect(receiptCall.mock.calls.map(call=>call[0])).toEqual(['/receipts?page=1&limit=100','/receipts?page=1&limit=100','/receipts?page=2&limit=100']);
+},15000);
+
+test('a search covers the selected business, and a failed page can be retried',async()=>{
+ let offline=true;
+ receiptCall.mockImplementation(async path=>{
+  if(path.includes('page=2') && offline)throw new Error('Page two is offline');
+  return paged(path);
+ });
+ mount();
+ await screen.findByRole('link',{name:'Receipt #1'});
+ fireEvent.click(screen.getByRole('button',{name:'Business 2'}));
+ await screen.findByRole('link',{name:'Receipt #1'});
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:'zulu'}});
+ expect(await screen.findByText(/Page two is offline.*The search is incomplete/,{},{timeout:5000})).toBeInTheDocument();
+ expect(screen.queryByText('No receipts match this search.')).not.toBeInTheDocument();
+ offline=false;
+ fireEvent.click(screen.getByRole('button',{name:'Try again'}));
+ await waitFor(()=>expect(shown()).toEqual(['Receipt #101']),{timeout:5000});
+ expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=2&limit=100&entityId=2');
+},15000);
+
+test('clicking a row opens its receipt',async()=>{
+ receiptCall.mockResolvedValue(two);mount();
+ await screen.findByRole('link',{name:'Receipt #2'});
+ fireEvent.click(screen.getByRole('cell',{name:'WIRE-200'}));
+ expect(screen.getByTestId('where')).toHaveTextContent(/^\/payments\/receipts\/2$/);
+});
+
+test('the client link opens the client, not the row receipt',async()=>{
+ receiptCall.mockResolvedValue(two);mount();
+ fireEvent.click(await screen.findByRole('link',{name:'Beta Client'}));
+ expect(screen.getByTestId('where')).toHaveTextContent(/^\/clients\/2\/receipts$/);
 });

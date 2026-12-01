@@ -10,8 +10,8 @@ import icon8 from '@iconify/icons-eva/arrow-ios-downward-fill';
 import icon9 from '@iconify/icons-eva/arrow-ios-forward-fill';
 import { useEffect, useId, useState } from 'react';
 import { Icon } from '@iconify/react';
-import { Link, useLocation } from 'react-router-dom';
-import { Box, Collapse, List, ListItemButton, ListItemIcon, ListItemText } from '@mui/material';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Box, Collapse, IconButton, List, ListItemButton, ListItemIcon, ListItemText } from '@mui/material';
 import { pageForPath } from '../Routes/SidebarRoutes';
 
 const icons={'eva:people-fill':icon0,'eva:clock-fill':icon1,'eva:file-text-fill':icon2,'eva:credit-card-fill':icon3,'eva:pie-chart-fill':icon4,'eva:bar-chart-fill':icon5,'eva:calendar-fill':icon6,'eva:settings-fill':icon7,'eva:arrow-ios-downward-fill':icon8,'eva:arrow-ios-forward-fill':icon9};
@@ -21,13 +21,24 @@ function NavGroup({group,pathname}) {
  const selected=group.children.some(page=>page.path===active?.path);
  const [open,setOpen]=useState(selected);
  const id=useId();
+ const navigate=useNavigate();
  useEffect(()=>{if(selected)setOpen(true);},[selected,pathname]);
+ // The children are already limited to the pages this user may open.
+ const firstPath=group.children[0].path;
+ const openGroup=()=>{setOpen(true);navigate(firstPath,{replace:pathname===firstPath});};
  return <>
-  <ListItemButton component='button' type='button' aria-expanded={open} aria-controls={id} onClick={()=>setOpen(value=>!value)}
-   sx={{width:'100%',textAlign:'left',minHeight:48,px:2,color:selected?'primary.light':'grey.100'}}>
-   <ListItemIcon sx={{minWidth:34,color:'inherit'}}><Icon icon={icons[group.icon]} width={22}/></ListItemIcon>
-   <ListItemText primary={group.title}/><Icon icon={open?icon8:icon9} width={18}/>
-  </ListItemButton>
+  <Box sx={{display:'flex',alignItems:'center'}}>
+   <ListItemButton component='button' type='button' aria-expanded={open} aria-controls={id} onClick={openGroup}
+    sx={{flex:1,textAlign:'left',minHeight:48,px:2,color:selected?'primary.light':'grey.100'}}>
+    <ListItemIcon sx={{minWidth:34,color:'inherit'}}><Icon icon={icons[group.icon]} width={22}/></ListItemIcon>
+    <ListItemText primary={group.title}/>
+   </ListItemButton>
+   {/* Expands or collapses the group without leaving the page. */}
+   <IconButton aria-label={`${open?'Collapse':'Expand'} ${group.title} menu`} aria-expanded={open} aria-controls={id} onClick={()=>setOpen(value=>!value)}
+    sx={{width:44,height:44,mr:1,color:selected?'primary.light':'grey.100'}}>
+    <Icon icon={open?icon8:icon9} width={18}/>
+   </IconButton>
+  </Box>
   <Collapse in={open} timeout='auto' unmountOnExit id={id}>
    <List component='div' disablePadding aria-label={group.title}>
     {group.children.map(page=><ListItemButton key={page.path} component={Link} to={page.path}

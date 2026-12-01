@@ -1,0 +1,403 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import axios from 'axios';
+import dayjs from 'dayjs';
+import { context } from '../../../App';
+import JobsGrid from './JobsGrid';
+
+jest.mock('axios', () => ({ get: jest.fn() }));
+jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
+jest.mock('../JobForms/AddJob/NewJob', () => () => null);
+// Stands in for the business picker: one button that chooses another business.
+jest.mock('../../../Components/BillingEntities/EntityPicker', () => ({ onChange }) => <button onClick={() => onChange(9)}>Choose business</button>);
+// jsdom has no layout; render every row and column of the real grid.
+jest.mock('@mui/x-data-grid', () => {
+   const actual = jest.requireActual('@mui/x-data-grid');
+   return { ...actual, DataGrid: props => <actual.DataGrid {...props} disableVirtualization /> };
+});
+
+const CREATED = '2026-05-22T17:30:00.000Z';
+const SHOWN_DATE = dayjs(CREATED).format('MMMM D, YYYY hh:mm A');
+const job = (id, extra = {}) => ({
+   customer_job_id: id, parent_job_id: null, customer_id: 3, customer_name: 'Family client', job_description: 'Bookkeeping',
+   customer_job_category: 'Accounting', agreed_job_amount: 500, current_job_total: 250, book_rate: 100, is_job_complete: false,
+   is_quote: false, job_quote_amount: 0, created_at: CREATED, created_by_user: 'Admin Person', notes: `Notes ${id}`, ...extra
+});
+const version = (id, parent = 10) => job(id, { parent_job_id: parent });
+
+const registerPage = (list, { page, limit }) => ({
+   data: { status: 200, accountJobsList: { activeJobData: { activeJobs: list.slice((page - 1) * limit, page * limit), pagination: { totalItems: list.length } } } }
+});
+const profile = jobs => ({ data: { status: 200, customerJobData: { customerJobs: jobs } } });
+const serve = (list, history = []) => axios.get.mockImplementation(async (url, options) => (url.includes('/customerByID/') ? profile(history) : registerPage(list, options.params)));
+const profileCalls = () => axios.get.mock.calls.filter(([url]) => url.includes('/customerByID/'));
+
+function Destination() {
+   return <div data-testid='destination'>{useLocation().pathname}</div>;
+}
+const mount = () =>
+   render(
+      <MemoryRouter>
+         <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+            <Routes>
+               <Route path='/' element={<JobsGrid customerData={{}} setCustomerData={() => {}} />} />
+               <Route path='*' element={<Destination />} />
+            </Routes>
+         </context.Provider>
+      </MemoryRouter>
+   );
+const rowIds = () => screen.getAllByRole('row').map(row => row.getAttribute('data-id')).filter(Boolean);
+const header = field => document.querySelector(`[role="columnheader"][data-field="${field}"]`);
+
+beforeEach(() => jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) }));
+afterEach(() => jest.restoreAllMocks());
+
+test('a parent job expands to its versions, newest first, loading them from the client record', async () => {
+   serve([job(10), job(20, { customer_id: 4, customer_name: 'Other client' })], [job(10), version(11), version(12), job(30)]);
+   mount();
+   await screen.findByText('Notes 10');
+   expect(profileCalls()).toHaveLength(0);
+   fireEvent.click(screen.getAllByRole('button', { name: 'Expand row' })[0]);
+   expect(await screen.findByText('Notes 12')).toBeInTheDocument();
+   expect(rowIds()).toEqual(['10', '12', '11', '20']);
+   expect(profileCalls()[0][0]).toMatch(/customerByID\/9001\/90013\/3$/);
+   expect(screen.queryByTestId('destination')).not.toBeInTheDocument();
+
+   fireEvent.click(screen.getByRole('button', { name: 'Collapse row' }));
+   await waitFor(() => expect(rowIds()).toEqual(['10', '20']));
+   fireEvent.click(screen.getAllByRole('button', { name: 'Expand row' })[0]);
+   await waitFor(() => expect(rowIds()).toEqual(['10', '12', '11', '20']));
+   expect(profileCalls()).toHaveLength(1);
+});
+
+test('a version already on the page sits under its parent and the family is completed on expand', async () => {
+   serve([version(11), job(10)], [job(10), version(11), version(12)]);
+   mount();
+   await screen.findByText('Notes 10');
+   expect(rowIds()).toEqual(['10']);
+   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   await waitFor(() => expect(rowIds()).toEqual(['10', '12', '11']));
+});
+
+test('a version whose parent is on another page stays listed and opens its own edit form', async () => {
+   serve([version(11)]);
+   mount();
+   await screen.findByText('Notes 11');
+   expect(screen.queryByRole('button', { name: 'Expand row' })).not.toBeInTheDocument();
+   fireEvent.click(screen.getByText('Notes 11'));
+   expect(screen.getByTestId('destination')).toHaveTextContent('/work/jobs/11/edit');
+});
+
+// The register answers; reading the client's jobs fails until `recover` is called.
+const serveFailingHistory = (list, history) => {
+   let fail = true;
+   axios.get.mockImplementation(async (url, options) => {
+      if (!url.includes('/customerByID/')) return registerPage(list, options.params);
+      if (fail) throw new Error('Offline');
+      return profile(history);
+   });
+   jest.spyOn(console, 'error').mockImplementation(() => {});
+   return () => (fail = false);
+};
+
+test('a failed version read is explained and can be tried again', async () => {
+   const recover = serveFailingHistory([job(10)], [job(10), version(11)]);
+   mount();
+   await screen.findByText('Notes 10');
+   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load the versions of job 10. Offline');
+   recover();
+   fireEvent.click(await screen.findByRole('button', { name: 'Retry loading versions' }));
+   expect(await screen.findByText('Notes 11')).toBeInTheDocument();
+   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+});
+
+test('versions already on the page open at once, stay open when the history fails, and the rest can be retried', async () => {
+   const recover = serveFailingHistory([job(10), version(11)], [job(10), version(11), version(12)]);
+   mount();
+   await screen.findByText('Notes 10');
+   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   expect(await screen.findByRole('alert')).toHaveTextContent('Offline');
+   await waitFor(() => expect(rowIds()).toEqual(['10', '11']));
+   expect(await screen.findByRole('button', { name: 'Collapse row' })).toBeInTheDocument();
+   recover();
+   fireEvent.click(screen.getByRole('button', { name: 'Retry loading versions' }));
+   await waitFor(() => expect(rowIds()).toEqual(['10', '12', '11']));
+   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test('versions on the page are listed while the history is still loading', async () => {
+   axios.get.mockImplementation((url, options) => (url.includes('/customerByID/') ? new Promise(() => {}) : Promise.resolve(registerPage([job(10), version(11)], options.params))));
+   mount();
+   await screen.findByText('Notes 10');
+   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   await waitFor(() => expect(rowIds()).toEqual(['10', '11']));
+   expect(await screen.findByRole('progressbar', { name: 'Loading job versions' })).toBeInTheDocument();
+});
+
+test('dates are shown the way June showed them', async () => {
+   serve([job(10)]);
+   mount();
+   expect(await screen.findByText(SHOWN_DATE)).toBeInTheDocument();
+   expect(screen.queryByText(CREATED)).not.toBeInTheDocument();
+});
+
+test('the restored columns sort on the server', async () => {
+   serve([job(10)]);
+   mount();
+   await screen.findByText('Notes 10');
+   for (const field of ['parent_job_id', 'customer_job_category', 'agreed_job_amount', 'book_rate', 'is_quote', 'job_quote_amount', 'created_by_user', 'notes', 'created_at']) {
+      fireEvent.click(header(field));
+      await waitFor(() => expect(axios.get.mock.calls.at(-1)[1].params).toMatchObject({ page: 1, sort: field, direction: 'asc' }));
+   }
+});
+
+// 25 jobs whose parents (all on other pages) are in a different order from their own IDs.
+const unordered = Array.from({ length: 25 }, (_, index) => job(index + 1, { parent_job_id: 1000 + ((index * 7) % 25), customer_id: index + 1000 }));
+const idsByParent = [...unordered].sort((a, b) => a.parent_job_id - b.parent_job_id).map(row => String(row.customer_job_id));
+
+test.each([
+   ['asc', 1, idsByParent],
+   ['desc', 2, [...idsByParent].reverse()]
+])('Parent job ID sorts %s across the page boundary, in the order the server returns', async (direction, clicks, expected) => {
+   // Stands in for the server: sorts the whole list, then cuts the page.
+   axios.get.mockImplementation(async (_url, { params }) => {
+      const ordered = [...unordered];
+      if (params.sort === 'parent_job_id') ordered.sort((a, b) => (a.parent_job_id - b.parent_job_id) * (params.direction === 'desc' ? -1 : 1));
+      return registerPage(ordered, params);
+   });
+   mount();
+   await screen.findByText('Notes 1');
+   for (let click = 0; click < clicks; click++) {
+      fireEvent.click(header('parent_job_id'));
+      await waitFor(() => expect(axios.get.mock.calls.at(-1)[1].params.direction).toBe(click ? 'desc' : 'asc'));
+   }
+   await waitFor(() => expect(rowIds()).toEqual(expected.slice(0, 20)));
+   fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
+   await waitFor(() => expect(rowIds()).toEqual(expected.slice(20)));
+   expect(axios.get.mock.calls.at(-1)[1].params).toMatchObject({ page: 2, sort: 'parent_job_id', direction });
+});
+
+test('rows have checkboxes that select without opening the job; a row click still opens Edit', async () => {
+   serve([job(10), job(20, { customer_id: 4, customer_name: 'Other client' })]);
+   mount();
+   await screen.findByText('Notes 10');
+   expect(screen.getByRole('checkbox', { name: 'Select all rows' })).toBeInTheDocument();
+   expect(screen.getAllByRole('checkbox', { name: 'Select row' })).toHaveLength(2);
+   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select row' })[0]);
+   await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Unselect row' })).toBeChecked());
+   expect(screen.queryByTestId('destination')).not.toBeInTheDocument();
+   fireEvent.click(screen.getByText('Notes 10'));
+   expect(screen.getByTestId('destination')).toHaveTextContent('/work/jobs/10/edit');
+});
+
+const manyJobs = Array.from({ length: 150 }, (_, index) => job(index + 1, { customer_id: index + 1000, customer_name: `Client ${index + 1}` }));
+const startExport = async () => {
+   await screen.findByText('Notes 1');
+   fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+   fireEvent.click(await screen.findByRole('menuitem', { name: 'Export all matching' }));
+};
+const readBlob = blob =>
+   new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsText(blob);
+   });
+
+test('Export all matching fetches every page before saving the file', async () => {
+   serve(manyJobs);
+   window.URL.createObjectURL = jest.fn(() => 'blob:jobs');
+   window.URL.revokeObjectURL = jest.fn();
+   jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+   mount();
+   await startExport();
+   await waitFor(() => expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1));
+   expect(axios.get.mock.calls.slice(-2).map(([, options]) => options.params)).toEqual([{ page: 1, limit: 100, search: '' }, { page: 2, limit: 100, search: '' }]);
+   const lines = (await readBlob(window.URL.createObjectURL.mock.calls[0][0])).split('\r\n');
+   expect(lines).toHaveLength(151);
+   expect(lines[0]).toContain('Client name');
+   expect(lines[0]).not.toContain('Versions');
+   expect(lines[150]).toContain('Client 150');
+   expect(lines[150]).toContain(SHOWN_DATE);
+});
+
+test('Export all matching applies the active column filter to every page', async () => {
+   const quotes = [2, 130, 145];
+   serve(manyJobs.map(row => ({ ...row, is_quote: quotes.includes(row.customer_job_id) })));
+   window.URL.createObjectURL = jest.fn(() => 'blob:jobs');
+   window.URL.revokeObjectURL = jest.fn();
+   jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+   mount();
+   await screen.findByText('Notes 1');
+   fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
+   fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: 'is_quote' } });
+   fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value: 'true' } });
+   // Only one match is on the page being shown.
+   await waitFor(() => expect(rowIds()).toEqual(['2']));
+   fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+   fireEvent.click(await screen.findByRole('menuitem', { name: 'Export all matching' }));
+   await waitFor(() => expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1));
+   const lines = (await readBlob(window.URL.createObjectURL.mock.calls[0][0])).split('\r\n');
+   expect(lines.slice(1).map(line => line.split(',')[0])).toEqual(['Client 2', 'Client 130', 'Client 145']);
+});
+
+const captureDownloads = () => {
+   window.URL.createObjectURL = jest.fn(() => 'blob:jobs');
+   window.URL.revokeObjectURL = jest.fn();
+   jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+};
+const exportCsv = async item => {
+   const saved = window.URL.createObjectURL.mock.calls.length;
+   fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+   fireEvent.click(await screen.findByRole('menuitem', { name: item }));
+   await waitFor(() => expect(window.URL.createObjectURL).toHaveBeenCalledTimes(saved + 1));
+   return readBlob(window.URL.createObjectURL.mock.calls.at(-1)[0]);
+};
+const occurrences = (text, part) => text.split(part).length - 1;
+
+test.each([
+   ['only the parent', [job(10)]],
+   ['the parent and one version', [job(10), version(11)]]
+])('Export this page includes each expanded version once when the register returns %s', async (_, register) => {
+   serve(register, [job(10), version(11), version(12)]);
+   captureDownloads();
+   mount();
+   await screen.findByText('Notes 10');
+   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   await screen.findByText('Notes 12');
+   const csv = await exportCsv('Export this page');
+   for (const id of [10, 11, 12]) expect(occurrences(csv, `Notes ${id}`)).toBe(1);
+});
+
+test('Export all matching saves only the rows the search returns, not the expanded versions', async () => {
+   // The search matches the parent and none of its versions.
+   serve([job(10)], [job(10), version(11), version(12)]);
+   captureDownloads();
+   mount();
+   await screen.findByText('Notes 10');
+   fireEvent.change(screen.getByRole('textbox', { name: 'Search jobs' }), { target: { value: 'Notes 10' } });
+   await waitFor(() => expect(axios.get.mock.calls.at(-1)[1].params.search).toBe('Notes 10'));
+   await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
+   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   await screen.findByText('Notes 12');
+   const csv = await exportCsv('Export all matching');
+   expect(axios.get.mock.calls.at(-1)[1].params).toEqual({ page: 1, limit: 100, search: 'Notes 10' });
+   expect(csv.split('\r\n')).toHaveLength(2);
+   expect(occurrences(csv, 'Notes 10')).toBe(1);
+   expect(csv).not.toContain('Notes 11');
+   expect(csv).not.toContain('Notes 12');
+});
+
+test('a repeated final page with a stale total ends the export without saving a file', async () => {
+   // The list holds 150 jobs but reports 200, and repeats its last page.
+   axios.get.mockImplementation(async (_url, { params }) => {
+      const reply = registerPage(manyJobs, { ...params, page: Math.min(params.page, Math.ceil(manyJobs.length / params.limit)) });
+      reply.data.accountJobsList.activeJobData.pagination.totalItems = 200;
+      return reply;
+   });
+   captureDownloads();
+   mount();
+   await startExport();
+   expect(await screen.findByRole('alert')).toHaveTextContent('The list changed during the export, so no file was saved.');
+   expect(axios.get.mock.calls.filter(([, options]) => options.params.limit === 100).map(([, options]) => options.params.page)).toEqual([1, 2, 3]);
+   expect(window.URL.createObjectURL).not.toHaveBeenCalled();
+});
+
+test.each([
+   ['no', undefined],
+   ['a null', null]
+])('a later export page with %s total ends the export without saving a file', async (_, totalItems) => {
+   axios.get.mockImplementation(async (_url, { params }) => {
+      const reply = registerPage(manyJobs, params);
+      // The second export page is empty and reports no usable total.
+      if (params.limit === 100 && params.page === 2) reply.data.accountJobsList.activeJobData = { activeJobs: [], pagination: { totalItems } };
+      return reply;
+   });
+   captureDownloads();
+   mount();
+   await startExport();
+   expect(await screen.findByRole('alert')).toHaveTextContent('The list changed during the export, so no file was saved.');
+   expect(window.URL.createObjectURL).not.toHaveBeenCalled();
+});
+
+test('filtering Created at by the displayed month matches on every page and in the export', async () => {
+   // Mid-month times, so the month is the same in every time zone.
+   const may = [2, 23, 130];
+   serve(manyJobs.map(row => ({ ...row, created_at: may.includes(row.customer_job_id) ? '2026-05-15T12:00:00.000Z' : '2026-01-15T12:00:00.000Z' })));
+   captureDownloads();
+   mount();
+   await screen.findByText('Notes 1');
+   fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
+   fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: 'created_at' } });
+   fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value: 'May' } });
+   await waitFor(() => expect(rowIds()).toEqual(['2']));
+   fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
+   await waitFor(() => expect(rowIds()).toEqual(['23']));
+   const csv = await exportCsv('Export all matching');
+   expect(csv.split('\r\n').slice(1).map(line => line.split(',')[0])).toEqual(['Client 2', 'Client 23', 'Client 130']);
+});
+
+const selectedBoxes = () => screen.queryAllByRole('checkbox', { name: 'Unselect row' });
+const selectThenPage = async () => {
+   await screen.findByText('Notes 1');
+   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select row' })[0]);
+   await waitFor(() => expect(selectedBoxes()).toHaveLength(1));
+   fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
+   await screen.findByText('Notes 21');
+};
+
+test('a selection is kept after visiting another page', async () => {
+   serve(manyJobs);
+   mount();
+   await selectThenPage();
+   expect(selectedBoxes()).toHaveLength(0);
+   fireEvent.click(screen.getByRole('button', { name: 'Go to previous page' }));
+   await screen.findByText('Notes 1');
+   await waitFor(() => expect(selectedBoxes()).toHaveLength(1));
+   expect(selectedBoxes()[0].closest('[role="row"]')).toHaveAttribute('data-id', '1');
+});
+
+test('Export this page still lists the page when the selection is on another one', async () => {
+   serve(manyJobs);
+   captureDownloads();
+   mount();
+   await selectThenPage();
+   const csv = await exportCsv('Export this page');
+   expect(csv).toContain('Notes 21');
+   expect(csv).toContain('Notes 40');
+});
+
+test('a new search clears the selection', async () => {
+   serve(manyJobs);
+   mount();
+   await screen.findByText('Notes 1');
+   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select row' })[0]);
+   await waitFor(() => expect(selectedBoxes()).toHaveLength(1));
+   // The stand-in server returns the same rows, so only the reset can clear it.
+   fireEvent.change(screen.getByRole('textbox', { name: 'Search jobs' }), { target: { value: 'Client' } });
+   await waitFor(() => expect(axios.get.mock.calls.at(-1)[1].params.search).toBe('Client'));
+   await waitFor(() => expect(selectedBoxes()).toHaveLength(0));
+});
+
+test('another business clears the selection', async () => {
+   serve(manyJobs);
+   mount();
+   await screen.findByText('Notes 1');
+   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select row' })[0]);
+   await waitFor(() => expect(selectedBoxes()).toHaveLength(1));
+   fireEvent.click(screen.getByRole('button', { name: 'Choose business' }));
+   await waitFor(() => expect(axios.get.mock.calls.at(-1)[1].params.entityId).toBe(9));
+   await waitFor(() => expect(selectedBoxes()).toHaveLength(0));
+});
+
+test('a failed export page saves no partial file', async () => {
+   axios.get.mockImplementation(async (_url, options) => {
+      if (options.params.page === 2) throw new Error('Offline');
+      return registerPage(manyJobs, options.params);
+   });
+   window.URL.createObjectURL = jest.fn();
+   mount();
+   await startExport();
+   expect(await screen.findByRole('alert')).toHaveTextContent('Offline');
+   expect(window.URL.createObjectURL).not.toHaveBeenCalled();
+});

@@ -9,7 +9,7 @@ import {fetchCustomerProfileInformation} from '../../../../Services/ApiCalls/Fet
 jest.mock('../../../../App',()=>({context:require('react').createContext({})}));
 jest.mock('../../../../Services/ApiCalls/DeleteCalls',()=>({deletePayment:jest.fn(),deleteWriteOff:jest.fn(),deleteRetainer:jest.fn()}));
 jest.mock('../../../../Services/ApiCalls/FetchCalls',()=>({fetchCustomerProfileInformation:jest.fn()}));
-jest.mock('../../../../Components/DataGrids/DataGrid',()=>()=>null);
+jest.mock('../../../../Components/DataGrids/DataGrid',()=>({title,tableData})=><div>{`${title}: ${tableData.rows.length} rows`}</div>);
 const cases=[
  ['payment',DeletePayment,'paymentData',{payment_id:2,payment_amount:-5,payment_date:'2026-08-31'},deletePayment,'Delete Payment'],
  ['write-off',DeleteWriteOff,'writeOffData',{writeoff_id:3,writeoff_amount:-2,writeoff_date:'2026-08-31'},deleteWriteOff,'Delete Write-off'],
@@ -42,6 +42,15 @@ test.each([
  expect(await screen.findByRole('alert')).toHaveTextContent(/linked payments|Network Error/i);
  expect(screen.getByRole('button',{name:'Delete Retainer',exact:true})).toBeDisabled();
  expect(deleteRetainer).not.toHaveBeenCalled();
+});
+
+test('the retainer View tab loads and lists linked payments, with no delete controls',async()=>{
+ fetchCustomerProfileInformation.mockResolvedValue({status:200,customerPaymentData:{grid:{rows:[{payment_id:8,retainer_id:4,payment_amount:-20},{payment_id:9,retainer_id:5}],columns:[]}}});
+ render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><DeleteRetainer readOnly retainerData={{retainer_id:4,customer_id:17,current_amount:-25}} customerData={{}} setCustomerData={jest.fn()}/></context.Provider></MemoryRouter>);
+ expect(await screen.findByText('Linked Transactions: 1 rows')).toBeInTheDocument();
+ expect(fetchCustomerProfileInformation).toHaveBeenCalledWith(9001,90013,17,undefined,null,'payments');
+ expect(screen.queryByText(/Before deletion/)).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:/delete/i})).not.toBeInTheDocument();
 });
 
 test('a retainer root with a linked payment explains the dependency and disables deletion',async()=>{

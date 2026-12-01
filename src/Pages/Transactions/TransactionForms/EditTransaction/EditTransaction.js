@@ -4,6 +4,7 @@ import useFinancialSubmit, { validateFinancialForm } from '../AddTransaction/For
 import { hoursToMinutes, priceTransaction, withBilledHours } from '../AddTransaction/FormSubComponents/TimeTrackingIncrements';
 import useBillingIncrement, { billingIncrementError } from '../AddTransaction/FormSubComponents/useBillingIncrement';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
+import WorkEntryDetails from '../DeleteTransaction/WorkEntryDetails';
 import React, { useState, useContext, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { context } from '../../../../App';
@@ -361,8 +362,30 @@ export default function EditTransaction({ customerData, setCustomerData, transac
       }
    };
 
-   if (transactionData?.sent_locked) return <SentInvoiceNotice row={transactionData} />;
-   if (transactionData?.recurring_plan_id) return <RecurringWorkNotice planId={transactionData.recurring_plan_id} />;
+   // A sent or recurring line cannot be edited, but its record stays readable below the notice.
+   let lockNotice = null;
+   if (transactionData?.sent_locked) lockNotice = <SentInvoiceNotice row={transactionData} />;
+   else if (transactionData?.recurring_plan_id) lockNotice = <RecurringWorkNotice planId={transactionData.recurring_plan_id} />;
+   if (lockNotice) {
+      return (
+         <Box sx={{ width: 'fit-content' }}>
+            {lockNotice}
+            <WorkEntryDetails
+               selectedDate={dayjs(transaction_date)}
+               customerName={(activeCustomers || []).find(customer => customer.customer_id === customer_id)?.display_name || transactionData.customer_name}
+               jobDescription={(activeJobs || []).find(job => job.customer_job_id === customer_job_id)?.job_description}
+               detailedJobDescription={detailed_work_description}
+               teamMemberName={(activeUsers || []).find(user => user.user_id === logged_for_user_id)?.display_name}
+               isInAdditionToMonthlyCharge={is_excess_to_subscription}
+               isTransactionBillable={is_transaction_billable}
+               transactionType={transaction_type}
+               quantity={transactionData.quantity ?? 1}
+               unitCost={unit_cost}
+               totalTransaction={transactionData.total_transaction}
+            />
+         </Box>
+      );
+   }
 
    if (!referencesReady || selectedItems.transactionID !== transaction_id) return <Alert severity='info'>Loading transaction choices…</Alert>;
 

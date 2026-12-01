@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { entitiesCall } from '../../../../Services/ApiCalls/BillingEntitiesCalls';
 import { context } from '../../../../App';
@@ -30,8 +30,12 @@ const selectClient = async () => {
    fireEvent.click(await screen.findByRole('option', { name: 'Client One' }));
 };
 
+// The first lookup after choosing a client spans all businesses, to pick one.
+beforeEach(() => sessionStorage.clear());
+
 test('Retry checks invoices for the same client and business and restores the unpaid invoice', async () => {
-   fetchCustomerProfileInformation.mockResolvedValueOnce({ status: 500, message: 'Unavailable' })
+   fetchCustomerProfileInformation.mockResolvedValueOnce(profile([invoice]))
+      .mockResolvedValueOnce({ status: 500, message: 'Unavailable' })
       .mockResolvedValue(profile([invoice]));
    await selectClient();
    expect(await screen.findByRole('alert')).toHaveTextContent('Invoices for Client One could not be loaded. Unavailable');
@@ -43,7 +47,10 @@ test('Retry checks invoices for the same client and business and restores the un
    await screen.findByRole('checkbox', { name: /hold this payment/i });
    fireEvent.mouseDown(picker());
    expect(await screen.findByRole('option', { name: /INV-105.*Remaining:\$78.00/ })).toBeInTheDocument();
-   expect(fetchCustomerProfileInformation.mock.calls).toEqual(Array(2).fill([1, 2, 4, undefined, businessId, 'invoices']));
+   expect(fetchCustomerProfileInformation.mock.calls).toEqual([
+      [1, 2, 4, undefined, null, 'invoices'],
+      ...Array(2).fill([1, 2, 4, undefined, businessId, 'invoices'])
+   ]);
    userEvent.type(picker(), 'other invoice');
    expect(screen.getByText('No matching invoice')).toBeInTheDocument();
    expect(screen.queryByText(/statement shows \$0 due/)).not.toBeInTheDocument();
@@ -51,8 +58,10 @@ test('Retry checks invoices for the same client and business and restores the un
 
 test('zero-balance guidance appears only after the lookup succeeds with no open invoices', async () => {
    let finish;
-   fetchCustomerProfileInformation.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+   fetchCustomerProfileInformation.mockResolvedValueOnce(profile([]))
+      .mockImplementation(() => new Promise(resolve => { finish = resolve; }));
    await selectClient();
+   await waitFor(() => expect(finish).toBeDefined());
    expect(picker()).toBeDisabled();
    expect(screen.queryByRole('checkbox', { name: /hold this payment/i })).not.toBeInTheDocument();
 
@@ -67,9 +76,11 @@ test('a late empty response from the previous business cannot clear the current 
       { billing_entity_id: 9, name: 'Second business', active: true }
    ] });
    let finishFirst;
-   fetchCustomerProfileInformation.mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve; }))
+   fetchCustomerProfileInformation.mockResolvedValueOnce(profile([]))
+      .mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve; }))
       .mockResolvedValueOnce({ status: 500, message: 'Unavailable' });
    await selectClient();
+   await waitFor(() => expect(finishFirst).toBeDefined());
    fireEvent.change(screen.getByLabelText(/Billing business/), { target: { value: '9' } });
    expect(await screen.findByRole('alert')).toHaveTextContent('Unavailable');
 

@@ -41,6 +41,7 @@ const mount = async (payment = pending) => {
 
 beforeEach(() => {
    jest.clearAllMocks();
+   sessionStorage.clear();
    window.matchMedia = () => ({ matches: false, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {} });
 });
 
@@ -74,21 +75,169 @@ test('a failed invoice lookup is an error with Retry, and the recovered invoice 
    expect(invoice).toHaveValue('INV-88 — $100.00 remaining');
 });
 
+const twoBusinesses = defaultId => ({ entities: [
+   { billing_entity_id: 900101, name: 'Tax', active: true, is_default: defaultId === 900101 },
+   { billing_entity_id: 900102, name: 'Advisory', active: true, is_default: defaultId === 900102 }
+] });
+const openInvoice = (id, business) => ({ customer_invoice_id: id, billing_entity_id: business, invoice_number: `INV-${id}`, parent_invoice_id: null, remaining_balance_on_invoice: 100, notes: '' });
+const show = (payment, invoices) => {
+   fetchCustomerProfileInformation.mockResolvedValue({ customerInvoiceData: { customerInvoices: invoices } });
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session' } }}>
+         <ReviewPaymentDialog customerData={{ customersList: { activeCustomerData: { activeCustomers: [{ customer_id: 20, display_name: 'Acme' }] } } }} open pendingPayment={payment} onClose={jest.fn()} onApproved={jest.fn()} setCustomerData={jest.fn()} />
+      </context.Provider>
+   );
+};
+const businessPicker = () => screen.getByRole('combobox', { name: /Billing business/ });
+
+test("the matched invoice's business is selected without asking, and its invoice is filled in", async () => {
+   entitiesCall.mockResolvedValue(twoBusinesses(900101));
+   show({ ...pending, billing_entity_id: null }, [openInvoice(77, 900101), openInvoice(88, 900102)]);
+   await waitFor(() => expect(screen.getByRole('combobox', { name: /^Invoice/ })).toHaveValue('INV-88 — $100.00 remaining'));
+   expect(businessPicker()).toHaveValue('900102');
+});
+
+test('without a referenced invoice, the one business with open invoices is selected', async () => {
+   entitiesCall.mockResolvedValue(twoBusinesses(900101));
+   show({ ...pending, billing_entity_id: null, customer_invoice_id: null }, [openInvoice(88, 900102)]);
+   await waitFor(() => expect(businessPicker()).toHaveValue('900102'));
+});
+
+test('a business remembered from earlier work does not beat the account default, and a manual choice stays', async () => {
+   sessionStorage.setItem('ds2.business.9001.20', '900102');
+   entitiesCall.mockResolvedValue(twoBusinesses(900101));
+   show({ ...pending, billing_entity_id: null, customer_invoice_id: null }, [openInvoice(88, 900101), openInvoice(99, 900102)]);
+   await waitFor(() => expect(businessPicker()).toHaveValue('900101'));
+
+   fireEvent.change(businessPicker(), { target: { value: '900102' } });
+   await waitFor(() => expect(fetchCustomerProfileInformation).toHaveBeenLastCalledWith(9001, 90013, 20, 'session', 900102, 'invoices'));
+   expect(businessPicker()).toHaveValue('900102');
+});
+
+test('reopening the same client looks its business up again', async () => {
+   entitiesCall.mockResolvedValue(twoBusinesses(null));
+   const payment = { ...pending, billing_entity_id: null, customer_invoice_id: null };
+   const customerData = { customersList: { activeCustomerData: { activeCustomers: [{ customer_id: 20, display_name: 'Acme' }] } } };
+   const loggedInUser = { accountID: 9001, userID: 90013, token: 'session' };
+   const dialog = open => (
+      <context.Provider value={{ loggedInUser }}>
+         <ReviewPaymentDialog customerData={customerData} open={open} pendingPayment={payment} onClose={jest.fn()} onApproved={jest.fn()} setCustomerData={jest.fn()} />
+      </context.Provider>
+   );
+   fetchCustomerProfileInformation.mockResolvedValue({ customerInvoiceData: { customerInvoices: [openInvoice(88, 900101)] } });
+   const view = render(dialog(true));
+   await waitFor(() => expect(businessPicker()).toHaveValue('900101'));
+
+   view.rerender(dialog(false));
+   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+   // The only open invoice has moved to the other business.
+   fetchCustomerProfileInformation.mockResolvedValue({ customerInvoiceData: { customerInvoices: [openInvoice(99, 900102)] } });
+   view.rerender(dialog(true));
+   await waitFor(() => expect(businessPicker()).toHaveValue('900102'));
+});
+
+test('a failed business lookup selects nothing, not even the default, until the user chooses', async () => {
+   entitiesCall.mockResolvedValue(twoBusinesses(900101));
+   fetchCustomerProfileInformation
+      .mockResolvedValueOnce({ status: 500, message: 'Unavailable' })
+      .mockResolvedValue({ customerInvoiceData: { customerInvoices: [openInvoice(88, 900102)] } });
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session' } }}>
+         <ReviewPaymentDialog customerData={{ customersList: { activeCustomerData: { activeCustomers: [{ customer_id: 20, display_name: 'Acme' }] } } }} open pendingPayment={{ ...pending, billing_entity_id: null, customer_invoice_id: null }} onClose={jest.fn()} onApproved={jest.fn()} setCustomerData={jest.fn()} />
+      </context.Provider>
+   );
+   expect(await screen.findByText(/could not be worked out\. Unavailable/)).toBeInTheDocument();
+   await waitFor(() => expect(businessPicker()).toBeEnabled());
+   expect(businessPicker()).toHaveValue('');
+   expect(fetchCustomerProfileInformation).toHaveBeenCalledTimes(1);
+
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+   await waitFor(() => expect(businessPicker()).toHaveValue('900102'));
+   expect(screen.queryByText(/could not be worked out/)).not.toBeInTheDocument();
+});
+
+const loggedInUser = { accountID: 9001, userID: 90013, token: 'session' };
+const directory = (...names) => ({ customersList: { activeCustomerData: { activeCustomers: names.map(([customer_id, display_name]) => ({ customer_id, display_name })) } } });
+const element = props => (
+   <context.Provider value={{ loggedInUser }}>
+      <ReviewPaymentDialog open onClose={jest.fn()} onApproved={jest.fn()} setCustomerData={jest.fn()} {...props} />
+   </context.Provider>
+);
+const invoiceBox = () => screen.getByRole('combobox', { name: /^Invoice/ });
+const invoiceAnswer = (...rows) => ({ customerInvoiceData: { customerInvoices: rows } });
+
+test('reopening a payment reads its invoices again and shows the new balance', async () => {
+   entitiesCall.mockResolvedValue(twoBusinesses(900101));
+   const customerData = directory([20, 'Acme']);
+   fetchCustomerProfileInformation.mockResolvedValue(invoiceAnswer(openInvoice(88, 900101)));
+   const view = render(element({ customerData, pendingPayment: pending }));
+   await waitFor(() => expect(invoiceBox()).toHaveValue('INV-88 — $100.00 remaining'));
+
+   view.rerender(element({ customerData, pendingPayment: pending, open: false }));
+   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+   fetchCustomerProfileInformation.mockResolvedValue(invoiceAnswer({ ...openInvoice(88, 900101), remaining_balance_on_invoice: 40 }));
+   view.rerender(element({ customerData, pendingPayment: pending }));
+   await waitFor(() => expect(invoiceBox()).toHaveValue('INV-88 — $40.00 remaining'));
+});
+
+test('a second payment for the same client and business gets its own invoice', async () => {
+   entitiesCall.mockResolvedValue(twoBusinesses(900101));
+   const customerData = directory([20, 'Acme']);
+   fetchCustomerProfileInformation.mockResolvedValue(invoiceAnswer(openInvoice(88, 900101), openInvoice(99, 900101)));
+   const view = render(element({ customerData, pendingPayment: pending }));
+   await waitFor(() => expect(invoiceBox()).toHaveValue('INV-88 — $100.00 remaining'));
+
+   view.rerender(element({ customerData, pendingPayment: pending, open: false }));
+   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+   view.rerender(element({ customerData, pendingPayment: { ...pending, payment_id: 556, customer_invoice_id: 99 } }));
+   await waitFor(() => expect(invoiceBox()).toHaveValue('INV-99 — $100.00 remaining'));
+});
+
+test('a refreshed client directory keeps the corrected client, business, invoice and amount', async () => {
+   entitiesCall.mockResolvedValue(twoBusinesses(900101));
+   fetchCustomerProfileInformation.mockImplementation(async (_account, _user, customerId) =>
+      invoiceAnswer(customerId === 21 ? openInvoice(99, 900102) : openInvoice(88, 900101))
+   );
+   // The directory has not answered when the dialog opens.
+   const view = render(element({ customerData: directory(), pendingPayment: pending }));
+   const client = () => screen.getByRole('combobox', { name: /^Client/ });
+   view.rerender(element({ customerData: directory([20, 'Acme'], [21, 'Bravo']), pendingPayment: pending }));
+   await waitFor(() => expect(client()).toHaveValue('Acme'));
+
+   fireEvent.keyDown(client(), { key: 'ArrowDown' });
+   fireEvent.click(await screen.findByRole('option', { name: /Bravo/ }));
+   await waitFor(() => expect(businessPicker()).toBeEnabled());
+   fireEvent.change(businessPicker(), { target: { value: '900102' } });
+   await waitFor(() => expect(fetchCustomerProfileInformation).toHaveBeenLastCalledWith(9001, 90013, 21, 'session', 900102, 'invoices'));
+   fireEvent.keyDown(invoiceBox(), { key: 'ArrowDown' });
+   fireEvent.click(await screen.findByRole('option', { name: 'INV-99 — $100.00 remaining' }));
+   fireEvent.change(screen.getByLabelText(/Payment Amount/), { target: { value: '25' } });
+
+   view.rerender(element({ customerData: directory([20, 'Acme'], [21, 'Bravo'], [22, 'Cobalt']), pendingPayment: { ...pending } }));
+   expect(client()).toHaveValue('Bravo');
+   expect(businessPicker()).toHaveValue('900102');
+   expect(invoiceBox()).toHaveValue('INV-99 — $100.00 remaining');
+   expect(screen.getByLabelText(/Payment Amount/)).toHaveValue(25);
+});
+
 test('approval explains a missing business and can proceed once one is chosen', async () => {
-   entitiesCall.mockResolvedValue({ entities: [
-      { billing_entity_id: 900101, name: 'Tax', active: true },
-      { billing_entity_id: 900102, name: 'Advisory', active: true }
-   ] });
+   entitiesCall.mockResolvedValue(twoBusinesses(null));
    axios.post.mockResolvedValue({ data: { status: 200 } });
-   await mount({ ...pending, billing_entity_id: null });
+   // Open invoices at both businesses and no default: the choice is the user's.
+   show({ ...pending, billing_entity_id: null, customer_invoice_id: null }, [openInvoice(88, 900101), openInvoice(99, 900102)]);
+   await waitFor(() => expect(businessPicker()).toBeEnabled());
+   await waitFor(() => expect(fetchCustomerProfileInformation).toHaveBeenCalledWith(9001, 90013, 20, 'session', null, 'invoices'));
+   expect(businessPicker()).toHaveValue('');
    const approve = screen.getByRole('button', { name: 'Approve & Submit Payment' });
    fireEvent.click(approve);
    expect(screen.getByRole('alert')).toHaveTextContent('Pick a business');
    expect(axios.post).not.toHaveBeenCalled();
 
-   fireEvent.change(screen.getByRole('combobox', { name: /Billing business/ }), { target: { value: '900101' } });
+   fireEvent.change(businessPicker(), { target: { value: '900101' } });
    expect(screen.queryByText(/Pick a business/)).not.toBeInTheDocument();
-   await waitFor(() => expect(screen.getByRole('combobox', { name: /^Invoice/ })).toHaveValue('INV-88 — $100.00 remaining'));
+   const invoice = screen.getByRole('combobox', { name: /^Invoice/ });
+   fireEvent.keyDown(invoice, { key: 'ArrowDown' });
+   fireEvent.click(await screen.findByRole('option', { name: 'INV-88 — $100.00 remaining' }));
    fireEvent.click(approve);
    expect(await screen.findByText('Payment approved and created successfully.')).toBeVisible();
 });

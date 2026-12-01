@@ -51,7 +51,7 @@ for(const entry of navigation.flatMap(g=>g.children))test(`page help covers ${en
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  if(entry.path==='/work/review')await expect(page.getByText('Automated matching is unavailable for this account. Review held entries manually or ask an administrator for help.')).toBeVisible();
  if(entry.path==='/work/review/entities')await expect(page.getByText(/Showing 1–0/)).toHaveCount(0);
- if(['/clients','/billing/invoices','/billing/quotes','/receivables/write-offs'].includes(entry.path))await expect(page.getByRole('columnheader').filter({hasText:/\bId\b|\bID\b/})).toHaveCount(0);
+ if(['/clients','/billing/invoices','/billing/quotes','/receivables/write-offs'].includes(entry.path))await expect(page.getByRole('columnheader').first()).not.toHaveText(/\bID\b/);
  await capture(page,info,'page-'+entry.path.replaceAll('/','-').slice(1));
  const help=page.getByRole('button',{name:'About this page',exact:true});await expect(help).toBeVisible();
  await help.focus();await page.keyboard.press('Enter');

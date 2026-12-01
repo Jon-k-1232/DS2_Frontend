@@ -41,9 +41,8 @@ export default function CustomerProfileInvoices({ profileData }) {
       return <div>Loading...</div>;
    }
 
+   // Names before IDs.
    const displayColumnNames = [
-      'customer_invoice_id',
-      'parent_invoice_id',
       'customer_name',
       'invoice_number',
       'invoice_date',
@@ -58,7 +57,10 @@ export default function CustomerProfileInvoices({ profileData }) {
       'is_invoice_paid_in_full',
       'fully_paid_date',
       'created_at',
-      'created_by_user_name'
+      'created_by_user_name',
+      'billing_entity_name',
+      'customer_invoice_id',
+      'parent_invoice_id'
    ];
 
    return (
@@ -67,7 +69,6 @@ export default function CustomerProfileInvoices({ profileData }) {
             <ExpandableGrid
                idField='customer_invoice_id'
                expandColumn='invoice_number'
-               initiallyHiddenColumns={['customer_invoice_id', 'parent_invoice_id']}
                parentColumnName='parent_invoice_id'
                tableData={decoratedInvoiceData}
                checkboxSelection

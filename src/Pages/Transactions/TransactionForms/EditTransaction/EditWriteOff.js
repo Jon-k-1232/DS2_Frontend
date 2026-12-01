@@ -1,5 +1,6 @@
 import AdminAdjustment from '../../../../Components/AdminAdjustment';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
+import WriteOffDetails from '../DeleteTransaction/WriteOffDetails';
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Button, Typography, Alert } from '@mui/material';
@@ -82,7 +83,23 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
       }
    }, writeOffDateError(selectedItems));
 
-   if (writeOffData?.sent_locked) return <SentInvoiceNotice row={writeOffData} />;
+   // A sent write-off cannot be edited, but its record stays readable below the notice.
+   if (writeOffData?.sent_locked) {
+      return (
+         <Box sx={{ width: 'fit-content' }}>
+            <SentInvoiceNotice row={writeOffData} />
+            <WriteOffDetails
+               writeoffID={writeoff_id}
+               writeoffDate={writeoff_date}
+               customerName={activeCustomers.find(customer => customer.customer_id === customer_id)?.display_name || writeOffData.customer_name}
+               transactionID={writeOffData.transaction_id}
+               invoiceID={customer_invoice_id}
+               jobID={customer_job_id}
+               writeoffAmount={writeoff_amount}
+            />
+         </Box>
+      );
+   }
 
    return (
       <>

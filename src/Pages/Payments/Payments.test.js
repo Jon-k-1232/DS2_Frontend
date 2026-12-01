@@ -9,6 +9,9 @@ import {receiptCall} from '../../Services/ApiCalls/ReceiptCalls';
 jest.mock('../../App',()=>({context:require('react').createContext({})}));
 jest.mock('../../Services/ApiCalls/ReceiptCalls',()=>({receiptCall:jest.fn(),receiptError:e=>e.message}));
 jest.mock('../../Components/BillingEntities/EntityPicker',()=>({__esModule:true,default:({onChange,value})=><label>Billing business<select value={value || ''} onChange={e=>onChange(Number(e.target.value))}><option value=''>Choose</option><option value='1'>Tax</option><option value='2'>Advisory</option></select></label>}));
+// The receipt list is a data grid: jsdom has no layout or canvas.
+jest.mock('@mui/x-data-grid',()=>{const actual=jest.requireActual('@mui/x-data-grid');return {...actual,DataGrid:props=><actual.DataGrid {...props} disableVirtualization/>};});
+beforeAll(()=>{HTMLCanvasElement.prototype.getContext=()=>({measureText:text=>({width:String(text).length*7})});});
 const obligations=[300,450,400].map((n,i)=>({obligation_id:String(i+1),invoice_number:`INV-${i+1}`,obligation_date:'2026-01-01',original_invoice_id:i+1,openCents:n*100}));
 const data={customersList:{activeCustomerData:{activeCustomers:[{customer_id:7,display_name:'Client One'},{customer_id:8,display_name:'Client Two'}]}}};
 const mount=(child,role='admin',path='/')=>render(<MemoryRouter initialEntries={[path]}><context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:role}}}>{child}</context.Provider></MemoryRouter>);

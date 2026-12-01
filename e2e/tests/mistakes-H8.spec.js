@@ -10,7 +10,7 @@ test('quote register shows the client, service and creator instead of raw identi
  const posted=await page.request.post('http://localhost:8003/quotes/createQuote',{data:{entityId:entity(),quote:{customer_id:c.id,customer_job_id:j.customer_job_id,amount_quoted:125,is_quote_active:true,notes:prefix}}});
  expect((await posted.json()).status).toBe(200);const before=evidence(c);
  await page.goto('/billing/quotes');const row=page.getByRole('row').filter({hasText:c.name});await expect(row).toBeVisible();await expect(row).toContainText('1040 Individual Return');await expect(row).toContainText('Admin Person');
- await expect(page.getByRole('columnheader').filter({hasText:/\bId\b|\bID\b/})).toHaveCount(0);expect(evidence(c)).toEqual(before);
+ await expect(page.getByRole('columnheader').first()).not.toHaveText(/\bID\b/);expect(evidence(c)).toEqual(before);
 });
 async function received(page,c,amount=10){
  const e=entity(),state=await (await page.request.get(`http://localhost:8003/payments/open-obligations?customerId=${c.id}&entityId=${e}`)).json();

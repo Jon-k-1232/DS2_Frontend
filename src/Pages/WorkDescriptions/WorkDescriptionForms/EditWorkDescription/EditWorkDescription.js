@@ -1,6 +1,8 @@
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, Alert } from '@mui/material';
+import { Box, Button, Alert, Paper, Table, TableBody, TableCell, TableContainer, TableRow } from '@mui/material';
+import dayjs from 'dayjs';
+import ActorName from '../../../../Components/Workspace/ActorName';
 import WorkDescriptionOptions from '../WorkDescriptionSubComponents/WorkDescriptionOptions';
 import { postEditWorkDescriptions } from '../../../../Services/ApiCalls/PutCalls';
 import { context } from '../../../../App';
@@ -28,6 +30,9 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
     general_work_description_id,
     is_general_work_description_active
   } = workDescriptionData || {};
+
+  const creatorName = workDescriptionData?.created_by_user_name
+    || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(user => user.user_id === created_by_user_id)?.display_name;
 
   useEffect(() => {
     if (workDescriptionData && Object.keys(workDescriptionData).length) {
@@ -59,6 +64,25 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
   return (
     <>
       <Box sx={{ display: 'grid', gap: 3 }}>
+        <TableContainer component={Paper} sx={{ width: 'fit-content' }}>
+          <Table size='small' aria-label='Work description record'>
+            <TableBody>
+              <TableRow>
+                <TableCell>Created on:</TableCell>
+                <TableCell>{created_at ? dayjs(created_at).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Created by:</TableCell>
+                <TableCell><ActorName id={created_by_user_id} name={creatorName} /></TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>General Work Description ID:</TableCell>
+                <TableCell>{general_work_description_id || 'N/A'}</TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </TableContainer>
+
         <WorkDescriptionOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
         <Box style={{ textAlign: 'center', marginTop: '18px' }}>

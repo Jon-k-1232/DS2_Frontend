@@ -53,7 +53,12 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
 
    const [reprocessCount, setReprocessCount] = useState(0);
    const [reprocessEligible, setReprocessEligible] = useState(false);
-   const [reprocessing, setReprocessing] = useState(false);
+   // A run is tracked by what it covers, so duplicates are refused without
+   // blocking other work: `submitting` while the request itself is pending,
+   // `runningAll` for a "pending" run, and `runningIds` for selected entries.
+   const [submitting, setSubmitting] = useState(false);
+   const [runningAll, setRunningAll] = useState(false);
+   const [runningIds, setRunningIds] = useState(new Set());
    const [reprocessNotice, setReprocessNotice] = useState('');
    const [selectedIds, setSelectedIds] = useState(new Set());
    const reprocessPollRef = useRef(null);
@@ -142,6 +147,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
       return r;
    }, [accountID, userID, token]);
    const countKnown = countLoaded && !countError;
+   const knownIneligible = countKnown && !reprocessEligible;
 
    // Only the most recent list request may apply rows, total and page
    // corrections; an older response (e.g. for filters since changed) is dropped.
@@ -290,7 +296,8 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
             clearInterval(reprocessPollRef.current);
             reprocessPollRef.current = null;
          }
-         setReprocessing(false);
+         setRunningAll(false);
+         setRunningIds(new Set());
          setReprocessNotice(msg);
          if (autoDismiss) setTimeout(() => setReprocessNotice(''), 5000);
       };
@@ -326,31 +333,42 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
 
    const onReprocessSelected = async () => {
       if (selectedIds.size === 0) return;
-      setReprocessing(true);
+      const ids = Array.from(selectedIds);
+      setSubmitting(true);
       setReprocessNotice('');
       try {
-         const result = await triggerReprocess(accountID, userID, token, { ids: Array.from(selectedIds) });
+         const result = await triggerReprocess(accountID, userID, token, { ids });
          setReprocessNotice(`Queued ${result.queued} selected entries. Refreshing as the orchestrator works through them…`);
+         setRunningIds(current => new Set([...current, ...ids]));
          setSelectedIds(new Set());
          startReprocessPolling();
       } catch (err) {
          setReprocessNotice(`Failed: ${err.message}${err.code ? ` (${err.code})` : ''}`);
-         setReprocessing(false);
+      } finally {
+         setSubmitting(false);
       }
    };
 
    const onReprocess = async () => {
-      setReprocessing(true);
+      setSubmitting(true);
       setReprocessNotice('');
       try {
          const result = await triggerReprocess(accountID, userID, token, { mode: 'all_held' });
          setReprocessNotice(`Queued ${result.queued} entries. Refreshing as the orchestrator works through them…`);
+         setRunningAll(true);
          startReprocessPolling();
       } catch (err) {
          setReprocessNotice(`Failed: ${err.message}${err.code ? ` (${err.code})` : ''}`);
-         setReprocessing(false);
+      } finally {
+         setSubmitting(false);
       }
    };
+
+   // A "pending" run covers every held entry; a selected run only its own.
+   const selectionRunning = submitting || runningAll || [...selectedIds].some(id => runningIds.has(id));
+   // "Pending" would repeat any entry already running, so any run holds it back.
+   const pendingHeld = submitting || runningAll || runningIds.size > 0;
+   const pendingBusy = submitting || runningAll || (countKnown && runningIds.size > 0);
 
    if (loading && !hasLoadedOnce) {
       return <Stack alignItems='center' sx={{ minHeight: 200, justifyContent: 'center' }}><CircularProgress /></Stack>;
@@ -368,32 +386,33 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                )}
                {loading && hasLoadedOnce && <CircularProgress size={14} thickness={5} />}
             </Stack>
-            {!loadError && countKnown && (
+            {/* Selected rows can be run without the pending count; only "pending" depends on it. */}
+            {!loadError && (
                <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
                   <Button
                      variant='contained'
                      color='secondary'
                      size='small'
-                     disabled={reprocessing || !reprocessEligible || selectedIds.size === 0}
+                     disabled={selectionRunning || knownIneligible || selectedIds.size === 0}
                      onClick={onReprocessSelected}
-                     title={!reprocessEligible ? 'Ask an administrator about automated matching' : ''}
+                     title={knownIneligible ? 'Ask an administrator about automated matching' : ''}
                   >
-                     {reprocessing ? 'Processing…' : `Run AI on ${selectedIds.size} selected`}
+                     {selectionRunning ? 'Processing…' : `Run AI on ${selectedIds.size} selected`}
                   </Button>
                   <Button
                      variant='contained'
                      color='primary'
                      size='small'
-                     disabled={reprocessing || !reprocessEligible || reprocessCount === 0}
+                     disabled={pendingHeld || !countKnown || !reprocessEligible || reprocessCount === 0}
                      onClick={onReprocess}
-                     title={!reprocessEligible ? 'Ask an administrator about automated matching' : ''}
+                     title={knownIneligible ? 'Ask an administrator about automated matching' : ''}
                   >
-                     {reprocessing ? 'Processing…' : `Run AI on ${reprocessCount} pending`}
+                     {pendingBusy ? 'Processing…' : countKnown ? `Run AI on ${reprocessCount} pending` : 'Run AI on pending'}
                   </Button>
                </Stack>
             )}
          </Stack>
-         {!loadError && countKnown && !reprocessEligible && (
+         {!loadError && knownIneligible && (
             <Alert severity='info'>
                Automated matching is unavailable for this account. Review held entries manually or ask an administrator for help.
             </Alert>

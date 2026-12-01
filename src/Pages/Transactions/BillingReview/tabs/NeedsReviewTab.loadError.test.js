@@ -51,7 +51,8 @@ test('a failed pending count keeps the work visible, claims nothing about eligib
    expect(screen.getByText('Recovered work')).toBeInTheDocument();
    expect(screen.getByText('1 held entry need review')).toBeInTheDocument();
    expect(screen.queryByText(/Automated matching is unavailable/)).not.toBeInTheDocument();
-   expect(screen.queryByRole('button', { name: /Run AI/ })).not.toBeInTheDocument();
+   expect(screen.getByRole('button', { name: 'Run AI on 0 selected' })).toBeDisabled();
+   expect(screen.getByRole('button', { name: 'Run AI on pending' })).toBeDisabled();
 
    fetchReprocessCount.mockResolvedValue({ count: 0, eligible: false });
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -59,6 +60,58 @@ test('a failed pending count keeps the work visible, claims nothing about eligib
    expect(await screen.findByText(/Automated matching is unavailable for this account/)).toBeInTheDocument();
    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
    expect(fetchPendingHeldEntries).toHaveBeenCalledTimes(1);
+});
+
+test('selected rows can still be run when the pending count cannot be loaded', async () => {
+   fetchPendingHeldEntries.mockResolvedValue({ entries: [held], total: 1 });
+   fetchReprocessCount.mockResolvedValue({ count: 0, eligible: false, error: 'Network Error' });
+   triggerReprocess.mockResolvedValue({ queued: 1 });
+   const view = mount();
+   await screen.findByText('Recovered work');
+   // The header checkbox comes first; the second selects the only row.
+   fireEvent.click(screen.getAllByRole('checkbox')[1]);
+   const run = screen.getByRole('button', { name: 'Run AI on 1 selected' });
+   expect(run).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Run AI on pending' })).toBeDisabled();
+
+   await act(async () => fireEvent.click(run));
+   expect(triggerReprocess).toHaveBeenCalledWith(9001, 90013, 'session', { ids: [1] });
+   // Stops the progress polling.
+   view.unmount();
+});
+
+test('a second selection can run after the first clears, while the count still fails', async () => {
+   jest.useFakeTimers();
+   const next = { ...held, timesheet_entry_id: 2, notes: 'Later work' };
+   fetchPendingHeldEntries.mockResolvedValue({ entries: [held, next], total: 2 });
+   fetchReprocessCount.mockResolvedValue({ count: 0, eligible: false, error: 'Network Error' });
+   triggerReprocess.mockClear();
+   triggerReprocess.mockResolvedValue({ queued: 1 });
+   const view = mount();
+   await screen.findByText('Recovered work');
+   fireEvent.click(screen.getAllByRole('checkbox')[1]);
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Run AI on 1 selected' })));
+
+   // The first entry has not left the list yet: choosing it again cannot submit it twice.
+   fireEvent.click(screen.getAllByRole('checkbox')[1]);
+   expect(screen.getByRole('button', { name: 'Processing…' })).toBeDisabled();
+   expect(screen.getByRole('button', { name: 'Run AI on pending' })).toBeDisabled();
+   fireEvent.click(screen.getAllByRole('checkbox')[1]);
+
+   fetchPendingHeldEntries.mockResolvedValue({ entries: [next], total: 1 });
+   await act(async () => {
+      jest.advanceTimersByTime(4000);
+   });
+   await waitFor(() => expect(screen.queryByText('Recovered work')).not.toBeInTheDocument());
+
+   fireEvent.click(screen.getAllByRole('checkbox')[1]);
+   const run = screen.getByRole('button', { name: 'Run AI on 1 selected' });
+   expect(run).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Run AI on pending' })).toBeDisabled();
+   await act(async () => fireEvent.click(run));
+   expect(triggerReprocess.mock.calls.map(call => call[3])).toEqual([{ ids: [1] }, { ids: [2] }]);
+   // Stops the progress polling.
+   view.unmount();
 });
 
 test('a failed entity lookup keeps the work visible and Retry fetches the choices again', async () => {

@@ -2,7 +2,8 @@ import AdminAdjustment from '../../../../Components/AdminAdjustment';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext, useEffect } from 'react';
-import { Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, Paper, Table, TableBody, TableCell, TableContainer, TableRow, Alert } from '@mui/material';
+import { Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, Alert } from '@mui/material';
+import WriteOffDetails from './WriteOffDetails';
 import { deleteWriteOff } from '../../../../Services/ApiCalls/DeleteCalls';
 import { formObjectForWriteOffPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { context } from '../../../../App';
@@ -37,7 +38,7 @@ function DeleteWriteOffForm({ customerData, setCustomerData, writeOffData }) {
    const { writeoff_id, writeoff_date, writeoff_amount, transaction_type, customer_id, transaction_id, customer_invoice_id, customer_job_id } = writeOffData || {};
 
    useEffect(() => {
-      if (writeoff_id && !writeOffData.sent_locked) {
+      if (writeoff_id) {
          setSelectedItems({
             ...initialState,
             writeoffID: writeoff_id,
@@ -76,48 +77,24 @@ function DeleteWriteOffForm({ customerData, setCustomerData, writeOffData }) {
       setIsConfirmationOpen(false);
    };
 
-   if (writeOffData?.sent_locked) return <SentInvoiceNotice row={writeOffData} />;
+   const sentLocked = Boolean(writeOffData?.sent_locked);
 
    return (
       <>
          <Box style={{ width: 'fit-content' }}>
-            <TableContainer component={Paper}>
-               <Table>
-                  <TableBody>
-                     <TableRow>
-                        <TableCell>Write-off ID:</TableCell>
-                        <TableCell>{writeoffID}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Date:</TableCell>
-                        <TableCell>{writeoffDate ? dayjs(writeoffDate).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Client ID:</TableCell>
-                        <TableCell>{customerID?.display_name || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Transaction ID:</TableCell>
-                        <TableCell>{customerTransactionID || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Invoice ID:</TableCell>
-                        <TableCell>{customerInvoiceID || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Job ID:</TableCell>
-                        <TableCell>{customerJobID?.job_name || 'N/A'}</TableCell>
-                     </TableRow>
-                     <TableRow>
-                        <TableCell>Write-off Amount:</TableCell>
-                        <TableCell>{writeoffAmount || 'N/A'}</TableCell>
-                     </TableRow>
-                  </TableBody>
-               </Table>
-            </TableContainer>
+            {sentLocked && <SentInvoiceNotice row={writeOffData} />}
+            <WriteOffDetails
+               writeoffID={writeoffID}
+               writeoffDate={writeoffDate}
+               customerName={customerID?.display_name}
+               transactionID={customerTransactionID}
+               invoiceID={customerInvoiceID}
+               jobID={customerJobID?.customer_job_id}
+               writeoffAmount={writeoffAmount}
+            />
 
             <Box style={{ margin: '10px', textAlign: 'center' }}>
-               <Button onClick={handleSubmit} disabled={submitting}>Delete Write-off</Button>
+               {!sentLocked && <Button onClick={handleSubmit} disabled={submitting}>Delete Write-off</Button>}
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
             </Box>
 

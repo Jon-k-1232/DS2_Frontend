@@ -6,6 +6,20 @@ import {putEditTransaction} from '../../../../Services/ApiCalls/PutCalls';
 jest.mock('axios',()=>({get:jest.fn(),post:jest.fn(),put:jest.fn()}));
 jest.mock('../../../../App',()=>({context:require('react').createContext({})}));
 jest.mock('../../../../Services/ApiCalls/PutCalls',()=>({putEditTransaction:jest.fn()}));
+test.each([
+ ['sent',{sent_locked:true,locked_invoice_number:'INV-7',locked_invoice_id:7}],
+ ['recurring',{recurring_plan_id:9}]
+])('a %s line shows its notice above the read-only work entry, with no edit controls',(_,lock)=>{
+ render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><EditTransaction customerData={{}} transactionData={{transaction_id:42,customer_id:17,customer_name:'Local client',transaction_type:'Charge',total_transaction:75,...lock}} /></context.Provider></MemoryRouter>);
+ expect(screen.getByRole('alert')).toBeVisible();
+ expect(screen.getAllByRole('row')).toHaveLength(11);
+ expect(screen.getByRole('row',{name:'Client Name: Local client'})).toBeVisible();
+ expect(screen.getByRole('row',{name:'Total Transaction: 75'})).toBeVisible();
+ expect(screen.queryByRole('button',{name:/submit|delete/i})).not.toBeInTheDocument();
+ expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+ expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+ expect(putEditTransaction).not.toHaveBeenCalled();
+});
 test('a recurring charge uses its period controls even while customer lookups are loading',()=>{
  render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><EditTransaction customerData={{}} transactionData={{transaction_id:42,customer_id:17,recurring_plan_id:9}} /></context.Provider></MemoryRouter>);
  expect(screen.getByRole('link',{name:'Open recurring plan'})).toHaveAttribute('href','/billing/recurring/9');

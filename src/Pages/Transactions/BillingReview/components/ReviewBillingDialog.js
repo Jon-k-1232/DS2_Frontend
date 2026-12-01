@@ -2,7 +2,7 @@ import useReviewReferences from '../../../../Components/Lookups/useReviewReferen
 import { useContext, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Chip, Dialog, DialogContent, DialogTitle, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { context } from '../../../../App';
-import resolveEmployee from '../resolveEmployee';
+import resolveEmployee, { normalizeName } from '../resolveEmployee';
 import HoldReasonBadge from './HoldReasonBadge';
 import AiSuggestionChip from './AiSuggestionChip';
 import Time from '../../TransactionForms/AddTransaction/Time';
@@ -317,6 +317,15 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
          entry.first_name ||
          entry.last_name ||
          null;
+      // Exact name matching leaves a name shared by several users unresolved; the warning says which case it is.
+      const trackerName = normalizeName(entry.employee_name);
+      const namesakes = new Set(
+         (customerData?.teamMembersList?.activeUserData?.activeUsers || [])
+            .filter(u => trackerName && u.user_id != null && u.user_id !== '' && normalizeName(u.display_name) === trackerName)
+            .map(u => String(u.user_id))
+      ).size;
+      // A saved user match that is not among the active users says nothing about the tracker name.
+      const staleMatchId = employee?.source === 'none' && employee.userId != null ? employee.userId : null;
       const rows = [
          {
             field: 'Client',
@@ -372,7 +381,15 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
             tracker: entry.employee_name || NA,
             applied: employee?.displayName,
             source: employee?.source || 'none',
-            unmatchedNote: !employee || employee.source === 'none' ? 'No matched employee. Choose the employee below.' : null
+            unmatchedNote: !employee || employee.source === 'none'
+               ? staleMatchId !== null
+                  ? `The matched user (ID ${staleMatchId}) is not available as an active user. Choose the employee below.`
+                  : namesakes > 1
+                  ? `"${entry.employee_name}" matches more than one active user. Choose the employee below.`
+                  : entry.employee_name
+                  ? `"${entry.employee_name}" does not match an active user. Choose the employee below.`
+                  : 'No matched employee. Choose the employee below.'
+               : null
          }
       ];
 
