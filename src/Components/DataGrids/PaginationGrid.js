@@ -39,7 +39,9 @@ const DataGridTable = ({
    renderToolbarContent,
    renderExport,
    initiallyHiddenColumns = [],
-   emptyLabel
+   emptyLabel,
+   // When given, only these fields are sortable, injected status columns included.
+   sortableFields
 }) => {
    const navigate = useNavigate();
    const { rows = [], columns = [], totalCount = 0 } = tableData;
@@ -150,9 +152,12 @@ const DataGridTable = ({
    // Listed columns and post-June ID columns start hidden; others default to visible.
    const columnVisibility = useColumnVisibility(columns, initiallyHiddenColumns);
 
+   const shownColumns = withSentLockColumn(dynamicColumns, rows);
+   const finalColumns = sortableFields ? shownColumns.map(c => ({ ...c, sortable: sortableFields.includes(c.field) })) : shownColumns;
+
    return (
       <Box ref={scrollRef} sx={{ height: passedHeight || 680, width: '100%' }}>
-         <DataGrid rows={rows} columns={withSentLockColumn(dynamicColumns, rows)} {...columnVisibility} {...gridProps} />
+         <DataGrid rows={rows} columns={finalColumns} {...columnVisibility} {...gridProps} />
       </Box>
    );
 };

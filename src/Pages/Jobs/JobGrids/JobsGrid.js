@@ -3,6 +3,8 @@ import NewJob from '../JobForms/AddJob/NewJob';
 import AddIcon from '@mui/icons-material/Add';
 import palette from '../../../Theme/palette';
 import { jobGridColumnOverrides } from '../NonBillableChip';
+// The only sort keys /jobs/getJobs accepts; it rejects any other with a 400.
+const sortFields = ['customer_job_id', 'customer_name', 'job_description', 'created_at', 'current_job_total', 'is_job_complete'];
 export default function JobsGrid({customerData,setCustomerData}) {
    const gridButtons = [
       {
@@ -31,5 +33,5 @@ export default function JobsGrid({customerData,setCustomerData}) {
       'notes'
    ];
 
-   return <PagedRegister title='Jobs' path='/jobs/getJobs' listKey='accountJobsList' dataKey='activeJobData' rowsKey='activeJobs' idField='customer_job_id' route='/work/jobs/editJob' sortable checkboxSelection formatDates exportAll jobFamilies columns={displayColumnNames} columnOverrides={jobGridColumnOverrides} buttons={gridButtons} revision={customerData?.workspaceRevision || 0}/>;
+   return <PagedRegister title='Jobs' path='/jobs/getJobs' listKey='accountJobsList' dataKey='activeJobData' rowsKey='activeJobs' idField='customer_job_id' route='/work/jobs/editJob' sortFields={sortFields} checkboxSelection formatDates exportAll jobFamilies columns={displayColumnNames} columnOverrides={jobGridColumnOverrides} buttons={gridButtons} revision={customerData?.workspaceRevision || 0}/>;
 }

@@ -47,7 +47,8 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
   const dependencies=useJobDependencies('categoryId',jobCategoryData?.customer_job_category_id);
   const mappedJobs=dependencies.grid;
-
+  // A reported total shows links even when no linked job could be listed.
+  const hasLinkedJobs=mappedJobs.rows.length > 0 || dependencies.total > 0;
 
   const { account_id, created_at, created_by_user_id, customer_job_category, customer_job_category_id, is_job_category_active } =
     jobCategoryData || {};
@@ -74,6 +75,8 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
 
   const handleConfirmation = async () => {
     setIsConfirmationOpen(false);
+    // The lookup can report links after the dialog opened.
+    if (hasLinkedJobs) return;
     const postedItem = await deleteJobCategory(customerJobCategoryID, accountID, userID);
 
     setPostStatus(postedItem);
@@ -108,7 +111,7 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
         </TableContainer>
 
         <Box style={{ margin: '10px', textAlign: 'center' }}>
-          <Button disabled={mappedJobs.rows.length > 0} onClick={handleSubmit}>
+          <Button disabled={hasLinkedJobs} onClick={handleSubmit}>
             Delete Job Category
           </Button>
           {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
@@ -139,7 +142,7 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
           <DialogContent>Are you sure you want to delete this job category?</DialogContent>
           <DialogActions>
             <Button onClick={handleCancel}>Cancel</Button>
-            <Button onClick={handleConfirmation} color='error'>
+            <Button disabled={hasLinkedJobs} onClick={handleConfirmation} color='error'>
               Delete
             </Button>
           </DialogActions>

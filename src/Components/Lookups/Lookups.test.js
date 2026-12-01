@@ -8,7 +8,7 @@ import PagedRegister from './PagedRegister';
 jest.mock('axios',()=>({get:jest.fn()}));
 jest.mock('../../App',()=>({context:require('react').createContext({})}));
 jest.mock('../BillingEntities/EntityPicker',()=>()=>null);
-jest.mock('../DataGrids/PaginationGrid',()=>props=><div><span data-testid="grid-columns">{props.tableData.columns.map(c=>c.field).join(',')}</span><span>{props.tableData.rows.map(r=>r.customer_job_id).join(',')}</span>{props.renderToolbarContent()}<button onClick={()=>props.onPaginationModelChange({page:1,pageSize:20})}>Next page</button><button onClick={()=>props.onSortModelChange([{field:'customer_name',sort:'asc'}])}>Sort client</button></div>);
+jest.mock('../DataGrids/PaginationGrid',()=>props=><div><span data-testid="grid-columns">{props.tableData.columns.map(c=>c.field).join(',')}</span><span>{props.tableData.rows.map(r=>r.customer_job_id).join(',')}</span>{props.renderToolbarContent()}<button onClick={()=>props.onPaginationModelChange({page:1,pageSize:20})}>Next page</button></div>);
 const user={accountID:9001,userID:90013};
 const wrapper=({children})=><context.Provider value={{loggedInUser:user}}>{children}</context.Provider>;
 const local={customersList:{activeCustomerData:{remote:false,threshold:1000,activeCustomers:[{customer_id:1,display_name:'One'},{customer_id:2,display_name:'Two'}]}}};
@@ -56,12 +56,11 @@ test('an exact job lookup from a different client or business cannot become a ch
  render(<Jobs customerId={1} entityId={8} selectedId={7}/>,{wrapper});
  await waitFor(()=>expect(axios.get).toHaveBeenCalledTimes(2));expect(screen.queryByText('Wrong selection')).not.toBeInTheDocument();
 });
-test('register search and sorting reset the server page and never need shared rows',async()=>{
+test('register search resets the server page and never needs shared rows',async()=>{
  axios.get.mockResolvedValue({data:{status:200,accountJobsList:{activeJobData:{activeJobs:[{customer_job_id:8,customer_name:'Client'}],pagination:{totalItems:80}}}}});
- render(<PagedRegister title='Jobs' path='/jobs/getJobs' listKey='accountJobsList' dataKey='activeJobData' rowsKey='activeJobs' idField='customer_job_id' columns={['customer_name','customer_job_id']} sortable/>,{wrapper});
+ render(<PagedRegister title='Jobs' path='/jobs/getJobs' listKey='accountJobsList' dataKey='activeJobData' rowsKey='activeJobs' idField='customer_job_id' columns={['customer_name','customer_job_id']}/>,{wrapper});
  await screen.findByText('8');expect(screen.getByTestId('grid-columns')).toHaveTextContent('customer_name,customer_job_id');fireEvent.click(screen.getByText('Next page'));await waitFor(()=>expect(axios.get.mock.calls.at(-1)[1].params.page).toBe(2));
  fireEvent.change(screen.getByLabelText('Search jobs'),{target:{value:'new'}});await waitFor(()=>expect(axios.get.mock.calls.at(-1)[1].params).toMatchObject({page:1,search:'new'}));
- fireEvent.click(screen.getByText('Sort client'));await waitFor(()=>expect(axios.get.mock.calls.at(-1)[1].params).toMatchObject({page:1,sort:'customer_name',direction:'asc'}));
 });
 test('register read failure offers retry and a succeeding read restores rows',async()=>{
  axios.get.mockRejectedValueOnce(new Error('Offline')).mockResolvedValue({data:{status:200,accountJobsList:{activeJobData:{activeJobs:[{customer_job_id:12}],pagination:{totalItems:1}}}}});

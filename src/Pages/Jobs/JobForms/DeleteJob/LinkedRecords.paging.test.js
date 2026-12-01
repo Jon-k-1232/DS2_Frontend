@@ -1,14 +1,15 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import axios from 'axios';
 import { context } from '../../../../App';
 import DeleteJob from './DeleteJob';
 import DeleteJobCategory from './DeleteJobCategory';
 import DeleteJobTypes from './DeleteJobTypes';
+import { deleteJobCategory, deleteJobType } from '../../../../Services/ApiCalls/DeleteCalls';
 
 jest.mock('axios', () => ({ get: jest.fn() }));
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
-jest.mock('../../../../Services/ApiCalls/DeleteCalls', () => ({}));
+jest.mock('../../../../Services/ApiCalls/DeleteCalls', () => ({ deleteJobCategory: jest.fn(), deleteJobType: jest.fn() }));
 jest.mock('../../../../Components/DataGrids/DataGrid', () => ({ title, tableData }) => <div>{`${title}: ${tableData.rows.length} rows`}</div>);
 
 const range = (count, build) => Array.from({ length: count }, (_, index) => build(index + 1));
@@ -67,7 +68,8 @@ describe.each([
       expect(screen.getByRole('button', { name: 'Load more linked jobs' })).toBeEnabled();
    });
 
-   const reply = (activeJobs, totalItems) => ({ data: { accountJobsList: { activeJobData: { activeJobs, pagination: { totalItems } } } } });
+   const deleteButton = () => screen.getByRole('button', { name: /^Delete Job (Category|Type)$/ });
+   const reply = (activeJobs, totalItems) =>({ data: { accountJobsList: { activeJobData: { activeJobs, pagination: { totalItems } } } } });
 
    test('an empty first page short of its total offers Retry, which reads page 1 again', async () => {
       axios.get.mockImplementation(async (_url, options) => jobsPage(options.params));
@@ -75,11 +77,77 @@ describe.each([
       mount(page);
       const retry = await screen.findByRole('button', { name: 'Retry' });
       expect(screen.getByText('Showing 0 of 250 linked jobs.')).toBeInTheDocument();
+      expect(deleteButton()).toBeDisabled();
       fireEvent.click(retry);
       expect(await screen.findByText('Showing 100 of 250 linked jobs.')).toBeInTheDocument();
       expect(screen.getByText('Linked Jobs: 100 rows')).toBeInTheDocument();
       expect(axios.get.mock.calls.map(([, options]) => options.params.page)).toEqual([1, 1]);
       expect(screen.getByRole('button', { name: 'Load more linked jobs' })).toBeEnabled();
+      expect(deleteButton()).toBeDisabled();
+   });
+
+   test('an empty retry with no total keeps the count, Delete disabled and page 1 next', async () => {
+      axios.get.mockResolvedValueOnce(reply([], 250)).mockResolvedValue(reply([], undefined));
+      mount(page);
+      fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled());
+      expect(screen.getByText('Showing 0 of 250 linked jobs.')).toBeInTheDocument();
+      expect(deleteButton()).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled());
+      expect(axios.get.mock.calls.map(([, options]) => options.params.page)).toEqual([1, 1, 1]);
+   });
+
+   test.each([
+      ['a repeated', jobs.slice(0, 100)],
+      ['an empty', []]
+   ])('%s later page with no total keeps the count, and Retry asks for that page again', async (_name, activeJobs) => {
+      axios.get.mockImplementation(async (_url, options) => jobsPage(options.params));
+      mount(page);
+      await screen.findByText('Showing 100 of 250 linked jobs.');
+      axios.get.mockResolvedValueOnce(reply(activeJobs, undefined));
+      fireEvent.click(screen.getByRole('button', { name: 'Load more linked jobs' }));
+      const retry = await screen.findByRole('button', { name: 'Retry' });
+      expect(screen.getByText('Showing 100 of 250 linked jobs.')).toBeInTheDocument();
+      fireEvent.click(retry);
+      expect(await screen.findByText('Showing 200 of 250 linked jobs.')).toBeInTheDocument();
+      expect(axios.get.mock.calls.map(([, options]) => options.params.page)).toEqual([1, 2, 2]);
+   });
+
+   test('Delete is enabled once the lookup reports no linked jobs', async () => {
+      axios.get.mockResolvedValue(reply([], 0));
+      mount(page);
+      await waitFor(() => expect(screen.queryByText('Loading linked jobs…')).not.toBeInTheDocument());
+      expect(deleteButton()).toBeEnabled();
+   });
+
+   // Opens the confirmation while the lookup is pending, then answers the lookup.
+   const confirmBeforeTheLookupAnswers = async answer => {
+      let finish;
+      axios.get.mockImplementation(() => new Promise(resolve => (finish = resolve)));
+      mount(page);
+      fireEvent.click(deleteButton());
+      const confirm = screen.getByRole('button', { name: 'Delete' });
+      expect(confirm).toBeEnabled();
+      await act(async () => finish(answer));
+      return confirm;
+   };
+
+   test('a lookup reporting links after the confirmation opens disables it, and nothing is deleted', async () => {
+      const confirm = await confirmBeforeTheLookupAnswers(reply([], 250));
+      expect(confirm).toBeDisabled();
+      fireEvent.click(confirm);
+      expect(deleteJobCategory).not.toHaveBeenCalled();
+      expect(deleteJobType).not.toHaveBeenCalled();
+   });
+
+   test('a lookup reporting no links after the confirmation opens leaves it able to delete', async () => {
+      const remove = kind === 'categoryId' ? deleteJobCategory : deleteJobType;
+      remove.mockResolvedValue({ status: 500, message: 'Refused' });
+      const confirm = await confirmBeforeTheLookupAnswers(reply([], 0));
+      fireEvent.click(confirm);
+      expect(await screen.findByText('Refused')).toBeInTheDocument();
+      expect(remove).toHaveBeenCalledTimes(1);
    });
 
    test('a stalled page whose revised total is below 100 still shows the count and Retry', async () => {

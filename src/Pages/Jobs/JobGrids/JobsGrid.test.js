@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import dayjs from 'dayjs';
@@ -142,40 +142,59 @@ test('dates are shown the way June showed them', async () => {
    expect(screen.queryByText(CREATED)).not.toBeInTheDocument();
 });
 
-test('the restored columns sort on the server', async () => {
+// The sort keys the server accepts, in alphabetical order.
+const SORT_KEYS = ['created_at', 'current_job_total', 'customer_job_id', 'customer_name', 'is_job_complete', 'job_description'];
+const isSortable = cell => cell.classList.contains('MuiDataGrid-columnHeader--sortable');
+const lastParams = () => axios.get.mock.calls.at(-1)[1].params;
+
+test('only the columns the server can sort by are sortable, and each sends its own key', async () => {
    serve([job(10)]);
    mount();
    await screen.findByText('Notes 10');
-   for (const field of ['parent_job_id', 'customer_job_category', 'agreed_job_amount', 'book_rate', 'is_quote', 'job_quote_amount', 'created_by_user', 'notes', 'created_at']) {
+   const sortable = screen.getAllByRole('columnheader').filter(isSortable).map(cell => cell.getAttribute('data-field'));
+   expect(sortable.sort()).toEqual(SORT_KEYS);
+   for (const field of SORT_KEYS) {
       fireEvent.click(header(field));
-      await waitFor(() => expect(axios.get.mock.calls.at(-1)[1].params).toMatchObject({ page: 1, sort: field, direction: 'asc' }));
+      await waitFor(() => expect(lastParams()).toMatchObject({ page: 1, sort: field, direction: 'asc' }));
    }
 });
 
-// 25 jobs whose parents (all on other pages) are in a different order from their own IDs.
-const unordered = Array.from({ length: 25 }, (_, index) => job(index + 1, { parent_job_id: 1000 + ((index * 7) % 25), customer_id: index + 1000 }));
-const idsByParent = [...unordered].sort((a, b) => a.parent_job_id - b.parent_job_id).map(row => String(row.customer_job_id));
+test.each(['notes', 'book_rate', 'parent_job_id'])('%s is not sortable and sends no sort param', async field => {
+   serve([job(10)]);
+   mount();
+   await screen.findByText('Notes 10');
+   expect(isSortable(header(field))).toBe(false);
+   fireEvent.click(header(field));
+   // A sorted read would start on the next timer tick.
+   await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+   expect(axios.get).toHaveBeenCalledTimes(1);
+   expect(lastParams()).not.toHaveProperty('sort');
+});
+
+// 25 jobs whose totals are in a different order from their IDs.
+const unordered = Array.from({ length: 25 }, (_, index) => job(index + 1, { current_job_total: 1000 + ((index * 7) % 25), customer_id: index + 1000 }));
+const idsByTotal = [...unordered].sort((a, b) => a.current_job_total - b.current_job_total).map(row => String(row.customer_job_id));
 
 test.each([
-   ['asc', 1, idsByParent],
-   ['desc', 2, [...idsByParent].reverse()]
-])('Parent job ID sorts %s across the page boundary, in the order the server returns', async (direction, clicks, expected) => {
+   ['asc', 1, idsByTotal],
+   ['desc', 2, [...idsByTotal].reverse()]
+])('Current job total sorts %s across the page boundary, in the order the server returns', async (direction, clicks, expected) => {
    // Stands in for the server: sorts the whole list, then cuts the page.
    axios.get.mockImplementation(async (_url, { params }) => {
       const ordered = [...unordered];
-      if (params.sort === 'parent_job_id') ordered.sort((a, b) => (a.parent_job_id - b.parent_job_id) * (params.direction === 'desc' ? -1 : 1));
+      if (params.sort === 'current_job_total') ordered.sort((a, b) => (a.current_job_total - b.current_job_total) * (params.direction === 'desc' ? -1 : 1));
       return registerPage(ordered, params);
    });
    mount();
    await screen.findByText('Notes 1');
    for (let click = 0; click < clicks; click++) {
-      fireEvent.click(header('parent_job_id'));
-      await waitFor(() => expect(axios.get.mock.calls.at(-1)[1].params.direction).toBe(click ? 'desc' : 'asc'));
+      fireEvent.click(header('current_job_total'));
+      await waitFor(() => expect(lastParams().direction).toBe(click ? 'desc' : 'asc'));
    }
    await waitFor(() => expect(rowIds()).toEqual(expected.slice(0, 20)));
    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
    await waitFor(() => expect(rowIds()).toEqual(expected.slice(20)));
-   expect(axios.get.mock.calls.at(-1)[1].params).toMatchObject({ page: 2, sort: 'parent_job_id', direction });
+   expect(lastParams()).toMatchObject({ page: 2, sort: 'current_job_total', direction });
 });
 
 test('rows have checkboxes that select without opening the job; a row click still opens Edit', async () => {
@@ -320,6 +339,40 @@ test.each([
    expect(window.URL.createObjectURL).not.toHaveBeenCalled();
 });
 
+test.each([
+   ['repeats the first under a lower total', 1, 100],
+   ['holds the remaining jobs but reports no total', 2, undefined],
+   ['holds the remaining jobs under a higher total', 2, 151]
+])('a later export page that %s ends the export without saving a file', async (_, served, totalItems) => {
+   axios.get.mockImplementation(async (_url, { params }) => {
+      const later = params.limit === 100 && params.page === 2;
+      const reply = registerPage(manyJobs, later ? { ...params, page: served } : params);
+      if (later) reply.data.accountJobsList.activeJobData.pagination.totalItems = totalItems;
+      return reply;
+   });
+   captureDownloads();
+   mount();
+   await startExport();
+   expect(await screen.findByRole('alert')).toHaveTextContent('The list changed during the export, so no file was saved.');
+   expect(axios.get.mock.calls.filter(([, options]) => options.params.limit === 100)).toHaveLength(2);
+   expect(window.URL.createObjectURL).not.toHaveBeenCalled();
+});
+
+test('a later export page that takes the list past its total ends the export without saving a file', async () => {
+   // Both export pages report 101 jobs, and the second brings the count to 102.
+   axios.get.mockImplementation(async (_url, { params }) => {
+      const reply = registerPage(manyJobs.slice(0, 102), params);
+      reply.data.accountJobsList.activeJobData.pagination.totalItems = 101;
+      return reply;
+   });
+   captureDownloads();
+   mount();
+   await startExport();
+   expect(await screen.findByRole('alert')).toHaveTextContent('The list changed during the export, so no file was saved.');
+   expect(axios.get.mock.calls.filter(([, options]) => options.params.limit === 100).map(([, options]) => options.params.page)).toEqual([1, 2]);
+   expect(window.URL.createObjectURL).not.toHaveBeenCalled();
+});
+
 test('filtering Created at by the displayed month matches on every page and in the export', async () => {
    // Mid-month times, so the month is the same in every time zone.
    const may = [2, 23, 130];
@@ -345,6 +398,19 @@ const selectThenPage = async () => {
    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
    await screen.findByText('Notes 21');
 };
+
+test('sorting from page two requests page one with the chosen sort key', async () => {
+   serve(manyJobs);
+   mount();
+   await screen.findByText('Notes 1');
+   fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
+   await screen.findByText('Notes 21');
+   expect(lastParams().page).toBe(2);
+   fireEvent.click(header('customer_name'));
+   await waitFor(() => expect(lastParams()).toMatchObject({ page: 1, sort: 'customer_name', direction: 'asc' }));
+   // No sorted read ever asked for the page that was being shown.
+   expect(axios.get.mock.calls.filter(([, options]) => options.params.sort).map(([, options]) => options.params.page)).toEqual([1]);
+});
 
 test('a selection is kept after visiting another page', async () => {
    serve(manyJobs);

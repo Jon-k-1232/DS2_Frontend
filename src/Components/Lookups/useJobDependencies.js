@@ -43,7 +43,8 @@ export default function useJobDependencies(kind,id){
    setState(s=>{
     const rows=withNewJobs(s.rows,block.activeJobs);
     const grew=rows.length>s.rows.length;
-    return {...s,rows,total:block.pagination.totalItems,page:grew?s.page+1:s.page,stalled:!grew,loadingMore:false};
+    // A page that reports no total leaves the known one in force.
+    return {...s,rows,total:block.pagination?.totalItems ?? s.total,page:grew?s.page+1:s.page,stalled:!grew,loadingMore:false};
    });
   }catch(e){if(!current.controller.signal.aborted)setState(s=>({...s,loadingMore:false,error:'Unable to load more linked jobs. Try again.'}));}
   finally{current.busy=false;}

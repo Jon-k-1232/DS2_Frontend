@@ -1,6 +1,9 @@
 import {useContext,useEffect,useRef,useState} from 'react';
 import axios from 'axios';
-import {Alert,Button,Stack,TextField} from '@mui/material';
+import {Alert,Button,IconButton,MenuItem,Stack,TextField,Typography} from '@mui/material';
+import {GridToolbarExportContainer,gridFilterModelSelector,useGridApiContext,useGridSelector} from '@mui/x-data-grid';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import {context} from '../../App';
 import config from '../../config';
 import EntityPicker from '../BillingEntities/EntityPicker';
@@ -19,8 +22,6 @@ const EXPORT_PAGE_SIZE=100;
 const INCOMPLETE_EXPORT='The list changed during the export, so no file was saved. Export again.';
 // June filtered timestamp columns by the date as shown.
 const DATE_FILTERS=formattedFilterOperators(formatGridDate);
-// Sorted by the server, which receives the column name as `sort`.
-const SORTABLE=['customer_job_id','parent_job_id','customer_name','job_description','customer_job_category','agreed_job_amount','current_job_total','book_rate','is_job_complete','is_quote','job_quote_amount','created_at','created_by_user','notes'];
 const queryParams=(paging,search,entityId,sort)=>({...paging,search,...(entityId?{entityId}:{}),...(sort[0]?{sort:sort[0].field,direction:sort[0].sort}:{})});
 async function readRegister({url,params,signal,listKey,dataKey}){
  const {data}=await axios.get(url,{signal,params});
@@ -28,7 +29,74 @@ async function readRegister({url,params,signal,listKey,dataKey}){
  return data[listKey][dataKey];
 }
 
-export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idField,columns,buttons,route,revision,sortable=false,columnOverrides,checkboxSelection=false,formatDates=false,exportAll=false,jobFamilies=false}){
+// Families within one register page: with a `parentField`, a row sits under its
+// highest ancestor on that page, newest first. A row with none there, or in a looped
+// chain, is listed on its own. A new page collapses everything. `showAll` lists every
+// row of the page, whatever is expanded, and locks the expanders open meanwhile.
+function usePageFamilies(page,idField,parentField,showAll){
+ const [stored,setStored]=useState({page,open:{}});
+ const open=stored.page===page?stored.open:{};
+ const byId=new Map(page.rows.map(row=>[Number(row[idField]),row]));
+ const rootOf=row=>{
+  const seen=new Set([row]);let top=row,parent;
+  while((parent=byId.get(Number(top[parentField]))) && parent!==top){
+   if(seen.has(parent))return row;
+   seen.add(parent);top=parent;
+  }
+  return top;
+ };
+ const top=[],under=new Map();
+ page.rows.forEach(row=>{
+  const root=parentField?rootOf(row):row;
+  if(root===row)top.push(row);else under.set(root[idField],[...(under.get(root[idField]) || []),row]);
+ });
+ const rows=top.flatMap(row=>showAll || open[row[idField]]?[row,...(under.get(row[idField]) || []).sort((a,b)=>b[idField]-a[idField])]:[row]);
+ const topIds=new Set(top.map(row=>row[idField]));
+ const describe=row=>({isChild:!topIds.has(row[idField]),expandable:under.has(row[idField]),open:showAll || Boolean(open[row[idField]]),locked:showAll});
+ const toggle=row=>setStored({page,open:{...open,[row[idField]]:!open[row[idField]]}});
+ return {rows,describe,toggle};
+}
+function PageFamilyCell({isChild,expandable,open,locked,onToggle}){
+ if(isChild)return <Typography variant='body2' sx={{pl:3}}>History</Typography>;
+ if(!expandable)return null;
+ const color=locked?'inherit':'#00AB55';
+ // The click must not reach the row, which opens the record. A disabled button
+ // passes its clicks to the wrapper.
+ return <span onClick={event=>event.stopPropagation()}>
+  <IconButton size='small' disabled={locked} aria-label={open?'Collapse row':'Expand row'} aria-expanded={open} onClick={onToggle}>
+   {open?<ExpandMoreIcon style={{color}}/>:<ExpandLessIcon style={{color}}/>}
+  </IconButton>
+ </span>;
+}
+// The menu passes `hideMenu` to each of its items.
+function PageOutputItem({hideMenu,onClick,label}){
+ return <MenuItem onClick={()=>{hideMenu?.();onClick();}}>{label}</MenuItem>;
+}
+// The export menu of a history register. The grid holds only the expanded rows, so
+// it asks for the whole page while a column filter, an export or a print needs it.
+function PageFamilyExport({labels,output,onOutput,onFiltering}){
+ const apiRef=useGridApiContext();
+ const {items}=useGridSelector(apiRef,gridFilterModelSelector);
+ // "Is empty" and "is not empty" need no value. "Is any of" with no values filters nothing.
+ const filtering=items.some(item=>/^is(Not)?Empty$/.test(item.operator) || (Array.isArray(item.value)?item.value.length>0:![undefined,null,''].includes(item.value)));
+ useEffect(()=>onFiltering(filtering),[filtering,onFiltering]);
+ // `output` names the grid method to run. The timer lets the grid take in the rows first.
+ useEffect(()=>{
+  if(!output)return;
+  const timer=setTimeout(async()=>{
+   try{await apiRef.current[output]({getRowsToExport:pageRowsToExport});}finally{onOutput(null);}
+  });
+  return()=>clearTimeout(timer);
+ },[apiRef,output,onOutput]);
+ return <GridToolbarExportContainer>
+  <PageOutputItem label={labels.exportFiltered} onClick={()=>onOutput('exportDataAsCsv')}/>
+  <PageOutputItem label={labels.print} onClick={()=>onOutput('exportDataAsPrint')}/>
+ </GridToolbarExportContainer>;
+}
+
+// `sortFields` names the columns this register's endpoint can sort by; the server
+// receives the column name as `sort`. Without it no column is sortable.
+export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idField,columns,buttons,route,revision,sortFields=[],columnOverrides,checkboxSelection=false,formatDates=false,exportAll=false,jobFamilies=false,parentField}){
  const {accountID,userID,token}=useContext(context).loggedInUser;
  const [entityId,setEntityId]=useState(null),[search,setSearch]=useState(''),[page,setPage]=useState({page:0,pageSize:20}),[sort,setSort]=useState([]),[result,setResult]=useState({rows:[],total:0}),[loading,setLoading]=useState(true),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState('');
@@ -47,6 +115,8 @@ export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idFiel
  },[url,listKey,dataKey,rowsKey,entityId,search,page,sort,revision,retry]);
  useEffect(()=>()=>exportRequest.current?.abort(),[]);
  const families=useJobFamilies({page:result,accountID,userID,token,entityId});
+ const [filtering,setFiltering]=useState(false),[output,setOutput]=useState(null);
+ const pageFamilies=usePageFamilies(result,idField,parentField,filtering || Boolean(output));
 
  // Every page the register returns for the current search and business, once per ID
  // in the server's order, narrowed by the column filters in force when the export
@@ -56,37 +126,45 @@ export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idFiel
   const matches=gridRowFilter(apiRef);
   const controller=new AbortController();exportRequest.current=controller;setExporting(true);setExportError('');
   try{
-   const found=new Map();let total=0,before=0,number=1;
-   // A page that adds no new record (empty or repeated) ends the read.
+   const found=new Map();let total=null,number=1;
    do{
-    before=found.size;
+    const before=found.size;
     const block=await readRegister({url,params:queryParams({page:number++,limit:EXPORT_PAGE_SIZE},search,entityId,sort),signal:controller.signal,listKey,dataKey});
-    total=block.pagination?.totalItems;
-    // Without a whole-number total on every page, completeness cannot be established.
-    if(!/^\d+$/.test(String(total)))throw new Error(INCOMPLETE_EXPORT);
+    const reported=String(block.pagination?.totalItems);
+    // Completeness is judged against the first page's whole-number total, which
+    // every later page must repeat.
+    if(!/^\d+$/.test(reported) || (total!==null && Number(reported)!==total))throw new Error(INCOMPLETE_EXPORT);
+    total=Number(reported);
     block[rowsKey].forEach(row=>found.set(row[idField],row));
-   }while(found.size>before && found.size<total);
+    // A page that adds no new record (empty or repeated) cannot complete the list,
+    // and more records than the total mean the list changed.
+    if(found.size>total || (found.size===before && found.size<total))throw new Error(INCOMPLETE_EXPORT);
+   }while(found.size<total);
    if(controller.signal.aborted)return;
-   if(found.size<total)throw new Error(INCOMPLETE_EXPORT);
    downloadCsv(toCsv(visible,[...found.values()].filter(row=>matches(row,row[idField])),row=>row[idField]),`${title.toLowerCase().replace(/\s+/g,'-')}.csv`);
   }catch(e){if(!controller.signal.aborted)setExportError(e.response?.data?.message||e.message||'Unable to export. Try again.');}finally{if(!controller.signal.aborted)setExporting(false);}
  };
 
  const reset=fn=>v=>{fn(v);setPage(p=>({...p,page:0}));};
  const rescope=fn=>v=>{setSelected([]);reset(fn)(v);};
- const grid=gridFor(jobFamilies?families.rows:result.rows);
+ const grid=gridFor(jobFamilies?families.rows:pageFamilies.rows);
  const dates=formatDates?{valueFormatter:({value})=>formatGridDate(value),filterOperators:DATE_FILTERS}:{};
  const selection=checkboxSelection?{keepNonExistentRowsSelected:true,rowSelectionModel:selected,onRowSelectionChange:setSelected}:{};
  const listed=columns.map(field=>grid.columns.find(c=>c.field===field)).filter(Boolean);
- grid.columns=[...listed,...unlistedIdColumns(grid.columns,columns)].map(c=>({...c,...dates,...columnOverrides?.[c.field],sortable:sortable && SORTABLE.includes(c.field)}));
- if(jobFamilies && grid.columns.length)grid.columns.push({field:'job_versions',headerName:'Versions',sortable:false,filterable:false,hideable:false,disableColumnMenu:true,disableExport:true,
-  renderCell:params=><JobVersionCell {...families.describe(params.row)} onToggle={()=>families.toggle(params.row)}/>});
+ grid.columns=[...listed,...unlistedIdColumns(grid.columns,columns)].map(c=>({...c,...dates,...columnOverrides?.[c.field]}));
+ const expander=jobFamilies?{headerName:'Versions',renderCell:params=><JobVersionCell {...families.describe(params.row)} onToggle={()=>families.toggle(params.row)}/>}
+  :parentField?{headerName:'History',renderCell:params=><PageFamilyCell {...pageFamilies.describe(params.row)} onToggle={()=>pageFamilies.toggle(params.row)}/>}:null;
+ // The grid helpers place and size an expand column by the name `job_versions`.
+ if(expander && grid.columns.length)grid.columns.push({field:'job_versions',sortable:false,filterable:false,hideable:false,disableColumnMenu:true,disableExport:true,...expander});
  const labels={exportFiltered:'Export this page',print:'Print this page',...(exportAll?{exportAll:'Export all matching'}:{})};
+ const renderExport=parentField
+  ?()=><PageFamilyExport labels={labels} output={output} onOutput={setOutput} onFiltering={setFiltering}/>
+  :()=><ServerExportMenu onExportAll={exportAll?exportMatching:undefined} exportingAll={exporting} labels={labels} getRowsToExport={checkboxSelection?pageRowsToExport:undefined}/>;
  return <Stack spacing={2}>{error&&<Alert severity='error' action={<Button onClick={()=>setRetry(n=>n+1)}>Try again</Button>}>{error}</Alert>}
   {jobFamilies&&families.errors.map(failed=><Alert key={failed.id} severity='error' action={<Button onClick={failed.retry}>Retry loading versions</Button>}>{failed.message}</Alert>)}
   {exporting&&<Alert severity='info' role='status'>Preparing the export of all matching records…</Alert>}
   {exportError&&<Alert severity='error' onClose={()=>setExportError('')}>{exportError}</Alert>}
-  <DataGridTable title={title} arrayOfButtons={buttons} tableData={{...grid,totalCount:result.total}} getRowId={r=>r[idField]} paginationModel={page} onPaginationModelChange={setPage} sortModel={sort} onSortModelChange={sortable?reset(setSort):undefined} loading={loading} emptyLabel={error?'Records could not be loaded.':undefined} showQuickFilter={false} enableSingleRowClick rowSelectionOnly checkboxSelection={checkboxSelection} {...selection} routeToPass={route} renderExport={()=><ServerExportMenu onExportAll={exportAll?exportMatching:undefined} exportingAll={exporting} labels={labels} getRowsToExport={checkboxSelection?pageRowsToExport:undefined}/>}
+  <DataGridTable title={title} arrayOfButtons={buttons} tableData={{...grid,totalCount:result.total}} getRowId={r=>r[idField]} paginationModel={page} onPaginationModelChange={setPage} sortModel={sort} sortableFields={sortFields} onSortModelChange={sortFields.length?reset(setSort):undefined} loading={loading} emptyLabel={error?'Records could not be loaded.':undefined} showQuickFilter={false} enableSingleRowClick rowSelectionOnly checkboxSelection={checkboxSelection} {...selection} routeToPass={route} renderExport={renderExport}
   renderToolbarContent={()=><Stack direction='row' spacing={2}><TextField size='small' label={`Search ${title.toLowerCase()}`} value={search} onChange={e=>rescope(setSearch)(e.target.value)}/><EntityPicker all value={entityId} onChange={rescope(setEntityId)}/><Button onClick={()=>{if(search||entityId)setSelected([]);setSearch('');setEntityId(null);setSort([]);setPage(p=>({...p,page:0}));}}>Clear filters</Button></Stack>}/>
  </Stack>;
 }

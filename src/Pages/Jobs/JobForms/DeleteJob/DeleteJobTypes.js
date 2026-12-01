@@ -66,7 +66,8 @@ export default function DeleteJobTypes({ customerData, setCustomerData, jobTypeD
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
   const dependencies=useJobDependencies('jobTypeId',jobTypeData?.job_type_id);
   const mappedJobs=dependencies.grid;
-
+  // A reported total shows links even when no linked job could be listed.
+  const hasLinkedJobs=mappedJobs.rows.length > 0 || dependencies.total > 0;
 
 
   useEffect(() => {
@@ -82,6 +83,8 @@ export default function DeleteJobTypes({ customerData, setCustomerData, jobTypeD
 
   const handleConfirmation = async () => {
     setIsConfirmationOpen(false);
+    // The lookup can report links after the dialog opened.
+    if (hasLinkedJobs) return;
     const postedJobType = await deleteJobType(selectedJobType.jobTypeID, accountID, userID);
     setPostStatus(postedJobType);
     if (postedJobType.status === 200) {
@@ -119,7 +122,7 @@ export default function DeleteJobTypes({ customerData, setCustomerData, jobTypeD
         </TableContainer>
 
         <Box style={{ margin: '10px', textAlign: 'center' }}>
-          <Button disabled={mappedJobs.rows.length > 0} onClick={handleSubmit}>
+          <Button disabled={hasLinkedJobs} onClick={handleSubmit}>
             Delete Job Type
           </Button>
           {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
@@ -150,7 +153,7 @@ export default function DeleteJobTypes({ customerData, setCustomerData, jobTypeD
           <DialogContent>Are you sure you want to delete this job type?</DialogContent>
           <DialogActions>
             <Button onClick={handleCancel}>Cancel</Button>
-            <Button onClick={handleConfirmation} color='error'>
+            <Button disabled={hasLinkedJobs} onClick={handleConfirmation} color='error'>
               Delete
             </Button>
           </DialogActions>

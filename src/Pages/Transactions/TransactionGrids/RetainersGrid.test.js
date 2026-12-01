@@ -1,0 +1,236 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import axios from 'axios';
+import { context } from '../../../App';
+import RetainersGrid from './RetainersGrid';
+
+jest.mock('axios', () => ({ get: jest.fn() }));
+jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
+jest.mock('../TransactionForms/AddTransaction/Retainer', () => () => null);
+jest.mock('../../../Components/BillingEntities/EntityPicker', () => () => null);
+// jsdom has no layout; render every row and column of the real grid.
+jest.mock('@mui/x-data-grid', () => {
+   const actual = jest.requireActual('@mui/x-data-grid');
+   return { ...actual, DataGrid: props => <actual.DataGrid {...props} disableVirtualization /> };
+});
+
+const retainer = (id, parent = null) => ({
+   retainer_id: id, parent_retainer_id: parent, customer_id: 3, customer_name: 'Retainer client',
+   display_name: 'Deposit', current_amount: -25, note: `Note ${id}`
+});
+const serve = activeRetainers =>
+   axios.get.mockResolvedValue({ data: { status: 200, accountRetainersList: { activeRetainerData: { activeRetainers, pagination: { totalItems: activeRetainers.length } } } } });
+
+function Destination() {
+   return <div data-testid='destination'>{useLocation().pathname}</div>;
+}
+const mount = () =>
+   render(
+      <MemoryRouter>
+         <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+            <Routes>
+               <Route path='/' element={<RetainersGrid customerData={{}} setCustomerData={() => {}} />} />
+               <Route path='*' element={<Destination />} />
+            </Routes>
+         </context.Provider>
+      </MemoryRouter>
+   );
+const rowIds = () => screen.getAllByRole('row').map(row => row.getAttribute('data-id')).filter(Boolean);
+const rowOf = id => within(document.querySelector(`[role="row"][data-id="${id}"]`));
+
+beforeEach(() => jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) }));
+afterEach(() => jest.restoreAllMocks());
+
+test('a parent retainer expands to its history on the page, newest first, and collapses again', async () => {
+   serve([retainer(11, 10), retainer(10), retainer(20), retainer(12, 10)]);
+   mount();
+   await screen.findByText('Note 10');
+   expect(rowIds()).toEqual(['10', '20']);
+   expect(screen.getAllByRole('button', { name: 'Expand row' })).toHaveLength(1);
+
+   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   await waitFor(() => expect(rowIds()).toEqual(['10', '12', '11', '20']));
+   expect(screen.queryByTestId('destination')).not.toBeInTheDocument();
+
+   fireEvent.click(screen.getByRole('button', { name: 'Collapse row' }));
+   await waitFor(() => expect(rowIds()).toEqual(['10', '20']));
+   expect(axios.get).toHaveBeenCalledTimes(1);
+});
+
+test('a history row of a history row is listed under the top retainer', async () => {
+   serve([retainer(10), retainer(11, 10), retainer(12, 11)]);
+   mount();
+   await screen.findByText('Note 10');
+   expect(rowIds()).toEqual(['10']);
+   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   await waitFor(() => expect(rowIds()).toEqual(['10', '12', '11']));
+});
+
+test('a history row whose parent is on another page stays listed and opens its own details', async () => {
+   serve([retainer(11, 10)]);
+   mount();
+   await screen.findByText('Note 11');
+   expect(screen.queryByRole('button', { name: 'Expand row' })).not.toBeInTheDocument();
+   fireEvent.click(screen.getByText('Note 11'));
+   expect(screen.getByTestId('destination')).toHaveTextContent('/payments/retainers/11/view');
+});
+
+test('a column filter finds a history row that is collapsed, and clearing it collapses again', async () => {
+   serve([retainer(10), retainer(11, 10), retainer(20)]);
+   mount();
+   await screen.findByText('Note 10');
+   expect(rowIds()).toEqual(['10', '20']);
+   fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
+   fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: 'note' } });
+   fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value: 'Note 11' } });
+   await waitFor(() => expect(rowIds()).toEqual(['11']));
+   fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value: '' } });
+   await waitFor(() => expect(rowIds()).toEqual(['10', '20']));
+});
+
+test.each([
+   ['an expanded', 'Note 1', ['10', '11'], 'Collapse row'],
+   ['a collapsed', 'Note 2', ['20', '21'], 'Expand row']
+])('a filter matching %s parent and its history disables its expander as expanded, and clearing restores it', async (_, value, matches, restored) => {
+   serve([retainer(10), retainer(11, 10), retainer(20), retainer(21, 20)]);
+   mount();
+   await screen.findByText('Note 10');
+   fireEvent.click(rowOf(10).getByRole('button', { name: 'Expand row' }));
+   await waitFor(() => expect(rowIds()).toEqual(['10', '11', '20']));
+   fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
+   fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: 'note' } });
+   const filterBy = text => fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value: text } });
+   const parent = matches[0];
+
+   filterBy(value);
+   await waitFor(() => expect(rowIds()).toEqual(matches));
+   await waitFor(() => expect(rowOf(parent).getByRole('button', { name: 'Collapse row' })).toBeDisabled());
+   expect(rowOf(parent).getByRole('button', { name: 'Collapse row' })).toHaveAttribute('aria-expanded', 'true');
+
+   filterBy('');
+   await waitFor(() => expect(rowIds()).toEqual(['10', '11', '20']));
+   await waitFor(() => expect(rowOf(parent).getByRole('button', { name: restored })).toBeEnabled());
+
+   filterBy(value);
+   await waitFor(() => expect(rowIds()).toEqual(matches));
+   await waitFor(() => expect(rowOf(parent).getByRole('button', { name: 'Collapse row' })).toBeDisabled());
+   // A browser sends a click on a disabled button to its wrapper.
+   fireEvent.click(rowOf(parent).getByRole('button', { name: 'Collapse row' }).parentElement);
+   expect(screen.queryByTestId('destination')).not.toBeInTheDocument();
+   expect(rowIds()).toEqual(matches);
+});
+
+test('a filter with no value to enter lists every history row and locks the expanders', async () => {
+   serve([retainer(10), retainer(11, 10), retainer(20), retainer(21, 20)]);
+   mount();
+   await screen.findByText('Note 10');
+   fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
+   fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: 'note' } });
+   fireEvent.change(screen.getByRole('combobox', { name: /^Operators?$/ }), { target: { value: 'isNotEmpty' } });
+   await waitFor(() => expect(rowIds()).toEqual(['10', '11', '20', '21']));
+   for (const id of [10, 20]) expect(rowOf(id).getByRole('button', { name: 'Collapse row' })).toBeDisabled();
+});
+
+test('removing the last "is any of" value restores what was expanded before', async () => {
+   serve([retainer(10), retainer(11, 10), retainer(20), retainer(21, 20)]);
+   mount();
+   await screen.findByText('Note 10');
+   fireEvent.click(rowOf(10).getByRole('button', { name: 'Expand row' }));
+   await waitFor(() => expect(rowIds()).toEqual(['10', '11', '20']));
+   fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
+   fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: 'note' } });
+   fireEvent.change(screen.getByRole('combobox', { name: /^Operators?$/ }), { target: { value: 'isAnyOf' } });
+   const input = screen.getByPlaceholderText('Filter value');
+   fireEvent.change(input, { target: { value: 'Note 20' } });
+   fireEvent.keyDown(input, { key: 'Enter' });
+   await waitFor(() => expect(rowIds()).toEqual(['20']));
+   await waitFor(() => expect(rowOf(20).getByRole('button', { name: 'Collapse row' })).toBeDisabled());
+
+   // Backspace in the empty input removes the last value.
+   fireEvent.keyDown(input, { key: 'Backspace' });
+   await waitFor(() => expect(rowIds()).toEqual(['10', '11', '20']));
+   await waitFor(() => expect(rowOf(10).getByRole('button', { name: 'Collapse row' })).toBeEnabled());
+   expect(rowOf(20).getByRole('button', { name: 'Expand row' })).toBeEnabled();
+});
+
+test('no retainer column is sortable and no sort param is ever sent', async () => {
+   // The flags make the grid add its Statement status and Duplicate review columns.
+   const flagged = { ...retainer(10), sent_locked: true, locked_invoice_number: 'INV-10', possible_duplicate: true, duplicate_ids: [8] };
+   serve([flagged, retainer(20)]);
+   mount();
+   await screen.findByText('Note 10');
+   const headers = screen.getAllByRole('columnheader');
+   expect(headers.map(cell => cell.getAttribute('data-field'))).toEqual(
+      expect.arrayContaining(['sent_lock_status', 'possible_duplicate', 'customer_name', 'current_amount', 'retainer_id', 'note'])
+   );
+   for (const cell of headers) {
+      expect(cell).not.toHaveClass('MuiDataGrid-columnHeader--sortable');
+      fireEvent.click(cell);
+   }
+   // A sorted read would start on the next timer tick.
+   await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+   expect(axios.get).toHaveBeenCalledTimes(1);
+   expect(axios.get.mock.calls[0][1].params).not.toHaveProperty('sort');
+});
+
+// Saves the file "Export this page" produces and returns its text.
+const exportPage = async () => {
+   window.URL.createObjectURL = jest.fn(() => 'blob:retainers');
+   window.URL.revokeObjectURL = jest.fn();
+   jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+   fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+   fireEvent.click(await screen.findByRole('menuitem', { name: 'Export this page' }));
+   await waitFor(() => expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1));
+   return new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsText(window.URL.createObjectURL.mock.calls[0][0]);
+   });
+};
+
+test('Export this page includes collapsed history rows, and the page stays collapsed', async () => {
+   serve([retainer(10), retainer(11, 10), retainer(20)]);
+   mount();
+   await screen.findByText('Note 10');
+   const csv = await exportPage();
+   for (const id of [10, 11, 20]) expect(csv).toContain(`Note ${id}`);
+   await waitFor(() => expect(rowIds()).toEqual(['10', '20']));
+});
+
+test('a selected history row is still the one exported after its parent collapses', async () => {
+   serve([retainer(10), retainer(11, 10), retainer(20)]);
+   mount();
+   await screen.findByText('Note 10');
+   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   await screen.findByText('Note 11');
+   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select row' })[1]);
+   await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Unselect row' })).toBeChecked());
+   fireEvent.click(screen.getByRole('button', { name: 'Collapse row' }));
+   await waitFor(() => expect(rowIds()).toEqual(['10', '20']));
+
+   const csv = await exportPage();
+   expect(csv).toContain('Note 11');
+   expect(csv).not.toContain('Note 10');
+   expect(csv).not.toContain('Note 20');
+   await waitFor(() => expect(rowIds()).toEqual(['10', '20']));
+});
+
+test('checkboxes select without opening the retainer, and a selection survives collapsing', async () => {
+   serve([retainer(10), retainer(11, 10)]);
+   mount();
+   await screen.findByText('Note 10');
+   expect(screen.getByRole('checkbox', { name: 'Select all rows' })).toBeInTheDocument();
+   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   await screen.findByText('Note 11');
+   fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select row' })[1]);
+   await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Unselect row' })).toBeChecked());
+   expect(screen.queryByTestId('destination')).not.toBeInTheDocument();
+
+   fireEvent.click(screen.getByRole('button', { name: 'Collapse row' }));
+   await waitFor(() => expect(rowIds()).toEqual(['10']));
+   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Unselect row' }).closest('[role="row"]')).toHaveAttribute('data-id', '11'));
+
+   fireEvent.click(screen.getByText('Note 10'));
+   expect(screen.getByTestId('destination')).toHaveTextContent('/payments/retainers/10/view');
+});

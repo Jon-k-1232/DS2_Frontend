@@ -66,9 +66,13 @@ test('used retainer cannot be deleted: root dependency guidance and draw refusal
  await expect(page.getByText('Before deletion, please remove the following items:',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Delete Retainer',exact:true})).toBeDisabled();
  await expect(page.getByRole('grid')).toBeVisible();expect(financial(c)).toEqual(before);
- await page.goto(routes.retainers);await fillQuickFilter(page,prefix);
- // The paged register exposes root and draw history as individual rows.
+ await page.goto(routes.retainers);
+ // A new page of results collapses every row, so wait for the search to answer.
+ const searched=page.waitForResponse(r=>r.url().includes('/retainers/getRetainers/') && new URL(r.url()).searchParams.get('search')===prefix);
+ await fillQuickFilter(page,prefix);await searched;
+ // The draw history sits under its root retainer until that row is expanded.
  // Assert both balances before checking the same two deletion safeguards.
+ await page.locator(`[role=row][data-id="${root.retainer_id}"]`).getByRole('button',{name:'Expand row',exact:true}).click();
  await expectGridValue(page,page.locator(`[role=row][data-id="${root.retainer_id}"]`),'current_amount','-25.00');
  await expectGridValue(page,page.locator(`[role=row][data-id="${draw.retainer_id}"]`),'current_amount','-5.00');
  await page.locator(`[role=row][data-id="${draw.retainer_id}"]`).click();
