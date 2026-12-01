@@ -32,15 +32,28 @@ test('help has no stale sidebar keys and the Obsidian document is the generated 
   expect(renderHelpMarkdown()).toContain('# About DS2 pages');
 });
 
-// The mirror lives in the sibling DS2_Backend checkout. CI has no sibling, so only this comparison
-// is skipped there; the local release gate has the sibling and still runs it.
-const pageHelpMirror = require('path').resolve(__dirname, '../../../DS2_Backend/docs/platform/page-help.md');
-const mirrorPresent = require('fs').existsSync(pageHelpMirror);
-if (!mirrorPresent) {
-  console.info(`page-help mirror comparison skipped: ${pageHelpMirror} not found (no sibling DS2_Backend checkout). Run it in the local release gate.`);
+// The mirror lives in the backend checkout: the sibling DS2_Backend, or DS2_BACKEND_DIR when set (as in
+// e2e/lib/paths.js). The only skip is GitHub Actions with no backend repo root at all (CI has no sibling).
+// Anywhere else, a missing repo root or a missing page-help.md inside a present repo fails the test.
+const fs = require('fs');
+const path = require('path');
+const backendOverride = process.env.DS2_BACKEND_DIR;
+const backendRoot = backendOverride ? path.resolve(backendOverride) : path.resolve(__dirname, '../../../DS2_Backend');
+const pageHelpMirror = path.join(backendRoot, 'docs/platform/page-help.md');
+const backendRootPresent = fs.existsSync(backendRoot) && fs.statSync(backendRoot).isDirectory();
+// An explicit DS2_BACKEND_DIR that does not exist is a misconfiguration, not an absent sibling: never skip it.
+const skipMirror = process.env.GITHUB_ACTIONS === 'true' && !backendOverride && !backendRootPresent;
+if (skipMirror) {
+  console.info(`page-help mirror comparison skipped: ${backendRoot} not found (GitHub Actions, no sibling DS2_Backend checkout). Run it in the local release gate.`);
 }
-(mirrorPresent ? test : test.skip)('the Obsidian page-help document in DS2_Backend is the generated content', () => {
-  expect(require('fs').readFileSync(pageHelpMirror, 'utf8')).toBe(renderHelpMarkdown());
+(skipMirror ? test.skip : test)('the Obsidian page-help document in DS2_Backend is the generated content', () => {
+  if (!backendRootPresent) {
+    throw new Error(`DS2_Backend checkout not found at ${backendRoot}. Put it beside this checkout or set DS2_BACKEND_DIR=/path/to/DS2_Backend.`);
+  }
+  if (!fs.existsSync(pageHelpMirror)) {
+    throw new Error(`${pageHelpMirror} is missing from the DS2_Backend checkout at ${backendRoot}.`);
+  }
+  expect(fs.readFileSync(pageHelpMirror, 'utf8')).toBe(renderHelpMarkdown());
 });
 test('billing rules help explains the Billable boxes, business setting, Bill anyway and the Post to buttons', () => {
   const text = route => pageHelp[route].bullets.join(' ');

@@ -7,8 +7,13 @@ on:
 permissions:
   contents: read
 
+env:
+  # Runners are UTC. Tests assume the business time zone.
+  TZ: America/Phoenix
+
 jobs:
   unit:
+    name: unit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -20,6 +25,7 @@ jobs:
       - run: CI=true npm test -- --watchAll=false
 
   build:
+    name: build
     runs-on: ubuntu-latest
     env:
       # Placeholders only. The real values are passed by deploy.sh at deploy time.
@@ -37,6 +43,7 @@ jobs:
       - run: CI=true npm run build
 
   e2e-lint:
+    name: e2e-lint
     # Syntax check only. `playwright test --list` loads every spec, and the specs
     # require a sibling DS2_Backend checkout (lib/paths.js), so it cannot run here.
     runs-on: ubuntu-latest

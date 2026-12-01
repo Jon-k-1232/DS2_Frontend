@@ -29,6 +29,22 @@ test('src/ has no hard-coded production API host or Google client ID', () => {
   expect(hits).toEqual([]);
 });
 
+// CRA bakes .env, .env.production and .env.<mode> from the repo root into the bundle, so they are as much a
+// hard-coding risk as src/. .env.*.local files are skipped: they are gitignored and developer-specific.
+// .gitignore lists .env and .env.production.local but NOT .env.production, so a .env.production would be committed.
+test('repo-root env files have no hard-coded production API host or Google client ID', () => {
+  const rootDir = path.resolve(__dirname, '..');
+  const envFiles = fs
+    .readdirSync(rootDir, { withFileTypes: true })
+    .filter(entry => entry.isFile() && (entry.name === '.env' || entry.name.startsWith('.env.')) && !entry.name.endsWith('.local'))
+    .map(entry => path.join(rootDir, entry.name));
+  const hits = envFiles.flatMap(file => {
+    const text = fs.readFileSync(file, 'utf8');
+    return forbidden.filter(({ pattern }) => pattern.test(text)).map(({ name }) => `${path.basename(file)}: ${name}`);
+  });
+  expect(hits).toEqual([]);
+});
+
 test('config.js reads the endpoint and client ID from the build environment', () => {
   const config = fs.readFileSync(path.join(__dirname, 'config.js'), 'utf8');
   expect(config).toMatch(/process\.env\.REACT_APP_API_ENDPOINT/);
