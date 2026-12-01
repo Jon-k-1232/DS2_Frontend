@@ -12,7 +12,7 @@ import { formatMoney } from '../../../../Components/Design/gridFormatters';
 const describeImport = payment => {
    const from = payment.customer_name ? ` from ${payment.customer_name}` : '';
    const hasAmount = payment.payment_amount != null && payment.payment_amount !== '';
-   const amount = hasAmount ? ` for ${formatMoney(Math.abs(Number(payment.payment_amount)))}` : '';
+   const amount = hasAmount ? ` for ${formatMoney(payment.payment_amount)}` : '';
    return `Delete the imported payment${from}${amount}? It will be removed from the payments waiting for review.`;
 };
 

@@ -1,3 +1,6 @@
+/**
+ * @jest-environment ./test-support/phoenixEnvironment.js
+ */
 import {render,screen,fireEvent,waitFor,act,within} from '@testing-library/react';
 import {MemoryRouter} from 'react-router-dom';
 import PossibleDuplicates from './PossibleDuplicates';
@@ -34,6 +37,13 @@ it('formats amounts and dates, and shows a missing amount as a dash rather than 
  duplicatesCall.mockResolvedValue({status:200,duplicates:[{...row,record:{total_transaction:'1234.5',transaction_date:'2026-09-05T00:00:00.000Z',detailed_work_description:'Priced work'},canonical:{transaction_date:'2026-09-05',detailed_work_description:'Unpriced work'}}]});draw();
  expect(await screen.findByRole('cell',{name:'#8: Amount $1,234.50; date Sep 5, 2026; Priced work'})).toBeInTheDocument();
  expect(screen.getByRole('cell',{name:'#7: Amount —; date Sep 5, 2026; Unpriced work'})).toBeInTheDocument();
+});
+
+it('shows the original record ID and details when it has no date of its own',async()=>{
+ duplicatesCall.mockResolvedValue({status:200,duplicates:[{...row,record:{payment_amount:-100,payment_date:'2026-09-25',payment_reference_number:'CHECK-1'},canonical:{payment_amount:-100,created_at:'2026-09-25T12:00:00Z',payment_reference_number:'CHECK-0'}}]});draw();
+ const original=(await screen.findByText(/CHECK-0/)).closest('td');
+ expect(original).toHaveTextContent('#7: Amount -$100.00; date Sep 25, 2026; CHECK-0');
+ expect(screen.queryByText(/\[object Object\]/)).not.toBeInTheDocument();
 });
 
 it('shows client and reviewer names instead of raw IDs',async()=>{draw();expect(await screen.findByText('Ada Admin')).toBeVisible();expect(screen.getByText(/Client Nine/)).toBeVisible();expect(screen.queryByText(/User 2/)).not.toBeInTheDocument();});

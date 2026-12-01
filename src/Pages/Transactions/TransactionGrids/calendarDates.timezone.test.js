@@ -111,15 +111,13 @@ const TIMED = '2026-11-20T21:45:00.000Z';
 test.each([
    ['Work entries', TransactionsGrid, 'transactionsList', 'activeTransactionsData', 'transaction_id', 'transaction_date', 'Export Available'],
    ['Write-offs', WriteOffsGrid, 'writeOffsList', 'activeWriteOffsData', 'writeoff_id', 'writeoff_date', 'Download as CSV']
-])('%s shows only the day, and exports a time that is not midnight', async (_, Grid, list, active, idField, dateField, item) => {
+])('%s shows and exports only the day of a DATE column, whatever time it carries', async (_, Grid, list, active, idField, dateField, item) => {
    const rows = [[51, DAY], [52, TIMED]].map(([id, day]) => ({ [idField]: id, customer_id: 3, customer_name: 'Sample client', [dateField]: day }));
    await mount(<Grid customerData={{ [list]: { [active]: block(rows) } }} setCustomerData={() => {}} />);
    for (const id of [51, 52]) expect(cell(id, dateField)).toHaveTextContent(/^Nov 20, 2026$/);
    const csv = await exportCsv(item);
-   expect(csv).toContain('Nov 20, 2026');
-   expect(csv).toContain('November 20, 2026 02:45 PM');
-   // Midnight UTC is 5 in the afternoon in Phoenix. It is a day without a time, so none is written.
-   expect(csv).not.toContain('05:00 PM');
+   expect(csv.match(/Nov 20, 2026/g)).toHaveLength(2);
+   expect(csv).not.toMatch(/\d{2}:\d{2} [AP]M/);
 });
 
 test('Invoices shows the invoice and due days as saved, and a dash when there is no paid date', async () => {

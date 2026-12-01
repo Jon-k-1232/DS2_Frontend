@@ -2,6 +2,7 @@ import useReviewReferences from '../../../../Components/Lookups/useReviewReferen
 import { useContext, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Chip, Dialog, DialogContent, DialogTitle, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { context } from '../../../../App';
+import { formatDate, formatQuantity } from '../../../../Components/Design/gridFormatters';
 import resolveEmployee, { normalizeName } from '../resolveEmployee';
 import HoldReasonBadge from './HoldReasonBadge';
 import AiSuggestionChip from './AiSuggestionChip';
@@ -15,11 +16,11 @@ const APPLY_PENDING = 'This held entry is being submitted. Wait for that request
 
 const NO_BUSINESS_MESSAGE = 'This entry has no billing business, so it cannot be priced or applied manually. Ask an admin to assign one under Business assignments, then refresh this list and open the entry again.';
 
-const _formatDateMDY = d => {
+const _formatDay = d => {
    if (!d) return NA;
-   const iso = typeof d === 'string' ? d.slice(0, 10) : d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
-   return m ? `${m[2]}-${m[3]}-${m[1]}` : NA;
+   const day = d instanceof Date ? d : String(d).slice(0, 10);
+   const shown = formatDate(day, { calendarDate: true });
+   return shown === '—' ? NA : shown;
 };
 
 const HOLD_EXPLANATIONS = {
@@ -216,7 +217,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
 
    const summary = useMemo(() => {
       if (!entry) return '';
-      return `${entry.timesheet_name || NA} · ${_formatDateMDY(entry.date)} · ${entry.duration || 0} min`;
+      return `${entry.timesheet_name || NA} · ${_formatDay(entry.date)} · ${entry.duration || 0} min`;
    }, [entry]);
 
    const comparison = useMemo(() => {
@@ -287,7 +288,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
       const customerR = resolveCustomer();
       const workDescR = resolveWorkDesc();
       const minutes = Number(entry.duration || 0);
-      const hours = minutes ? (minutes / 60).toFixed(2) : null;
+      const hours = minutes ? formatQuantity(minutes / 60) : null;
 
       const resolveJob = () => {
          if (!customerR.value || !entry.category) return { value: null, source: 'none' };
@@ -364,8 +365,8 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
          {
             field: 'Date',
             required: true,
-            tracker: _formatDateMDY(entry.date),
-            applied: entry.date ? _formatDateMDY(entry.date) : null,
+            tracker: _formatDay(entry.date),
+            applied: entry.date ? _formatDay(entry.date) : null,
             source: entry.date ? 'tracker' : 'none'
          },
          {

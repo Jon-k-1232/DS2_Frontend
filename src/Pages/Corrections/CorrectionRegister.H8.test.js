@@ -37,6 +37,13 @@ test.each([
   expect(cells[3]).toBe(date);
   expect(cells[4]).toBe(amount);
 });
+// The last value has a real day and an impossible time: cutting it to the day would show Nov 20, 2026.
+test.each(['2026-02-30', '2026-02-30T00:00:00.000Z', '2026-11-20T25:00:00Z'])('an impossible effective date %s shows as a dash, never a rolled-over or truncated day', async effective_date => {
+  correctionCall.mockResolvedValue({ records: [{ ...record, effective_date }], totalCount: 1 });
+  mount();
+  const row = (await screen.findByRole('cell', { name: 'CM-2026-43', exact: true })).closest('tr');
+  expect(row.children[3]).toHaveTextContent(/^—$/);
+});
 test.each([
   ['credit-memos', 'No credit memos match this business.', 'To issue one, open a finalized invoice from Invoices in the Billing menu.'],
   ['refunds', 'No refunds match this business.', 'To record money returned, use Client credits in the Payments & Credits menu.']

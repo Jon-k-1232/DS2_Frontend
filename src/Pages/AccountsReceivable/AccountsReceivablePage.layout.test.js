@@ -69,6 +69,26 @@ test('shows no totals while loading or after a failed read', async () => {
    expect(screen.queryByRole('group', { name: 'Total outstanding' })).not.toBeInTheDocument();
 });
 
+test('renders the totals skeleton before the first request and shows zeros after an empty response', async () => {
+   let firstStatus, firstTotal, firstCount;
+   fetchARAging.mockImplementationOnce(async () => {
+      // Observe the first commit before the load effect's state updates render.
+      firstStatus = screen.queryByRole('status', { name: 'Loading totals' });
+      firstTotal = screen.queryByRole('group', { name: 'Total outstanding' });
+      firstCount = screen.queryByRole('group', { name: 'Clients with balance' });
+      return { arAging: { customers: [], pagination: { totalItems: 0, totalPages: 1 } } };
+   });
+   show();
+   expect(firstStatus).toBeInTheDocument();
+   expect(firstTotal).toBeNull();
+   expect(firstCount).toBeNull();
+   expect(screen.queryByText('0 clients with outstanding balance')).not.toBeInTheDocument();
+   await screen.findByRole('group', { name: 'Total outstanding' });
+   expect(within(tile('Total outstanding')).getByText('$0.00')).toBeVisible();
+   expect(within(tile('Clients with balance')).getByText('0')).toBeVisible();
+   expect(screen.getByText('0 clients with outstanding balance')).toBeVisible();
+});
+
 test('formats and right-aligns amounts under a sticky header', async () => {
    await mount();
 

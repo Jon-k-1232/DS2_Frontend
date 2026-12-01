@@ -25,36 +25,21 @@ import { fetchOutstandingTimesheetCounts, fetchAllEmployeeTimesheetsByID } from 
 import { downloadTimeTrackerByName } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import LoadError from '../../../Components/LoadError';
 import { EmptyState, FilterToolbar, PageHeader, SectionSkeleton, StatTile, StatTileGroup } from '../../../Components/Design';
+import { calendarDay, formatDate, TimestampText } from '../../../Components/Design/gridFormatters';
 
-// Postgres returns full ISO timestamps for date columns; plain YYYY-MM-DD strings
-// need a local-time suffix so they don't shift by timezone offset.
-const parseDate = dateStr => {
-   if (!dateStr) return null;
-   const s = String(dateStr);
-   const d = s.includes('T') || s.includes('Z') ? new Date(s) : new Date(s + 'T00:00:00');
-   return isNaN(d.getTime()) ? null : d;
-};
-
-const formatDate = dateStr => {
-   const d = parseDate(dateStr);
-   if (!d) return '—';
-   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-};
-
-const formatUploadedAt = dateStr => {
-   const d = parseDate(dateStr);
-   if (!d) return '—';
-   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-};
+// A tracker's start or end date is a calendar day, stored as midnight UTC: local midnight of that day.
+const parseTrackerDay = value => calendarDay(value)?.toDate() ?? null;
+// The same day as YYYY-MM-DD, or blank.
+const trackerDayText = value => calendarDay(value)?.format('YYYY-MM-DD') ?? '';
 
 const getMonthLabel = dateStr => {
-   const d = parseDate(dateStr);
+   const d = parseTrackerDay(dateStr);
    if (!d) return 'Unknown';
    return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 };
 
 const isCurrentMonth = dateStr => {
-   const d = parseDate(dateStr);
+   const d = parseTrackerDay(dateStr);
    if (!d) return false;
    const now = new Date();
    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
@@ -77,7 +62,7 @@ const groupTimesheetsByMonth = timesheets => {
       } else {
          const label = getMonthLabel(startDate);
          if (!byMonth[label]) {
-            byMonth[label] = { trackers: [], sortMs: (parseDate(startDate) || new Date(0)).getTime() };
+            byMonth[label] = { trackers: [], sortMs: (parseTrackerDay(startDate) || new Date(0)).getTime() };
          }
          byMonth[label].trackers.push(ts);
       }
@@ -197,12 +182,9 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
       timesheets => {
          if (!filterFrom && !filterTo) return timesheets;
          return timesheets.filter(ts => {
-            const startD = parseDate(ts.time_tracker_start_date);
-            const endD = parseDate(ts.time_tracker_end_date);
             // Compare as YYYY-MM-DD strings for simplicity
-            const toYMD = d => (d ? d.toISOString().slice(0, 10) : '');
-            const start = toYMD(startD);
-            const end = toYMD(endD);
+            const start = trackerDayText(ts.time_tracker_start_date);
+            const end = trackerDayText(ts.time_tracker_end_date);
             if (filterFrom && end && end < filterFrom) return false;
             if (filterTo && start && start > filterTo) return false;
             return true;
@@ -268,10 +250,10 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
                </Typography>
             </Tooltip>
             <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-               {formatDate(ts.time_tracker_start_date)} – {formatDate(ts.time_tracker_end_date)}
+               {formatDate(ts.time_tracker_start_date, { field: 'time_tracker_start_date' })} – {formatDate(ts.time_tracker_end_date, { field: 'time_tracker_end_date' })}
             </Typography>
             <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap', flexShrink: 0, minWidth: 180, textAlign: 'right' }}>
-               Uploaded {formatUploadedAt(ts.created_at)}
+               Uploaded <TimestampText value={ts.created_at} />
             </Typography>
             <Tooltip title={isDownloading ? 'Downloading…' : 'Download original tracker file'}>
                <span>

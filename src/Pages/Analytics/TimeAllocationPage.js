@@ -1,5 +1,5 @@
 import ReportingBasis from './ReportingBasis';
-import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup } from '../../Components/Design';
+import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup, formatQuantity, hoursColumn } from '../../Components/Design';
 import React, { useState, useEffect, useContext, useMemo } from 'react';
 import {
    Box,
@@ -28,12 +28,10 @@ import LoadError from '../../Components/LoadError';
 import DataGridTable from '../../Components/DataGrids/PaginationGrid';
 
 const fmtMoney = v => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 })}`);
-const fmtHours = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 }));
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// Effort figures are exact: hours in hundredths (so the categories visibly add
-// up to the total) and labor cost in cents.
-const effortHours = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+// Effort figures are exact: hours as the grids show them (so the categories
+// visibly add up to the total) and labor cost in cents.
 const effortMoney = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
 // labor_cost is null only when some of the row's cost is unknown.
 const laborCost = v => (v == null ? 'Unknown' : effortMoney(v));
@@ -57,12 +55,12 @@ const HoursBar = ({ value, max }) => (
 const ReportGrid = ({ rows, columns, getRowId }) => <DataGridTable tableData={{ rows, columns, totalCount: rows.length }} getRowId={getRowId} passedHeight='100%' useClientPagination renderExport={() => null} />;
 // Sorts on the numeric field; the cell shows the row's cost label.
 const amountColumn = (field, headerName, label, width = 170) => ({ field, headerName, width, type: 'number', align: 'right', headerAlign: 'right', renderCell: p => label(p.row) });
-const hoursColumn = (field, headerName, width = 130) => ({ field, headerName, width, type: 'number', valueFormatter: p => effortHours(p.value) });
+const measureHours = (field, headerName) => hoursColumn({ field, headerName, width: 130 });
 const MEASURE_COLUMNS = [
-   hoursColumn('hours', 'Total hours'),
-   hoursColumn('billable_hours', 'Billable hours'),
-   hoursColumn('nonbillable_hours', 'Non-billable hours'),
-   hoursColumn('unposted_hours', 'Unposted hours'),
+   measureHours('hours', 'Total hours'),
+   measureHours('billable_hours', 'Billable hours'),
+   measureHours('nonbillable_hours', 'Non-billable hours'),
+   measureHours('unposted_hours', 'Unposted hours'),
    { field: 'share_of_hours_pct', headerName: 'Share of hours', width: 130, type: 'number', valueFormatter: p => share(p.value) },
    amountColumn('labor_cost', 'Labor cost', rowLaborCost),
    amountColumn('known_labor_cost', 'Known labor cost', rowKnownCost),
@@ -129,16 +127,16 @@ const EffortSection = ({ effort }) => {
                Where staff time went and what it cost, whether or not it is billed.
             </Typography>
             <StatTileGroup>
-               <StatTile title='Total hours' value={effortHours(s.hours)} explanation={definitions.hours}
+               <StatTile title='Total hours' value={formatQuantity(s.hours)} explanation={definitions.hours}
                   note={s.entries == null ? '' : `${s.entries.toLocaleString()} entries`} />
-               <StatTile title='Billable hours' value={effortHours(s.billable_hours)} explanation='Posted hours classified as billable.' />
-               <StatTile title='Non-billable hours' value={effortHours(s.nonbillable_hours)} explanation='Posted hours classified as non-billable.' />
-               <StatTile title='Unposted hours' value={effortHours(s.unposted_hours)} explanation={definitions.unposted || 'Tracker hours that have not been posted.'} />
+               <StatTile title='Billable hours' value={formatQuantity(s.billable_hours)} explanation='Posted hours classified as billable.' />
+               <StatTile title='Non-billable hours' value={formatQuantity(s.nonbillable_hours)} explanation='Posted hours classified as non-billable.' />
+               <StatTile title='Unposted hours' value={formatQuantity(s.unposted_hours)} explanation={definitions.unposted || 'Tracker hours that have not been posted.'} />
                <StatTile title='Labor cost' value={laborCost(s.labor_cost)} explanation={definitions.labor_cost}
                   note={<>{estimated && <Chip component='span' size='small' color='warning' label='Estimated' sx={{ mr: 0.5 }} />}{costHint}</>} />
             </StatTileGroup>
             <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>
-               {`Billable ${effortHours(s.billable_hours)} + non-billable ${effortHours(s.nonbillable_hours)} + unposted ${effortHours(s.unposted_hours)} = ${effortHours(s.hours)} total hours`}
+               {`Billable ${formatQuantity(s.billable_hours)} + non-billable ${formatQuantity(s.nonbillable_hours)} + unposted ${formatQuantity(s.unposted_hours)} = ${formatQuantity(s.hours)} total hours`}
             </Typography>
             {s.unknown_cost_count > 0 && (
                <Alert severity='warning' sx={{ mt: 1 }}>
@@ -172,7 +170,7 @@ const EffortSection = ({ effort }) => {
                         {topClients.map(r => (
                            <TableRow key={r.customer_id}>
                               <TableCell>{r.customer_label}</TableCell>
-                              <TableCell align='right'>{effortHours(r.hours)}</TableCell>
+                              <TableCell align='right'>{formatQuantity(r.hours)}</TableCell>
                               <TableCell align='right'>{share(r.share_of_hours_pct)}</TableCell>
                               <TableCell align='right'>{rowLaborCost(r)}</TableCell>
                               <TableCell align='right'>{rowKnownCost(r)}</TableCell>
@@ -204,7 +202,7 @@ const EffortSection = ({ effort }) => {
                               <TableCell align='right'>{rowKnownCost(r)}</TableCell>
                               <TableCell align='right'>{rowLaborCost(r)}</TableCell>
                               <TableCell>{r.cost_status}</TableCell>
-                              <TableCell align='right'>{effortHours(r.hours)}</TableCell>
+                              <TableCell align='right'>{formatQuantity(r.hours)}</TableCell>
                            </TableRow>
                         ))}
                      </TableBody>
@@ -328,11 +326,11 @@ export default function TimeAllocationPage() {
                {data.effort && <EffortSection effort={data.effort} />}
                {data.effort && <Typography variant='h6'>Posted work and billing</Typography>}
                <StatTileGroup>
-                  <StatTile title='Total Hours' value={fmtHours(data.summary.total_hours)} note={`${data.summary.entries.toLocaleString()} entries`}
+                  <StatTile title='Total Hours' value={formatQuantity(data.summary.total_hours)} note={`${data.summary.entries.toLocaleString()} entries`}
                      explanation='Billable and non-billable hours posted for the selected year.' />
-                  <StatTile title='Billable Hours' value={fmtHours(data.summary.billable_hours)} note={data.summary.billable_pct == null ? '' : `${data.summary.billable_pct}% of total`}
+                  <StatTile title='Billable Hours' value={formatQuantity(data.summary.billable_hours)} note={data.summary.billable_pct == null ? '' : `${data.summary.billable_pct}% of total`}
                      explanation='Posted billable hours and their share of total posted hours.' />
-                  <StatTile title='Non-Billable Hours' value={fmtHours(data.summary.nonbillable_hours)}
+                  <StatTile title='Non-Billable Hours' value={formatQuantity(data.summary.nonbillable_hours)}
                      explanation='Posted hours classified as non-billable.' />
                   <StatTile title='Work entered value' value={fmtMoney(data.summary.work_entered_value)}
                      explanation='Value of work entered, including unissued work.' />
@@ -359,7 +357,7 @@ export default function TimeAllocationPage() {
                               {data.byWorkDescription.map(r => (
                                  <TableRow key={r.work_description}>
                                     <TableCell>{r.work_description}</TableCell>
-                                    <TableCell align='right'>{fmtHours(r.hours)}</TableCell>
+                                    <TableCell align='right'>{formatQuantity(r.hours)}</TableCell>
                                     <TableCell>
                                        <HoursBar value={r.hours} max={maxDescHours} />
                                     </TableCell>
@@ -385,7 +383,7 @@ export default function TimeAllocationPage() {
                                        <TableCell>
                                           <HoursBar value={r.billable_hours + r.nonbillable_hours} max={maxMonthHours} />
                                        </TableCell>
-                                       <TableCell align='right'>{fmtHours(r.billable_hours + r.nonbillable_hours)}</TableCell>
+                                       <TableCell align='right'>{formatQuantity(r.billable_hours + r.nonbillable_hours)}</TableCell>
                                     </TableRow>
                                  ))}
                               </TableBody>
@@ -405,7 +403,7 @@ export default function TimeAllocationPage() {
                               {data.trackerByCategory.map(r => (
                                  <TableRow key={r.category}>
                                     <TableCell>{r.category}</TableCell>
-                                    <TableCell align='right'>{fmtHours(r.hours)}</TableCell>
+                                    <TableCell align='right'>{formatQuantity(r.hours)}</TableCell>
                                     <TableCell sx={{ width: 140 }}>
                                        <HoursBar value={r.hours} max={maxTrackerHours} />
                                     </TableCell>
@@ -426,7 +424,7 @@ export default function TimeAllocationPage() {
                               {data.byCustomer.map(r => (
                                  <TableRow key={r.customer_id}>
                                     <TableCell>{r.customer} (#{r.customer_id})</TableCell>
-                                    <TableCell align='right'>{fmtHours(r.hours)}</TableCell>
+                                    <TableCell align='right'>{formatQuantity(r.hours)}</TableCell>
                                     <TableCell align='right'>{fmtMoney(r.billed_amount)}</TableCell>
                                  </TableRow>
                               ))}

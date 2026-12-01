@@ -76,6 +76,9 @@ async function visit(context, leaf, allowed) {
       // These two waits only let the page settle; what is still wrong is reported below.
       await page.waitForLoadState('networkidle',{timeout:remaining()}).catch(() => {});
       await check('"Loading..." still visible after 20 s', () => expect(page.getByText('Loading...',{exact:true}).filter({visible:true})).toHaveCount(0,{timeout:remaining()}));
+      if (leaf.path === '/billing/create') {
+        await check('"Loading balances" still visible after 20 s', () => expect(page.getByRole('status',{name:'Loading balances',exact:true})).toBeHidden({timeout:remaining()}));
+      }
       await expect.poll(() => unfinished.size,{timeout:remaining()}).toBe(0).catch(() => {});
       for (const request of unfinished) fail(`API request unfinished after 20 s: ${request.method()} ${new URL(request.url()).pathname}`);
       // Checked after loading, so a late redirect to another page is caught.

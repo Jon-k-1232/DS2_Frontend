@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import dayjs from 'dayjs';
+import { savedDay } from '../../../../../Components/Design/gridFormatters';
 import { incrementTimeCalculation } from './TimeTrackingIncrements';
 export const hasRecurringCoverage = (customerData, selectedItems) => {
    const customerId = selectedItems.selectedCustomer?.customer_id;
@@ -135,8 +136,8 @@ export const populateState = (passedTransactionData, customerData, initialState)
       selectedTeamMember: foundTeamMember || null,
       selectedGeneralWorkDescription: foundWorkDescription || null,
       detailedJobDescription: notes || '',
-      // Default to current time if date not provided
-      selectedDate: date ? dayjs(date) : dayjs(),
+      // A new entry without a date defaults to today; a saved date that is not a real day stays invalid.
+      selectedDate: date ? savedDay(date) : dayjs(),
       minutes: duration || '',
       timesheetEntryID: timesheet_entry_id || null,
       aiSuggestion: ai_suggestion || null,

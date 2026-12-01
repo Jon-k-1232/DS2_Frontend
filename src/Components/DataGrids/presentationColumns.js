@@ -1,54 +1,26 @@
-import { dateColumn, formatDate, hoursColumn, moneyColumn, recordDate } from '../Design/gridFormatters';
-import formattedFilterOperators from './formattedFilterOperators';
-import amountFilterOperators from './amountFilterOperators';
+import { DATE_ONLY_FIELDS, dateColumn, hoursColumn, moneyColumn, recordDate } from '../Design/gridFormatters';
 
 // Money, date and hours columns are recognised by field name.
 const moneyField=/(?:_amount|_total|_balance|_rate|_cost)$|^(?:total_(?:transaction|charges|payments|write_offs|retainers|amount_due)|remaining_balance_on_invoice|amount_quoted)$/;
-// Calendar days, which may be stored as UTC timestamps. A name ending `_to_date` is a running count or total.
-const dayField=/^date$|(?<!_to)_date$/;
-const timestampField=/^(?:created_at|updated_at)$/;
+// Instants, shown in local time. Calendar days are only the fields in DATE_ONLY_FIELDS, so any other `_date`
+// field is an instant too. A name ending `_to_date` is a running count or total.
+const timestampField=/^(?:created_at|updated_at)$|(?<!_to)_date$/;
 // The day of the month a recurring plan bills on, 1 through 31, is a number.
 const dayOfMonthField='bill_on_date';
-// Quick search finds part of what is stored or shown, whatever the column type.
-// The empty V7 entry keeps the type's own search from taking precedence.
-const quickSearch=textsOf=>({
- getApplyQuickFilterFnV7:undefined,
- getApplyQuickFilterFn:term=>{
-  const needle=String(term ?? '').toLowerCase();
-  return needle?params=>textsOf(params).some(text=>text!=null && String(text).toLowerCase().includes(needle)):null;
- }
-});
-// A number column is right-aligned and sized to its formatted text; the formatter needs only the value.
-// Its column filters offer both text matching and number comparisons.
-const numeric=column=>({
- ...quickSearch(({value,formattedValue})=>[value,formattedValue]),
- filterOperators:amountFilterOperators(),
- valueParser:value=>value,
- measureValue:value=>column.valueFormatter({value}),
- ...column
-});
+// The cell draws the short day itself. Exports use this text: a timestamp keeps its time, a DATE field is only its day.
 const dated=column=>{
- const {calendarDate}=column;
- // Column filters compare the date as shown, and a missing date stays empty.
- const shown=value=>{const text=formatDate(value,{calendarDate});return text==='—'?'':text;};
- return {
-  filterOperators:formattedFilterOperators(shown),
-  ...quickSearch(({value,formattedValue})=>[shown(value),formattedValue]),
-  // Every date takes about the same room, so column sizing measures one sample and parses no rows.
-  widthSample:'Sep 30, 2026',
-  ...dateColumn(column),
-  // The cell draws the short day itself. Exports use this text, which keeps the time.
-  valueFormatter:({value})=>recordDate(value,{calendarDate})
- };
+ const shaped=dateColumn(column);
+ const {field,calendarDate}=shaped;
+ return {...shaped,valueFormatter:({value})=>recordDate(value,{field,calendarDate})};
 };
 // A column with its own renderCell or valueFormatter is left as it is.
 export function formatColumn(column){
  if(column.renderCell || column.valueFormatter)return column;
  const {field}=column;
- if(moneyField.test(field))return numeric(moneyColumn(column));
- if(field==='quantity')return numeric(hoursColumn(column));
+ if(DATE_ONLY_FIELDS.has(field))return dated(column);
+ if(moneyField.test(field))return moneyColumn(column);
+ if(field==='quantity')return hoursColumn(column);
  if(field===dayOfMonthField)return column;
- if(dayField.test(field))return dated({...column,calendarDate:true});
  if(timestampField.test(field))return dated(column);
  return column;
 }

@@ -22,7 +22,7 @@ export default function EntityReviewPage(){
  const resolve=async row=>{if(gate.current)return;gate.current=true;setBusy(true);setError('');try{await entitiesCall(`/review/${row.review_id}/resolve`,'post',{...drafts[row.review_id],expectedSourceHash:row.sourceHash});await load();}catch(e){setError(entityError(e));}finally{gate.current=false;setBusy(false);}};
  const cardRows=row=>[
   ['Client',row.customer_name || row.source.company_name || (row.customer_id?'name not recorded':'not yet matched'),row.customer_id?`Client ID: ${row.customer_id}`:undefined],
-  ['Date',formatDate(String(row.source.transaction_date || row.source.date || '').slice(0,10))],
+  ['Date',formatDate(String(row.source.transaction_date || row.source.date || '').slice(0,10),{calendarDate:true})],
   ['Description',row.source.detailed_work_description || row.source.notes || 'No description']
  ];
  return <Stack spacing={2} sx={{p:{xs:2,md:3},maxWidth:1100}}>

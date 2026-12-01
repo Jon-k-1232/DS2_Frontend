@@ -1,16 +1,7 @@
 import { Button, Chip } from '@mui/material';
-import { dateColumn, formatMoney, moneyColumn } from '../../../../Components/Design/gridFormatters';
+import { dateColumn, moneyColumn } from '../../../../Components/Design/gridFormatters';
 
-// Payment amounts show without their ledger sign. A missing amount stays missing rather than becoming zero.
-const formatAmount = value => formatMoney(String(value ?? '').trim() ? Math.abs(Number(value)) : null);
-
-// The shared money column without its number type, so sorting and filtering behave as before.
-const amountColumn = col => {
-   const { type, ...column } = moneyColumn(col);
-   return { ...column, valueFormatter: ({ value }) => formatAmount(value) };
-};
-
-const amount = () => amountColumn({ field: 'payment_amount', headerName: 'Amount', width: 120 });
+const amount = () => moneyColumn({ field: 'payment_amount', headerName: 'Amount', width: 120 });
 const paymentDate = () => dateColumn({ field: 'payment_date', headerName: 'Date', width: 120 });
 
 export const getNewPaymentColumns = ({ onDelete }) => [

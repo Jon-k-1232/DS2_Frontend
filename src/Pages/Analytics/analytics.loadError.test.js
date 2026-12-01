@@ -32,6 +32,7 @@ jest.mock('../../Services/ApiCalls/AnalyticsCalls', () =>
 jest.mock('../../Components/BillingEntities/EntityPicker', () => () => null);
 jest.mock('../../Components/DataGrids/PaginationGrid', () => () => null);
 jest.mock('@mui/x-data-grid', () => ({
+   ...jest.requireActual('@mui/x-data-grid'),
    DataGrid: ({ rows }) => (
       <div>
          {rows.map(row => (

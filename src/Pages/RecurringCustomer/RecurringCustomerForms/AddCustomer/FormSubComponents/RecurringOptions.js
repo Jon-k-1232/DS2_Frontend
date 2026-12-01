@@ -1,9 +1,10 @@
 import CustomerPicker from '../../../../../Components/Lookups/CustomerPicker';
 import React from 'react';
 import { Stack, TextField, Autocomplete } from '@mui/material';
-import { DateTimePicker, LocalizationProvider } from '@mui/x-date-pickers';
+import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
+import { startDatePatch } from '../../../../Customer/CustomerForms/AddCustomer/FormSubComponents/RecurringCustomerForm';
 
 const frequencies = ['Monthly', 'Quarterly', 'Semiannual', 'Annual'];
 const billingDays = ['1', '15'];
@@ -51,13 +52,13 @@ export default function RecurringOptions({ customerData, selectedItems, setSelec
           onChange={handleInputChange('recurringAmount')}
         />
 
-        <DateTimePicker
+        <DatePicker
           sx={{ width: 350 }}
           className='myDatePicker'
           required
           label='Select Start Date'
           value={selectedStartDate || dayjs()}
-          onChange={newValue => handleAutocompleteChange('selectedStartDate')(null, dayjs(newValue))}
+          onChange={newValue => setSelectedItems(prevItems => ({ ...prevItems, ...startDatePatch(newValue) }))}
           renderInput={params => <TextField {...params} />}
         />
       </Stack>

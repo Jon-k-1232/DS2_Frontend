@@ -22,7 +22,7 @@ export default function InvoiceWriteOffs({ invoiceData }) {
       'writeoff_reason',
       'note'
    ];
-   const filteredGrid = filterGridByColumnName(customerWriteOffs, arrayOfColumnNames);
+   const filteredGrid = filterGridByColumnName(customerWriteOffs, arrayOfColumnNames, { oneBusiness: true });
 
    return (
       <>

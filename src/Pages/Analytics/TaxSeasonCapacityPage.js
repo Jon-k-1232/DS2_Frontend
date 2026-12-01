@@ -1,5 +1,5 @@
 import ReportingBasis from './ReportingBasis';
-import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup } from '../../Components/Design';
+import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup, formatQuantity } from '../../Components/Design';
 import React, { useState, useEffect, useContext } from 'react';
 import {
    Accordion,
@@ -23,8 +23,6 @@ import LoadError from '../../Components/LoadError';
 import { context } from '../../App';
 import { fetchTaxSeasonCapacity } from '../../Services/ApiCalls/AnalyticsCalls';
 import useExcludedCustomers from './useExcludedCustomers';
-
-const fmtHours = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 }));
 
 const sumByWeek = rows => {
    const map = {};
@@ -68,11 +66,11 @@ const WeekTable = ({ year, currentByWeek, priorByWeek }) => {
             {weeks.map(w => (
                <TableRow key={w}>
                   <TableCell>{w}</TableCell>
-                  <TableCell align='right'>{fmtHours(currentByWeek[w] || 0)}</TableCell>
+                  <TableCell align='right'>{formatQuantity(currentByWeek[w] || 0)}</TableCell>
                   <TableCell>
                      <HoursBar value={currentByWeek[w] || 0} max={max} />
                   </TableCell>
-                  <TableCell align='right'>{fmtHours(priorByWeek[w] || 0)}</TableCell>
+                  <TableCell align='right'>{formatQuantity(priorByWeek[w] || 0)}</TableCell>
                   <TableCell>
                      <HoursBar value={priorByWeek[w] || 0} max={max} />
                   </TableCell>
@@ -177,9 +175,9 @@ export default function TaxSeasonCapacityPage() {
          ) : (
             <>
                <StatTileGroup>
-                  <StatTile title={`Total Hours ${year}`} value={fmtHours(totalCurrent)}
+                  <StatTile title={`Total Hours ${year}`} value={formatQuantity(totalCurrent)}
                      explanation='Total staff hours from January 1 through April 15 in the selected year.' />
-                  <StatTile title={`Total Hours ${year - 1}`} value={fmtHours(totalPrior)}
+                  <StatTile title={`Total Hours ${year - 1}`} value={formatQuantity(totalPrior)}
                      explanation='Total staff hours in the same period of the prior year.' />
                   <StatTile
                      title='Change %'
@@ -207,7 +205,7 @@ export default function TaxSeasonCapacityPage() {
                            <Stack direction='row' flexWrap='wrap' useFlexGap gap={1} alignItems='baseline'>
                               <Typography variant='subtitle1'>{employeeLabels[employee]}</Typography>
                               <Typography variant='body2' color='text.secondary'>
-                                 {fmtHours(totalOf(curByWeek))} hrs vs {fmtHours(totalOf(priByWeek))} last year
+                                 {formatQuantity(totalOf(curByWeek))} hrs vs {formatQuantity(totalOf(priByWeek))} last year
                               </Typography>
                            </Stack>
                         </AccordionSummary>

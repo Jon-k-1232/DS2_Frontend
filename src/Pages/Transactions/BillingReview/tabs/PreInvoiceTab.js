@@ -3,6 +3,7 @@ import { Alert, Button, CircularProgress, Stack, Table, TableBody, TableCell, Ta
 import { context } from '../../../../App';
 import { fetchPreInvoiceReview } from '../../../../Services/ApiCalls/BillingReviewCalls';
 import { formatBilledHours } from '../../TransactionForms/AddTransaction/FormSubComponents/TimeTrackingIncrements';
+import { formatDate } from '../../../../Components/Design/gridFormatters';
 
 export default function PreInvoiceTab() {
    const { accountID, userID, token } = useContext(context).loggedInUser;
@@ -68,7 +69,7 @@ export default function PreInvoiceTab() {
                   <TableBody>
                      {data.transactions.map(r => (
                         <TableRow key={r.transaction_id}>
-                           <TableCell>{r.transaction_date}</TableCell>
+                           <TableCell>{formatDate(r.transaction_date, { field: 'transaction_date' })}</TableCell>
                            <TableCell>{r.general_work_description}</TableCell>
                            <TableCell>{r.logged_for_user_display_name || '—'}</TableCell>
                            <TableCell align='right'>{formatBilledHours(r.quantity)}</TableCell>

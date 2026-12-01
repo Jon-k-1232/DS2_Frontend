@@ -10,15 +10,16 @@ import LoadError from '../../../../Components/LoadError';
 import { SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import FilterToolbar from '../../../../Components/Design/FilterToolbar';
 import { StatTile, StatTileGroup } from '../../../../Components/Design/SummaryCard';
-import { formatDate } from '../../../../Components/Design/gridFormatters';
+import { formatDate, formatQuantity } from '../../../../Components/Design/gridFormatters';
 
 const NA = 'Not Available';
 
 // The first ten characters are the calendar day; a timestamp is not moved into local time.
 const _formatDay = d => {
    if (!d) return NA;
-   const iso = d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-   return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? formatDate(iso) : NA;
+   const day = d instanceof Date ? d : String(d).slice(0, 10);
+   const shown = formatDate(day, { calendarDate: true });
+   return shown === '—' ? NA : shown;
 };
 
 const _trim = (s, max = 80) => {
@@ -607,7 +608,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                   </TableHead>
                   <TableBody>
                      {rows.map(r => {
-                        const hours = r.duration != null ? (Number(r.duration) / 60).toFixed(2) : null;
+                        const hours = r.duration != null ? formatQuantity(Number(r.duration) / 60) : null;
                         const customerLabel =
                            r.suggested_customer_display ||
                            r.suggested_customer_display_name ||

@@ -6,11 +6,9 @@ import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
 import ReasonDialog from '../../../../Components/BillingRules/ReasonDialog';
 import { isAmbiguousFailure, SETTINGS_REASON_MIN } from '../../../../Components/BillingRules/ruleHelpers';
 import { bulkReview, fetchHeldGroups } from '../../../../Services/ApiCalls/BillingRulesCalls';
-import { formatMoney, hoursColumn } from '../../../../Components/Design/gridFormatters';
+import { formatMoney, formatQuantity } from '../../../../Components/Design/gridFormatters';
 
 const MAX_ENTRIES = 200;
-// The shared hours format, for a plain table cell.
-const formatHours = value => hoursColumn({}).valueFormatter({ value });
 const COLUMNS = [['Hold reason'], ['Lines', 'right'], ['Hours', 'right'], ['Estimated amount', 'right'], ['Action']];
 // Keep unresolved receipts across tab and business changes. The backend binds
 // each UUID to the entire request, including entry order and the audit reason.
@@ -89,7 +87,7 @@ function GroupList({ accountID, userID, entityId }) {
             return <TableRow key={group.key}>
                <TableCell>{group.label}</TableCell>
                <TableCell align='right'>{group.count}</TableCell>
-               <TableCell align='right'>{formatHours(group.minutes / 60)}</TableCell>
+               <TableCell align='right'>{formatQuantity(group.minutes / 60)}</TableCell>
                <TableCell align='right'>{formatMoney(group.amountEstimate)}</TableCell>
                <TableCell>{label && group.entryIds.length ? <Button onClick={() => setSelection(group)}>{label}</Button> : 'Open one by one in Needs Review.'}</TableCell>
             </TableRow>;

@@ -1,4 +1,5 @@
-import { unlistedIdColumns } from '../Components/DataGrids/presentationColumns';
+import { formatColumn, unlistedIdColumns } from '../Components/DataGrids/presentationColumns';
+import { DATE_ONLY_FIELDS } from '../Components/Design/gridFormatters';
 
 /**
  * The backend Api generally gives all the column data nd row data. this will allow a user to specify what columns they want.
@@ -6,7 +7,8 @@ import { unlistedIdColumns } from '../Components/DataGrids/presentationColumns';
  * @param {*} columns - when passing column names, id is required - ['id', 'name', 'age'] these should be columns that are to be showen.
  * @returns  {object} - returns an object with the columns and rows filtered based on user input.
  * ID columns that are not named are kept after the named ones, marked to start hidden.
- * Row values stay raw, so they sort correctly; the grid columns format them.
+ * Row values stay raw, so they sort correctly; the grid columns format them. DATE columns leave here already
+ * formatted as calendar days, so no grid reads one in local time.
  * The billing business column is added to every grid. With `oneBusiness` (the page already names the only
  * business listed) an unnamed one starts hidden instead.
  */
@@ -23,6 +25,7 @@ export const filterGridByColumnName = (data, columns, { oneBusiness = false } = 
          return col && colName==='billing_entity_name'?{...col,headerName:'Billing business',minWidth:210}:col;
       })
       .filter(Boolean) // Remove undefined items
+      .map(col => (DATE_ONLY_FIELDS.has(col.field) ? formatColumn(col) : col))
       .concat(unlistedIdColumns(data.columns, columns), hiddenBusiness);
 
    // Recursive function to filter and transform rows

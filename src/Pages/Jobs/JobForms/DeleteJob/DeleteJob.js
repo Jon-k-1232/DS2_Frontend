@@ -15,11 +15,10 @@ import {
 } from '@mui/material';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
-import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
+import { formatDate, formatMoney, recordDate } from '../../../../Components/Design/gridFormatters';
 import { deleteJob } from '../../../../Services/ApiCalls/DeleteCalls';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
-import dayjs from 'dayjs';
 import DataGridTable from '../../../../Components/DataGrids/DataGrid';
 import NonBillableChip from '../../NonBillableChip';
 import LinkedRecordCount from '../../../../Components/Lookups/LinkedRecordCount';
@@ -30,7 +29,7 @@ const TRANSACTION_PAGE_SIZE = 100;
 
 const initialState = {
   accountID: null,
-  createdAt: dayjs(),
+  createdAt: null,
   createdByUserID: null,
   customerID: null,
   customerJobID: null,
@@ -101,7 +100,7 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
 
       setSelectedJob({
         accountID: account_id,
-        createdAt: dayjs(created_at),
+        createdAt: created_at,
         createdByUserID: foundUser ? foundUser.display_name : null,
         customerID: foundCustomer ? foundCustomer.display_name : null,
         customerJobID: customer_job_id,
@@ -220,7 +219,7 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
           <NonBillableChip isBillable={jobData?.is_billable} sx={{ mb: 1 }} />
           <SummaryCard label='Job details'>
             <DetailRows rows={[
-              ['Created on:', selectedJob.createdAt ? formatDate(selectedJob.createdAt) : 'N/A'],
+              ['Created on:', selectedJob.createdAt ? formatDate(selectedJob.createdAt) : 'N/A', recordDate(selectedJob.createdAt)],
               ['Created by:', <ActorName id={created_by_user_id} name={jobData?.created_by_user_name || selectedJob.createdByUserID}/>],
               ['Completed:', selectedJob.isJobComplete !== null ? String(selectedJob.isJobComplete) : 'N/A'],
               ['Quoted amount:', String(selectedJob.jobQuoteAmount ?? '').trim() ? formatMoney(selectedJob.jobQuoteAmount) : 'N/A'],

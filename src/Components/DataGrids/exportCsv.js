@@ -6,6 +6,22 @@ const cellValue = (column, row, id) => {
    return column.valueFormatter ? column.valueFormatter({ value: raw, field, id }) : raw;
 };
 
+// Both CSV writers, this one and the grid's own, put a quote mark before a string that starts like a formula, which
+// spreadsheets then read as text. A signed decimal held as text, such as '-1234.56', is a number and not a formula,
+// so it travels as an object that prints its digits: a JavaScript number would round a long one. Any other text stays
+// a string and is escaped.
+const signedDecimal = /^[+-](\d+(\.\d+)?|\.\d+)$/;
+class DecimalText {
+   constructor(text) {
+      this.text = text;
+   }
+
+   toString() {
+      return this.text;
+   }
+}
+export const csvDecimal = value => (typeof value === 'string' && signedDecimal.test(value) ? new DecimalText(value) : value);
+
 const escapeCell = value => {
    let text = value === null || value === undefined ? '' : String(value);
    // A spreadsheet must not run typed text as a formula. Negative numbers stay numbers.

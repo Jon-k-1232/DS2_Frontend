@@ -1,6 +1,6 @@
 import ReportHistoryFilter from '../../Components/Workspace/ReportHistoryFilter';
 import ReportingBasis from './ReportingBasis';
-import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup, dateColumn } from '../../Components/Design';
+import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup, dateColumn, formatQuantity, hoursColumn, moneyColumn } from '../../Components/Design';
 import React, { useState, useEffect, useContext, useMemo } from 'react';
 import { Box, Stack, TextField, Chip, CircularProgress } from '@mui/material';
 import LoadError from '../../Components/LoadError';
@@ -10,7 +10,6 @@ import { fetchWipAging } from '../../Services/ApiCalls/AnalyticsCalls';
 import useExcludedCustomers from './useExcludedCustomers';
 
 const fmtMoney = v => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-const fmtHours = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 }));
 
 /**
  * WIP / Unbilled Aging — billable work that was performed but never made it
@@ -78,26 +77,14 @@ export default function WipAgingPage() {
    );
 
    const columns = useMemo(() => {
-      const moneyCol = (field, headerName, width = 110) => ({
-         field,
-         headerName,
-         width,
-         type: 'number',
-         valueFormatter: params => fmtMoney(params.value)
-      });
+      const moneyCol = (field, headerName, width = 110) => moneyColumn({ field, headerName, width });
       return [
          { field: 'display_name', headerName: 'Client', flex: 1, minWidth: 220 },
          moneyCol('unbilled_amount', 'Unbilled $', 130),
          moneyCol('held_amount', 'Held work $', 130),
-         {
-            field: 'unbilled_hours',
-            headerName: 'Hours',
-            width: 90,
-            type: 'number',
-            valueFormatter: params => fmtHours(params.value)
-         },
+         hoursColumn({ field: 'unbilled_hours', headerName: 'Hours', width: 90 }),
          { field: 'entries', headerName: 'Entries', width: 90, type: 'number' },
-         dateColumn({ field: 'oldest_date', headerName: 'Oldest', width: 120, calendarDate: true }),
+         dateColumn({ field: 'oldest_date', headerName: 'Oldest', width: 120 }),
          {
             field: 'days_old',
             headerName: 'Days Old',
@@ -146,7 +133,7 @@ export default function WipAgingPage() {
                <StatTileGroup>
                   <StatTile title='Total Unbilled' value={fmtMoney(summary.unbilled)}
                      explanation='Unbilled value across the clients shown.' />
-                  <StatTile title='Total Hours' value={fmtHours(summary.hours)}
+                  <StatTile title='Total Hours' value={formatQuantity(summary.hours)}
                      explanation='Unbilled hours across the clients shown.' />
                   <StatTile title='Clients' value={rows.length.toLocaleString('en-US')}
                      explanation='Number of clients shown in this report.' />

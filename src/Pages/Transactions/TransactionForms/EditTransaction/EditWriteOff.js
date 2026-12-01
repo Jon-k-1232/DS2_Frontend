@@ -10,6 +10,7 @@ import { postEditWriteOff } from '../../../../Services/ApiCalls/PutCalls';
 import WriteOffOptions from '../AddTransaction/FormSubComponents/WriteOffOptions';
 import { formObjectForWriteOffPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import dayjs from 'dayjs';
+import { savedDay } from '../../../../Components/Design/gridFormatters';
 import { context } from '../../../../App';
 import { formatTotal } from '../../../../Services/SharedFunctions';
 import InvoiceDropWithInvoiceAmounts from '../../../../Components/InitialSelectionOptions/InitialSelectionForms/InvoiceDropWithInvoiceAmounts';
@@ -58,7 +59,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
             createdAt: created_at,
             writeoffReason: String(writeoff_reason),
             writeoffID: writeoff_id,
-            selectedDate: dayjs(writeoff_date),
+            selectedDate: savedDay(writeoff_date),
             unitCost: writeoff_amount,
             transactionType: transaction_type,
             selectedCustomer: activeCustomers.find(customer => customer.customer_id === customer_id),

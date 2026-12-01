@@ -5,7 +5,7 @@ import EntityPicker, {sameEntity} from '../../../../../Components/BillingEntitie
 import React, { useState, useEffect } from 'react';
 import { Box, Stack, Tooltip, IconButton, TextField, Autocomplete } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { DateTimePicker, LocalizationProvider } from '@mui/x-date-pickers';
+import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
 import AutoCompleteWithDialog from '../../../../../Components/Dialogs/AutoCompleteWithDialog';
@@ -68,7 +68,7 @@ export default function InitialSelectionOptions({
       // eslint-disable-next-line
    }, [passedSelectedDate]);
 
-   // Called when user changes the date/time
+   // Called when user changes the date
    const handleDateChange = newDate => {
       setDateValue(newDate);
       setSelectedItems(prev => ({
@@ -157,8 +157,8 @@ export default function InitialSelectionOptions({
       <>
          <EntityPicker disabled={selectedItems.entityLocked} value={selectedItems.entityId} preferredId={preferredEntityId || selectedItems.selectedJob?.billing_entity_id} awaitingPreference={awaitingPreferredEntity} ignoreSaved={page==='Payment'} customerId={selectedItems.selectedCustomer?.customer_id} onChange={entityId=>setSelectedItems(prev=>({...prev,entityId,...(prev.entityId && prev.entityId!==entityId?{selectedJob:null,selectedInvoice:null,selectedRetainer:null,foundInvoiceID:null,customerInvoicesID:null}:{})}))} />
          <LocalizationProvider dateAdapter={AdapterDayjs}>
-            {/* Use local dateValue for DateTimePicker */}
-            <DateTimePicker
+            {/* Use local dateValue for DatePicker */}
+            <DatePicker
                sx={{ width: '100%', maxWidth: 350 }}
                className='myDatePicker'
                required

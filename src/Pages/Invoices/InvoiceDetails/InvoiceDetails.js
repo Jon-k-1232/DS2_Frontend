@@ -58,8 +58,18 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
       total_write_offs
    } = invoiceDetails;
 
-   const latestBalance = currentBalance ?? invoiceDetails.current_remaining_balance;
-   const hasLatestBalance = latestBalance != null;
+   // A blank balance is a missing one; zero is a balance.
+   const latestBalance = [currentBalance, invoiceDetails.current_remaining_balance].find(present);
+   const hasLatestBalance = latestBalance !== undefined;
+   let balance = {
+      note: 'Latest recorded balance',
+      explanation: 'The balance of this invoice including later payments and corrections. It can differ from the original statement.'
+   };
+   if (!hasLatestBalance) {
+      balance = present(remaining_balance_on_invoice)
+         ? { note: 'Statement balance shown', explanation: "No current balance is available, so this shows this statement's recorded remaining balance." }
+         : { note: 'Balance unavailable', explanation: 'Neither a current balance nor a statement balance is recorded for this invoice.' };
+   }
 
    let dueDate = statementDate(due_date);
    // A credit statement keeps its recorded date; without one there is no date to show.
@@ -111,11 +121,9 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
             <StatTileGroup columns={3}>
                <StatTile hero title={totalLabel} value={formatMoney(total_amount_due)} note='As recorded on this statement'
                   explanation={<DetailRows rows={[...totalBreakdown, [totalLabel, formatMoney(total_amount_due)]]} />} />
-               <StatTile title='Current balance' value={formatMoney(latestBalance ?? remaining_balance_on_invoice)}
-                  note={hasLatestBalance ? 'Latest recorded balance' : 'Statement balance shown'}
-                  explanation={hasLatestBalance
-                     ? 'The balance of this invoice including later payments and corrections. It can differ from the original statement.'
-                     : "No current balance is available, so this shows this statement's recorded remaining balance."} />
+               <StatTile title='Current balance' value={formatMoney(hasLatestBalance ? latestBalance : remaining_balance_on_invoice)}
+                  note={balance.note}
+                  explanation={balance.explanation} />
                <StatTile title='Amount remaining' value={formatMoney(remaining_balance_on_invoice)} note='This statement'
                   explanation="This statement's recorded remaining balance." />
                <StatTile title='Charges' value={formatMoney(total_charges)} note='On this statement'

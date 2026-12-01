@@ -114,6 +114,32 @@ test('a typed year queries once, on its final digit and before the field is left
    expect(requests('/billing-review/weekly/')).toHaveLength(3);
 });
 
+test('typing a two-digit month or day requests only the completed segment', async () => {
+   serve();
+   mount();
+   await screen.findByText('Older unbilled client');
+   const start = screen.getByLabelText('Start');
+   const [[initialStart, end]] = requestedRanges();
+   const typeDigit = (key, value) => {
+      fireEvent.keyDown(start, { key });
+      fireEvent.change(start, { target: { value } });
+      fireEvent.keyUp(start, { key });
+      expect(start).toHaveValue(value);
+   };
+
+   typeDigit('1', '2025-01-01');
+   expect(requestedRanges()).toEqual([[initialStart, end]]);
+   typeDigit('2', '2025-12-01');
+   expect(requestedRanges()).toEqual([[initialStart, end], ['2025-12-01', end]]);
+   typeDigit('2', '2025-12-02');
+   expect(requestedRanges()).toHaveLength(2);
+   typeDigit('3', '2025-12-23');
+   expect(requestedRanges()).toEqual([[initialStart, end], ['2025-12-01', end], ['2025-12-23', end]]);
+   fireEvent.blur(start);
+   await screen.findByText('Older unbilled client');
+   expect(requestedRanges()).toHaveLength(3);
+});
+
 test('leaving a half-typed year restores the date in use, and a picked date applies at once', async () => {
    serve();
    mount();
@@ -131,6 +157,26 @@ test('leaving a half-typed year restores the date in use, and a picked date appl
    fireEvent.change(start, { target: { value: '2025-01-15' } });
    await waitFor(() => expect(requests('/billing-review/weekly/')).toHaveLength(2));
    expect(requestedRanges()[1][0]).toBe('2025-01-15');
+});
+
+test('an explicit 01 or a calendar pick finishes the date without leaving the field', async () => {
+   serve();
+   mount();
+   await screen.findByText('Older unbilled client');
+   const start = screen.getByLabelText('Start');
+   const [[initialStart, end]] = requestedRanges();
+   fireEvent.keyDown(start, { key: '0' });
+   fireEvent.keyDown(start, { key: '1' });
+   fireEvent.change(start, { target: { value: '2025-01-01' } });
+   expect(requestedRanges()).toEqual([[initialStart, end], ['2025-01-01', end]]);
+
+   fireEvent.keyDown(start, { key: '2' });
+   fireEvent.change(start, { target: { value: '2025-01-02' } });
+   expect(requestedRanges()).toHaveLength(2);
+   fireEvent.pointerDown(start);
+   fireEvent.change(start, { target: { value: '2025-02-03' } });
+   expect(requestedRanges()).toEqual([[initialStart, end], ['2025-01-01', end], ['2025-02-03', end]]);
+   await screen.findByText('Older unbilled client');
 });
 
 test('a failed entity lookup has its own Retry and leaves the loaded work visible', async () => {

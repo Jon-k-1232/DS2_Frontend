@@ -119,24 +119,44 @@ const _withTypedHours = (edits, saved, text, increment) => {
    return { ...rest, quantity, minutes, total_transaction: Number.isFinite(total) ? total : edits.total_transaction };
 };
 
-// A native date input reports a whole date after each keystroke (typing 2026
-// passes through the years 0002, 0020 and 0202). A year that is still being typed
-// stays in a draft; a completed date, typed or picked, applies at once. Leaving
-// the field with an unfinished year restores the date in use.
+// Native date inputs pad segments as they are typed. For example, the first
+// digit of December looks like a complete January date in the change event.
 function CommittedDateField({ value, onCommit, ...props }) {
    const [draft, setDraft] = useState(null);
+   const digits = useRef('');
+   const completeDate = date => _isValidISODate(date) && !date.startsWith('0');
+   const commit = date => {
+      digits.current = '';
+      setDraft(null);
+      if (completeDate(date) && date !== value) onCommit(date);
+   };
    return (
       <TextField
          {...props}
          type='date'
          value={draft ?? value}
+         onPointerDown={() => { digits.current = ''; }}
+         onKeyDown={e => {
+            if (/^\d$/.test(e.key)) {
+               digits.current = (digits.current + e.key).slice(-2);
+            } else {
+               digits.current = '';
+               if (['Tab', 'Enter', 'ArrowLeft', 'ArrowRight', '/'].includes(e.key) && completeDate(draft)) commit(draft);
+            }
+         }}
          onChange={e => {
             const date = e.target.value;
-            const unfinished = date.startsWith('0');
-            setDraft(unfinished ? date : null);
-            if (!unfinished && date !== value) onCommit(date);
+            const [, month, day] = date.split('-');
+            const [, previousMonth, previousDay] = (draft ?? value).split('-');
+            // Only 1 can start a two-digit month, and only 1–3 a two-digit
+            // day. An explicit leading zero finishes either segment.
+            const isPrefix = segment => segment === '0' + digits.current.slice(-1) && digits.current !== segment;
+            const pendingMonth = month !== previousMonth && month === '01' && isPrefix(month);
+            const pendingDay = day !== previousDay && /^0[1-3]$/.test(day) && isPrefix(day);
+            if (!completeDate(date) || digits.current === '0' || pendingMonth || pendingDay) setDraft(date);
+            else commit(date);
          }}
-         onBlur={() => setDraft(null)}
+         onBlur={e => commit(e.target.value)}
       />
    );
 }

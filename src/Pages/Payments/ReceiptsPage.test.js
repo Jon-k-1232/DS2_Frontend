@@ -158,6 +158,17 @@ test('clicking a row opens its receipt',async()=>{
  expect(screen.getByTestId('where')).toHaveTextContent(/^\/payments\/receipts\/2$/);
 });
 
+test('arrowing to the date and pressing Enter opens its receipt',async()=>{
+ receiptCall.mockResolvedValue(two);mount();
+ const reference=await screen.findByRole('cell',{name:'WIRE-200'});
+ fireEvent.mouseUp(reference);
+ fireEvent.keyDown(reference,{key:'ArrowLeft'});
+ const date=within(reference.closest('[role="row"]')).getByText('Sep 1, 2026');
+ await waitFor(()=>expect(date).toHaveFocus());
+ fireEvent.keyDown(date,{key:'Enter'});
+ expect(screen.getByTestId('where')).toHaveTextContent(/^\/payments\/receipts\/2$/);
+});
+
 test.each([
  ['in the default business on the unscoped list',{},null,null,'/clients/1/receipts?entityId=3'],
  ['in the default business for an untagged search match on the unscoped list',{},null,'alpha','/clients/1/receipts?entityId=3'],

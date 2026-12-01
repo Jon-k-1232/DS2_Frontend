@@ -55,12 +55,11 @@ function usePageFamilies(page,idField,parentField,showAll){
 function PageFamilyCell({isChild,expandable,open,locked,onToggle}){
  if(isChild)return <Typography variant='body2' sx={{pl:3}}>History</Typography>;
  if(!expandable)return null;
- const color=locked?'inherit':'#00AB55';
  // The click must not reach the row, which opens the record. A disabled button
  // passes its clicks to the wrapper.
  return <span onClick={event=>event.stopPropagation()}>
-  <IconButton size='small' disabled={locked} aria-label={open?'Collapse row':'Expand row'} aria-expanded={open} onClick={onToggle}>
-   {open?<ExpandLessIcon style={{color}}/>:<ExpandMoreIcon style={{color}}/>}
+  <IconButton size='small' color={open?'primary':'default'} disabled={locked} aria-label={open?'Collapse row':'Expand row'} aria-expanded={open} onClick={onToggle}>
+   {open?<ExpandLessIcon/>:<ExpandMoreIcon/>}
   </IconButton>
  </span>;
 }

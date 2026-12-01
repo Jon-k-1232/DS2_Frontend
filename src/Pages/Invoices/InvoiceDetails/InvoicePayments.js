@@ -26,7 +26,7 @@ export default function InvoicePayments({ invoiceData }) {
       'created_by_user_name',
       'note'
    ];
-   const filteredGrid = filterGridByColumnName(customerPayments, arrayOfColumnNames);
+   const filteredGrid = filterGridByColumnName(customerPayments, arrayOfColumnNames, { oneBusiness: true });
 
    return (
       <>

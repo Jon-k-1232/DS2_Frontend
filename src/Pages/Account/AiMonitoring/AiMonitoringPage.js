@@ -105,6 +105,8 @@ export const ratesFor = bucket => {
 };
 
 const dayOf = d => d.day || d.date;
+// A daily row names a calendar day, so it reads the same in every time zone.
+const dayLabel = value => formatDate(value, { field: 'date' });
 const METRICS = [
    ['processed', 'Processed', d => num(d.processed)],
    ['autoPosted', 'Auto-posted', d => num(d.autoPosted)],
@@ -245,13 +247,13 @@ export default function AiMonitoringPage() {
                      <TableBody>
                         {days.map(d => (
                            <TableRow key={dayOf(d)}>
-                              <TableCell>{formatDate(dayOf(d))}</TableCell>
+                              <TableCell>{dayLabel(dayOf(d))}</TableCell>
                               {METRICS.map(([key, label, value]) => {
                                  const n = value(d);
                                  return (
                                     <TableCell key={key} align='right'>
                                        {n == null ? '—' : n > 0
-                                          ? <Button size='small' sx={{ minWidth: 0 }} onClick={() => openDrill(key, label, dayOf(d))} aria-label={`Show ${label.toLowerCase()} rows for ${formatDate(dayOf(d))}`}>{n}</Button>
+                                          ? <Button size='small' sx={{ minWidth: 0 }} onClick={() => openDrill(key, label, dayOf(d))} aria-label={`Show ${label.toLowerCase()} rows for ${dayLabel(dayOf(d))}`}>{n}</Button>
                                           : 0}
                                     </TableCell>
                                  );
@@ -268,7 +270,7 @@ export default function AiMonitoringPage() {
                {drill && (
                   <Paper variant='outlined' sx={{ p: 2 }} component='section' aria-label='Rows behind the selected number'>
                      <Stack direction='row' justifyContent='space-between' alignItems='center'>
-                        <Typography variant='subtitle1'>{`${drill.label} on ${formatDate(drill.day)}`}</Typography>
+                        <Typography variant='subtitle1'>{`${drill.label} on ${dayLabel(drill.day)}`}</Typography>
                         <Button size='small' onClick={closeDrill}>Close</Button>
                      </Stack>
                      {drill.loading && <Typography role='status'>Loading rows…</Typography>}

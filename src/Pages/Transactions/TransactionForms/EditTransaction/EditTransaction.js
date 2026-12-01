@@ -21,6 +21,7 @@ import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 import dayjs from 'dayjs';
+import { savedDay } from '../../../../Components/Design/gridFormatters';
 
 const initialState = {
    transactionID: null,
@@ -229,7 +230,7 @@ export default function EditTransaction({ customerData, setCustomerData, transac
             detailedJobDescription: detailed_work_description,
             isInAdditionToMonthlyCharge: is_excess_to_subscription,
             unitCost: unit_cost,
-            selectedDate: dayjs(transaction_date),
+            selectedDate: savedDay(transaction_date),
             transactionType: transaction_type,
             selectedGeneralWorkDescription: (workDescriptions || []).find(workDescription => workDescription.general_work_description_id === general_work_description_id),
             selectedRetainer: (activeRetainers || []).find(retainer => retainer.retainer_id === retainer_id) || null

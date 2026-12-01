@@ -9,7 +9,7 @@ import DeletePayment from './DeletePayment';
 import DeleteWriteOff from './DeleteWriteOff';
 import EditTransaction from '../EditTransaction/EditTransaction';
 import EditWriteOff from '../EditTransaction/EditWriteOff';
-import { deletePayment, deleteWriteOff } from '../../../../Services/ApiCalls/DeleteCalls';
+import { deleteChargeOrTimeTransaction, deletePayment, deleteWriteOff } from '../../../../Services/ApiCalls/DeleteCalls';
 
 jest.mock('axios', () => ({ get: jest.fn(), post: jest.fn(), put: jest.fn() }));
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
@@ -65,7 +65,22 @@ describe.each([
    });
 });
 
-// Only the label reads the saved value as a calendar date. The request still carries the date as parsed locally.
+describe('deleting a work entry', () => {
+   test.each(['2026-11-20', '2026-11-20T00:00:00.000Z'])('saved as %s posts the day the card confirms', async transaction_date => {
+      deleteChargeOrTimeTransaction.mockResolvedValue({ status: 500, message: 'Unable to delete this record.' });
+      mount(DeleteTimeOrCharge, { transactionData: { transaction_id: 42, customer_id: 17, transaction_type: 'Charge', quantity: 1, unit_cost: 75, total_transaction: 75, transaction_date } });
+      expectDate('Selected Date:', 'Nov 20, 2026');
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Transaction' }));
+      await act(async () => {
+         fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      });
+      expect(deleteChargeOrTimeTransaction).toHaveBeenCalledTimes(1);
+      expect(deleteChargeOrTimeTransaction.mock.calls[0][0].transactionDate).toBe('2026-11-20');
+   });
+});
+
+// On these two screens only the label reads the saved value as a calendar date. The request still carries the date
+// as parsed locally.
 describe.each([
    ['payment', DeletePayment, 'paymentData', { payment_id: 2, payment_amount: -5 }, 'payment_date', 'paymentDate', deletePayment, 'Delete Payment'],
    ['write-off', DeleteWriteOff, 'writeOffData', { writeoff_id: 3, writeoff_amount: -2 }, 'writeoff_date', 'writeoffDate', deleteWriteOff, 'Delete Write-off']

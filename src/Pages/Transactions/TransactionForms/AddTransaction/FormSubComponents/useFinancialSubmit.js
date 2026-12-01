@@ -18,14 +18,18 @@ export default function useFinancialSubmit(setPostStatus) {
   return { submitting, submit };
 }
 
+export function transactionDateError(items) {
+  return items.selectedDate?.isValid?.() ? null : 'Select a valid transaction date.';
+}
+
 // The date picker's maxDate does not stop a typed date.
 export function writeOffDateError(items) {
-  return items.selectedDate?.isAfter?.(dayjs(), 'day') ? "A write-off can't be dated after today." : null;
+  return transactionDateError(items) || (items.selectedDate.isAfter(dayjs(), 'day') ? "A write-off can't be dated after today." : null);
 }
 
 export function validateFinancialForm(items, kind) {
   if (!items.selectedCustomer) return 'Select a client.';
-  if (!items.selectedDate?.isValid?.()) return 'Select a valid transaction date.';
+  if (transactionDateError(items)) return transactionDateError(items);
   if (kind === 'WriteOff' && writeOffDateError(items)) return writeOffDateError(items);
   const number = v => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));
   if (kind === 'Time' || kind === 'Charge') {

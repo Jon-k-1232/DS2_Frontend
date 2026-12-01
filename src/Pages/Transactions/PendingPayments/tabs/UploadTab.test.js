@@ -8,6 +8,7 @@ jest.mock('../../../../App', () => ({ context: require('react').createContext({}
 jest.mock('../../../../Services/ApiCalls/PendingPaymentsCalls', () => ({ uploadPaymentFile: jest.fn(), fetchPaymentFiles: jest.fn(), deletePaymentFile: jest.fn() }));
 // jsdom has no layout, so the real grid would not render the later action column.
 jest.mock('@mui/x-data-grid', () => ({
+   ...jest.requireActual('@mui/x-data-grid'),
    DataGrid: ({ rows, columns }) => (
       <div>
          {rows.map((row, index) => (

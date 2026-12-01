@@ -5,7 +5,7 @@ import {context} from '../../App';
 import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import {creditCall,receiptError} from '../../Services/ApiCalls/ReceiptCalls';
 import LoadError from '../../Components/LoadError';
-import {SummaryCard,formatDate,formatMoney} from '../../Components/Design';
+import {SummaryCard,TimestampText,formatMoney} from '../../Components/Design';
 
 export function TransferHistoryTable({title,transfers,receiptCredit=false}){
  return <TableContainer><Table size='small' aria-label={title}>
@@ -14,7 +14,7 @@ export function TransferHistoryTable({title,transfers,receiptCredit=false}){
    <TableCell align='right'>Amount</TableCell><TableCell>Reason</TableCell>{receiptCredit && <TableCell>Receipt</TableCell>}
   </TableRow></TableHead>
   <TableBody>{transfers.map(t=><TableRow key={receiptCredit?t.event_id:t.transfer_id}>
-   <TableCell>{formatDate(t.created_at)}</TableCell>
+   <TableCell><TimestampText value={t.created_at}/></TableCell>
    <TableCell>{t.client_name || (t.customer_id && `Client ${t.customer_id}`)}</TableCell>
    <TableCell>{t.source_name || (t.billing_entity_id && `Business ${t.billing_entity_id}`)}</TableCell>
    <TableCell>{t.destination_name || (t.destination_entity_id && `Business ${t.destination_entity_id}`)}</TableCell>

@@ -1,62 +1,15 @@
 import { Box, Stack, TextField, InputAdornment } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
-import formattedFilterOperators from '../../../Components/DataGrids/formattedFilterOperators';
 import SearchIcon from '@mui/icons-material/Search';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchInvoices } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
-import { BusinessScopePicker, dateColumn, FilterToolbar, formatDate, formatMoney, moneyColumn, PageHeader, recordDate } from '../../../Components/Design';
+import { BusinessScopePicker, FilterToolbar, PageHeader } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
-
-const MONEY_FIELDS = ['beginning_balance', 'total_payments', 'total_charges', 'total_write_offs', 'total_retainers', 'total_amount_due', 'remaining_balance_on_invoice'];
-const CALENDAR_FIELDS = ['invoice_date', 'due_date', 'fully_paid_date'];
-
-// Dollars on screen, right-aligned. The column stays a text column, so its filters, sorting and exports use the stored amount.
-const amountColumn = column => {
-   const { align, headerAlign, cellClassName } = moneyColumn(column);
-   return { ...column, align, headerAlign, cellClassName, renderCell: ({ value }) => formatMoney(value) };
-};
-
-// Each shown row's values as received: calendar date columns read the saved day from here.
-const receivedRows = new WeakMap();
-const calendarLabel = value => value && formatDate(value, { calendarDate: true });
-const CALENDAR_FILTERS = formattedFilterOperators(calendarLabel);
-// Filters match a timestamp's full local time, or the short day the cell shows. Blank stays blank for "is empty".
-const timestampFilters = () => {
-   const full = formattedFilterOperators(recordDate);
-   const short = formattedFilterOperators(value => value && formatDate(value));
-   return full.map((operator, index) => {
-      const either = key => operator[key] && {
-         [key]: (item, column) => {
-            const tests = [operator, short[index]].map(each => each[key](item, column)).filter(Boolean);
-            return tests.length ? (...args) => tests.some(test => test(...args)) : null;
-         }
-      };
-      return { ...operator, ...either('getApplyFilterFn'), ...either('getApplyFilterFnV7') };
-   });
-};
-const TIMESTAMP_FILTERS = timestampFilters();
-
-const formatColumns = columns =>
-   columns.map(column => {
-      const { field } = column;
-      if (MONEY_FIELDS.includes(field)) return amountColumn(column);
-      // Exports keep the full time.
-      if (field === 'created_at') return { ...dateColumn(column), valueFormatter: ({ value }) => recordDate(value), filterOperators: TIMESTAMP_FILTERS };
-      if (!CALENDAR_FIELDS.includes(field)) return column;
-      return {
-         ...dateColumn({ ...column, calendarDate: true }),
-         valueGetter: ({ row }) => receivedRows.get(row)?.[field],
-         valueFormatter: ({ value }) => calendarLabel(value),
-         // No tooltip: a calendar date has no time of day.
-         renderCell: ({ value }) => calendarLabel(value) || '—',
-         filterOperators: CALENDAR_FILTERS
-      };
-   });
 
 // setCustomerData is intentionally NOT accepted here — page fetches are
 // grid-local only (see fetchPageData) and must never write into the shared
@@ -148,9 +101,8 @@ export default function InvoicesGrid({ customerData }) {
       const grid = activeInvoiceData?.grid;
       if (!grid) return;
       const filteredGrid = filterGridByColumnName(grid, arrayOfColumnNames);
-      filteredGrid.rows.forEach((row, index) => receivedRows.set(row, grid.rows[index]));
       const totalCount = activeInvoiceData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
-      setGridData({ rows: filteredGrid.rows, columns: formatColumns(filteredGrid.columns), totalCount });
+      setGridData({ rows: filteredGrid.rows, columns: filteredGrid.columns, totalCount });
 
       // Query controls only hydrate from the initial context-supplied page —
       // a later page response must not resync them out from under live input.

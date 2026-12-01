@@ -54,6 +54,20 @@ test('the page title, stat tiles and candidate table show the loaded figures', a
    expect(posts()).toHaveLength(0);
 });
 
+// The last value has a real day and an impossible time: cutting it to the day would show Nov 20, 2026.
+test.each(['2026-02-30', '2026-02-30T00:00:00.000Z', '2026-11-20T25:00:00Z'])('candidate dates of %s show as dashes, never rolled-over or truncated days', async value => {
+   const candidates = { candidates: [{ transaction_id: 31, display_name: 'Legacy Client', transaction_date: value, last_issued_date: value }] };
+   entitiesCall.mockImplementation(async path => (path === '/cutover/candidates' ? candidates : plan));
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, accessLevel: 'admin' } }}>
+         <CutoverPage />
+      </context.Provider>
+   );
+   const cells = within(await screen.findByRole('row', { name: /Legacy Client/ })).getAllByRole('cell');
+   expect(cells[2]).toHaveTextContent(/^—$/);
+   expect(cells[5]).toHaveTextContent(/^—$/);
+});
+
 test('applying opening balances asks first, and Cancel applies nothing', async () => {
    const dialog = await openConfirmation();
 

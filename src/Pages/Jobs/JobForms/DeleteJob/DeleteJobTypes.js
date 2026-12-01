@@ -16,17 +16,16 @@ import {
 } from '@mui/material';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
-import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
+import { formatDate, formatMoney, recordDate } from '../../../../Components/Design/gridFormatters';
 import { deleteJobType } from '../../../../Services/ApiCalls/DeleteCalls';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
-import dayjs from 'dayjs';
 import DataGridTable from '../../../../Components/DataGrids/DataGrid';
 
 const initialState = {
   accountId: null,
   bookRate: '',
-  createdAt: dayjs(),
+  createdAt: null,
   createdByUserId: null,
   customerJobCategoryId: null,
   estimatedStraightTime: '',
@@ -38,7 +37,7 @@ const initialState = {
 const selectJobType = jobTypeData => ({
   accountId: jobTypeData.account_id,
   bookRate: jobTypeData.book_rate,
-  createdAt: dayjs(jobTypeData.created_at),
+  createdAt: jobTypeData.created_at,
   createdByUserId: jobTypeData.created_by_user_id,
   customerJobCategoryId: jobTypeData.customer_job_category_id,
   estimatedStraightTime: jobTypeData.estimated_straight_time,
@@ -103,7 +102,7 @@ export default function DeleteJobTypes({ customerData, setCustomerData, jobTypeD
           <SummaryCard label='Job type details'>
             <DetailRows rows={[
               ['Job Type ID:', jobTypeID || 'N/A'],
-              ['Created At:', createdAt ? formatDate(createdAt) : 'N/A'],
+              ['Created At:', createdAt ? formatDate(createdAt) : 'N/A', recordDate(createdAt)],
               ['Created by:', <ActorName id={createdByUserId} name={jobTypeData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserId)?.display_name}/>],
               ['Book Rate:', String(bookRate ?? '').trim() ? formatMoney(bookRate) : 'N/A'],
               ['Estimated Straight Time:', estimatedStraightTime || 'N/A'],

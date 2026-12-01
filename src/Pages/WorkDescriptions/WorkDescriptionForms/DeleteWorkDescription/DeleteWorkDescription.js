@@ -11,7 +11,7 @@ import {
 } from '@mui/material';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
-import { formatDate } from '../../../../Components/Design/gridFormatters';
+import { formatDate, recordDate } from '../../../../Components/Design/gridFormatters';
 import { deleteWorkDescription } from '../../../../Services/ApiCalls/DeleteCalls';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
@@ -86,7 +86,7 @@ export default function DeleteWorkDescription({ customerData, setCustomerData, w
       <Box sx={{ maxWidth: 720 }}>
         <SummaryCard label='Work description details'>
           <DetailRows rows={[
-            ['Created on:', selectedItems.createdAt ? formatDate(selectedItems.createdAt) : 'N/A'],
+            ['Created on:', selectedItems.createdAt ? formatDate(selectedItems.createdAt) : 'N/A', recordDate(selectedItems.createdAt)],
             ['Created by:', <ActorName id={selectedItems.createdByUserID} name={workDescriptionData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===selectedItems.createdByUserID)?.display_name}/>],
             ['Active:', selectedItems.isGeneralWorkDescriptionActive !== null ? String(selectedItems.isGeneralWorkDescriptionActive) : 'N/A'],
             ['Estimated time:', selectedItems.estimatedTime || 'N/A'],

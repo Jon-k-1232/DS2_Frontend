@@ -3,6 +3,8 @@ import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import React, { useState, useEffect, useContext } from 'react';
 import { Box, Alert, Button, TextField, Stack, Typography } from '@mui/material';
 import dayjs from 'dayjs';
+import { savedDay } from '../../../../Components/Design/gridFormatters';
+import { transactionDateError } from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
 import PaymentOptions, { shownAmount } from '../AddTransaction/FormSubComponents/PaymentOptions';
@@ -86,7 +88,7 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
             note: note,
             // Saved payments are negative credits; the form deals only in positive amounts.
             unitCost: shownAmount(payment_amount),
-            selectedDate: dayjs(payment_date),
+            selectedDate: savedDay(payment_date),
             paymentID: payment_id,
             paymentReferenceNumber: payment_reference_number
          });
@@ -95,6 +97,11 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
    }, [paymentData]);
 
    const handleSubmit = async () => {
+      const dateError = transactionDateError(selectedItems);
+      if (dateError) {
+         setPostStatus({ status: 400, message: dateError });
+         return;
+      }
       // The field may be cleared while typing, but a blank, non-numeric or $0.00 amount must never reach the API.
       if (!isPositiveAmount(selectedItems.unitCost)) {
          setPostStatus({ status: 400, message: 'Enter a payment amount.' });

@@ -11,6 +11,19 @@ jest.mock('./useExcludedCustomers', () => {
    return () => value;
 });
 
+it('shows a billing increment in full and other hours to two decimals', async () => {
+   fetchTaxSeasonCapacity.mockResolvedValue({ taxSeasonCapacity: {
+      current: [{ user_id: 90011, employee: 'Alex', week: 2, hours: 0.1667 }], prior: [{ user_id: 90011, employee: 'Alex', week: 2, hours: '1.5' }]
+   } });
+   render(<context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}><TaxSeasonCapacityPage /></context.Provider>);
+   expect(await screen.findByRole('button', { name: /0\.1667 hrs vs 1\.50 last year/ })).toBeInTheDocument();
+   expect(screen.getByRole('group', { name: `Total Hours ${new Date().getFullYear()}` })).toHaveTextContent('0.1667');
+   expect(screen.getByRole('group', { name: `Total Hours ${new Date().getFullYear() - 1}` })).toHaveTextContent('1.50');
+   // The firm table and the opened employee table.
+   expect(screen.getAllByRole('cell', { name: '0.1667' })).toHaveLength(2);
+   expect(screen.getAllByRole('cell', { name: '1.50' })).toHaveLength(2);
+});
+
 it('F35 keeps same-name employee cards distinct across current and prior years', async () => {
    fetchTaxSeasonCapacity.mockResolvedValue({ taxSeasonCapacity: { current: [
       { user_id: 90011, employee: 'Alex', week: 2, hours: 4 }, { user_id: 90012, employee: 'Alex', week: 2, hours: 6 }
@@ -19,13 +32,13 @@ it('F35 keeps same-name employee cards distinct across current and prior years',
    ] } });
    render(<context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}><TaxSeasonCapacityPage /></context.Provider>);
    expect(screen.getByRole('heading', { level: 1, name: 'Tax Season Capacity' })).toBeVisible();
-   const larger = await screen.findByRole('button', { name: /Alex \(#90012\).*6 hrs vs 3 last year/ });
-   const smaller = screen.getByRole('button', { name: /Alex \(#90011\).*4 hrs vs 1 last year/ });
+   const larger = await screen.findByRole('button', { name: /Alex \(#90012\).*6\.00 hrs vs 3\.00 last year/ });
+   const smaller = screen.getByRole('button', { name: /Alex \(#90011\).*4\.00 hrs vs 1\.00 last year/ });
    expect(larger).toHaveAttribute('aria-expanded', 'true');
    expect(smaller).toHaveAttribute('aria-expanded', 'false');
-   expect(within(screen.getByRole('region', { name: /Alex \(#90012\)/ })).getByRole('cell', { name: '6' })).toBeVisible();
+   expect(within(screen.getByRole('region', { name: /Alex \(#90012\)/ })).getByRole('cell', { name: '6.00' })).toBeVisible();
    fireEvent.click(smaller);
-   expect(within(screen.getByRole('region', { name: /Alex \(#90011\)/ })).getByRole('cell', { name: '4' })).toBeInTheDocument();
+   expect(within(screen.getByRole('region', { name: /Alex \(#90011\)/ })).getByRole('cell', { name: '4.00' })).toBeInTheDocument();
    const tile = screen.getByRole('group', { name: 'Change %' });
    expect(tile).toHaveTextContent('+150.0%');
    fireEvent.mouseOver(tile);

@@ -20,6 +20,7 @@ beforeAll(() => {
 });
 
 const shown = (field, value) => presentationColumns([{ field }])[0].valueFormatter({ value });
+const cellOf = (field, value) => presentationColumns([{ field }])[0].renderCell({ value, tabIndex: -1 });
 
 test.each([
    'invoice_total', 'total_amount_due', 'beginning_balance', 'remaining_balance_on_invoice', 'total_transaction', 'unit_cost', 'total_charges',
@@ -28,25 +29,36 @@ test.each([
 ])('%s is a right-aligned money column', field => {
    const [column] = presentationColumns([{ field }]);
    expect(column).toMatchObject({ type: 'number', align: 'right', headerAlign: 'right' });
-   expect(shown(field, '1234.5')).toBe('$1,234.50');
-   expect(shown(field, null)).toBe('—');
-});
-
-test('quantity shows as hours', () => {
-   expect(shown('quantity', 1.5)).toBe('1.50');
-});
-
-const cellText = (field, value) => presentationColumns([{ field }])[0].renderCell({ value, tabIndex: -1 }).props.children.props.children;
-
-test.each(['invoice_date', 'due_date', 'date', 'created_at', 'updated_at'])('%s shows as a short date and is filed with its time', field => {
-   expect(cellText(field, '2026-05-22T12:00:00')).toBe('May 22, 2026');
-   expect(shown(field, '2026-05-22T12:00:00')).toBe('May 22, 2026 12:00 PM');
+   expect(cellOf(field, '1234.5')).toBe('$1,234.50');
+   expect(shown(field, '1234.5')).toBe('1234.5');
+   expect(cellOf(field, null)).toBe('—');
    expect(shown(field, null)).toBe('');
 });
 
-test.each(['2026-05-22', '2026-05-22T00:00:00.000Z'])('the calendar day %s keeps its day and is filed without a time', value => {
-   expect(cellText('invoice_date', value)).toBe('May 22, 2026');
-   expect(shown('invoice_date', value)).toBe('May 22, 2026');
+test('quantity shows as hours, keeping a billing increment, and is filed as stored', () => {
+   expect(cellOf('quantity', 1.5)).toBe('1.50');
+   expect(cellOf('quantity', '0.1667')).toBe('0.1667');
+   expect(shown('quantity', '0.1667')).toBe('0.1667');
+});
+
+const timestampText = (field, value) => cellOf(field, value).props.children.props.children;
+
+test.each(['created_at', 'updated_at', 'completed_date'])('%s shows as a short date with a tooltip', field => {
+   expect(timestampText(field, '2026-05-22T12:00:00')).toBe('May 22, 2026');
+   expect(shown(field, null)).toBe('');
+});
+
+test.each(['created_at', 'updated_at'])('%s is filed with its time', field => {
+   expect(shown(field, '2026-05-22T12:00:00')).toBe('May 22, 2026 12:00 PM');
+});
+
+test.each(['invoice_date', 'due_date', 'date', 'as_of', 'period_end'])('the DATE field %s shows and files only its day, without a tooltip', field => {
+   for (const value of ['2026-05-22', '2026-05-22T00:00:00.000Z', '2026-05-22T15:05:00.000Z']) {
+      expect(cellOf(field, value)).toBe('May 22, 2026');
+      expect(shown(field, value)).toBe('May 22, 2026');
+   }
+   expect(cellOf(field, null)).toBe('—');
+   expect(shown(field, null)).toBe('');
 });
 
 test('names, running counts and ID columns are not formatted', () => {
@@ -212,8 +224,8 @@ test.each([
 });
 
 const Where = () => <div data-testid='where'>{useLocation().pathname}</div>;
-const openable = { id: 1, name: 'Fixture', invoice_date: '2026-05-22T15:05:00' };
-const openableColumns = [{ field: 'name' }, { field: 'invoice_date' }, { field: 'action', renderCell: () => <button>Act</button> }];
+const openable = { id: 1, name: 'Fixture', created_at: '2026-05-22T15:05:00' };
+const openableColumns = [{ field: 'name' }, { field: 'created_at' }, { field: 'action', renderCell: () => <button>Act</button> }];
 const flatData = { rows: [openable], columns: openableColumns };
 const treeData = { treeGrid: { rows: [openable], columns: openableColumns } };
 const opens = { enableSingleRowClick: true, routeToPass: '/open' };

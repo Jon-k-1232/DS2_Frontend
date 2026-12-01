@@ -254,6 +254,14 @@ test('approval explains a missing business and can proceed once one is chosen', 
    expect(await screen.findByText('Payment approved and created successfully.')).toBeVisible();
 });
 
+test.each(['2026-02-30', '2026-02-30T00:00:00.000Z', 'not a date'])('a saved payment date of %s is not rolled over, and blocks approval', async payment_date => {
+   await mount({ ...pending, payment_date });
+   expect(screen.queryByDisplayValue(/03\/02\/2026/)).not.toBeInTheDocument();
+   fireEvent.click(screen.getByRole('button', { name: 'Approve & Submit Payment' }));
+   expect(await screen.findByText('Please select a valid payment date.')).toBeVisible();
+   expect(axios.post).not.toHaveBeenCalled();
+});
+
 test('a missing atomic route (non-JSON 404) makes exactly one POST, no fallback request, and a hard-stop message', async () => {
    axios.post.mockRejectedValue({ response: { status: 404, data: '<html>Cannot POST</html>' } });
    await mount();

@@ -47,7 +47,7 @@ export default function InvoiceRetainers({ invoiceData }) {
                      <TableBody>
                         {customerRetainers.events.map(e => (
                            <TableRow key={e.event_id}>
-                              <TableCell sx={nowrap}>{formatDate(String(e.event_date).slice(0, 10))}</TableCell>
+                              <TableCell sx={nowrap}>{formatDate(e.event_date, { field: 'event_date' })}</TableCell>
                               <TableCell>{e.kind} {e.direction}</TableCell>
                               <TableCell align='right' sx={nowrap}>{formatMoney(e.amount)}</TableCell>
                               <TableCell align='right' sx={nowrap}>{formatMoney(e.available_after)}</TableCell>

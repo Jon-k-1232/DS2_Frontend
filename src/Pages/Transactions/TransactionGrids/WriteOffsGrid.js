@@ -1,9 +1,7 @@
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, InputAdornment } from '@mui/material';
 import {isAdjustmentAdmin} from '../../../Components/AdminAdjustment';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
-import formattedFilterOperators from '../../../Components/DataGrids/formattedFilterOperators';
-import amountFilterOperators from '../../../Components/DataGrids/amountFilterOperators';
-import WriteOfffrom '../TransactionForms/AddTransaction/WriteOff';
+import WriteOff from '../TransactionForms/AddTransaction/WriteOff';
 import PlaylistRemoveIcon from '@mui/icons-material/PlaylistRemove';
 import SearchIcon from '@mui/icons-material/Search';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
@@ -11,63 +9,10 @@ import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } 
 import { fetchWriteOffs } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
-import { BusinessScopePicker, dateColumn, FilterToolbar, formatDate, formatMoney, moneyColumn, PageHeader, recordDate } from '../../../Components/Design';
+import { BusinessScopePicker, FilterToolbar, PageHeader } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
-
-// Dollars on screen, right-aligned. The column stays a text column, so its text filters, sorting and exports use the
-// stored amount; the shared amount operators add number comparisons.
-const amountColumn = column => {
-   const { align, headerAlign, cellClassName } = moneyColumn(column);
-   return {
-      ...column,
-      align,
-      headerAlign,
-      cellClassName,
-      renderCell: ({ value }) => formatMoney(value),
-      filterOperators: amountFilterOperators(),
-      valueParser: value => value
-   };
-};
-
-// Each shown row's values as received: calendar date columns read the saved day from here.
-const receivedRows = new WeakMap();
-const calendarLabel = value => value && formatDate(value, { calendarDate: true });
-const CALENDAR_FILTERS = formattedFilterOperators(calendarLabel);
-// Filters match a timestamp's full local time, or the short day the cell shows. Blank stays blank for "is empty".
-const timestampFilters = () => {
-   const full = formattedFilterOperators(recordDate);
-   const short = formattedFilterOperators(value => value && formatDate(value));
-   return full.map((operator, index) => {
-      const either = key => operator[key] && {
-         [key]: (item, column) => {
-            const tests = [operator, short[index]].map(each => each[key](item, column)).filter(Boolean);
-            return tests.length ? (...args) => tests.some(test => test(...args)) : null;
-         }
-      };
-      return { ...operator, ...either('getApplyFilterFn'), ...either('getApplyFilterFnV7') };
-   });
-};
-const TIMESTAMP_FILTERS = timestampFilters();
-
-const formatColumns = columns =>
-   columns.map(column => {
-      const { field } = column;
-      if (field === 'writeoff_amount') return amountColumn(column);
-      // Exports keep the full time.
-      if (field === 'created_at') return { ...dateColumn(column), valueFormatter: ({ value }) => recordDate(value), filterOperators: TIMESTAMP_FILTERS };
-      if (field !== 'writeoff_date') return column;
-      return {
-         ...dateColumn({ ...column, calendarDate: true }),
-         valueGetter: ({ row }) => receivedRows.get(row)?.[field],
-         // The cell shows the saved day; exports also keep a time that is not midnight.
-         valueFormatter: ({ value }) => recordDate(value, { calendarDate: true }),
-         // No tooltip: a calendar date has no time of day.
-         renderCell: ({ value }) => calendarLabel(value) || '—',
-         filterOperators: CALENDAR_FILTERS
-      };
-   });
 
 // The header's add action. The form opens in a dialog and stays open until it is closed.
 function NewWriteOffAction({ children }) {
@@ -166,10 +111,9 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
       const grid = activeWriteOffsData?.grid;
       if (!grid) return;
       const filteredGrid = filterGridByColumnName(grid, arrayOfColumnNames, { oneBusiness: Boolean(scope) });
-      filteredGrid.rows.forEach((row, index) => receivedRows.set(row, grid.rows[index]));
       const totalCount = activeWriteOffsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
-      setGridData({ rows: filteredGrid.rows, columns: formatColumns(filteredGrid.columns), totalCount });
+      setGridData({ rows: filteredGrid.rows, columns: filteredGrid.columns, totalCount });
 
       // Query controls only hydrate from the initial context-supplied page.
       if (!syncQuery) return;

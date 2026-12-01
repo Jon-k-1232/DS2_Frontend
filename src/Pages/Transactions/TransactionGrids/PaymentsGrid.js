@@ -1,4 +1,4 @@
-import { BusinessScopePicker, PageHeader, dateColumn, moneyColumn } from '../../../Components/Design';
+import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
 import { Stack, TextField, InputAdornment } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import Payment from '../TransactionForms/AddTransaction/Payment';
@@ -102,19 +102,7 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
       const filteredGrid = filterGridByColumnName(activePaymentsData.grid, arrayOfColumnNames, { oneBusiness: Boolean(scope) });
       const totalCount = activePaymentsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
-      const columns = filteredGrid.columns.map(col => {
-         if (col.field === 'payment_amount') return moneyColumn(col);
-         if (col.field === 'payment_date') return dateColumn({ ...col, calendarDate: true });
-         if (col.field === 'created_at') return dateColumn(col);
-         return col;
-      });
-      // The shared column filter preformats dates in local time. The date columns need the original values.
-      const rows = filteredGrid.rows.map((row, index) => ({
-         ...row,
-         payment_date: activePaymentsData.grid.rows[index].payment_date,
-         created_at: activePaymentsData.grid.rows[index].created_at
-      }));
-      setGridData({ rows, columns, totalCount });
+      setGridData({ rows: filteredGrid.rows, columns: filteredGrid.columns, totalCount });
 
       // Query controls (search input/term, pagination model) only ever hydrate
       // from the initial context-supplied page — a subsequent page response

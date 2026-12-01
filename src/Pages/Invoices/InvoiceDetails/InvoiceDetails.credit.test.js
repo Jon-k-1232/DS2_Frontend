@@ -33,11 +33,33 @@ it('falls back to the recorded amount remaining until a current balance is known
  expect(tile('Current balance')).toHaveTextContent('Statement balance shown');
  expect(tile('Current balance')).not.toHaveTextContent('Latest recorded balance');
 });
+it.each([{},{current_remaining_balance:null,remaining_balance_on_invoice:''}])('says the balance is unavailable when neither balance is recorded (%p)',balances=>{
+ draw({total_amount_due:120,...balances});
+ shows('Current balance','—');
+ expect(tile('Current balance')).toHaveTextContent('Balance unavailable');
+ expect(tile('Current balance')).not.toHaveTextContent('Statement balance shown');
+});
 it('notes a known current balance as the latest recorded one',()=>{
  draw({total_amount_due:120,current_remaining_balance:0,remaining_balance_on_invoice:80});
  shows('Current balance','$0.00');
  expect(tile('Current balance')).toHaveTextContent('Latest recorded balance');
  expect(tile('Current balance')).not.toHaveTextContent('Statement balance shown');
+});
+it.each(['','   '])('treats the blank current balance %p as missing beside a statement balance',current_remaining_balance=>{
+ draw({total_amount_due:120,current_remaining_balance,remaining_balance_on_invoice:80});
+ shows('Current balance','$80.00');
+ expect(tile('Current balance')).toHaveTextContent('Statement balance shown');
+ expect(tile('Current balance')).not.toHaveTextContent('Latest recorded balance');
+});
+it.each(['','   '])('says the balance is unavailable when the current balance is %p and the statement one is blank',current_remaining_balance=>{
+ draw({total_amount_due:120,current_remaining_balance,remaining_balance_on_invoice:'  '});
+ shows('Current balance','—');
+ expect(tile('Current balance')).toHaveTextContent('Balance unavailable');
+});
+it.each([0,'0.00'])('keeps a current balance of %p as a balance',current_remaining_balance=>{
+ draw({total_amount_due:120,current_remaining_balance,remaining_balance_on_invoice:80});
+ shows('Current balance','$0.00');
+ expect(tile('Current balance')).toHaveTextContent('Latest recorded balance');
 });
 it('invents no due date for a credit statement recorded without one',()=>{
  draw({total_amount_due:-25});

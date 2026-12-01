@@ -5,6 +5,7 @@ import { Dialog, DialogTitle, DialogContent, Box, Button, TextField, Autocomplet
 import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
+import { savedDay } from '../../../../Components/Design/gridFormatters';
 import { context } from '../../../../App';
 import { approvePendingPaymentAtomic, isApprovalRouteMissing, APPROVAL_UNAVAILABLE_MESSAGE } from '../../../../Services/ApiCalls/PendingPaymentsCalls';
 import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/FetchCalls';
@@ -62,7 +63,8 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
       // Never carry the previous record's business into a newly opened one.
       setEntityId(pendingPayment.billing_entity_id || null);
       setPaymentAmount(amount);
-      setPaymentDate(pendingPayment.payment_date ? dayjs(pendingPayment.payment_date) : dayjs());
+      // A record without a date defaults to today; a saved date that is not a real day stays invalid.
+      setPaymentDate(pendingPayment.payment_date ? savedDay(pendingPayment.payment_date) : dayjs());
       setFormOfPayment(pendingPayment.form_of_payment || 'Check');
       setReferenceNumber(pendingPayment.payment_reference_number || '');
       setNote(pendingPayment.note || '');
@@ -142,6 +144,10 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
       }
       if (!selectedInvoice) {
          setFeedback({ type: 'error', message: 'Please select an invoice to apply this payment to.' });
+         return;
+      }
+      if (!paymentDate?.isValid?.()) {
+         setFeedback({ type: 'error', message: 'Please select a valid payment date.' });
          return;
       }
       if (!paymentAmount || Number(paymentAmount) <= 0) {

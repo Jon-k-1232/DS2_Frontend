@@ -240,7 +240,7 @@ test('a successful refresh for A leaves B and its unsaved edit open, then shows 
 
    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
    await dialogGone();
-   expect(screen.getByText('Held entry applied: Tracker A · 11-20-2026 · 60 min')).toBeVisible();
+   expect(screen.getByText('Held entry applied: Tracker A · Nov 20, 2026 · 60 min')).toBeVisible();
    expect(screen.getByText('Job: Pro bono audit is not billable.')).toBeVisible();
 });
 
@@ -327,12 +327,12 @@ test('overlapping reviews: a closed entry’s refresh does not close the next re
    expect(screen.queryByText(/Second failure\./)).not.toBeInTheDocument();
 
    // Oldest first; dismissing it reveals the next.
-   expect(screen.getByText('Held entry applied: Tracker A · 11-20-2026 · 60 min')).toBeVisible();
+   expect(screen.getByText('Held entry applied: Tracker A · Nov 20, 2026 · 60 min')).toBeVisible();
    expect(screen.getByText('Job: Pro bono audit is not billable.')).toBeVisible();
    expect(screen.queryByText('Job: Second audit is not billable.')).not.toBeInTheDocument();
 
    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
-   expect(screen.getByText('Held entry applied: Tracker B · 11-20-2026 · 60 min')).toBeVisible();
+   expect(screen.getByText('Held entry applied: Tracker B · Nov 20, 2026 · 60 min')).toBeVisible();
    expect(screen.getByText('Job: Second audit is not billable.')).toBeVisible();
    expect(screen.getByRole('button', { name: 'Bill anyway…' })).toBeEnabled();
    expect(screen.queryByText('Job: Pro bono audit is not billable.')).not.toBeInTheDocument();

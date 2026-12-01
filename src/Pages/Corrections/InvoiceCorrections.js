@@ -7,6 +7,7 @@ import {context} from '../../App';
 import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import {isAdjustmentAdmin} from '../../Components/AdminAdjustment';
 import {correctionCall,correctionError,correctionPdf} from '../../Services/ApiCalls/CorrectionCalls';
+import {formatDate} from '../../Components/Design/gridFormatters';
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Phoenix',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 export default function InvoiceCorrections({invoiceID,onChanged,statusSlot}){
  const {loggedInUser}=useContext(context),admin=isAdjustmentAdmin(loggedInUser.accessLevel);
@@ -44,7 +45,7 @@ export default function InvoiceCorrections({invoiceID,onChanged,statusSlot}){
  <Button disabled={!valid || busy} onClick={()=>act()}>Review correction</Button>
  {preview && <Alert severity='warning'>{mode==='memo'?`Credit $${Number(form.amount).toFixed(2)}. This memo is locked immediately.`:`Reverse $${preview.impact.chargesReversed}; corrected charges $${preview.impact.correctedCharges}; new balance $${preview.impact.replacementBalance}; receipt credit applied $${preview.impact.creditApplied}. The original PDF remains available.`}<Button disabled={busy} onClick={()=>act(true)}>Finalize correction</Button></Alert>}
  </Stack>}
- <Typography variant='h6'>Credit memo history</Typography>{data.memos.map(m=><Stack key={m.memo_id} direction='row'><Typography>{m.number} · ${m.amount} · {String(m.effective_date || '').slice(0,10)} · <ActorName id={m.actor_id} name={m.actor_name}/> · {m.reason}{m.reversed?' · Reversed':''}</Typography><Button onClick={()=>pdf(`/credit-memos/${m.memo_id}/pdf`)}>Download {m.number}</Button>{m.reversal_id && <Button onClick={()=>pdf(`/credit-memos/reversals/${m.reversal_id}/pdf`)}>Download reversal of {m.number}</Button>}</Stack>)}
+ <Typography variant='h6'>Credit memo history</Typography>{data.memos.map(m=><Stack key={m.memo_id} direction='row'><Typography>{m.number} · ${m.amount} · {formatDate(m.effective_date,{field:'effective_date'})} · <ActorName id={m.actor_id} name={m.actor_name}/> · {m.reason}{m.reversed?' · Reversed':''}</Typography><Button onClick={()=>pdf(`/credit-memos/${m.memo_id}/pdf`)}>Download {m.number}</Button>{m.reversal_id && <Button onClick={()=>pdf(`/credit-memos/reversals/${m.reversal_id}/pdf`)}>Download reversal of {m.number}</Button>}</Stack>)}
  </>}
  </Stack></Paper>;
 }

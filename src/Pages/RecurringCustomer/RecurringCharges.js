@@ -3,7 +3,7 @@ import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, Dia
 import { recurringCall, recurringError, retryKey } from '../../Services/ApiCalls/RecurringCalls';
 import { SummaryCard } from '../../Components/Design/SummaryCard';
 import { EmptyState } from '../../Components/Design/AsyncState';
-import { formatMoney } from '../../Components/Design/gridFormatters';
+import { formatDate, formatMoney } from '../../Components/Design/gridFormatters';
 
 export default function RecurringCharges({ plans = [], onChanged, disabled = false }) {
   const [edit, setEdit] = useState(null), [amount, setAmount] = useState(''), [description, setDescription] = useState('');
@@ -34,7 +34,7 @@ export default function RecurringCharges({ plans = [], onChanged, disabled = fal
       {(p.remaining > 0 || p.excludedPeriods?.length > 0) && <Button disabled={disabled || busy || !p.is_recurring_customer_active || p.review_status !== 'ready'} onClick={() => open('catchup', p)}>Review catch-up</Button>}
     </Alert>)}
     {!rows.length ? <EmptyState title='No recurring charges prepared for this selection.' /> : <Box sx={{ overflowX: 'auto' }}><Table size='small' aria-label='Recurring charges ready for billing'><TableHead><TableRow>{['Client / business', 'Period', 'Due', 'Fee', 'Status', 'Actions'].map(x => <TableCell key={x} align={x === 'Fee' ? 'right' : 'left'}>{x}</TableCell>)}</TableRow></TableHead><TableBody>
-      {rows.map(o => <TableRow key={o.occurrence_id}><TableCell>{o.client}<br />{o.business}</TableCell><TableCell>{o.period_start.slice(0, 10)} to {o.period_end.slice(0, 10)}</TableCell><TableCell>{o.due_date.slice(0, 10)}</TableCell><TableCell align='right'>{formatMoney(o.amount || o.snapshot_amount)}</TableCell><TableCell>{o.state === 'generated' ? 'Ready' : o.state === 'issued' ? 'Finalized — locked' : 'Skipped'}</TableCell><TableCell>
+      {rows.map(o => <TableRow key={o.occurrence_id}><TableCell>{o.client}<br />{o.business}</TableCell><TableCell>{formatDate(o.period_start, { field: 'period_start' })} to {formatDate(o.period_end, { field: 'period_end' })}</TableCell><TableCell>{formatDate(o.due_date, { field: 'due_date' })}</TableCell><TableCell align='right'>{formatMoney(o.amount || o.snapshot_amount)}</TableCell><TableCell>{o.state === 'generated' ? 'Ready' : o.state === 'issued' ? 'Finalized — locked' : 'Skipped'}</TableCell><TableCell>
         {o.state === 'generated' && <><Button disabled={disabled || busy} onClick={() => open('edit', o)} aria-label={`Edit recurring charge ${o.occurrence_id}`}>Edit</Button><Button disabled={disabled || busy} onClick={() => open('skip', o)} aria-label={`Skip recurring charge ${o.occurrence_id}`}>Skip</Button></>}
       </TableCell></TableRow>)}
     </TableBody></Table></Box>}
@@ -44,7 +44,7 @@ export default function RecurringCharges({ plans = [], onChanged, disabled = fal
       {edit?.kind === 'skip' && <Alert severity='info'>This period will remain skipped, including when Create Invoice opens again.</Alert>}
       {edit?.kind === 'catchup' && <><Typography>Handle at most 12 periods at a time. Earlier cutover periods may already have been billed manually.</Typography>
         <TextField label='Period action' select SelectProps={{ native: true }} value={action} onChange={e => setAction(e.target.value)}><option value='generate'>Generate fees</option><option value='skip'>Skip periods</option></TextField>
-        <Box sx={{ maxHeight: 240, overflow: 'auto' }}>{[...(edit.row.pending || []), ...(edit.row.excludedPeriods || [])].map(p => <FormControlLabel key={p.periodStart} sx={{ display: 'block' }} label={`${p.periodStart} (due ${p.dueDate})`} control={<Checkbox checked={periods.includes(p.periodStart)} onChange={e => setPeriods(prev => e.target.checked ? [...prev, p.periodStart] : prev.filter(v => v !== p.periodStart))} />} />)}</Box>
+        <Box sx={{ maxHeight: 240, overflow: 'auto' }}>{[...(edit.row.pending || []), ...(edit.row.excludedPeriods || [])].map(p => <FormControlLabel key={p.periodStart} sx={{ display: 'block' }} label={`${formatDate(p.periodStart, { field: 'period_start' })} (due ${formatDate(p.dueDate, { field: 'due_date' })})`} control={<Checkbox checked={periods.includes(p.periodStart)} onChange={e => setPeriods(prev => e.target.checked ? [...prev, p.periodStart] : prev.filter(v => v !== p.periodStart))} />} />)}</Box>
         <FormControlLabel label='I reviewed earlier periods and confirmed they will not be billed twice' control={<Checkbox checked={historical} onChange={e => setHistorical(e.target.checked)} />} /></>}
       <TextField required multiline label='Reason' value={reason} onChange={e => setReason(e.target.value)} />
     </Stack></DialogContent><DialogActions><Button disabled={busy} onClick={() => setEdit(null)}>Cancel</Button><Button disabled={busy} onClick={save}>Save recurring change</Button></DialogActions></Dialog>

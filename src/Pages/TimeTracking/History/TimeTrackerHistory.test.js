@@ -9,6 +9,7 @@ let mockColumns = [];
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/TimeTrackingCalls', () => ({ fetchTimeTrackerHistory: jest.fn(), downloadTimeTrackerHistoryFile: jest.fn() }));
 jest.mock('@mui/x-data-grid', () => ({
+   ...jest.requireActual('@mui/x-data-grid'),
    DataGrid: ({ rows, columns }) => {
       mockColumns = columns;
       return <div>{rows.length ? rows.map(row => <div key={row.key}>{row.fileName}</div>) : 'No records to show for this selection.'}</div>;

@@ -138,17 +138,22 @@ test('counts that were never read show as unknown, not zero',async()=>{
 });
 test.each([
  ['new',getNewPaymentColumns],['processed',getProcessedPaymentColumns],['all',getAllPaymentColumns]
-])('%s payments show money without the ledger sign and readable dates',async(_name,getColumns)=>{
+])('%s payments show signed amounts in numeric order, and readable dates',async(_name,getColumns)=>{
  const columns=getColumns({onDelete:jest.fn(),onViewFile:jest.fn()});
- render(<DataGrid autoHeight disableVirtualization getRowId={row=>row.payment_id} columns={columns}
-  rows={[{payment_id:1,payment_amount:'-1234.5',payment_date:'2026-09-22'},{payment_id:2,payment_amount:null,payment_date:null}]}/>);
- expect(await screen.findByText('$1,234.50')).toBeInTheDocument();
+ const rows=[{payment_id:1,payment_amount:'99',payment_date:'2026-09-22'},{payment_id:2,payment_amount:'-1234.56',payment_date:null},{payment_id:3,payment_amount:null,payment_date:null},{payment_id:4,payment_amount:1000,payment_date:null}];
+ const {container}=render(<DataGrid autoHeight disableVirtualization getRowId={row=>row.payment_id} columns={columns} rows={rows}
+  initialState={{sorting:{sortModel:[{field:'payment_amount',sort:'asc'}]}}}/>);
+ expect(await screen.findByText('-$1,234.56')).toBeInTheDocument();
+ // eslint-disable-next-line testing-library/no-node-access, testing-library/no-container
+ const shown=[...container.querySelectorAll('.MuiDataGrid-cell[data-field="payment_amount"]')].map(cell=>cell.textContent);
+ expect(shown).toEqual(['—','-$1,234.56','$99.00','$1,000.00']);
  expect(screen.getByText('Sep 22, 2026')).toBeInTheDocument();
  expect(screen.queryByText('$0.00')).not.toBeInTheDocument();
- // Right-aligned, and still sorted and filtered as before.
+ // Right-aligned, exported as the stored number, and filtered as text or as a number.
  const amount=columns.find(column=>column.field==='payment_amount');
- expect(amount.align).toBe('right');
- expect(amount.type).toBeUndefined();
+ expect(amount).toMatchObject({align:'right',type:'number'});
+ expect(String(amount.valueFormatter({value:'-1234.56'}))).toBe('-1234.56');
+ expect(amount.filterOperators.map(operator=>operator.value)).toEqual(expect.arrayContaining(['contains','<']));
 });
 test('other empty grids explain that the current selection has no records',async()=>{
  render(<ThemeConfig><DataGrid autoHeight rows={[]} columns={[{field:'name',headerName:'Name'}]}/></ThemeConfig>);

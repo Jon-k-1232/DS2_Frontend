@@ -27,7 +27,7 @@ export default function InvoiceTransactions({ invoiceData }) {
       'general_work_description',
       'detailed_work_description'
    ];
-   const filteredGrid = filterGridByColumnName(customerTransactions, arrayOfColumnNames);
+   const filteredGrid = filterGridByColumnName(customerTransactions, arrayOfColumnNames, { oneBusiness: true });
 
    return (
       <>

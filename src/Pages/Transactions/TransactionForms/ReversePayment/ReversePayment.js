@@ -2,7 +2,7 @@ import ReceiptApplicationNotice from '../../../../Components/ReceiptApplicationN
 import DeletePayment from '../DeleteTransaction/DeletePayment';
 import React, { useState, useContext } from 'react';
 import { Box, Stack, Typography, TextField, Button, Alert, Paper } from '@mui/material';
-import dayjs from 'dayjs';
+import { formatDate } from '../../../../Components/Design/gridFormatters';
 import { useNavigate } from 'react-router-dom';
 import { context } from '../../../../App';
 import { postReversePayment } from '../../../../Services/ApiCalls/PostCalls';
@@ -76,7 +76,7 @@ export default function ReversePayment({ paymentData, customerData, setCustomerD
                <Typography variant='body2'>
                   Payment #{paymentData.payment_id} — {fmtMoney(paymentData.payment_amount)} {paymentData.form_of_payment || ''}
                   {paymentData.payment_reference_number ? ` #${paymentData.payment_reference_number}` : ''} on{' '}
-                  {dayjs(paymentData.payment_date).format('MM/DD/YYYY')}
+                  {paymentData.payment_date ? formatDate(paymentData.payment_date, { field: 'payment_date' }) : 'N/A'}
                </Typography>
                <Typography variant='caption' color='text.secondary'>
                   Reversing restores {fmtMoney(paymentData.payment_amount)} to the client's current invoice balance. The original payment record is kept and

@@ -1,6 +1,6 @@
 import EntityPicker from '../../../../../Components/BillingEntities/EntityPicker';
 import { Stack, TextField, FormControl, RadioGroup, FormControlLabel, Radio, Autocomplete } from '@mui/material';
-import { DateTimePicker, LocalizationProvider } from '@mui/x-date-pickers';
+import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
 
@@ -22,7 +22,7 @@ export default function RecurringCustomerForm({ selectedItems, setSelectedItems,
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <Stack spacing={2}>
         {showBusinessPicker && <EntityPicker value={selectedItems.entityId} onChange={entityId=>setSelectedItems(v=>({...v,entityId}))} />}
-        <DateTimePicker
+        <DatePicker
           sx={{ width: 350 }}
           className='recurringDate'
           required

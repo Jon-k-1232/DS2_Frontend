@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Box, Button, Alert } from '@mui/material';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
-import { formatDate } from '../../../../Components/Design/gridFormatters';
+import { formatDate, recordDate } from '../../../../Components/Design/gridFormatters';
 import ActorName from '../../../../Components/Workspace/ActorName';
 import WorkDescriptionOptions from '../WorkDescriptionSubComponents/WorkDescriptionOptions';
 import { postEditWorkDescriptions } from '../../../../Services/ApiCalls/PutCalls';
@@ -106,7 +106,7 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
       <Box sx={{ maxWidth: 720 }}>
         <SummaryCard label='Work description record'>
           <DetailRows rows={[
-            ['Created on:', created_at ? formatDate(created_at) : 'N/A'],
+            ['Created on:', created_at ? formatDate(created_at) : 'N/A', recordDate(created_at)],
             ['Created by:', <ActorName id={created_by_user_id} name={creatorName} />],
             ['General Work Description ID:', general_work_description_id || 'N/A']
           ]} />

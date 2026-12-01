@@ -11,16 +11,21 @@ jest.mock('../TransactionForms/AddTransaction/Payment', () => () => null);
 // PaginationGrid renders real MUI internals we don't need here — stub it down
 // to just the two things this test cares about: the toolbar slot (where the
 // search field lives) and the rows PaymentsGrid handed it.
-jest.mock('../../../Components/DataGrids/PaginationGrid', () => props => (
-   <div>
-      {props.renderToolbarContent()}
-      {props.tableData.rows.map(row => <div key={row.id}>{props.tableData.columns.filter(col => col.valueFormatter).map(col =>
-         <span key={col.field}>{col.valueFormatter({ value: row[col.field] })}</span>
-      )}</div>)}
-      <pre data-testid='rows'>{JSON.stringify(props.tableData.rows)}</pre>
-      <button onClick={() => props.onPaginationModelChange({ page: 2, pageSize: 20 })}>Go to page three</button>
-   </div>
-));
+// The stub formats columns as the real grid does.
+jest.mock('../../../Components/DataGrids/PaginationGrid', () => props => {
+   const { presentationColumns } = require('../../../Components/DataGrids/presentationColumns');
+   const formatted = presentationColumns(props.tableData.columns).filter(col => col.renderCell);
+   return (
+      <div>
+         {props.renderToolbarContent()}
+         {props.tableData.rows.map(row => <div key={row.id}>{formatted.map(col =>
+            <span key={col.field}>{col.renderCell({ row, value: row[col.field], tabIndex: 0 })}</span>
+         )}</div>)}
+         <pre data-testid='rows'>{JSON.stringify(props.tableData.rows)}</pre>
+         <button onClick={() => props.onPaginationModelChange({ page: 2, pageSize: 20 })}>Go to page three</button>
+      </div>
+   );
+});
 jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({ fetchPayments: jest.fn() }));
 
 // E3 — PaymentsGrid must reject an obsolete page response (one that resolves

@@ -5,6 +5,7 @@ import {DataGrid} from '@mui/x-data-grid';
 import {BusinessScopePicker,FilterToolbar,PageHeader,dateColumn,moneyColumn} from '../../Components/Design';
 import CustomToolbar from '../../Components/DataGrids/CustomToolbar';
 import getDynamicColumnWidths from '../../Components/DataGrids/DynamicColumnSizing';
+import isRowOpenKey from '../../Components/DataGrids/rowOpenKey';
 import gridHeight from '../../Components/DataGrids/gridHeight';
 import {receiptCall,receiptError} from '../../Services/ApiCalls/ReceiptCalls';
 
@@ -138,7 +139,7 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
     paginationModel={paginationModel} onPaginationModelChange={changePage} pageSizeOptions={[5,10,20,25,50,100]}
     loading={busy && !rows.length} localeText={{noRowsLabel:error?'Receipts could not be loaded.':'No records to show for this selection.',noResultsOverlayLabel:'No records match these filters.'}}
     onRowClick={openReceipt} onCellKeyDown={(params,event)=>{
-     if(event.key==='Enter' && event.target===event.currentTarget){event.preventDefault();openReceipt(params);}
+     if(isRowOpenKey(event)){event.preventDefault();openReceipt(params);}
     }}/>
   </Box>
  </Stack>;

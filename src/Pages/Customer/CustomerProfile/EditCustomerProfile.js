@@ -11,6 +11,7 @@ import AddressTypeSelections from '../CustomerForms/AddCustomer/FormSubComponent
 import RecurringCustomerForm from '../CustomerForms/AddCustomer/FormSubComponents/RecurringCustomerForm';
 import { context } from '../../../App';
 import dayjs from 'dayjs';
+import { savedDay } from '../../../Components/Design/gridFormatters';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import LoadError from '../../../Components/LoadError';
 import ConfirmDialog from '../../../Components/Dialogs/ConfirmDialog';
@@ -132,7 +133,7 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
          recurringAmount: record.recurring_bill_amount ?? '',
          startDate: record.start_date,
          subscriptionFrequency: record.subscription_frequency || 'Monthly',
-         selectedStartDate: dayjs(record.start_date),
+         selectedStartDate: record.start_date ? savedDay(record.start_date) : dayjs(record.start_date),
          billingCycle: record.bill_on_date,
          recurringCustomerID: record.recurring_customer_id
       }));
@@ -146,6 +147,11 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
 
    const handleSubmit = async () => {
       if (!record || !entityId) return;
+      // An unreadable saved start date, or a half-typed one, is never sent. A cleared picker (null) sends none.
+      if (selectedItems.isCustomerRecurring && selectedItems.selectedStartDate && !selectedItems.selectedStartDate.isValid()) {
+         setPostStatus({ status: 400, message: 'Select a valid start date.' });
+         return;
+      }
       const dataToPost = formObjectForCustomerPost({ ...selectedItems, entityId }, loggedInUser);
       let postedItem;
       try {

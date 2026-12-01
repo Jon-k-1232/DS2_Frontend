@@ -17,7 +17,10 @@ test('super admin manages a synthetic user through stable editor URLs, refresh a
   await page.reload();await expect(page.getByLabel('Display Name',{exact:true})).toHaveValue(name);
   await page.getByLabel('Display Name',{exact:true}).fill(name+'_Updated');await submit(page,page,'/user/updateUser/');
   await expect(page).toHaveURL('/settings/users');expect(rows(`SELECT display_name FROM users WHERE account_id=9001 AND user_id=${user.user_id}`)[0].display_name).toBe(name+'_Updated');
-  await page.goto(`/settings/users/${user.user_id}/delete`);await page.reload();await expect(page.locator('dt:text-is("User Display Name:") + dd')).toHaveText(name+'_Updated');
+  await page.goto(`/settings/users/${user.user_id}/delete`);await page.reload();
+  const displayName=page.locator('dt:text-is("User Display Name:") + dd');
+  await expect(displayName).toHaveText(name+'_Updated');
+  await expect(displayName).toBeVisible();
   await page.getByRole('button',{name:'Delete User',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
   expect(rows(`SELECT user_id FROM users WHERE account_id=9001 AND user_id=${user.user_id}`)).toHaveLength(1);
   // Keep the global safety guard intact. Only this owned, history-free synthetic

@@ -4,6 +4,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { context } from '../../App';
 import { recheckUnbilled } from '../../Services/ApiCalls/BillingRulesCalls';
 import { formatCurrency } from '../../Pages/AccountAudit/auditFormatters';
+import { formatDate } from '../Design/gridFormatters';
 import { reasonValid, REASON_MAX, SETTINGS_REASON_MIN } from './ruleHelpers';
 
 // Lines on another business's job are listed only (the server never changes them).
@@ -73,7 +74,7 @@ export default function RecheckUnbilled({ entityId, name, disabled }) {
                      <TableHead><TableRow>{['Transaction', 'Date', 'Client ID', 'Amount', 'Reasons', 'Result'].map(label => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
                      <TableBody>{rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map(row => <TableRow key={row.transactionId}>
                         <TableCell><Link component={RouterLink} to={`/work/entries/${row.customerId}/${row.transactionId}/edit`}>#{row.transactionId}</Link></TableCell>
-                        <TableCell>{row.date}</TableCell><TableCell>{row.customerId}</TableCell><TableCell>{formatCurrency(row.amount)}</TableCell>
+                        <TableCell>{formatDate(row.date, { field: 'date' })}</TableCell><TableCell>{row.customerId}</TableCell><TableCell>{formatCurrency(row.amount)}</TableCell>
                         <TableCell>{row.reasons.join(' · ')}</TableCell>
                         <TableCell>{rowStatus(row, finished)}</TableCell>
                      </TableRow>)}</TableBody>

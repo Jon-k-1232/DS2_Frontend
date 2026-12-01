@@ -126,8 +126,8 @@ const ExpandableGrid = ({
                return (
                   <div style={{ display: 'flex', alignItems: 'center' }}>
                      {isParent && (
-                        <IconButton size='small' aria-label={expandedRows.has(rowId) ? 'Collapse row' : 'Expand row'} aria-expanded={expandedRows.has(rowId)} onClick={e => handleExpandClick(e, rowId)}>
-                           {expandedRows.has(rowId) ? <ExpandLessIcon style={{ color: '#00AB55' }} /> : <ExpandMoreIcon style={{ color: '#00AB55' }} />}
+                        <IconButton size='small' color={expandedRows.has(rowId) ? 'primary' : 'default'} aria-label={expandedRows.has(rowId) ? 'Collapse row' : 'Expand row'} aria-expanded={expandedRows.has(rowId)} onClick={e => handleExpandClick(e, rowId)}>
+                           {expandedRows.has(rowId) ? <ExpandLessIcon /> : <ExpandMoreIcon />}
                         </IconButton>
                      )}
                      <div style={{ paddingLeft: isChild ? '35px' : '0px' }}>{params.value}</div>

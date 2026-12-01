@@ -19,14 +19,21 @@ beforeEach(() => {
    putEditPayment.mockResolvedValue({ status: 409, message: 'Held for test.' });
 });
 
-const mount = () =>
+const mount = (saved = paymentData) =>
    render(
       <MemoryRouter>
          <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
-            <EditPayment customerData={customerData} setCustomerData={() => {}} paymentData={paymentData} customerProfileData={customerProfileData} />
+            <EditPayment customerData={customerData} setCustomerData={() => {}} paymentData={saved} customerProfileData={customerProfileData} />
          </context.Provider>
       </MemoryRouter>
    );
+
+test.each(['2026-02-30', '2026-02-30T00:00:00.000Z', null, undefined])('a saved payment date of %p is never replaced by another day', async payment_date => {
+   mount({ ...paymentData, payment_date });
+   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   expect(await screen.findByText('Select a valid transaction date.')).toBeInTheDocument();
+   expect(putEditPayment).not.toHaveBeenCalled();
+});
 
 test('the note field displays and submits the revised note', async () => {
    mount();

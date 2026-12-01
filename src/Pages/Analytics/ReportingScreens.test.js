@@ -12,6 +12,7 @@ jest.mock('../../Services/ApiCalls/AnalyticsCalls',()=>Object.fromEntries(['fetc
 jest.mock('./useExcludedCustomers',()=>{const value={ready:true,excludedIds:[],filter:null};return()=>value;});
 jest.mock('../../Components/BillingEntities/EntityPicker',()=>({value,onChange,allowInactive})=><select aria-label='Billing business' value={value || ''} onChange={e=>onChange(Number(e.target.value)||null)}><option value=''>All businesses</option>{allowInactive && <option value='2'>Inactive advisory business</option>}</select>);
 jest.mock('@mui/x-data-grid', () => ({
+ ...jest.requireActual('@mui/x-data-grid'),
  DataGrid: ({rows, columns}) => <div>
   {columns.map(c => <span key={c.field}>{c.headerName}</span>)}
   {rows.map(row => <div key={row.id}>

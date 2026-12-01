@@ -3,6 +3,8 @@ import { DataGrid } from '@mui/x-data-grid';
 import { applyStandardColumnTypes, dateColumn, formatDate, formatMoney, hoursColumn, moneyColumn, percentColumn } from '../gridFormatters';
 
 const shown = (column, value) => column.valueFormatter({ value });
+// Amounts and quantities are formatted in the cell; their value formatter writes the export.
+const cellOf = (column, value) => column.renderCell({ value });
 
 describe('money', () => {
    it.each([
@@ -18,7 +20,25 @@ describe('money', () => {
       ['text', 'abc', '—']
    ])('formats a %s value in formatMoney and moneyColumn', (_, value, text) => {
       expect(formatMoney(value)).toBe(text);
-      expect(shown(moneyColumn({ field: 'amount' }), value)).toBe(text);
+      expect(cellOf(moneyColumn({ field: 'amount' }), value)).toBe(text);
+      // The file holds the stored value.
+      expect(String(shown(moneyColumn({ field: 'amount' }), value))).toBe(String(value ?? ''));
+   });
+
+   it.each(['-5', '+5.00'])('files the signed text %p digit for digit, in a form a CSV writer does not escape', value => {
+      const filed = shown(moneyColumn({ field: 'amount' }), value);
+      // Not a string, so neither writer reads the sign as the start of a formula; not a number, so nothing rounds.
+      expect(typeof filed).toBe('object');
+      expect(`${filed}`).toBe(value);
+   });
+
+   it.each(['=1+1', '-1+1', '+SUM(A1)', '-$5.00', '-'])('files the text %p unchanged, for the CSV writers to escape', value => {
+      expect(shown(moneyColumn({ field: 'amount' }), value)).toBe(value);
+   });
+
+   it('sorts as numbers, missing values first', () => {
+      const { sortComparator } = moneyColumn({ field: 'amount' });
+      expect([1000, '99', null, -5, '1234.56'].sort(sortComparator)).toEqual([null, -5, '99', 1000, '1234.56']);
    });
 
    it('makes a right-aligned numeric column and keeps the rest of the definition', () => {
@@ -34,12 +54,16 @@ describe('money', () => {
    });
 });
 
-it('formats hours to two decimals and percentages from percent values', () => {
+it('formats hours to two through four decimals and percentages from percent values', () => {
    const hours = hoursColumn({ field: 'hours' });
    expect(hours).toMatchObject({ type: 'number', align: 'right', headerAlign: 'right' });
-   expect(shown(hours, '2')).toBe('2.00');
-   expect(shown(hours, 1234.5)).toBe('1,234.50');
-   expect(shown(hours, null)).toBe('—');
+   expect(cellOf(hours, '2')).toBe('2.00');
+   expect(cellOf(hours, 1.5)).toBe('1.50');
+   expect(cellOf(hours, '0.1667')).toBe('0.1667');
+   expect(cellOf(hours, 1234.5)).toBe('1,234.50');
+   expect(cellOf(hours, null)).toBe('—');
+   expect(shown(hours, '0.1667')).toBe('0.1667');
+   expect(shown(hours, 0)).toBe(0);
 
    const percent = percentColumn({ field: 'share' });
    expect(percent).toMatchObject({ type: 'number', align: 'right' });
@@ -73,9 +97,9 @@ it('applies the column types by field and leaves other columns alone', () => {
       [{ field: 'amount' }, { field: 'when' }, { field: 'hours' }, other],
       { money: ['amount'], dates: ['when'], hours: ['hours'] }
    );
-   expect(shown(amount, 1)).toBe('$1.00');
+   expect(cellOf(amount, 1)).toBe('$1.00');
    expect(shown(when, '2026-05-22')).toBe('May 22, 2026');
-   expect(shown(hours, 1)).toBe('1.00');
+   expect(cellOf(hours, 1)).toBe('1.00');
    expect(name).toBe(other);
    expect(applyStandardColumnTypes([other])).toEqual([other]);
 });

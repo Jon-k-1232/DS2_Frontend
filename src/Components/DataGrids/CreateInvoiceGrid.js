@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Checkbox, Chip, CircularProgress, Box, TextField, FormControlLabel, Stack, Tooltip, Typography } from '@mui/material';
 import { DataGrid, GRID_CHECKBOX_SELECTION_COL_DEF } from '@mui/x-data-grid';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import gridHeight from './gridHeight';
 import getDynamicColumnWidths from './DynamicColumnSizing';
 import CheckIcon from '@mui/icons-material/Check';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
@@ -451,6 +452,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
       // eslint-disable-next-line
    }, [selectedRowIds, selectedCreditIds, checkboxes, textValues, filteredRows, hideZero]);
 
+   const { autoHeight, sx } = gridHeight(passedHeight);
    const hiddenCount = rows.length - filteredRows.length;
 
    return (
@@ -487,8 +489,8 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
             )}
          </Stack>
 
-         <Box sx={{ height: passedHeight ? passedHeight : 680, width: 1 }}>
-            <DataGrid rows={filteredRows} columns={columns} {...gridProps} />
+         <Box sx={{ ...sx, width: 1 }}>
+            <DataGrid rows={filteredRows} columns={columns} autoHeight={autoHeight} {...gridProps} />
          </Box>
       </Box>
    );

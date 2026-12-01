@@ -3,6 +3,7 @@ import React, {useContext,useEffect,useMemo,useState} from 'react';
 import {Alert,Button,Stack,TextField,MenuItem,Typography,Table,TableHead,TableRow,TableCell,TableBody} from '@mui/material';
 import {context} from '../../../App';
 import {retainerEventsCall} from '../../../Services/ApiCalls/LedgerReviewCalls';
+import {formatDate} from '../../../Components/Design/gridFormatters';
 const dollars=n=>`$${Number(n || 0).toFixed(2)}`;
 const localDate=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10);};
 export default function RetainerEvents({rows=[],onChanged}) {
@@ -55,7 +56,7 @@ export default function RetainerEvents({rows=[],onChanged}) {
    </>}
    <Typography variant='h6'>Retainer event history</Typography>
    <Table size='small'><TableHead><TableRow>{['Date','Event','Amount','Available before / after','Method / Reference','Reason','Recorded by / at'].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{data.events.map(e=><TableRow key={e.event_id}>
-    <TableCell>{String(e.event_date).slice(0,10)}</TableCell><TableCell>{e.kind} {e.direction}</TableCell><TableCell>{dollars(e.amount)}</TableCell><TableCell>{dollars(e.available_before)} / {dollars(e.available_after)}</TableCell><TableCell>{e.method} / {e.reference}</TableCell><TableCell>{e.reason}</TableCell><TableCell><ActorName id={e.actor_id} name={e.actor_name}/> / {new Date(e.created_at).toLocaleString()}</TableCell>
+    <TableCell>{formatDate(e.event_date,{field:'event_date'})}</TableCell><TableCell>{e.kind} {e.direction}</TableCell><TableCell>{dollars(e.amount)}</TableCell><TableCell>{dollars(e.available_before)} / {dollars(e.available_after)}</TableCell><TableCell>{e.method} / {e.reference}</TableCell><TableCell>{e.reason}</TableCell><TableCell><ActorName id={e.actor_id} name={e.actor_name}/> / {new Date(e.created_at).toLocaleString()}</TableCell>
    </TableRow>)}</TableBody></Table>
   </>}
  </Stack>;

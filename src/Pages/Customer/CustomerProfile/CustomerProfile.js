@@ -7,11 +7,13 @@ import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
 import LoadError from '../../../Components/LoadError';
 import { DetailRows, DetailSection } from '../../../Components/Design/DetailSection';
 import { StatTile, StatTileGroup, SummaryCard } from '../../../Components/Design/SummaryCard';
+import { formatDate } from '../../../Components/Design/gridFormatters';
 import useRecurringPlans from './useRecurringPlans';
 
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const money = (value, sign = 1) => String(value ?? '').trim() && Number.isFinite(Number(value)) ? dollars.format(Number(value) * sign || 0) : '—';
-const date = value => value ? dayjs(String(value).slice(0, 10)).format('MMM D, YYYY') : '—';
+// Statement and plan dates are DATE columns: their calendar day, or a dash for a day that does not exist.
+const date = value => formatDate(value, { calendarDate: true });
 const detailsKey = 'ds2.clientProfile.detailsOpen';
 // Tighter than the shared card on phones.
 const cardSx = { p: { xs: 1.5, sm: 2.5 } };

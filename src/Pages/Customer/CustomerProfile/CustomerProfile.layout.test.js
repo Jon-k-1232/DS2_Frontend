@@ -323,6 +323,24 @@ describe('the recurring plan section', () => {
    });
 });
 
+it.each([
+   ['a midnight-UTC date', '2026-11-20T00:00:00.000Z', 'Nov 20, 2026'],
+   ['an impossible date', '2026-02-30', '—'],
+   ['an impossible midnight-UTC date', '2026-02-30T00:00:00.000Z', '—']
+])('shows %s on the statement and the recurring plan as the shared calendar formatter does', async (_, value, shown) => {
+   postInvoiceCreation.mockResolvedValue(preview([{ invoice_date: value, due_date: value, total_amount_due: 80 }]));
+   recurringCall.mockResolvedValue({ plans: [{ recurring_customer_id: 1, billing_entity_id: 2, customer_id: client.customer_id,
+      subscription_frequency: 'monthly', bill_on_date: 1, recurring_bill_amount: '125.00', start_date: value, end_date: value, is_recurring_customer_active: true }] });
+   renderProfile(2);
+   await screen.findByText('$290.00');
+   await screen.findByText('$125.00');
+   expectBilling(shown, shown, '$80.00');
+   expect(detail('Recurring start')).toBe(shown);
+   expect(detail('Recurring end')).toBe(shown);
+   expect(screen.getByRole('group', { name: 'Current Balance' })).toHaveTextContent(`Due ${shown}`);
+   expect(screen.getByRole('group', { name: 'Charges This Cycle' })).toHaveTextContent(`Last billed ${shown}`);
+});
+
 it('formats each balance tile and explains it on hover', async () => {
    postInvoiceCreation.mockResolvedValue({ status: 200, invoicesWithDetail: [{
       outstandingInvoices: { outstandingInvoiceRecords: [{ invoice_date: '2026-08-31', due_date: '2026-09-15', total_amount_due: 210 }, {}], outstandingInvoiceTotal: 1200 },

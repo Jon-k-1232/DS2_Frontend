@@ -1,5 +1,6 @@
 import { Box, Typography, Stack, Divider } from '@mui/material';
 import { formatCurrency, fmtDateTime } from './auditFormatters';
+import { formatDate, recordDate } from '../../Components/Design/gridFormatters';
 
 const SectionHeader = ({ children }) => (
    <Typography variant='h6' sx={{ mt: 3, mb: 1, borderBottom: '2px solid #333', pb: 0.5 }}>
@@ -115,7 +116,7 @@ export default function AuditPrintView({ audit }) {
                   <tbody>
                      {summary.retainers.breakdown.map(r => (
                         <tr key={r.retainer_id}>
-                           <td>{r.created_at ? r.created_at.slice(0, 10) : ''}</td>
+                           <td>{recordDate(r.created_at)}</td>
                            <td>{r.display_name || r.type_of_hold || 'Retainer'}</td>
                            <td>{r.form_of_payment || ''}</td>
                            <td align='right'>{formatCurrency(r.starting_amount)}</td>
@@ -159,7 +160,7 @@ export default function AuditPrintView({ audit }) {
                   return (
                      <tr key={b.parent_invoice_id}>
                         <td>{b.invoice_number}</td>
-                        <td>{b.invoice_date}</td>
+                        <td>{formatDate(b.invoice_date, { field: 'invoice_date' })}</td>
                         <td align='right'>{formatCurrency(b.parent_total_amount_due)}</td>
                         <td align='right'>{formatCurrency(b.paid_against_invoice)}</td>
                         <td align='right'>{formatCurrency(b.writeoffs_against_invoice)}</td>
@@ -206,7 +207,7 @@ export default function AuditPrintView({ audit }) {
             <tbody>
                {ledger.map((e, i) => (
                   <tr key={`${e.type}-${e.reference_id}-${i}`}>
-                     <td>{e.date}</td>
+                     <td>{formatDate(e.date, { field: 'date' })}</td>
                      <td>{e.type.replace(/_/g, ' ')}</td>
                      <td>{e.description}</td>
                      <td align='right'>{e.charge ? formatCurrency(e.charge) : ''}</td>

@@ -2,15 +2,10 @@ import PagedRegister from '../../../Components/Lookups/PagedRegister';
 import Retainer from '../TransactionForms/AddTransaction/Retainer';
 import LibraryAddIcon from '@mui/icons-material/LibraryAdd';
 import palette from '../../../Theme/palette';
-import { BusinessScopePicker, formatMoney, moneyColumn, PageHeader } from '../../../Components/Design';
+import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
 
-// Dollars on screen, right-aligned. The column stays a text column, so its filters and exports use the stored amount.
-const amountColumn = column => {
-   const { align, headerAlign, cellClassName } = moneyColumn(column);
-   return { ...column, align, headerAlign, cellClassName, renderCell: ({ value }) => formatMoney(value) };
-};
 // Shown as the tooltip on both amount column headers.
-const heldFunds = description => amountColumn({ description: `${description} These are funds held for the client; held money is recorded as a credit, so it shows as a negative amount.` });
+const heldFunds = description => ({ description: `${description} These are funds held for the client; held money is recorded as a credit, so it shows as a negative amount.` });
 const columnOverrides = {
    starting_amount: heldFunds('Amount first received.'),
    current_amount: heldFunds('Amount still held.')

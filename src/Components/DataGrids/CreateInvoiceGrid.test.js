@@ -15,6 +15,21 @@ const gridData = {
    ]
 };
 
+test('caps a full candidate list and shrinks to the three matching rows', () => {
+   const rows = Array.from({ length: 20 }, (_, i) => ({
+      customer_id: i + 1, display_name: i < 3 ? `Match ${i}` : `Other ${i}`, invoice_total: 100
+   }));
+   const { container } = render(<CreateInvoiceGridTable gridData={{ columns: gridData.columns, rows }} passedHeight={600} setSelectedRowsToInvoice={jest.fn()} />);
+   const expectLayout = count => {
+      expect(container.querySelectorAll('.MuiDataGrid-row')).toHaveLength(count);
+      expect(container.querySelector('.MuiDataGrid-root')).toHaveClass('MuiDataGrid-autoHeight');
+      expect(container.querySelector('.MuiDataGrid-virtualScroller')).toHaveStyle({ maxHeight: '440px' });
+   };
+   expectLayout(20);
+   fireEvent.change(screen.getByPlaceholderText('Search by name or business'), { target: { value: 'Match' } });
+   expectLayout(3);
+});
+
 // E2 — CreateInvoiceGrid checked rows must always equal the customers actually
 // submitted via setSelectedRowsToInvoice. Before the fix, the DataGrid's
 // selection was uncontrolled (no rowSelectionModel), so the header "select

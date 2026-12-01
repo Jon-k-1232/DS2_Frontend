@@ -16,7 +16,7 @@ import {
 } from '@mui/material';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
-import { formatDate } from '../../../../Components/Design/gridFormatters';
+import { formatDate, recordDate } from '../../../../Components/Design/gridFormatters';
 import { deleteJobCategory } from '../../../../Services/ApiCalls/DeleteCalls';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
@@ -94,7 +94,7 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
             <DetailRows rows={[
               ['Job Category:', selectedNewJobCategory || 'N/A'],
               ['Job Category ID:', customerJobCategoryID || 'N/A'],
-              ['Created At:', createdAt ? formatDate(createdAt) : 'N/A'],
+              ['Created At:', createdAt ? formatDate(createdAt) : 'N/A', recordDate(createdAt)],
               ['Is Job Category Active:', isJobCategoryActive !== null ? String(isJobCategoryActive) : 'N/A'],
               ['Created by:', <ActorName id={createdByUserID} name={jobCategoryData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserID)?.display_name}/>]
             ]} />

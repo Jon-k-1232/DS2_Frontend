@@ -112,9 +112,14 @@ test('a work entry formats its date and money and keeps every field in order', (
  });
  expectDetails([['Selected Date:', 'Aug 31, 2026'], ['Client Name:', 'Local client'], ['Job Description:', 'Payroll'],
   ['Detailed Job Description:', 'Prepare return'], ['Team Member:', 'Reviewer'], ['Is In Addition to Monthly Charge:', 'false'],
-  ['Is Transaction Billable:', 'true'], ['Transaction Type:', 'Charge'], ['Quantity:', '2'], ['Unit Cost:', '$617.25'],
+  ['Is Transaction Billable:', 'true'], ['Transaction Type:', 'Charge'], ['Quantity:', '2.00'], ['Unit Cost:', '$617.25'],
   ['Total Transaction:', '$1,234.50']]);
  expect(screen.getByRole('button', { name: 'Delete Transaction' })).toBeEnabled();
+});
+
+test.each([[0.1667, '0.1667'], ['1.5', '1.50']])('a work entry shows the quantity %p as %s', (quantity, text) => {
+ mount(DeleteTimeOrCharge, { transactionData: { transaction_id: 5, customer_id: 17, transaction_type: 'Time', quantity, unit_cost: 100, total_transaction: 25 } });
+ shows('Quantity:', text);
 });
 
 test('a payment formats its date and a negative amount with separators', () => {

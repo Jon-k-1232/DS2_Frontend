@@ -46,6 +46,12 @@ test.each(['create', 'edit'])('%s write-off calendar allows today and disables l
    expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
 });
 
+test('the saved write-off date shows as a day, without a time of day', () => {
+   mount(EditWriteOff);
+   // The picker may wrap its text in invisible direction marks.
+   expect(screen.getByLabelText(/Select Transaction Date/).value.replace(/[^\d/: APM]/g, '')).toBe('09/15/2026');
+});
+
 test('edit preserves the form and shows the server date refusal', async () => {
    const message = "A write-off can't be dated after today.";
    postEditWriteOff.mockRejectedValue({ response: { status: 400, data: { message } } });

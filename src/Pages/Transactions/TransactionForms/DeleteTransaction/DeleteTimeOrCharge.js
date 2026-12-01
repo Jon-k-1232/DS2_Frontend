@@ -9,6 +9,7 @@ import { formObjectForTransactionPost } from '../../../../Services/SharedPostObj
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
+import { calendarDay } from '../../../../Components/Design/gridFormatters';
 
 const initialState = {
    transactionID: null,
@@ -88,7 +89,8 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
             // Without this the page shows initialState's quantity (1) for every transaction.
             quantity: db_quantity ?? 1,
             totalTransaction: total_transaction,
-            selectedDate: dayjs(transaction_date),
+            // The request sends this day: the saved calendar day the card shows, in every time zone.
+            selectedDate: calendarDay(transaction_date),
             transactionType: transaction_type,
             customerInvoicesID: customer_invoice_id,
             selectedRetainerID: retainer_id || null

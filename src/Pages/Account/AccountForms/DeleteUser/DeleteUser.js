@@ -10,7 +10,7 @@ import {
 } from '@mui/material';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
-import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
+import { formatDate, formatMoney, recordDate } from '../../../../Components/Design/gridFormatters';
 import { deleteUser } from '../../../../Services/ApiCalls/DeleteCalls';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
@@ -79,7 +79,7 @@ export default function DeleteUser({ customerData, setCustomerData, userData }) 
       <Box sx={{ maxWidth: 720 }}>
         <SummaryCard label='User details'>
           <DetailRows rows={[
-            ['Created At:', selectedUser.createdAt ? formatDate(selectedUser.createdAt) : 'N/A'],
+            ['Created At:', selectedUser.createdAt ? formatDate(selectedUser.createdAt) : 'N/A', recordDate(selectedUser.createdAt)],
             ['User ID:', selectedUser.userID || 'N/A'],
             ['Is User Active:', selectedUser.isUserActive !== null ? String(selectedUser.isUserActive) : 'N/A'],
             ['User Display Name:', selectedUser.userDisplayName || 'N/A'],

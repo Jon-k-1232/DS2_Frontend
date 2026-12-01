@@ -1,6 +1,6 @@
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
-import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
+import { formatDate, formatMoney, formatQuantity } from '../../../../Components/Design/gridFormatters';
 
 const flag = value => (value === null || value === undefined ? 'N/A' : String(value));
 
@@ -30,7 +30,7 @@ export default function WorkEntryDetails({
             ['Is In Addition to Monthly Charge:', flag(isInAdditionToMonthlyCharge)],
             ['Is Transaction Billable:', flag(isTransactionBillable)],
             ['Transaction Type:', transactionType],
-            ['Quantity:', quantity],
+            ['Quantity:', formatQuantity(quantity)],
             ['Unit Cost:', formatMoney(unitCost)],
             ['Total Transaction:', formatMoney(totalTransaction)]
          ]} />

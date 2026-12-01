@@ -4,7 +4,7 @@ import {Alert,Button,Stack,Table,TableBody,TableCell,TableContainer,TableHead,Ta
 import {context} from '../../App';
 import {receiptCall,receiptError} from '../../Services/ApiCalls/ReceiptCalls';
 import ConfirmDialog from '../../Components/Dialogs/ConfirmDialog';
-import {PageHeader,SummaryCard,DetailRows,StatTile,StatTileGroup,formatMoney,formatDate} from '../../Components/Design';
+import {PageHeader,SummaryCard,DetailRows,StatTile,StatTileGroup,TimestampText,formatMoney,formatDate} from '../../Components/Design';
 // Receipt actions that are confirmed before they are posted.
 const confirmations={
  flag:{title:'Flag receipt as bounced?',description:'This flags the complete receipt as bounced.',label:'Flag receipt',path:'exceptions',body:{condition:'bounced_check'}},
@@ -88,7 +88,7 @@ export default function ReceiptDetailPage(){
    <TableContainer><Table size='small' aria-label='Receipt history'>
     <TableHead><TableRow><TableCell>Date</TableCell><TableCell>Event</TableCell><TableCell>Reason</TableCell></TableRow></TableHead>
     <TableBody>{data.events.map(e=><TableRow key={e.event_id}>
-     <TableCell>{formatDate(e.created_at)}</TableCell><TableCell>{e.kind.replaceAll('_',' ')}</TableCell><TableCell>{e.reason}</TableCell>
+     <TableCell><TimestampText value={e.created_at}/></TableCell><TableCell>{e.kind.replaceAll('_',' ')}</TableCell><TableCell>{e.reason}</TableCell>
     </TableRow>)}</TableBody>
    </Table></TableContainer>
   </>}

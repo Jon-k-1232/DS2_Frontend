@@ -116,7 +116,7 @@ export default function AccountsReceivablePage() {
    const [direction, setDirection] = useState('desc');
    const [rows, setRows] = useState([]);
    const [pagination, setPagination] = useState({ totalPages: 1, totalItems: 0 });
-   const [loading, setLoading] = useState(false);
+   const [loading, setLoading] = useState(true);
    const [error, setError] = useState(null); // export failures
    // A failed read replaces the table, totals and pages: no earlier selection's balances stay on screen.
    const [loadError, setLoadError] = useState(null);
@@ -486,9 +486,11 @@ export default function AccountsReceivablePage() {
 
             <Stack direction='row' justifyContent='space-between' alignItems='center' flexWrap='wrap' gap={1}>
                <Typography variant='caption' color='text.secondary'>
-                  {pagination.totalItems} client{pagination.totalItems === 1 ? '' : 's'} with outstanding balance
-                  {search ? ` matching "${search}"` : ''}
-                  {filter ? ` · ${AGE_FILTERS.find(f => f.value === filter)?.label}` : ''}
+                  {!loading && <>
+                     {pagination.totalItems} client{pagination.totalItems === 1 ? '' : 's'} with outstanding balance
+                     {search ? ` matching "${search}"` : ''}
+                     {filter ? ` · ${AGE_FILTERS.find(f => f.value === filter)?.label}` : ''}
+                  </>}
                </Typography>
                <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
                   <Pagination
