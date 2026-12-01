@@ -124,7 +124,7 @@ test.describe.serial('Pass 3 owner decisions on the local screens', () => {
     try {
       await page.goto(`http://localhost:3003/clients/${customer.id}/auditRecord`);
       await expect(page.getByRole('heading', { name: 'Unauthorized', exact: true })).toBeVisible();
-      await expect(page.getByRole('tab', { name: 'Audit Record', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('tab', { name: 'Audit record', exact: true })).toHaveCount(0);
       const response = await context.request.get(`http://localhost:8003/auditRecord/customer/${customer.id}/9001/90011`);
       expect(response.status()).toBe(403); expect((await response.json()).message).toMatch(/Unauthorized/);
     } finally { await context.close(); }

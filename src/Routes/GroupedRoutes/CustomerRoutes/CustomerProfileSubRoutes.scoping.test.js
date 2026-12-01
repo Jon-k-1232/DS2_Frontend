@@ -153,11 +153,11 @@ test('the recurring plan follows the plans of the selected business, not the cli
       { ...plan, recurring_customer_id: 3, customer_id: 8, billing_entity_id: 3, recurring_bill_amount: '60.00' }
    ] });
    const expectTaxPlan = () => {
-      expect(detail('Frequency')).toBe('monthly');
+      expect(detail('Recurring frequency')).toBe('monthly');
       expect(detail('Billing day')).toBe('5');
-      expect(detail('Amount')).toBe('$125.00');
-      expect(detail('Start')).toBe('Jan 1, 2026');
-      expect(detail('End')).toBe('N/A');
+      expect(detail('Recurring amount')).toBe('$125.00');
+      expect(detail('Recurring start')).toBe('Jan 1, 2026');
+      expect(detail('Recurring end')).toBe('N/A');
    };
    renderProfile('/clients/7?entityId=2');
    await screen.findByText('$200.00');
@@ -168,7 +168,7 @@ test('the recurring plan follows the plans of the selected business, not the cli
 
    await screen.findByText('$300.00');
    await waitFor(() => expect(detail('Recurring client')).toBe('No'));
-   for (const label of ['Frequency', 'Billing day', 'Amount', 'Start', 'End']) {
+   for (const label of ['Recurring frequency', 'Billing day', 'Recurring amount', 'Recurring start', 'Recurring end']) {
       expect(detail(label)).toBe('N/A');
    }
 

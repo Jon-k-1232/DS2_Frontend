@@ -230,9 +230,9 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
                         {(plans?.length ? plans : [null]).map(plan => {
                            const empty = plans ? 'N/A' : '—';
                            return <DetailRows key={plan?.recurring_customer_id ?? 'empty'} rows={[
-                              ['Frequency', plan?.subscription_frequency ?? empty], ['Billing day', plan?.bill_on_date ?? empty],
-                              ['Amount', plan ? money(plan.recurring_bill_amount) : empty],
-                              ['Start', plan?.start_date ? date(plan.start_date) : empty], ['End', plan?.end_date ? date(plan.end_date) : empty]
+                              ['Recurring frequency', plan?.subscription_frequency ?? empty], ['Billing day', plan?.bill_on_date ?? empty],
+                              ['Recurring amount', plan ? money(plan.recurring_bill_amount) : empty],
+                              ['Recurring start', plan?.start_date ? date(plan.start_date) : empty], ['Recurring end', plan?.end_date ? date(plan.end_date) : empty]
                            ]} />;
                         })}
                      </>}

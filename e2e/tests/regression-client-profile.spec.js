@@ -13,7 +13,7 @@ const tileExplanations = {
 };
 const contactLabels = ['Company','Contact name','Cell / Email','Billing address','Billing address active','Mailing address','Mailing address active'];
 const billingLabels = ['Billable','Last billed / Due','Last statement balance','Multiple outstanding','Outstanding total','Starting retainers'];
-const recurringLabels = ['Recurring client','Frequency','Billing day','Amount','Start','End'];
+const recurringLabels = ['Recurring client','Recurring frequency','Billing day','Recurring amount','Recurring start','Recurring end'];
 const quickActions = ['Enter time','Create invoices','Receive payment','Receive payment for this client','Recurring plans'];
 const currency = /^-?\$\d{1,3}(,\d{3})*\.\d{2}$/;
 const auditCaption = "This record covers all of this client's businesses.";

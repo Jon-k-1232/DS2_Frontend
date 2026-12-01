@@ -130,7 +130,7 @@ test.describe('read-only super admin Audit Record access',()=>{
  test('super admin sees the tab and readable history in the own tenant without printing',async({page})=>{
   const [c]=rows('SELECT customer_id AS id FROM customers WHERE account_id=1 ORDER BY customer_id LIMIT 1');
   await page.goto(url(c));
-  await expect(page.getByRole('tab',{name:'Audit Record',exact:true})).toBeVisible();
+  await expect(page.getByRole('tab',{name:'Audit record',exact:true})).toBeVisible();
   await expect(page.getByRole('table',{name:'Account history',exact:true})).toBeVisible();
   await expect(page.getByLabel('Print option',{exact:true})).toHaveValue('client');
  });

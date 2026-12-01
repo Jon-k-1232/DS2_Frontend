@@ -47,7 +47,7 @@ describe('the summary card', () => {
       expect(card.getByRole('heading', { name: 'Billing & balances (Tax)' })).toBeVisible();
       for (const label of ['Company', 'Contact name', 'Cell / Email', 'Billing address', 'Billing address active', 'Mailing address', 'Mailing address active',
          'Billable', 'Last billed / Due', 'Last statement balance', 'Multiple outstanding', 'Outstanding total', 'Starting retainers',
-         'Recurring client', 'Frequency', 'Billing day', 'Amount', 'Start', 'End']) {
+         'Recurring client', 'Recurring frequency', 'Billing day', 'Recurring amount', 'Recurring start', 'Recurring end']) {
          expect(card.getByText(label, { selector: 'dt' })).toBeVisible();
       }
       expect(detail('Billing address')).toBe('—');
@@ -236,12 +236,12 @@ describe('the recurring plan section', () => {
       await screen.findByText('$125.00');
       expect(detail('Recurring client')).toBe('Yes');
       expect(screen.getByText('$40.00')).toBeVisible();
-      expect(screen.getAllByRole('definition', { name: 'End' }).map(end => end.textContent)).toEqual(['N/A', 'Dec 31, 2026']);
+      expect(screen.getAllByRole('definition', { name: 'Recurring end' }).map(end => end.textContent)).toEqual(['N/A', 'Dec 31, 2026']);
       view.unmount();
 
       renderProfile(5, client, undefined, { isDefault: true });
       await screen.findByText('$75.00');
-      expect(detail('Amount')).toBe('$75.00');
+      expect(detail('Recurring amount')).toBe('$75.00');
    });
 
    const deferred = () => {
@@ -261,13 +261,13 @@ describe('the recurring plan section', () => {
 
       await act(async () => reading.resolve({ plans: [plan(1, 2, '125.00')] }));
       expect(recurringSkeleton()).not.toBeInTheDocument();
-      expect(detail('Amount')).toBe('$125.00');
+      expect(detail('Recurring amount')).toBe('$125.00');
       expect(screen.getByRole('status', { name: 'Loading balances' })).toBeVisible();
       expect(screen.getByRole('status', { name: 'Loading billing and balances' })).toBeVisible();
 
       await act(async () => preparing.resolve(preview()));
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
-      expect(detail('Amount')).toBe('$125.00');
+      expect(detail('Recurring amount')).toBe('$125.00');
    });
 
    it('keeps the recurring skeleton, without placeholder dashes, when the preview arrives before the plans', async () => {
@@ -281,11 +281,11 @@ describe('the recurring plan section', () => {
       expect(screen.getByText('$290.00')).toBeVisible();
       expect(recurringSkeleton()).toBeVisible();
       expect(screen.queryByRole('definition', { name: 'Recurring client' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('definition', { name: 'Amount' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('definition', { name: 'Recurring amount' })).not.toBeInTheDocument();
 
       await act(async () => reading.resolve({ plans: [plan(1, 2, '125.00')] }));
       expect(recurringSkeleton()).not.toBeInTheDocument();
-      expect(detail('Amount')).toBe('$125.00');
+      expect(detail('Recurring amount')).toBe('$125.00');
    });
 
    it('keeps the recurring skeleton until the selected profile arrives, even with the plans already read', async () => {
@@ -301,11 +301,11 @@ describe('the recurring plan section', () => {
 
       await act(async () => reading.resolve({ plans: [plan(1, 2, '125.00')] }));
       expect(recurringSkeleton()).toBeVisible();
-      expect(screen.queryByRole('definition', { name: 'Amount' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('definition', { name: 'Recurring amount' })).not.toBeInTheDocument();
 
       rerender(profile(2));
       expect(recurringSkeleton()).not.toBeInTheDocument();
-      expect(detail('Amount')).toBe('$125.00');
+      expect(detail('Recurring amount')).toBe('$125.00');
    });
 
    it('shows dashes and a retry, not "No", when the plans cannot be read', async () => {
@@ -313,7 +313,7 @@ describe('the recurring plan section', () => {
       renderProfile(2, { ...client, is_recurring: true, recurring_bill_amount: 999 });
       expect(await screen.findByRole('alert')).toHaveTextContent('Recurring plans could not be loaded. Plans unavailable.');
       expect(detail('Recurring client')).toBe('—');
-      expect(detail('Amount')).toBe('—');
+      expect(detail('Recurring amount')).toBe('—');
 
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
