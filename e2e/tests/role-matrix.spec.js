@@ -34,11 +34,11 @@ test.describe('Employee role gating', () => {
 
   test('Time Tracking upload and history stay reachable', async ({ page }) => {
     await page.goto('/time-tracking/upload');
-    await expect(page.getByRole('heading', { name: 'Submit Your Time Tracker', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Upload time tracker', exact: true })).toBeVisible();
     await expect(page.getByText('Unauthorized', { exact: true })).toHaveCount(0);
 
     await page.goto('/time-tracking/history');
-    await expect(page.getByRole('heading', { name: 'Time Tracker History', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your trackers', exact: true })).toBeVisible();
     await expect(page.getByText('Unauthorized', { exact: true })).toHaveCount(0);
 
     await page.getByRole('button',{name:'Account menu',exact:true}).click();await page.getByRole('menuitem',{name:'Home',exact:true}).click();await expect(page).toHaveURL('/time-tracking/upload');

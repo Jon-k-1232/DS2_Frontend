@@ -1,5 +1,4 @@
 import ReportHistoryFilter from '../../Components/Workspace/ReportHistoryFilter';
-import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import { useEffect, useState, useContext, useCallback, useRef } from 'react';
 import {
    Box,
@@ -8,6 +7,7 @@ import {
    TextField,
    Button,
    Table,
+   TableContainer,
    TableHead,
    TableBody,
    TableRow,
@@ -27,8 +27,10 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { context } from '../../App';
 import { fetchARAging, downloadARAgingCsv } from '../../Services/ApiCalls/AccountsReceivableCalls';
 import LoadError from '../../Components/LoadError';
+import { BusinessScopePicker, DetailRows, FilterToolbar, PageHeader, SectionSkeleton, StatTile, StatTileGroup, formatMoney } from '../../Components/Design';
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100, 200];
+const SEARCH_DEBOUNCE_MS = 300;
 
 // Age bucket quick filters — one per column header so the chips and the
 // table columns align 1:1.
@@ -60,8 +62,21 @@ const COLUMNS = [
    { field: 'has_work_since_last_payment', label: 'Work since payment', align: 'center' }
 ];
 
-const fmtCurrency = v =>
-   v == null ? '—' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const AGE_BUCKETS = ['bucket_0_30', 'bucket_31_60', 'bucket_61_90', 'bucket_over_90', 'bucket_unknown'].map(field =>
+   COLUMNS.find(col => col.field === field)
+);
+
+const bucketBreakdown = row => (
+   <Stack spacing={1}>
+      <DetailRows
+         rows={[
+            ...AGE_BUCKETS.map(({ field, label }) => [label, formatMoney(row[field])]),
+            ['Sum of age buckets', formatMoney(AGE_BUCKETS.reduce((sum, { field }) => sum + Number(row[field] || 0), 0))]
+         ]}
+      />
+      <Typography variant='caption'>Issued credit and held receipt credit have their own columns and are not age buckets.</Typography>
+   </Stack>
+);
 
 const fmtDate = v => {
    if (!v) return '—';
@@ -80,7 +95,7 @@ const bucketCell = amount => {
    }
    return (
       <Typography variant='body2' sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>
-         {fmtCurrency(amount)}
+         {formatMoney(amount)}
       </Typography>
    );
 };
@@ -140,11 +155,27 @@ export default function AccountsReceivablePage() {
       return cancelPending;
    }, [load, cancelPending]);
 
-   const handleSearchSubmit = e => {
+   // Typing searches after a pause; Enter searches at once.
+   useEffect(() => {
+      const next = searchInput.trim();
+      if (next === search) return undefined;
+      const timer = setTimeout(() => {
+         setPage(1);
+         setSearch(next);
+      }, SEARCH_DEBOUNCE_MS);
+      return () => clearTimeout(timer);
+   }, [searchInput, search]);
+
+   const handleSearchKeyDown = e => {
+      // Enter that only confirms an input-method composition is not a search.
+      if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
       e.preventDefault();
       setPage(1);
-      setSearch(searchInput.trim());
+      setSearch(e.target.value.trim());
    };
+
+   // Until the typed text is applied, an export would still use the previous search.
+   const searchPending = searchInput.trim() !== search;
 
    const handleClearSearch = () => {
       setSearch('');
@@ -202,49 +233,87 @@ export default function AccountsReceivablePage() {
       { bucket_0_30: 0, bucket_31_60: 0, bucket_61_90: 0, bucket_over_90: 0, total: 0 }
    );
 
+   // The tiles add up the loaded rows, so with more pages they cover only the page shown.
+   const pageOnly = pagination.totalPages > 1 || pagination.totalItems > rows.length;
+   const totalsNote = pageOnly ? 'This page only' : 'All matching balances';
+   const explainTotal = what =>
+      `${what} ${pageOnly ? 'Totals are for the page shown; other pages are not included.' : 'Covers every balance matching the current filters.'}`;
+
+   // With one business selected its column would repeat the same name on every row.
+   const showBusiness = !entityId;
+   const columns = showBusiness ? COLUMNS : COLUMNS.filter(col => col.field !== 'billing_entity_name');
+
    return (
       <Box>
-         <EntityPicker value={entityId} all onChange={value=>{setEntityId(value);setPage(1);}} />
-         <Stack spacing={2} sx={{my:2}}><TextField label='Aging as of' type='date' InputLabelProps={{shrink:true}} value={asOf} onChange={e=>{setAsOf(e.target.value);setPage(1);}} sx={{maxWidth:240}}/><ReportHistoryFilter value={recordedThrough} onChange={value=>{setRecordedThrough(value);setPage(1);}}/></Stack>
+         <PageHeader
+            title='Accounts receivable'
+            businessPicker={
+               <BusinessScopePicker label='Billing business' value={entityId} all onChange={value=>{setEntityId(value);setPage(1);}} />
+            }
+         />
          <Stack spacing={2}>
-            <Box>
-               <Typography variant='h5'>Accounts receivable</Typography>
-               <Typography variant='caption' color='text.secondary'>
-                  Ages follow the original debt dates through every statement rollover. Held receipt credit is separate from billed balances. Legacy estimates and unknown ages are identified.
-               </Typography>
-            </Box>
+            <Typography variant='caption' color='text.secondary'>
+               Balances are kept separately for each business. Ages follow the original debt dates through every statement rollover. Held receipt credit is separate from billed balances. Legacy estimates and unknown ages are identified.
+            </Typography>
 
-            <Paper variant='outlined' sx={{ p: 2 }}>
-               <Stack spacing={1.5}>
-                  <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ xs: 'stretch', md: 'center' }}>
-                     <Box component='form' onSubmit={handleSearchSubmit} sx={{ flex: 1, display: 'flex', gap: 1 }}>
-                        <TextField
-                           size='small'
-                           placeholder='Search by business name, client name, display name, or ID'
-                           value={searchInput}
-                           onChange={e => setSearchInput(e.target.value)}
-                           fullWidth
-                        />
-                        <Button type='submit' variant='outlined' size='small'>
-                           Search
-                        </Button>
-                        {search && (
-                           <Button variant='text' size='small' onClick={handleClearSearch}>
-                              Clear
-                           </Button>
-                        )}
-                     </Box>
-                     <Button
-                        variant='contained'
+            {!loadError && (loading ? <SectionSkeleton tiles={6} rows={0} label='Loading totals' /> : (
+               <StatTileGroup>
+                  <StatTile hero title='Total outstanding' value={formatMoney(pageTotals.total)} note={totalsNote}
+                     explanation={explainTotal('Balance / credit amounts added together; credits reduce the total.')} />
+                  <StatTile title='0–30 days' value={formatMoney(pageTotals.bucket_0_30)} note={totalsNote}
+                     explanation={explainTotal('Amounts aged 0 to 30 days.')} />
+                  <StatTile title='31–60 days' value={formatMoney(pageTotals.bucket_31_60)} note={totalsNote}
+                     explanation={explainTotal('Amounts aged 31 to 60 days.')} />
+                  <StatTile title='61–90 days' value={formatMoney(pageTotals.bucket_61_90)} note={totalsNote}
+                     explanation={explainTotal('Amounts aged 61 to 90 days.')} />
+                  <StatTile title='> 90 days' note={totalsNote} explanation={explainTotal('Amounts aged more than 90 days.')}
+                     value={
+                        <Box component='span' sx={{ color: pageTotals.bucket_over_90 > 0 ? 'error.main' : 'text.primary' }}>
+                           {formatMoney(pageTotals.bucket_over_90)}
+                        </Box>
+                     } />
+                  <StatTile title='Clients with balance' value={pagination.totalItems ?? '—'} note='All pages'
+                     explanation='Clients with an outstanding balance that match the current filters, counted across all pages.' />
+               </StatTileGroup>
+            ))}
+
+            <Paper variant='outlined' sx={{ borderRadius: 2 }}>
+               <FilterToolbar>
+                  <TextField
+                     size='small'
+                     label='Aging as of'
+                     type='date'
+                     InputLabelProps={{ shrink: true }}
+                     value={asOf}
+                     onChange={e=>{setAsOf(e.target.value);setPage(1);}}
+                     sx={{ width: 180, maxWidth: '100%' }}
+                  />
+                  <Box sx={{ flex: '1 1 280px', display: 'flex', gap: 1 }}>
+                     <TextField
                         size='small'
-                        startIcon={exporting ? <CircularProgress size={16} color='inherit' /> : <FileDownloadIcon />}
-                        disabled={exporting || loading || !!error || !!loadError || rows.length === 0}
-                        onClick={handleExport}
-                     >
-                        Export CSV
-                     </Button>
-                  </Stack>
-                  <Stack direction='row' spacing={1} flexWrap='wrap'>
+                        placeholder='Search by business name, client name, display name, or ID'
+                        value={searchInput}
+                        onChange={e => setSearchInput(e.target.value)}
+                        onKeyDown={handleSearchKeyDown}
+                        fullWidth
+                     />
+                     {search && (
+                        <Button variant='text' size='small' onClick={handleClearSearch}>
+                           Clear
+                        </Button>
+                     )}
+                  </Box>
+                  <Button
+                     variant='contained'
+                     size='small'
+                     startIcon={exporting ? <CircularProgress size={16} color='inherit' /> : <FileDownloadIcon />}
+                     disabled={exporting || loading || searchPending || !!error || !!loadError || rows.length === 0}
+                     onClick={handleExport}
+                     sx={{ ml: 'auto' }}
+                  >
+                     Export CSV
+                  </Button>
+                  <Stack direction='row' useFlexGap flexWrap='wrap' gap={1} sx={{ width: '100%' }}>
                      {AGE_FILTERS.map(opt => (
                         <Chip
                            key={String(opt.value)}
@@ -257,7 +326,10 @@ export default function AccountsReceivablePage() {
                         />
                      ))}
                   </Stack>
-               </Stack>
+                  <Box sx={{ width: '100%' }}>
+                     <ReportHistoryFilter value={recordedThrough} onChange={value=>{setRecordedThrough(value);setPage(1);}} />
+                  </Box>
+               </FilterToolbar>
             </Paper>
 
             {error && (
@@ -267,11 +339,12 @@ export default function AccountsReceivablePage() {
             )}
 
             {loadError ? <LoadError message={`Accounts receivable could not be loaded. ${loadError}`} onRetry={load} /> : <>
-            <Paper variant='outlined' sx={{ overflowX: 'auto' }}>
-               <Table size='small' sx={{minWidth:1500,'& th':{whiteSpace:'nowrap'},'& td':{verticalAlign:'top'},'& td:nth-of-type(n+5)':{whiteSpace:'nowrap'}}}>
+            {/* The header sticks within this box, which also scrolls sideways. It stays clear of the top bar. */}
+            <TableContainer component={Paper} variant='outlined' sx={{ maxHeight: 'max(320px, calc(100vh - 124px))' }}>
+               <Table stickyHeader size='small' sx={{minWidth:1500,'& th':{whiteSpace:'nowrap',bgcolor:'background.paper'},'& td':{verticalAlign:'top'},[`& td:nth-of-type(n+${showBusiness ? 5 : 4})`]:{whiteSpace:'nowrap'}}}>
                   <TableHead>
                      <TableRow>
-                        {COLUMNS.map(col => {
+                        {columns.map(col => {
                            const isActive = sort === col.field;
                            return (
                               <TableCell
@@ -294,14 +367,14 @@ export default function AccountsReceivablePage() {
                   <TableBody>
                      {loading && (
                         <TableRow>
-                           <TableCell colSpan={COLUMNS.length} align='center' sx={{ py: 4 }}>
+                           <TableCell colSpan={columns.length} align='center' sx={{ py: 4 }}>
                               <CircularProgress size={24} />
                            </TableCell>
                         </TableRow>
                      )}
                      {!loading && rows.length === 0 && (
                         <TableRow>
-                           <TableCell colSpan={COLUMNS.length} align='center' sx={{ py: 4, color: 'text.secondary' }}>
+                           <TableCell colSpan={columns.length} align='center' sx={{ py: 4, color: 'text.secondary' }}>
                               No balances match these filters. Try another business, date or search.
                            </TableCell>
                         </TableRow>
@@ -309,7 +382,7 @@ export default function AccountsReceivablePage() {
                      {!loading &&
                         rows.map(r => (
                            <TableRow key={r.entity_key || r.customer_id} hover>
-                              <TableCell>{r.billing_entity_name || 'Business name unavailable'}</TableCell>
+                              {showBusiness && <TableCell>{r.billing_entity_name || 'Business name unavailable'}</TableCell>}
                               <TableCell>{r.business_name || '—'}</TableCell>
                               <TableCell>{r.customer_name || '—'}</TableCell>
                               <TableCell>{r.display_name || '—'}{r.reconstructed && <Tooltip title='Some balances were estimated from historical records. Amounts stay in their supported age bucket; only amounts without a reliable date appear under Unknown age.'><Chip label='Estimated' aria-label='Estimated from historical records' size='small' variant='outlined' sx={{display:'block',width:'fit-content',mt:0.5}}/></Tooltip>}</TableCell>
@@ -326,7 +399,7 @@ export default function AccountsReceivablePage() {
                                           color: r.total_outstanding < 0 ? 'info.main' : 'error.main'
                                        }}
                                     >
-                                       {fmtCurrency(r.bucket_over_90)}
+                                       {formatMoney(r.bucket_over_90)}
                                     </Typography>
                                  ) : (
                                     <Typography variant='body2' color='text.disabled'>
@@ -352,15 +425,19 @@ export default function AccountsReceivablePage() {
                                  align='right'
                                  sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}
                               >
-                                 {fmtCurrency(r.total_outstanding)}
+                                 <Tooltip arrow describeChild title={bucketBreakdown(r)}>
+                                    <Box component='span' tabIndex={0} sx={{ textDecoration: 'underline dotted', textUnderlineOffset: 3, cursor: 'help' }}>
+                                       {formatMoney(r.total_outstanding)}
+                                    </Box>
+                                 </Tooltip>
                                  {r.total_outstanding < 0 && <Typography variant='caption' display='block' color='info.main'>Credit — no payment due</Typography>}
                               </TableCell>
                               <TableCell>
                                  <Stack spacing={0}>
                                     <Typography variant='body2'>{fmtDate(r.last_payment_date)}</Typography>
                                     {r.last_payment_amount != null && (
-                                       <Typography variant='caption' color='text.secondary'>
-                                          {fmtCurrency(r.last_payment_amount)}
+                                       <Typography variant='caption' color='text.secondary' align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                                          {formatMoney(r.last_payment_amount)}
                                        </Typography>
                                     )}
                                  </Stack>
@@ -380,32 +457,32 @@ export default function AccountsReceivablePage() {
                         ))}
                      {!loading && rows.length > 0 && (
                         <TableRow sx={{ '& td': { borderTop: '2px solid', borderTopColor: 'divider', fontWeight: 700 } }}>
-                           <TableCell colSpan={4}>Page totals</TableCell>
+                           <TableCell colSpan={showBusiness ? 4 : 3}>Page totals</TableCell>
                            <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                              {fmtCurrency(pageTotals.bucket_0_30)}
+                              {formatMoney(pageTotals.bucket_0_30)}
                            </TableCell>
                            <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                              {fmtCurrency(pageTotals.bucket_31_60)}
+                              {formatMoney(pageTotals.bucket_31_60)}
                            </TableCell>
                            <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                              {fmtCurrency(pageTotals.bucket_61_90)}
+                              {formatMoney(pageTotals.bucket_61_90)}
                            </TableCell>
                            <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums', color: pageTotals.bucket_over_90 > 0 ? 'error.main' : 'text.primary' }}>
-                              {fmtCurrency(pageTotals.bucket_over_90)}
+                              {formatMoney(pageTotals.bucket_over_90)}
                            </TableCell>
                            <TableCell />
                            <TableCell />
                            <TableCell />
                            <TableCell />
                            <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                              {fmtCurrency(pageTotals.total)}
+                              {formatMoney(pageTotals.total)}
                            </TableCell>
                            <TableCell colSpan={2} />
                         </TableRow>
                      )}
                   </TableBody>
                </Table>
-            </Paper>
+            </TableContainer>
 
             <Stack direction='row' justifyContent='space-between' alignItems='center' flexWrap='wrap' gap={1}>
                <Typography variant='caption' color='text.secondary'>

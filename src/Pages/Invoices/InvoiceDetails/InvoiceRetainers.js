@@ -1,10 +1,13 @@
-import { Stack, Typography } from '@mui/material';
+import { Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
 import ExpandableGrid from '../../../Components/DataGrids/ExpandableGrid';
+import { SectionSkeleton } from '../../../Components/Design/AsyncState';
+import { formatDate, formatMoney } from '../../../Components/Design/gridFormatters';
+
+const nowrap = { whiteSpace: 'nowrap' };
 
 export default function InvoiceRetainers({ invoiceData }) {
    if (!invoiceData || !invoiceData?.invoiceRetainersData) {
-      // Render a loading indicator or an empty state here
-      return <div>Loading...</div>;
+      return <SectionSkeleton label='Loading retainers' />;
    }
 
    const customerRetainers = invoiceData?.invoiceRetainersData ?? {};
@@ -28,7 +31,34 @@ export default function InvoiceRetainers({ invoiceData }) {
    return (
       <>
          <Stack spacing={3}>
-            {(customerRetainers.events || []).map(e => <Typography key={e.event_id}>{String(e.event_date).slice(0,10)} · {e.kind} {e.direction} ${Number(e.amount).toFixed(2)} · Available after: ${Number(e.available_after).toFixed(2)} · {e.reason} · {e.method} {e.reference}</Typography>)}
+            {!!customerRetainers.events?.length && (
+               <TableContainer component={Paper} variant='outlined' sx={{ mt: 2 }}>
+                  <Table size='small' aria-label='Retainer events' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                     <TableHead>
+                        <TableRow>
+                           <TableCell>Date</TableCell>
+                           <TableCell>Event</TableCell>
+                           <TableCell align='right'>Amount</TableCell>
+                           <TableCell align='right'>Available after</TableCell>
+                           <TableCell>Reason</TableCell>
+                           <TableCell>Method / reference</TableCell>
+                        </TableRow>
+                     </TableHead>
+                     <TableBody>
+                        {customerRetainers.events.map(e => (
+                           <TableRow key={e.event_id}>
+                              <TableCell sx={nowrap}>{formatDate(String(e.event_date).slice(0, 10))}</TableCell>
+                              <TableCell>{e.kind} {e.direction}</TableCell>
+                              <TableCell align='right' sx={nowrap}>{formatMoney(e.amount)}</TableCell>
+                              <TableCell align='right' sx={nowrap}>{formatMoney(e.available_after)}</TableCell>
+                              <TableCell>{e.reason}</TableCell>
+                              <TableCell>{e.method} {e.reference}</TableCell>
+                           </TableRow>
+                        ))}
+                     </TableBody>
+                  </Table>
+               </TableContainer>
+            )}
             <ExpandableGrid title='Retainers' idField='retainer_id' parentColumnName='parent_retainer_id' tableData={customerRetainers} displayColumnNames={displayColumnNames} />
          </Stack>
       </>

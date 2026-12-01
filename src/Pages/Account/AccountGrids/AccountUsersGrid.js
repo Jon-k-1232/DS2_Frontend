@@ -1,18 +1,33 @@
-import { Stack } from '@mui/material';
+import { useMemo } from 'react';
+import { Box, Paper } from '@mui/material';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import AddIcon from '@mui/icons-material/Add';
 import palette from '../../../Theme/palette';
 import AddUser from '../AccountForms/AddNewUser/AddUser';
+import { PageHeader, SectionSkeleton, formatMoney } from '../../../Components/Design';
+
+const pageSx = { p: { xs: 2, md: 3 } };
+const rateFields = ['cost_rate', 'billing_rate'];
+
+// Money on screen only: filtering, sorting and export keep the column's own type and raw value.
+const showAsMoney = column =>
+   rateFields.includes(column.field)
+      ? { ...column, align: 'right', headerAlign: 'right', cellClassName: 'ds2-tabular-nums', renderCell: ({ value }) => formatMoney(value) }
+      : column;
 
 export default function AccountUsersGrid({ customerData, setCustomerData }) {
-   if (!customerData || !customerData.teamMembersList || !customerData.teamMembersList.activeUserData) {
-      // You can render a loading indicator or an empty state here
-      return <div>Loading...</div>;
-   }
+   const activeUserData = customerData?.teamMembersList?.activeUserData;
+   const grid = activeUserData?.grid;
+   const tableData = useMemo(() => (grid?.columns ? { ...grid, columns: grid.columns.map(showAsMoney) } : grid), [grid]);
 
-   const {
-      teamMembersList: { activeUserData }
-   } = customerData;
+   if (!activeUserData) {
+      return (
+         <Box sx={pageSx}>
+            <PageHeader title='Users' />
+            <SectionSkeleton label='Loading users' />
+         </Box>
+      );
+   }
 
    const gridButtons = [
       {
@@ -24,18 +39,18 @@ export default function AccountUsersGrid({ customerData, setCustomerData }) {
    ];
 
    return (
-      <>
-         <Stack spacing={3}>
+      <Box sx={pageSx}>
+         <PageHeader title='Users' />
+         <Paper variant='outlined' sx={{ p: 1, borderRadius: 2 }}>
             <DataGridTable
-               title='Account Users'
-               tableData={activeUserData.grid}
+               tableData={tableData}
                checkboxSelection={false}
                arrayOfButtons={gridButtons}
                enableSingleRowClick
                rowSelectionOnly
                routeToPass={'/settings/users/editUser'}
             />
-         </Stack>
-      </>
+         </Paper>
+      </Box>
    );
 }

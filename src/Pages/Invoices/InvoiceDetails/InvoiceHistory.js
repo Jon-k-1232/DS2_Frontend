@@ -1,10 +1,11 @@
 import ActorName from '../../../Components/Workspace/ActorName';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, Checkbox, FormControlLabel, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { createPortal } from 'react-dom';
+import { Alert, Button, Checkbox, Chip, FormControlLabel, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { context } from '../../../App';
 import { invoiceExceptionCall } from '../../../Services/ApiCalls/InvoiceExceptionCalls';
 import { fetchFileDownload } from '../../../Services/ApiCalls/FetchCalls';
-export default function InvoiceHistory({ invoiceID, onBalanceChange, revision }) {
+export default function InvoiceHistory({ invoiceID, onBalanceChange, revision, statusSlot }) {
    const { accountID, userID, accessLevel } = useContext(context).loggedInUser;
    const admin=['admin','super admin'].includes((accessLevel || '').toLowerCase());
    const [history, setHistory] = useState(null);
@@ -47,7 +48,13 @@ export default function InvoiceHistory({ invoiceID, onBalanceChange, revision })
       finally { setBusy(false); }
    };
    if (!invoiceID) return null;
-   return <Box sx={{ my: 2 }} aria-label='Invoice history'>
+   // Shown in `statusSlot` when the page provides one, otherwise beside the section heading.
+   const lockChip = history?.sent_locked ? <Chip size='small' color='info' label='Sent · locked' /> : null;
+   return <Paper variant='outlined' component='section' aria-label='Invoice history' sx={{ p: 2.5, borderRadius: 2, mb: 2 }}>
+      <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={1} sx={{ mb: 1.5 }}>
+         <Typography component='h2' variant='h6'>Invoice history</Typography>
+         {statusSlot ? createPortal(lockChip, statusSlot) : lockChip}
+      </Stack>
       {error && <Alert severity='error'>{error}</Alert>}
       {history?.sent_locked && <Alert severity='info'>Sent — locked · {history.locked_invoice_number}. Original records and PDFs are preserved.</Alert>}
       {!admin && <Alert severity='info'>Only admins may flag, reverse or resolve a bounced-check exception.</Alert>}
@@ -75,12 +82,12 @@ export default function InvoiceHistory({ invoiceID, onBalanceChange, revision })
             <Button disabled={busy} onClick={() => act('resolve', { action: 'roll_forward' })}>Roll into next invoice</Button>
          </Stack>)}
       </Stack>}
-      {!!history?.revisions?.length && <Typography variant='h6'>Archived versions</Typography>}
+      {!!history?.revisions?.length && <Typography component='h3' variant='subtitle1' sx={{ mt: 1.5 }}>Archived versions</Typography>}
       {history?.revisions?.some(r => r.revision > 0) && <Typography variant='body2'>Each revision includes its correction and the unchanged original invoice. Reprint or resend both together.</Typography>}
       {history?.revisions?.map(r => <Button key={r.revision} disabled={busy || !r.artifact_key} onClick={() => download(r)}>
          {r.revision === 0 ? 'Reprint original' : `Reprint revision ${r.revision}`} (${Number(r.issued_amount).toFixed(2)})
       </Button>)}
-      {!!history?.events?.length && <Typography variant='h6'>History</Typography>}
+      {!!history?.events?.length && <Typography component='h3' variant='subtitle1' sx={{ mt: 1.5 }}>History</Typography>}
       {history?.events?.map(e => <Typography key={e.history_id} variant='body2' sx={{ my: 1 }}>
          {new Date(e.created_at).toLocaleString()} · <ActorName id={e.actor_id} name={e.actor_name}/> · {e.event.replaceAll('_', ' ')}
          {e.detail.reason ? ` · ${e.detail.reason}` : ''}
@@ -89,5 +96,5 @@ export default function InvoiceHistory({ invoiceID, onBalanceChange, revision })
          {e.detail.retainer_cancellations?.length ? ` · Cancelled credits: ${e.detail.retainer_cancellations.map(c => `retainer #${c.retainer_id} $${Number(c.amount).toFixed(2)}`).join(', ')}` : ''}
          {e.detail.after_balance != null ? ` · Balance $${Number(e.detail.after_balance).toFixed(2)}` : ''}
       </Typography>)}
-   </Box>;
+   </Paper>;
 }

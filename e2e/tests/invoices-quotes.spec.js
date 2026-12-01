@@ -33,18 +33,16 @@ test.describe('Invoice detail', () => {
     await page.getByPlaceholder('Search invoices').fill(invoice.invoice_number);
     await page.locator(`[role="row"][data-id="${invoice.customer_invoice_id}"]`).click();
     await expect(page).toHaveURL(/billing\/invoices\/\d+\/work$/);
-    // InvoiceDetails.js renders three side-by-side <table>s: contact info
-    // (customer name/address), invoice identity (invoice number/dates), and
-    // totals (beginning balance..amount due) — the invoice number is in the
-    // second one.
-    await expect(page.getByRole('table').nth(1)).toContainText(invoice.invoice_number);
+    // The invoice summary card heads the page: number, balance tiles and details.
+    const summary = page.getByRole('region', { name: 'Invoice summary' });
+    await expect(summary.getByRole('heading', { name: `Invoice ${invoice.invoice_number}`, exact: true })).toBeVisible();
     // These receipts arrived after finalize. They change current debt but
     // cannot rewrite the original issued totals or its frozen membership.
-    const totals = page.getByRole('table').nth(2);
-    await expect(totals).toContainText('Total Amount Due:22.50');
-    await expect(totals).toContainText('Total Payments:0.00');
-    await expect(totals).toContainText('Total Write Offs:0.00');
-    await expect(totals).toContainText('Current balance:15.5');
+    const tile = name => summary.getByRole('group', { name, exact: true });
+    await expect(tile('Total amount due')).toContainText('$22.50');
+    await expect(summary.locator('dt:text-is("Payments received") + dd')).toHaveText('$0.00');
+    await expect(tile('Write-offs')).toContainText('$0.00');
+    await expect(tile('Current balance')).toContainText('$15.50');
 
     await page.getByRole('tab', { name: 'Payments', exact: true }).click();
     await expect(page).toHaveURL(/billing\/invoices\/\d+\/payments$/);

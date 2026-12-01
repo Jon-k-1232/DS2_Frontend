@@ -7,6 +7,7 @@ import FileDropzone from '../../../../Components/FileDropzone/FileDropzone';
 import { uploadPaymentFile, fetchPaymentFiles, deletePaymentFile } from '../../../../Services/ApiCalls/PendingPaymentsCalls';
 import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import LoadError from '../../../../Components/LoadError';
+import { dateColumn } from '../../../../Components/Design/gridFormatters';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -85,10 +86,7 @@ export default function UploadTab({ onCountsChanged }) {
 
    const fileColumns = [
       { field: 'source_file', headerName: 'File Name', flex: 1, minWidth: 300 },
-      {
-         field: 'uploaded_at', headerName: 'Uploaded', width: 170,
-         valueFormatter: ({ value }) => value ? dayjs(value).format('MM/DD/YYYY h:mm A') : ''
-      },
+      dateColumn({ field: 'uploaded_at', headerName: 'Uploaded', width: 140 }),
       { field: 'payment_count', headerName: 'Payments', width: 100, type: 'number' },
       { field: 'processed_count', headerName: 'Approved', width: 100, type: 'number' },
       {

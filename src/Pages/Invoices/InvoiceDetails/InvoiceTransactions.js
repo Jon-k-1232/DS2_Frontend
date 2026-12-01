@@ -1,11 +1,11 @@
 import { Stack } from '@mui/material';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
+import { SectionSkeleton } from '../../../Components/Design/AsyncState';
 
 export default function InvoiceTransactions({ invoiceData }) {
    if (!invoiceData || !invoiceData.invoiceTransactionsData) {
-      // You can render a loading indicator or an empty state here
-      return <div>Loading...</div>;
+      return <SectionSkeleton label='Loading transactions' />;
    }
 
    const customerTransactions = invoiceData?.invoiceTransactionsData?.grid ?? {};

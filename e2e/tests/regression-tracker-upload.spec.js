@@ -123,7 +123,7 @@ test('uploading the same tracker twice names the earlier file and saves nothing 
   expect(second.response.status(),JSON.stringify(second.body)).toBe(409);
   // Count every alert in the upload panel before looking at its text, so a
   // second message fails the test however it is worded.
-  const panel = page.locator('.MuiPaper-root').filter({has:page.getByRole('heading',{name:'Submit Your Time Tracker',exact:true})});
+  const panel = page.getByRole('region',{name:'Submit your time tracker',exact:true});
   const alerts = panel.getByRole('alert');
   await expect(alerts).toHaveCount(1);
   await expect(alerts).toContainText(/already uploaded as/i);
@@ -162,5 +162,5 @@ test('a gateway timeout says the tracker may have been saved and links to Your t
   await expect(link).toHaveAttribute('href','/time-tracking/history');
   await link.click();
   await expect(page).toHaveURL('/time-tracking/history');
-  await expect(page.getByRole('heading',{name:'Time Tracker History',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Your trackers',exact:true})).toBeVisible();
 });

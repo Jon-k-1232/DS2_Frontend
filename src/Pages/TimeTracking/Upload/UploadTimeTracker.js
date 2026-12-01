@@ -9,6 +9,7 @@ import { uploadTimeTrackerFile, downloadLatestTimeTrackerTemplate, fetchTimeTrac
 import FileDropzone from '../../../Components/FileDropzone/FileDropzone';
 import LineFeedback from './LineFeedback';
 import LoadError from '../../../Components/LoadError';
+import { DetailRows, DetailSection, PageHeader, SummaryCard } from '../../../Components/Design';
 
 const acceptedExtensions = ['.csv', '.xls', '.xlsx', '.xlsm'];
 const MAX_FILE_SIZE_BYTES = 1024 * 1024;
@@ -289,39 +290,23 @@ const UploadTimeTracker = ({ setPageTitle }) => {
       [validationErrors]
    );
 
-   return (
-      <Stack spacing={3}>
-         {/* Submit a completed tracker. Master-template management lives on its
-             own sidebar page (Master Tracker Template), gated to super admins. */}
-         <Paper sx={{ p: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <Box>
-               <Typography variant='h5'>Submit Your Time Tracker</Typography>
-               <Typography variant='body2' color='text.secondary' sx={{ mt: 0.5 }}>
-                  Drop your completed tracker below to submit it for billing review.
-               </Typography>
-            </Box>
+   const detailRows = validationMetadata
+      ? [
+           ['Start Date', validationMetadata.startDate || 'N/A'],
+           ['End Date', validationMetadata.endDate || 'N/A'],
+           validationMetadata.submittedForDisplayName && ['Submitted For', validationMetadata.submittedForDisplayName],
+           validationMetadata.submittedByDisplayName &&
+              validationMetadata.submittedByUserId !== validationMetadata.submittedForUserId && ['Submitted By', validationMetadata.submittedByDisplayName]
+        ].filter(Boolean)
+      : [];
 
-            {/* Step 1 helper — get the blank template. Clearly distinct from submitting. */}
-            <Box
-               sx={{
-                  display: 'flex',
-                  flexDirection: { xs: 'column', sm: 'row' },
-                  alignItems: { xs: 'flex-start', sm: 'center' },
-                  justifyContent: 'space-between',
-                  gap: 1.5,
-                  p: 2,
-                  borderRadius: 1,
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  backgroundColor: 'action.hover'
-               }}
-            >
-               <Box>
-                  <Typography variant='subtitle2'>Need the blank tracker?</Typography>
-                  <Typography variant='body2' color='text.secondary'>
-                     Download the latest template, fill it out, then drop it below.
-                  </Typography>
-               </Box>
+   return (
+      <Box sx={{ p: { xs: 2, md: 3 } }}>
+         {/* Master-template management lives on its own sidebar page
+             (Master Tracker Template), gated to super admins. */}
+         <PageHeader
+            title='Upload time tracker'
+            actions={
                <Button
                   variant='outlined'
                   color='primary'
@@ -332,7 +317,13 @@ const UploadTimeTracker = ({ setPageTitle }) => {
                >
                   Download Latest Template
                </Button>
-            </Box>
+            }
+         />
+
+         <SummaryCard label='Submit your time tracker' sx={{ maxWidth: 760 }}>
+            <Typography variant='body2' color='text.secondary'>
+               Drop your completed tracker below to submit it for billing review. Need the blank tracker? Download the latest template, fill it out, then drop it below.
+            </Typography>
 
             {canSubmitForOthers && submissionUsersError && (
                <LoadError message={submissionUsersError} onRetry={() => setSubmissionUsersAttempt(n => n + 1)} />
@@ -433,29 +424,15 @@ const UploadTimeTracker = ({ setPageTitle }) => {
             </Typography>
 
             {validationMetadata && (
-               <Stack spacing={0.5}>
-                  <Typography variant='subtitle1'>Tracker Details</Typography>
-                  <Typography variant='body2' color='text.secondary'>
-                     Start Date: {validationMetadata?.startDate || 'N/A'}
-                  </Typography>
-                  <Typography variant='body2' color='text.secondary'>
-                     End Date: {validationMetadata?.endDate || 'N/A'}
-                  </Typography>
-                  {validationMetadata?.submittedForDisplayName && (
-                     <Typography variant='body2' color='text.secondary'>
-                        Submitted For: {validationMetadata.submittedForDisplayName}
-                     </Typography>
-                  )}
-                  {validationMetadata?.submittedByDisplayName &&
-                     validationMetadata?.submittedByUserId !== validationMetadata?.submittedForUserId && (
-                        <Typography variant='body2' color='text.secondary'>
-                           Submitted By: {validationMetadata.submittedByDisplayName}
-                        </Typography>
-                     )}
-               </Stack>
+               <DetailSection title='Tracker Details'>
+                  <DetailRows rows={detailRows} />
+               </DetailSection>
             )}
+         </SummaryCard>
 
-            {validationErrors.length > 0 && (
+         {/* Full width, outside the narrower card, so long messages are not cut off. */}
+         {validationErrors.length > 0 && (
+            <Paper variant='outlined' sx={{ p: 2, borderRadius: 2 }}>
                <Stack spacing={1}>
                   <Typography variant='subtitle1'>Validation Errors</Typography>
                   <DataGrid
@@ -467,9 +444,9 @@ const UploadTimeTracker = ({ setPageTitle }) => {
                      hideFooter
                   />
                </Stack>
-            )}
-         </Paper>
-      </Stack>
+            </Paper>
+         )}
+      </Box>
    );
 };
 

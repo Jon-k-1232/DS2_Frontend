@@ -21,6 +21,25 @@ for(const [tab,status,message] of [
  await expect(page.getByRole('columnheader',{name:'OCR Name',exact:true})).toHaveCount(0);
  expect(audit()).toEqual(before);
 });
+test('payment imports Upload tab can be reached and opened on a 320 px screen',async({page})=>{
+ const before=audit();
+ await page.setViewportSize({width:320,height:700});
+ await page.route('**/pending-payments/counts/**',route=>route.fulfill({json:{status:200,counts:{newPayments:999,all:999}}}));
+ await page.goto('/payments/imports');
+ await expect(page.getByRole('tab',{name:/All payments/})).toContainText('999');
+ const upload=page.getByRole('tab',{name:'Upload',exact:true});
+ // Scroll with the on-screen arrow, as a user would, until the whole tab is inside the tab strip.
+ const strip=page.getByRole('tablist',{name:'Pending payments tabs'}).locator('..');
+ const hidden=async()=>{const tab=await upload.boundingBox(),view=await strip.boundingBox();return tab.x+tab.width-(view.x+view.width);};
+ const forward=page.locator('.MuiTabs-scrollButtons').last();
+ await expect(forward).toBeVisible();
+ for(let step=0;step<4&&await hidden()>1;step++){await forward.click();await page.waitForTimeout(500);}
+ await expect.poll(hidden).toBeLessThanOrEqual(1);
+ await upload.click();
+ await expect(upload).toHaveAttribute('aria-selected','true');
+ await expect(page.getByText('Upload Payment Documents',{exact:true})).toBeVisible();
+ expect(audit()).toEqual(before);
+});
 test('payment imports keep the selected month when an earlier request finishes last',async({page})=>{
  const before=audit();let first=true,releaseOld,signalStarted;
  const started=new Promise(resolve=>{signalStarted=resolve;});

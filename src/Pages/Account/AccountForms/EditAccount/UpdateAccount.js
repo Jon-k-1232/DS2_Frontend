@@ -124,40 +124,40 @@ export default function UpdateAccount() {
    if (!accountData) return <Alert severity='info'>Loading the current account settings…</Alert>;
 
    return (
-      <Stack spacing={3} sx={{ '& > *': { marginBottom: 2 } }}>
+      <Stack spacing={2}>
          {/* `saving` stays true through the post-save reload, so nothing typed now is wiped by it. */}
-         <TextField size='small' sx={{ width: 350 }} label='Business Name' variant='standard' disabled={saving} value={accountData.accountName} onChange={e => updateAccountData('accountName', e.target.value)} />
+         <TextField size='small' fullWidth label='Business Name' variant='outlined' disabled={saving} value={accountData.accountName} onChange={e => updateAccountData('accountName', e.target.value)} />
          <Autocomplete
             size='small'
-            sx={{ width: 350 }}
+            fullWidth
             options={TYPE_OPTIONS}
             disabled={saving}
-            renderInput={params => <TextField {...params} label='Account Type' variant='standard' />}
+            renderInput={params => <TextField {...params} label='Account Type' variant='outlined' />}
             value={accountData.accountType}
             onChange={(e, newValue) => updateAccountData('accountType', newValue)}
          />
          <TextField
             size='small'
-            sx={{ width: 350 }}
+            fullWidth
             label='Statement To Appear On Invoices'
-            variant='standard'
+            variant='outlined'
             disabled={saving}
             value={accountData.accountStatement}
             onChange={e => updateAccountData('accountStatement', e.target.value)}
          />
          <TextField
             size='small'
-            sx={{ width: 350 }}
+            fullWidth
             label='Interest Statement To Appear On Invoices'
-            variant='standard'
+            variant='outlined'
             disabled={saving}
             value={accountData.accountInterestStatement}
             onChange={e => updateAccountData('accountInterestStatement', e.target.value)}
          />
          <TextField
             size='small'
-            sx={{ width: 350 }}
-            variant='standard'
+            fullWidth
+            variant='outlined'
             label='Interest Rate On Unpaid Invoices'
             type='number'
             disabled={saving}
@@ -167,10 +167,10 @@ export default function UpdateAccount() {
          />
          <Autocomplete
             size='small'
-            sx={{ width: 350 }}
+            fullWidth
             options={Object.values(TEMPLATE_OPTIONS)}
             disabled={saving}
-            renderInput={params => <TextField {...params} label='Template' variant='standard' />}
+            renderInput={params => <TextField {...params} label='Template' variant='outlined' />}
             value={accountData.template}
             onChange={(e, newValue) => updateAccountData('template', newValue)}
          />

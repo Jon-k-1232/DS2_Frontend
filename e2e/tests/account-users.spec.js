@@ -27,7 +27,7 @@ test.describe('Account Users', () => {
     await expect(page.getByText('This page is restricted to super admins.', { exact: true })).toBeVisible();
 
     await page.goto('/settings/account');
-    await expect(page.getByRole('heading', { name: 'Account Settings', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Account settings', exact: true })).toBeVisible();
     const settings=page.getByRole('navigation',{name:'Primary navigation'}).getByRole('button', { name: 'Settings', exact: true });
     if(await settings.getAttribute('aria-expanded')!=='true')await settings.click();
     await expect(page.getByRole('link', { name: 'Account settings', exact: true })).toBeVisible();

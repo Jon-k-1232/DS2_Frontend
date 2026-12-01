@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Stack, Button, Alert, Box } from '@mui/material';
+import { Stack, Button, Alert, Box, TextField } from '@mui/material';
 import { putUpdateAccountAddress } from '../../../../Services/ApiCalls/PutCalls';
 import { fetchAccountInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import { formObjectForAccountAddressUpdate } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import AddressTypeSelections from '../../../Customer/CustomerForms/AddCustomer/FormSubComponents/AddressTypeSelections';
-import AddressForm from '../../../Customer/CustomerForms/AddCustomer/FormSubComponents/AddressForm';
 import { useContext } from 'react';
 import { context } from '../../../../App';
 
@@ -80,11 +79,32 @@ export default function UpdateAccountAddress() {
       setTimeout(() => setPostStatus(null), 4000);
    };
 
+   const addressField = (key, label, type) => (
+      <TextField
+         size='small'
+         fullWidth
+         variant='outlined'
+         type={type}
+         label={label}
+         value={selectedItems[key]}
+         onChange={e => setSelectedItems(otherItems => ({ ...otherItems, [key]: e.target.value }))}
+      />
+   );
+
    return (
       <>
          <Stack spacing={3}>
-            <Stack>
-               <AddressForm selectedItems={selectedItems} setSelectedItems={setSelectedItems} />
+            <Stack spacing={2}>
+               {addressField('customerStreet', 'Street Address')}
+               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                  {addressField('customerCity', 'City')}
+                  {addressField('customerState', 'State')}
+                  {addressField('customerZip', 'Zip', 'number')}
+               </Stack>
+               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                  {addressField('customerPhone', 'Phone', 'tel')}
+                  {addressField('customerEmail', 'Email', 'email')}
+               </Stack>
             </Stack>
             <Stack>
                <AddressTypeSelections selectedItems={selectedItems} setSelectedItems={setSelectedItems} />

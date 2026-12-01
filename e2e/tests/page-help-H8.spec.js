@@ -33,17 +33,17 @@ test('credit memo names, status, sentence case and document numbers are clear at
  const c=await billedCustomer(page,prefix);await finalize(page,c);
  const i=rows(`SELECT customer_invoice_id,billing_entity_id FROM customer_invoices WHERE account_id=9001 AND customer_id=${c.id} AND parent_invoice_id IS NULL`)[0];
  const s=await (await page.request.get(`http://localhost:8003/invoices/${i.customer_invoice_id}/corrections`)).json();
- const posted=await page.request.post(`http://localhost:8003/invoices/${i.customer_invoice_id}/credit-memos`,{data:{amount:10,reason:'Correct an overcharge',entityId:i.billing_entity_id,ledgerFingerprint:s.ledgerFingerprint},headers:{'Idempotency-Key':randomUUID()}});expect(posted.ok()).toBe(true);
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Phoenix',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const dateLabel=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(`${date}T00:00:00Z`));
+ const posted=await page.request.post(`http://localhost:8003/invoices/${i.customer_invoice_id}/credit-memos`,{data:{amount:10,reason:'Correct an overcharge',date,entityId:i.billing_entity_id,ledgerFingerprint:s.ledgerFingerprint},headers:{'Idempotency-Key':randomUUID()}});expect(posted.ok()).toBe(true);
  const [memo]=rows(`SELECT number FROM credit_memos WHERE account_id=9001 AND customer_id=${c.id}`);
  await page.setViewportSize({width:1280,height:900});await page.goto('/billing/credit-memos');
  const row=page.getByRole('row').filter({hasText:memo.number});await expect(row).toBeVisible();
  await capture(page,info,'credit-memos-1280');
  await expect(page.getByRole('columnheader',{name:'Status',exact:true})).toBeVisible();
  await expect(row).toContainText('Admin Person');await expect(row).not.toContainText('User #90013');await expect(row).toContainText('Issued');
- const number=row.getByRole('cell',{name:memo.number,exact:true});expect(await row.getByText(/^2026-\d{2}-\d{2}$/).evaluate(n=>getComputedStyle(n).whiteSpace)).toBe('nowrap');
- expect(await number.evaluate(n=>getComputedStyle(n).whiteSpace)).toBe('nowrap');
- expect(await page.getByRole('link',{name:'Open an invoice to issue a credit memo'}).evaluate(n=>getComputedStyle(n).textTransform)).toBe('none');
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ const number=row.getByRole('cell',{name:memo.number,exact:true});expect(await row.getByText(dateLabel,{exact:true}).evaluate(n=>getComputedStyle(n).whiteSpace)).toBe('nowrap');
+ expect(await number.evaluate(n=>getComputedStyle(n).whiteSpace)).toBe('nowrap'); expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 for(const entry of navigation.flatMap(g=>g.children))test(`page help covers ${entry.path}`,async({page},info)=>{
  await page.setViewportSize({width:1280,height:900});await page.goto(entry.path);

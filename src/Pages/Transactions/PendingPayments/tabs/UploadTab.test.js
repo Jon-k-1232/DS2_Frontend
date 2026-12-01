@@ -12,16 +12,18 @@ jest.mock('@mui/x-data-grid', () => ({
       <div>
          {rows.map((row, index) => (
             <div key={index}>
-               {columns.map(column => (
-                  <div key={column.field}>{column.renderCell ? column.renderCell({ row }) : String(row[column.field] ?? '')}</div>
-               ))}
+               {columns.map(column => {
+                  const value = row[column.field];
+                  const text = column.valueFormatter ? column.valueFormatter({ value }) : String(value ?? '');
+                  return <div key={column.field}>{column.renderCell ? column.renderCell({ row, value }) : text}</div>;
+               })}
             </div>
          ))}
       </div>
    )
 }));
 
-const file = { source_file: 'scan.pdf', payment_count: 2, processed_count: 0, has_processed: false, uploaded_at: '2026-11-01T12:00:00Z' };
+const file = { source_file: 'scan.pdf', payment_count: 2, processed_count: 0, has_processed: false, uploaded_at: '2026-11-01T12:00:00' };
 const mount = () =>
    render(
       <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local' } }}>
@@ -59,6 +61,11 @@ test('confirming deletes the scan and refreshes the files', async () => {
    expect(await screen.findByText('File and associated pending payments deleted.')).toBeInTheDocument();
    expect(deletePaymentFile).toHaveBeenCalledWith('scan.pdf', 9001, 90013, 'local');
    await waitFor(() => expect(fetchPaymentFiles).toHaveBeenCalledTimes(2));
+});
+
+test('an uploaded file shows its upload date in the shared format', async () => {
+   mount();
+   expect(await screen.findByText('Nov 1, 2026')).toBeInTheDocument();
 });
 
 test('a failed file load shows an error, and Retry loads the files', async () => {

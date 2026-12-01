@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import EmployeeTrackerDashboard from './EmployeeTrackerDashboard';
 import { context } from '../../../App';
 import { fetchOutstandingTimesheetCounts, fetchAllEmployeeTimesheetsByID } from '../../../Services/ApiCalls/FetchCalls';
@@ -15,6 +15,61 @@ const mount = () =>
          <EmployeeTrackerDashboard />
       </context.Provider>
    );
+
+const tile = name => screen.getByRole('group', { name });
+
+test('the page title and the stat tiles total every loaded employee, whatever the search shows', async () => {
+   fetchOutstandingTimesheetCounts.mockResolvedValue({
+      timesheetsByEmployees: [
+         { user_id: 4, display_name: 'Pat Lee', trackers_by_month: '3', trackers_to_date: '10' },
+         { user_id: 5, display_name: 'Sam Roe', trackers_by_month: 4, trackers_to_date: 7 }
+      ]
+   });
+   mount();
+   expect(screen.getByRole('heading', { level: 1, name: 'Employee trackers' })).toBeInTheDocument();
+   expect(screen.getByRole('status', { name: 'Loading employee trackers' })).toBeInTheDocument();
+   expect(screen.queryByRole('group', { name: 'Staff' })).not.toBeInTheDocument();
+   expect(await screen.findByText('Pat Lee')).toBeInTheDocument();
+   expect(screen.queryByRole('status', { name: 'Loading employee trackers' })).not.toBeInTheDocument();
+
+   fireEvent.change(screen.getByPlaceholderText('Search employees…'), { target: { value: 'sam' } });
+
+   expect(screen.queryByText('Pat Lee')).not.toBeInTheDocument();
+   expect(screen.getByText('1 employee')).toBeInTheDocument();
+   expect(within(tile('Staff')).getByText('2')).toBeInTheDocument();
+   expect(within(tile('Trackers this month')).getByText('7')).toBeInTheDocument();
+   expect(within(tile('Trackers to date')).getByText('17')).toBeInTheDocument();
+});
+
+test('a missing count shows a dash instead of a short total', async () => {
+   fetchOutstandingTimesheetCounts.mockResolvedValue({
+      timesheetsByEmployees: [...employees.timesheetsByEmployees, { user_id: 5, display_name: 'Sam Roe', trackers_by_month: 2 }]
+   });
+   mount();
+   expect(await screen.findByText('Sam Roe')).toBeInTheDocument();
+
+   expect(within(tile('Trackers this month')).getByText('2')).toBeInTheDocument();
+   expect(within(tile('Trackers to date')).getByText('—')).toBeInTheDocument();
+});
+
+test('Clear resets the date filters and leaves the search alone', async () => {
+   fetchOutstandingTimesheetCounts.mockResolvedValue(employees);
+   mount();
+   expect(await screen.findByText('Pat Lee')).toBeInTheDocument();
+   const clear = screen.getByRole('button', { name: 'Clear' });
+   expect(clear).toBeDisabled();
+
+   fireEvent.change(screen.getByPlaceholderText('Search employees…'), { target: { value: 'pat' } });
+   fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-01-01' } });
+   fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-02-01' } });
+   expect(screen.getByText('2 active')).toBeInTheDocument();
+   fireEvent.click(clear);
+
+   expect(screen.getByLabelText('From')).toHaveValue('');
+   expect(screen.getByLabelText('To')).toHaveValue('');
+   expect(screen.getByPlaceholderText('Search employees…')).toHaveValue('pat');
+   expect(clear).toBeDisabled();
+});
 
 test('a failed employee load is an error, not "No employees found", and Retry refetches', async () => {
    fetchOutstandingTimesheetCounts.mockRejectedValueOnce(new Error('Read failed')).mockResolvedValue(employees);

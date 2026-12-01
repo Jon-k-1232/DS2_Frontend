@@ -12,6 +12,7 @@ import InvoiceWriteOffs from '../../../Pages/Invoices/InvoiceDetails/InvoiceWrit
 import InvoiceOutstandingInvoices from '../../../Pages/Invoices/InvoiceDetails/InvoiceOutstandingInvoices';
 import InvoiceRetainers from '../../../Pages/Invoices/InvoiceDetails/InvoiceRetainers';
 import InvoiceDetails from '../../../Pages/Invoices/InvoiceDetails/InvoiceDetails';
+import { SectionSkeleton } from '../../../Components/Design/AsyncState';
 
 export default function InvoiceRoutes({ customerData, setCustomerData }) {
    const {invoiceId} = useParams();
@@ -48,13 +49,13 @@ export default function InvoiceRoutes({ customerData, setCustomerData }) {
 
    if(!selectedInvoiceID)return <SelectionRecovery/>;
    if(loadError)return <Stack spacing={2}><Alert severity='error'>{loadError}</Alert><Button onClick={()=>setRetry(n=>n+1)}>Try again</Button></Stack>;
-   if(!invoiceData)return <div role='status'>Loading invoice…</div>;
+   if(!invoiceData)return <SectionSkeleton tiles={3} label='Loading invoice'/>;
 
    return (
       <>
          <Stack>
-            <PageNavigationHeader menuOptions={menuOptions} onClickNavigation={() => {}} currentLocation={location} />
             <InvoiceDetails key={selectedInvoiceID} invoiceData={invoiceData} postStatus={postStatus} setPostStatus={data => setPostStatus(data)} />
+            <PageNavigationHeader menuOptions={menuOptions} onClickNavigation={() => {}} currentLocation={location} />
 
             <Routes>
                <Route index element={<InvoiceTransactions invoiceData={invoiceData}/>} />

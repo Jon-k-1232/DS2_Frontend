@@ -1,11 +1,12 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, CircularProgress, FormControlLabel, Paper, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Alert, Box, FormControlLabel, Paper, Stack, Switch, TextField, Typography } from '@mui/material';
 import Autocomplete from '@mui/material/Autocomplete';
 import Checkbox from '@mui/material/Checkbox';
 import { context } from '../../../App';
 import { fetchAccountAutomations } from '../../../Services/ApiCalls/FetchCalls';
 import { updateAccountAutomationSetting } from '../../../Services/ApiCalls/PutCalls';
 import LoadError from '../../../Components/LoadError';
+import { PageHeader, SectionSkeleton } from '../../../Components/Design';
 
 // Named delivery chosen but nobody picked: this is never saved.
 const needsRecipients = automation => !automation.sendToAll && automation.recipientUserIds.length === 0;
@@ -203,8 +204,11 @@ const AccountAutomations = () => {
    );
 
    return (
-      <Stack spacing={3}>
-         <Typography variant='h5'>Automations</Typography>
+      <Stack spacing={2} sx={{ p: { xs: 2, md: 3 } }}>
+         {/* The header carries its own bottom margin; the stack supplies the spacing here. */}
+         <Box sx={{ '& > div': { mb: 0 } }}>
+            <PageHeader title='Automations' />
+         </Box>
 
          {error && (
             <Alert severity='error' onClose={() => setError('')}>
@@ -213,9 +217,7 @@ const AccountAutomations = () => {
          )}
 
          {loading ? (
-            <Stack alignItems='center' justifyContent='center' sx={{ minHeight: 160 }}>
-               <CircularProgress />
-            </Stack>
+            <SectionSkeleton label='Loading automations' />
          ) : loadError ? (
             <LoadError message={loadError} onRetry={loadAutomations} />
          ) : automations.length ? (
@@ -226,7 +228,7 @@ const AccountAutomations = () => {
                      const recipientsDisabled = automation.sendToAll;
                      const selectedOptions = userOptions.filter(option => automation.recipientUserIds.includes(option.userId));
                      return (
-                        <Paper key={automation.key} elevation={1} sx={{ p: 2 }}>
+                        <Paper key={automation.key} variant='outlined' sx={{ p: 2, borderRadius: 2 }}>
                            <Stack spacing={2}>
                               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent='space-between' alignItems={{ xs: 'flex-start', sm: 'center' }}>
                                  <Stack spacing={0.5}>

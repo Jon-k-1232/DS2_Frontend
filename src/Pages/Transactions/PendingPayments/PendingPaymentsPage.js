@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
-import { Box, Tab, Badge, Stack } from '@mui/material';
+import { Box, Tab, Badge, Stack, Paper } from '@mui/material';
 import { TabContext, TabList, TabPanel } from '@mui/lab';
 import { context } from '../../../App';
 import { fetchPendingPaymentCounts } from '../../../Services/ApiCalls/PendingPaymentsCalls';
@@ -8,13 +8,15 @@ import ProcessedPaymentsTab from './tabs/ProcessedPaymentsTab';
 import AllPaymentsTab from './tabs/AllPaymentsTab';
 import UploadTab from './tabs/UploadTab';
 import LoadError from '../../../Components/LoadError';
+import { PageHeader, StatTile, StatTileGroup } from '../../../Components/Design';
 
 export default function PendingPaymentsPage({ customerData, setCustomerData }) {
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser;
 
    const [activeTab, setActiveTab] = useState('new');
-   const [counts, setCounts] = useState({ newPayments: 0, processed: 0, all: 0 });
+   // Null until the first successful read, so an unknown count never shows as zero.
+   const [counts, setCounts] = useState(null);
 
    const [countsError, setCountsError] = useState('');
 
@@ -33,7 +35,7 @@ export default function PendingPaymentsPage({ customerData, setCustomerData }) {
          setCountsError('');
       } catch (error) {
          if (request !== countsRequest.current) return;
-         setCountsError('Payment counts could not be loaded. Tab badges may be missing or out of date.');
+         setCountsError('Payment counts could not be loaded. Totals and tab badges may be missing or out of date.');
       }
    }, [accountID, userID, token]);
 
@@ -47,35 +49,51 @@ export default function PendingPaymentsPage({ customerData, setCustomerData }) {
       </span>
    );
 
+   const countNote = countsError ? (counts ? 'May be out of date' : 'Not loaded') : undefined;
+
    return (
-      <Stack spacing={2}>
-         {countsError && <LoadError message={countsError} onRetry={refreshCounts} />}
-         <TabContext value={activeTab}>
-            <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-               <TabList onChange={(_, value) => setActiveTab(value)} aria-label='Pending payments tabs'>
-                  <Tab label={tabLabel('New payments', counts.newPayments)} value='new' />
-                  <Tab label='Processed' value='processed' />
-                  <Tab label={tabLabel('All payments', counts.all)} value='all' />
-                  <Tab label='Upload' value='upload' />
-               </TabList>
-            </Box>
+      <Box>
+         <PageHeader title='Payment imports' />
+         <Stack spacing={2}>
+            {countsError && <LoadError message={countsError} onRetry={refreshCounts} />}
+            <StatTileGroup>
+               <StatTile title='New to review' value={counts?.newPayments ?? '—'} note={countNote}
+                  explanation='Imported payments waiting for review on the New payments tab.' />
+               <StatTile title='All imported' value={counts?.all ?? '—'} note={countNote}
+                  explanation='Imported payments counted for the All payments tab.' />
+            </StatTileGroup>
 
-            <TabPanel value='new' sx={{ p: 0, pt: 2 }}>
-               <NewPaymentsTab customerData={customerData} setCustomerData={setCustomerData} onCountsChanged={refreshCounts} />
-            </TabPanel>
+            <Paper variant='outlined' sx={{ borderRadius: 2 }}>
+               <TabContext value={activeTab}>
+                  <Box sx={{ borderBottom: 1, borderColor: 'divider', px: { xs: 0, sm: 2 } }}>
+                     {/* The tabs and badges outgrow a phone screen, so they scroll, with arrows there too. */}
+                     <TabList variant='scrollable' scrollButtons='auto' allowScrollButtonsMobile
+                        onChange={(_, value) => setActiveTab(value)} aria-label='Pending payments tabs'>
+                        <Tab label={tabLabel('New payments', counts?.newPayments)} value='new' />
+                        <Tab label='Processed' value='processed' />
+                        <Tab label={tabLabel('All payments', counts?.all)} value='all' />
+                        <Tab label='Upload' value='upload' />
+                     </TabList>
+                  </Box>
 
-            <TabPanel value='processed' sx={{ p: 0, pt: 2 }}>
-               <ProcessedPaymentsTab />
-            </TabPanel>
+                  <TabPanel value='new' sx={{ p: 2 }}>
+                     <NewPaymentsTab customerData={customerData} setCustomerData={setCustomerData} onCountsChanged={refreshCounts} />
+                  </TabPanel>
 
-            <TabPanel value='all' sx={{ p: 0, pt: 2 }}>
-               <AllPaymentsTab />
-            </TabPanel>
+                  <TabPanel value='processed' sx={{ p: 2 }}>
+                     <ProcessedPaymentsTab />
+                  </TabPanel>
 
-            <TabPanel value='upload' sx={{ p: 0, pt: 2 }}>
-               <UploadTab onCountsChanged={refreshCounts} />
-            </TabPanel>
-         </TabContext>
-      </Stack>
+                  <TabPanel value='all' sx={{ p: 2 }}>
+                     <AllPaymentsTab />
+                  </TabPanel>
+
+                  <TabPanel value='upload' sx={{ p: 2 }}>
+                     <UploadTab onCountsChanged={refreshCounts} />
+                  </TabPanel>
+               </TabContext>
+            </Paper>
+         </Stack>
+      </Box>
    );
 }

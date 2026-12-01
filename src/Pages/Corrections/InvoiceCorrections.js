@@ -1,13 +1,14 @@
 import ActorName from '../../Components/Workspace/ActorName';
 import React,{useContext,useEffect,useRef,useState,useCallback} from 'react';
-import {Alert,Button,Stack,TextField,Typography,Checkbox,FormControlLabel,Divider} from '@mui/material';
+import {createPortal} from 'react-dom';
+import {Alert,Button,Stack,TextField,Typography,Checkbox,FormControlLabel,Chip,Paper} from '@mui/material';
 import {Link} from 'react-router-dom';
 import {context} from '../../App';
 import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import {isAdjustmentAdmin} from '../../Components/AdminAdjustment';
 import {correctionCall,correctionError,correctionPdf} from '../../Services/ApiCalls/CorrectionCalls';
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Phoenix',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-export default function InvoiceCorrections({invoiceID,onChanged}){
+export default function InvoiceCorrections({invoiceID,onChanged,statusSlot}){
  const {loggedInUser}=useContext(context),admin=isAdjustmentAdmin(loggedInUser.accessLevel);
  const [data,setData]=useState(null),[mode,setMode]=useState(''),[form,setForm]=useState({amount:'',reason:'',date:today(),replacementEntityId:null,allowCreditExcess:false,transferReleasedCredit:false}),[lines,setLines]=useState([{description:'',amount:''}]),[preview,setPreview]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const key=useRef(null),flight=useRef(false),generation=useRef(0);
@@ -23,7 +24,9 @@ export default function InvoiceCorrections({invoiceID,onChanged}){
   else{key.current ||= window.crypto.randomUUID();const r=await correctionCall(`/invoices/${invoiceID}/${mode==='memo'?'credit-memos':'void-rebill'}`,'post',{...body(),...(mode==='void'?{previewFingerprint:preview.previewFingerprint}:{})},key.current);setMessage(r.message);setMode('');setPreview(null);await load();if(onChanged)onChanged();}
  }catch(e){setError(correctionError(e));}finally{flight.current=false;setBusy(false);}};
  const pdf=async path=>{try{await correctionPdf(path);}catch(e){setError(correctionError(e));}};
- return <Stack spacing={2} aria-label='Invoice corrections'><Divider/><Typography variant='h6'>Invoice corrections</Typography>{error && <Alert severity='error'>{error}<Button disabled={busy} onClick={load}>Refresh correction</Button></Alert>}{message && <Alert severity='success'>{message}</Alert>}
+ // Shown in `statusSlot` when the page provides one, otherwise beside the section heading.
+ const chips=<>{data && !data.finalized && <Chip size='small' color='warning' label='Draft'/>}{data?.void && <Chip size='small' color='error' label='Void'/>}</>;
+ return <Paper variant='outlined' component='section' aria-label='Invoice corrections' sx={{p:2.5,borderRadius:2,mb:2}}><Stack spacing={2}><Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={1}><Typography component='h2' variant='h6'>Invoice corrections</Typography>{statusSlot?createPortal(chips,statusSlot):chips}</Stack>{error && <Alert severity='error'>{error}<Button disabled={busy} onClick={load}>Refresh correction</Button></Alert>}{message && <Alert severity='success'>{message}</Alert>}
  {!admin && <Alert severity='info'>Only admins may issue credit memos or void and rebill. Correction history remains available.</Alert>}
  {data && <><Typography>Business #{data.entityId} · Original new charges ${data.originalNetCharges} · Open debt ${data.openAmount} · Available to credit ${data.remainingCreditMemoAmount}</Typography>
  {data.void && <Alert severity='warning'>Original — void. {data.void.reason}<Button onClick={()=>pdf(`/invoice-voids/${data.void.void_id}/pdf`)}>Download void document</Button></Alert>}
@@ -43,5 +46,5 @@ export default function InvoiceCorrections({invoiceID,onChanged}){
  </Stack>}
  <Typography variant='h6'>Credit memo history</Typography>{data.memos.map(m=><Stack key={m.memo_id} direction='row'><Typography>{m.number} · ${m.amount} · {String(m.effective_date || '').slice(0,10)} · <ActorName id={m.actor_id} name={m.actor_name}/> · {m.reason}{m.reversed?' · Reversed':''}</Typography><Button onClick={()=>pdf(`/credit-memos/${m.memo_id}/pdf`)}>Download {m.number}</Button>{m.reversal_id && <Button onClick={()=>pdf(`/credit-memos/reversals/${m.reversal_id}/pdf`)}>Download reversal of {m.number}</Button>}</Stack>)}
  </>}
- </Stack>;
+ </Stack></Paper>;
 }

@@ -1,10 +1,19 @@
 import InvoiceCorrections from '../../Corrections/InvoiceCorrections';
 import InvoiceHistory from './InvoiceHistory';
 import { useContext, useState } from 'react';
-import { Stack, Divider, Button, Box, Alert } from '@mui/material';
+import { Stack, Button, Box, Alert, Collapse, Typography } from '@mui/material';
 import { fetchFileDownload } from '../../../Services/ApiCalls/FetchCalls';
-import dayjs from 'dayjs';
 import { context } from '../../../App';
+import { DetailRows, DetailSection } from '../../../Components/Design/DetailSection';
+import { StatTile, StatTileGroup, SummaryCard } from '../../../Components/Design/SummaryCard';
+import { formatDate, formatMoney } from '../../../Components/Design/gridFormatters';
+
+const detailsKey = 'ds2.invoiceDetails.detailsOpen';
+const present = value => String(value ?? '').trim() !== '';
+// Statement dates are calendar days, so the viewer's time zone must not move them.
+const statementDate = value => formatDate(value, { calendarDate: true });
+// Payments, write-offs and retainers are stored as negative amounts. Show them as amounts received or credited.
+const credited = value => present(value) ? formatMoney(-Number(value)) : formatMoney(value);
 
 export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus }) {
    const {
@@ -13,6 +22,13 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
 
    const [currentBalance, setCurrentBalance] = useState(null);
    const [historyRevision, setHistoryRevision] = useState(0);
+   // The history and corrections sections place their status chips here, in the summary header.
+   const [statusSlot, setStatusSlot] = useState(null);
+   const [detailsOpen, setDetailsOpen] = useState(() => sessionStorage.getItem(detailsKey) !== 'false');
+   const toggleDetails = () => {
+      sessionStorage.setItem(detailsKey, String(!detailsOpen));
+      setDetailsOpen(!detailsOpen);
+   };
    const { invoiceDetails = {} } = invoiceData ?? {};
 
    const {
@@ -42,7 +58,10 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
       total_write_offs
    } = invoiceDetails;
 
-   let dueDate = dayjs(due_date).format('MMMM DD, YYYY');
+   const latestBalance = currentBalance ?? invoiceDetails.current_remaining_balance;
+   const hasLatestBalance = latestBalance != null;
+
+   let dueDate = statementDate(due_date);
    // A credit statement keeps its recorded date; without one there is no date to show.
    if (Number(total_amount_due) < 0) dueDate = due_date ? `${dueDate} (No payment due)` : 'No payment due';
 
@@ -52,149 +71,97 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
       setPostStatus(downloadedPdfFile);
    };
 
+   const totalLabel = Number(total_amount_due) < 0 ? 'Issued credit balance' : 'Total amount due';
+   const totalBreakdown = [
+      ['Beginning balance', beginning_balance, formatMoney],
+      ['Plus charges', total_charges, formatMoney],
+      ['Less payments received', total_payments, credited],
+      ['Less write-offs credited', total_write_offs, credited],
+      ['Less retainers applied', total_retainers, credited]
+   ].filter(([, value]) => present(value)).map(([label, value, format]) => [label, format(value)]);
+   const paymentParts = [total_payments, total_retainers].filter(present);
+   const paymentsAndRetainers = paymentParts.length ? credited(paymentParts.reduce((sum, value) => sum + Number(value), 0)) : formatMoney(null);
+
+   const header = (
+      <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='flex-start' justifyContent='space-between' gap={2}>
+         <Box sx={{ minWidth: 0 }}>
+            <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={1}>
+               <Typography component='h2' variant='h4' sx={{ overflowWrap: 'anywhere' }}>Invoice {invoice_number}</Typography>
+               <Stack ref={setStatusSlot} direction='row' useFlexGap flexWrap='wrap' gap={1} />
+            </Stack>
+            <Typography variant='subtitle1' sx={{ overflowWrap: 'anywhere' }}>{customer_name}</Typography>
+         </Box>
+         <Box sx={{ minWidth: 280, maxWidth: '100%' }}>
+            <DetailRows rows={[['Invoice date', statementDate(invoice_date)], ['Due date', dueDate]]} />
+         </Box>
+         <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={1}>
+            {/* The details are unmounted while hidden, so they are referenced only while open. */}
+            <Button size='small' color='inherit' aria-controls={detailsOpen ? 'invoice-details' : undefined} aria-expanded={detailsOpen} onClick={toggleDetails}>
+               {detailsOpen ? 'Hide details' : 'Show details'}
+            </Button>
+            <Button size='small' variant='outlined' onClick={handleSubmit}>Download Invoice</Button>
+         </Stack>
+      </Stack>
+   );
+
    return (
       <>
-         {Number(total_amount_due) < 0 && <Alert severity='info'>Credit statement — no payment due at issuance. Finalize means sent and locked; later activity appears in the current balance.</Alert>}
-         <Stack style={styles.tableContainer}>
-            <table style={styles.tableWrapper}>
-               <tbody>
-                  <tr>
-                     <th style={styles.thStyle}>Company Name:</th>
-                     <td style={styles.tdStyle}>{customer_name}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Billing Address:</th>
-                     <td style={styles.tdStyle}>
-                        {customer_street}
-                        <br />
-                        {customer_city} {customer_state}, {customer_zip}
-                     </td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Client Phone:</th>
-                     <td style={styles.tdStyle}>{customer_phone}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Email:</th>
-                     <td style={styles.tdStyle}>{customer_email}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Client ID Row ID:</th>
-                     <td style={styles.tdStyle}>{customer_id}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Client Address Row ID:</th>
-                     <td style={styles.tdStyle}>{customer_info_id}</td>
-                  </tr>
-               </tbody>
-            </table>
+         {Number(total_amount_due) < 0 && <Alert severity='info' sx={{ mb: 2 }}>Credit statement — no payment due at issuance. Finalize means sent and locked; later activity appears in the current balance.</Alert>}
+         <SummaryCard label='Invoice summary' header={header}>
+            <StatTileGroup columns={3}>
+               <StatTile hero title={totalLabel} value={formatMoney(total_amount_due)} note='As recorded on this statement'
+                  explanation={<DetailRows rows={[...totalBreakdown, [totalLabel, formatMoney(total_amount_due)]]} />} />
+               <StatTile title='Current balance' value={formatMoney(latestBalance ?? remaining_balance_on_invoice)}
+                  note={hasLatestBalance ? 'Latest recorded balance' : 'Statement balance shown'}
+                  explanation={hasLatestBalance
+                     ? 'The balance of this invoice including later payments and corrections. It can differ from the original statement.'
+                     : "No current balance is available, so this shows this statement's recorded remaining balance."} />
+               <StatTile title='Amount remaining' value={formatMoney(remaining_balance_on_invoice)} note='This statement'
+                  explanation="This statement's recorded remaining balance." />
+               <StatTile title='Charges' value={formatMoney(total_charges)} note='On this statement'
+                  explanation='Total charges recorded on this statement.' />
+               <StatTile title='Payments & retainers' value={paymentsAndRetainers} note={`Payments ${credited(total_payments)} · Retainers ${credited(total_retainers)}`}
+                  explanation='Payments received plus retainers applied, as recorded on this statement.' />
+               <StatTile title='Write-offs' value={credited(total_write_offs)} note='Credited'
+                  explanation='Amounts written off, as recorded on this statement.' />
+            </StatTileGroup>
 
-            <table style={styles.tableWrapper}>
-               <tbody>
-                  <tr>
-                     <th style={styles.thStyle}>Invoice ID:</th>
-                     <td style={styles.tdStyle}>{invoice_number}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Invoice Date:</th>
-                     <td style={styles.tdStyle}>{dayjs(invoice_date).format('MMMM DD, YYYY')}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Invoice Due Date:</th>
-                     <td style={styles.tdStyle}>{dueDate}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Data Start Date:</th>
-                     <td style={styles.tdStyle}>{dayjs(start_date).format('MMMM DD, YYYY')}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Data End Date:</th>
-                     <td style={styles.tdStyle}>{dayjs(end_date).format('MMMM DD, YYYY')}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Fully Paid Date:</th>
-                     <td style={styles.tdStyle}>{fully_paid_date ? dayjs(fully_paid_date).format('MMMM DD, YYYY') : 'Outstanding'}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Invoice Row ID:</th>
-                     <td style={styles.tdStyle}>{customer_invoice_id}</td>
-                  </tr>
-               </tbody>
-            </table>
-
-            <table style={styles.tableWrapper}>
-               <tbody>
-                  <tr>
-                     <th style={styles.thStyle}>Beginning Balance:</th>
-                     <td style={styles.tdStyle}>{beginning_balance}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Total Payments:</th>
-                     <td style={styles.tdStyle}>{total_payments}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Total Retainers:</th>
-                     <td style={styles.tdStyle}>{total_retainers}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Total Charges:</th>
-                     <td style={styles.tdStyle}>{total_charges}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Total Write Offs:</th>
-                     <td style={styles.tdStyle}>{total_write_offs}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>{Number(total_amount_due) < 0 ? 'Issued credit balance:' : 'Total Amount Due:'}</th>
-                     <td style={styles.tdStyle}>{total_amount_due}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Amount Remaining:</th>
-                     <td style={styles.tdStyle}>{remaining_balance_on_invoice}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Current balance:</th>
-                     <td style={styles.tdStyle}>{currentBalance ?? invoiceDetails.current_remaining_balance ?? remaining_balance_on_invoice}</td>
-                  </tr>
-               </tbody>
-            </table>
-            <Box>
-               <Button onClick={handleSubmit}>Download Invoice</Button>
-            </Box>
-         </Stack>
-         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-         <InvoiceHistory invoiceID={customer_invoice_id} onBalanceChange={setCurrentBalance} revision={historyRevision} />
-         <InvoiceCorrections invoiceID={customer_invoice_id} onChanged={() => setHistoryRevision(previous => previous + 1)} />
-         <Divider style={styles.divider} />
+            <Collapse in={detailsOpen} id='invoice-details' unmountOnExit>
+               <Box sx={{
+                  display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1.15fr 1fr 0.95fr' }, gap: 2.5,
+                  pt: 2, borderTop: 1, borderColor: 'divider',
+                  '& > section + section': { pl: { lg: 2.5 }, borderLeft: { lg: 1 }, borderColor: { lg: 'divider' } }
+               }}>
+                  <DetailSection title='Client'>
+                     <DetailRows rows={[
+                        ['Billing address', <>{customer_street}<br />{customer_city} {customer_state}, {customer_zip}</>],
+                        ['Client phone', customer_phone || '—'],
+                        ['Email', customer_email || '—'],
+                        ['Client ID row ID', customer_id ?? '—'],
+                        ['Client address row ID', customer_info_id ?? '—']
+                     ]} />
+                  </DetailSection>
+                  <DetailSection title='Statement record'>
+                     <DetailRows rows={[
+                        ['Data start date', statementDate(start_date)],
+                        ['Data end date', statementDate(end_date)],
+                        ['Fully paid date', fully_paid_date ? statementDate(fully_paid_date) : 'Outstanding'],
+                        ['Invoice row ID', customer_invoice_id ?? '—']
+                     ]} />
+                  </DetailSection>
+                  <DetailSection title='Statement totals'>
+                     <DetailRows rows={[
+                        ['Beginning balance', formatMoney(beginning_balance)],
+                        ['Payments received', credited(total_payments)],
+                        ['Retainers applied', credited(total_retainers)]
+                     ]} />
+                  </DetailSection>
+               </Box>
+            </Collapse>
+         </SummaryCard>
+         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mb: 2 }}>{postStatus.message}</Alert>}
+         <InvoiceHistory invoiceID={customer_invoice_id} onBalanceChange={setCurrentBalance} revision={historyRevision} statusSlot={statusSlot} />
+         <InvoiceCorrections invoiceID={customer_invoice_id} onChanged={() => setHistoryRevision(previous => previous + 1)} statusSlot={statusSlot} />
       </>
    );
 }
-
-const styles = {
-   component: {
-      paddingBottom: '20px'
-   },
-   tableContainer: {
-      padding: '6px 0px',
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'space-around',
-      alignSelf: 'flexStart'
-   },
-   thStyle: {
-      textAlign: 'left',
-      width: '180px'
-   },
-   tdStyle: {
-      textAlign: 'left',
-      width: '320',
-      paddingRight: '20px'
-   },
-   tableWrapper: {
-      fontSize: '0.875rem',
-      height: 'min-Content'
-   },
-   divider: {
-      marginTop: '20px'
-   }
-};

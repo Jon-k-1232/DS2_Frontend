@@ -56,6 +56,21 @@ test.each([
    expect(patches()[0][2]).toEqual(expect.objectContaining({ ...change, expectedVersion: 1 }));
 });
 
+test('the status chips show the stored flags and change only after a confirmed save', async () => {
+   await mount();
+   expect(screen.getByRole('heading', { level: 1, name: 'Billing businesses' })).toBeInTheDocument();
+   const company = screen.getByRole('region', { name: 'Company' });
+   expect(within(company).getByText('Active')).toBeInTheDocument();
+   expect(within(company).queryByText('Default')).not.toBeInTheDocument();
+
+   fireEvent.click(screen.getByRole('checkbox', { name: 'Default business for new entries' }));
+   expect(within(company).queryByText('Default')).not.toBeInTheDocument();
+   save();
+   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm change' }));
+
+   expect(await within(company).findByText('Default')).toBeInTheDocument();
+});
+
 test('a save that leaves both flags alone is not interrupted', async () => {
    await mount();
    save();

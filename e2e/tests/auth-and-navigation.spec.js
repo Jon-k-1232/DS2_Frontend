@@ -10,11 +10,11 @@ const markers={
  '/work/review':['heading','Transaction Review'], '/work/review/entities':['heading','Business assignments needing review'],
  '/billing/create':['heading','Create New Invoices'], '/payments/receive':['heading','Receive payment'],
  '/payments/receipts':['heading','Payment receipts'], '/payments/credits':['heading','Client credits and refunds'],
- '/payments/refunds':['heading','Money returned to clients'], '/payments/transfers':['heading','Credit transfers between businesses'],
+ '/payments/refunds':['heading','Refunds'], '/payments/transfers':['heading','Credit transfers between businesses'],
  '/billing/credit-memos':['heading','Credit memos'], '/receivables/aging':['heading','Accounts receivable'],
- '/time-tracking/upload':['heading','Submit Your Time Tracker'], '/time-tracking/history':['heading','Time Tracker History'],
- '/time-tracking/trackingAdministration':['heading','Employee Time Trackers'], '/settings/tracker':['heading','Time Tracker Staff'],
- '/settings/account':['heading','Account Settings'], '/settings/automations':['heading','Automations'],
+ '/time-tracking/upload':['heading','Upload time tracker'], '/time-tracking/history':['heading','Your trackers'],
+ '/time-tracking/trackingAdministration':['heading','Employee trackers'], '/settings/tracker':['heading','Time Tracker Staff'],
+ '/settings/account':['heading','Account settings'], '/settings/automations':['heading','Automations'],
  '/settings/entities':['heading','Billing businesses'], '/reports/billing-performance':['heading','Billing performance'],
  '/settings/ai-monitoring':['heading','AI accuracy']
 };

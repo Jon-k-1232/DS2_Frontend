@@ -14,17 +14,17 @@ import {
    Snackbar,
    Alert,
    InputAdornment,
-   Button
+   Paper
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import DownloadIcon from '@mui/icons-material/Download';
 import SearchIcon from '@mui/icons-material/Search';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
-import FilterAltOffIcon from '@mui/icons-material/FilterAltOff';
 import { context } from '../../../App';
 import { fetchOutstandingTimesheetCounts, fetchAllEmployeeTimesheetsByID } from '../../../Services/ApiCalls/FetchCalls';
 import { downloadTimeTrackerByName } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import LoadError from '../../../Components/LoadError';
+import { EmptyState, FilterToolbar, PageHeader, SectionSkeleton, StatTile, StatTileGroup } from '../../../Components/Design';
 
 // Postgres returns full ISO timestamps for date columns; plain YYYY-MM-DD strings
 // need a local-time suffix so they don't shift by timezone offset.
@@ -234,6 +234,12 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
       return employees.filter(e => (e.display_name || '').toLowerCase().includes(term));
    }, [employees, search]);
 
+   // A missing or unreadable count makes the total unknown: show a dash, never a short total.
+   const totalOf = field => {
+      const counts = employees.map(e => (String(e[field] ?? '').trim() ? Number(e[field]) : NaN));
+      return counts.every(Number.isFinite) ? counts.reduce((sum, count) => sum + count, 0) : '—';
+   };
+
    const renderTrackerRow = (ts, employeeUserId) => {
       const dlKey = `${employeeUserId}:${ts.timesheet_name}`;
       const isDownloading = !!downloadingKey[dlKey];
@@ -325,74 +331,66 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
 
    return (
       <Stack spacing={2}>
-         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Typography variant='h6' fontWeight={600}>
-               Employee Time Trackers
-            </Typography>
-            {loadingEmployees && <CircularProgress size={20} />}
-            {!loadingEmployees && !employeesFailed && (
-               <Typography variant='body2' color='text.secondary'>
-                  {filteredEmployees.length} employee{filteredEmployees.length !== 1 ? 's' : ''}
-               </Typography>
-            )}
+         {/* The header carries its own bottom margin; the stack supplies the spacing here. */}
+         <Box sx={{ '& > div': { mb: 0 } }}>
+            <PageHeader
+               title='Employee trackers'
+               subtitle={!loadingEmployees && !employeesFailed ? `${filteredEmployees.length} employee${filteredEmployees.length !== 1 ? 's' : ''}` : undefined}
+            />
          </Box>
 
-         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
-            <TextField
-               size='small'
-               placeholder='Search employees…'
-               value={search}
-               onChange={e => setSearch(e.target.value)}
-               sx={{ width: 240 }}
-               InputProps={{
-                  startAdornment: (
-                     <InputAdornment position='start'>
-                        <SearchIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                     </InputAdornment>
-                  )
-               }}
-            />
-            <TextField
-               size='small'
-               label='From'
-               type='date'
-               value={filterFrom}
-               onChange={e => setFilterFrom(e.target.value)}
-               InputLabelProps={{ shrink: true }}
-               sx={{ width: 160 }}
-            />
-            <TextField
-               size='small'
-               label='To'
-               type='date'
-               value={filterTo}
-               onChange={e => setFilterTo(e.target.value)}
-               InputLabelProps={{ shrink: true }}
-               sx={{ width: 160 }}
-            />
-            {hasActiveFilters && (
-               <Button
+         {!loadingEmployees && !employeesFailed && (
+            <StatTileGroup>
+               <StatTile title='Staff' value={employees.length} explanation='Everyone in the employee list. Search and date filters do not change this.' />
+               <StatTile title='Trackers this month' value={totalOf('trackers_by_month')} explanation="This month's tracker counts, added across all staff." />
+               <StatTile title='Trackers to date' value={totalOf('trackers_to_date')} explanation='Tracker counts to date, added across all staff.' />
+            </StatTileGroup>
+         )}
+
+         <Paper variant='outlined' sx={{ borderRadius: 2 }}>
+            <FilterToolbar activeCount={[filterFrom, filterTo].filter(Boolean).length} onClear={clearFilters}>
+               <TextField
                   size='small'
-                  variant='outlined'
-                  color='inherit'
-                  startIcon={<FilterAltOffIcon fontSize='small' />}
-                  onClick={clearFilters}
-                  sx={{ textTransform: 'none', color: 'text.secondary', borderColor: 'divider' }}
-               >
-                  Clear filters
-               </Button>
-            )}
-         </Box>
+                  placeholder='Search employees…'
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  sx={{ width: 240, maxWidth: '100%' }}
+                  InputProps={{
+                     startAdornment: (
+                        <InputAdornment position='start'>
+                           <SearchIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+                        </InputAdornment>
+                     )
+                  }}
+               />
+               <TextField
+                  size='small'
+                  label='From'
+                  type='date'
+                  value={filterFrom}
+                  onChange={e => setFilterFrom(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  sx={{ width: 160 }}
+               />
+               <TextField
+                  size='small'
+                  label='To'
+                  type='date'
+                  value={filterTo}
+                  onChange={e => setFilterTo(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  sx={{ width: 160 }}
+               />
+            </FilterToolbar>
+         </Paper>
+
+         {loadingEmployees && <SectionSkeleton tiles={3} label='Loading employee trackers' />}
 
          {employeesFailed && <LoadError message='Employee trackers could not be loaded.' onRetry={() => setEmployeesAttempt(n => n + 1)} />}
 
-         {!loadingEmployees && !employeesFailed && filteredEmployees.length === 0 && (
-            <Typography color='text.secondary' sx={{ py: 2 }}>
-               No employees found.
-            </Typography>
-         )}
+         {!loadingEmployees && !employeesFailed && filteredEmployees.length === 0 && <EmptyState title='No employees found.' />}
 
-         {filteredEmployees.map(employee => {
+         {!loadingEmployees && filteredEmployees.map(employee => {
             const timesheets = timesheetsByEmployee[employee.user_id];
             const isLoadingTs = !!loadingTimesheets[employee.user_id];
             const isExpanded = expandedEmployee === employee.user_id;

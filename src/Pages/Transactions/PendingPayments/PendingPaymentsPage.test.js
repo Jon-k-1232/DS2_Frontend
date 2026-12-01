@@ -9,6 +9,7 @@ import PendingPaymentsPage from './PendingPaymentsPage';
 import NewPaymentsTab from './tabs/NewPaymentsTab';
 import ProcessedPaymentsTab from './tabs/ProcessedPaymentsTab';
 import AllPaymentsTab from './tabs/AllPaymentsTab';
+import {getNewPaymentColumns, getProcessedPaymentColumns, getAllPaymentColumns} from './components/PendingPaymentColumns';
 import {fetchPendingPayments, fetchPendingPaymentCounts} from '../../../Services/ApiCalls/PendingPaymentsCalls';
 
 jest.mock('../../../App',()=>({context:require('react').createContext({})}));
@@ -105,6 +106,49 @@ test('an older counts failure arriving last cannot replace a newer recovery',asy
  expect(screen.getByRole('tab',{name:/New payments/})).toHaveTextContent('3');
  expect(screen.getByRole('tab',{name:/All payments/})).toHaveTextContent('7');
  expect(fetchPendingPaymentCounts).toHaveBeenCalledTimes(3);
+});
+test('the page is titled and its tiles show the imports waiting and imported',async()=>{
+ fetchPendingPaymentCounts.mockResolvedValue({counts:{newPayments:3,all:7}});
+ mount(PendingPaymentsPage);
+ expect(screen.getByRole('heading',{level:1,name:'Payment imports'})).toBeVisible();
+ await waitFor(()=>expect(screen.getByRole('group',{name:'New to review'})).toHaveTextContent('3'));
+ expect(screen.getByRole('group',{name:'All imported'})).toHaveTextContent('7');
+ expect(await screen.findByText('No new payments to review. Use Upload to add a payment file.')).toBeVisible();
+});
+// jsdom has no layout; the narrow-screen reach of Upload is checked in e2e/tests/payment-imports-H8.spec.js.
+test('the import tabs scroll sideways, and Upload can be selected',async()=>{
+ fetchPendingPaymentCounts.mockResolvedValue({counts:{newPayments:999,all:999}});
+ mount(PendingPaymentsPage);
+ await waitFor(()=>expect(screen.getByRole('tab',{name:/All payments/})).toHaveTextContent('999'));
+ // eslint-disable-next-line testing-library/no-node-access
+ expect(screen.getByRole('tablist').parentElement).toHaveClass('MuiTabs-scrollableX');
+ fireEvent.click(screen.getByRole('tab',{name:'Upload'}));
+ expect(screen.getByRole('tab',{name:'Upload'})).toHaveAttribute('aria-selected','true');
+});
+test('counts that were never read show as unknown, not zero',async()=>{
+ fetchPendingPaymentCounts.mockRejectedValue(new Error('Counts failed'));
+ mount(PendingPaymentsPage);
+ await screen.findByRole('alert');
+ for(const name of ['New to review','All imported']){
+  const tile=screen.getByRole('group',{name});
+  expect(tile).toHaveTextContent('—');
+  expect(tile).toHaveTextContent('Not loaded');
+  expect(tile).not.toHaveTextContent('0');
+ }
+});
+test.each([
+ ['new',getNewPaymentColumns],['processed',getProcessedPaymentColumns],['all',getAllPaymentColumns]
+])('%s payments show money without the ledger sign and readable dates',async(_name,getColumns)=>{
+ const columns=getColumns({onDelete:jest.fn(),onViewFile:jest.fn()});
+ render(<DataGrid autoHeight disableVirtualization getRowId={row=>row.payment_id} columns={columns}
+  rows={[{payment_id:1,payment_amount:'-1234.5',payment_date:'2026-09-22'},{payment_id:2,payment_amount:null,payment_date:null}]}/>);
+ expect(await screen.findByText('$1,234.50')).toBeInTheDocument();
+ expect(screen.getByText('Sep 22, 2026')).toBeInTheDocument();
+ expect(screen.queryByText('$0.00')).not.toBeInTheDocument();
+ // Right-aligned, and still sorted and filtered as before.
+ const amount=columns.find(column=>column.field==='payment_amount');
+ expect(amount.align).toBe('right');
+ expect(amount.type).toBeUndefined();
 });
 test('other empty grids explain that the current selection has no records',async()=>{
  render(<ThemeConfig><DataGrid autoHeight rows={[]} columns={[{field:'name',headerName:'Name'}]}/></ThemeConfig>);

@@ -1,11 +1,11 @@
 import React, { useContext, useEffect, useMemo, useState, useCallback } from 'react';
-import { Alert, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Paper } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import { DataGrid } from '@mui/x-data-grid';
-import dayjs from 'dayjs';
 import { context } from '../../../App';
 import { downloadTimeTrackerHistoryFile, fetchTimeTrackerHistory } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import LoadError from '../../../Components/LoadError';
+import { PageHeader, dateColumn } from '../../../Components/Design';
 
 const formatFileSize = size => {
    if (!size || Number.isNaN(size)) return '—';
@@ -90,20 +90,18 @@ const TimeTrackerHistory = ({ setPageTitle }) => {
             flex: 1,
             minWidth: 220
          },
-         {
+         dateColumn({
             field: 'uploadedAt',
             headerName: 'Uploaded',
             flex: 1,
-            minWidth: 180,
-            valueFormatter: params => {
-               if (!params.value) return '—';
-               return dayjs(params.value).format('MMMM D, YYYY h:mm A');
-            }
-         },
+            minWidth: 180
+         }),
          {
             field: 'size',
             headerName: 'Size',
             width: 120,
+            align: 'right',
+            headerAlign: 'right',
             valueFormatter: params => formatFileSize(params.value)
          },
          {
@@ -133,12 +131,9 @@ const TimeTrackerHistory = ({ setPageTitle }) => {
    );
 
    return (
-      <Stack spacing={3}>
-         <Paper sx={{ p: 4 }}>
-            <Stack direction='row' alignItems='center' justifyContent='space-between' sx={{ mb: 3 }}>
-               <Typography variant='h5'>Time Tracker History</Typography>
-            </Stack>
-
+      <Box sx={{ p: { xs: 2, md: 3 } }}>
+         <PageHeader title='Your trackers' />
+         <Paper variant='outlined' sx={{ p: 2, borderRadius: 2 }}>
             {loadError ? (
                <LoadError message={loadError} onRetry={loadHistory} />
             ) : (
@@ -157,11 +152,11 @@ const TimeTrackerHistory = ({ setPageTitle }) => {
          </Paper>
 
          {feedback.message && (
-            <Alert severity={feedback.type || 'info'} onClose={resetFeedback}>
+            <Alert severity={feedback.type || 'info'} onClose={resetFeedback} sx={{ mt: 2 }}>
                {feedback.message}
             </Alert>
          )}
-      </Stack>
+      </Box>
    );
 };
 

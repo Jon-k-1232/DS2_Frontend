@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {render,screen,fireEvent,waitFor,within} from '@testing-library/react';
 import {MemoryRouter} from 'react-router-dom';
 import {context} from '../../App';
 import InvoiceCorrections from './InvoiceCorrections';
@@ -37,14 +37,34 @@ test('memo confirms once, uses a UUID and preserves the original',async()=>{awai
 test('memo failure retains input and supports refreshing a stale screen',async()=>{await memo();correctionCall.mockRejectedValueOnce(new Error('The open invoices or credit changed'));fireEvent.click(screen.getByRole('button',{name:'Review correction'}));fireEvent.click(screen.getByRole('button',{name:'Finalize correction'}));await screen.findByText(/open invoices or credit changed/);expect(screen.getByLabelText('Credit memo amount')).toHaveValue('30');fireEvent.click(screen.getByRole('button',{name:'Refresh correction'}));await waitFor(()=>expect(screen.queryByRole('button',{name:'Finalize correction'})).not.toBeInTheDocument());});
 test('void/rebill requires a fresh preview and changing a charge invalidates it',async()=>{mount(<InvoiceCorrections invoiceID={3}/>);fireEvent.click(await screen.findByRole('button',{name:'Void and rebill'}));change('Corrected charge 1 description','Corrected work');change('Corrected charge 1 amount','120');change(/Correction reason/,'Correct rate');correctionCall.mockResolvedValueOnce({previewFingerprint:'preview',impact:{chargesReversed:'100.00',correctedCharges:'120.00',replacementBalance:'20.00',creditApplied:'100.00'}});fireEvent.click(screen.getByRole('button',{name:'Review correction'}));await screen.findByRole('button',{name:'Finalize correction'});change('Corrected charge 1 amount','121');expect(screen.queryByRole('button',{name:'Finalize correction'})).not.toBeInTheDocument();change('Corrected invoice business','2');expect(screen.getByLabelText('Transfer released receipt credit to the corrected business')).not.toBeChecked();});
 test('voided invoice displays original/replacement links and denies another correction',async()=>{correctionCall.mockResolvedValue({...original,void:{void_id:5,reason:'Wrong rate'},rebill:{original_invoice_id:3,replacement_invoice_id:4}});mount(<InvoiceCorrections invoiceID={3}/>);expect(await screen.findByText(/Original — void/)).toBeVisible();expect(screen.getByRole('link',{name:'Open corrected invoice'})).toBeVisible();expect(screen.queryByRole('button',{name:'Void and rebill'})).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Download void document'}));expect(correctionPdf).toHaveBeenCalledWith('/invoice-voids/5/pdf');});
-test('unissued invoice has no adjustment action',async()=>{correctionCall.mockResolvedValue({...original,finalized:false});mount(<InvoiceCorrections invoiceID={3}/>);await screen.findByText(/Finalize the invoice before/);expect(screen.queryByRole('button',{name:'Credit memo',exact:true})).not.toBeInTheDocument();});
+test('unissued invoice has no adjustment action',async()=>{correctionCall.mockResolvedValue({...original,finalized:false});mount(<InvoiceCorrections invoiceID={3}/>);await screen.findByText(/Finalize the invoice before/);expect(screen.queryByRole('button',{name:'Credit memo',exact:true})).not.toBeInTheDocument();expect(screen.getByText('Draft',{exact:true})).toBeVisible();expect(screen.queryByText('Void',{exact:true})).not.toBeInTheDocument();});
+test('corrections section is headed and marks only a voided invoice as Void',async()=>{correctionCall.mockResolvedValue({...original,void:{void_id:5,reason:'Wrong rate'}});mount(<InvoiceCorrections invoiceID={3}/>);expect(await screen.findByText('Void',{exact:true})).toBeVisible();expect(screen.getByRole('region',{name:'Invoice corrections'})).toBeVisible();expect(screen.getByRole('heading',{name:'Invoice corrections'})).toBeVisible();expect(screen.queryByText('Draft',{exact:true})).not.toBeInTheDocument();});
+test.each([
+   ['a sent, voided invoice', true, { void: { void_id: 5, reason: 'Wrong rate' } }, ['Sent · locked', 'Void']],
+   ['an unissued invoice', false, { finalized: false }, ['Draft']]
+])('the summary header carries the status chips of %s', async (_, sentLocked, corrections, labels) => {
+   invoiceExceptionCall.mockResolvedValue({ status: 200, sent_locked: sentLocked, locked_invoice_number: 'INV-3' });
+   correctionCall.mockResolvedValue({ ...original, ...corrections });
+   mount(<InvoiceDetails invoiceData={{ invoiceDetails: { customer_invoice_id: 3 } }} />);
+   const summary = screen.getByRole('region', { name: 'Invoice summary' });
+   for (const label of labels) {
+      expect(await within(summary).findByText(label, { exact: true })).toBeVisible();
+      expect(screen.getAllByText(label, { exact: true })).toHaveLength(1);
+   }
+   await screen.findByText(/Available to credit/);
+   for (const label of ['Sent · locked', 'Draft', 'Void'].filter(name => !labels.includes(name))) {
+      expect(screen.queryByText(label, { exact: true })).not.toBeInTheDocument();
+   }
+   expect(invoiceExceptionCall).toHaveBeenCalledTimes(1);
+   expect(correctionCall).toHaveBeenCalledTimes(1);
+});
 test.each(['Credit memo', 'Void and rebill'])('%s refreshes invoice history and the header balance on success', async action => {
    invoiceExceptionCall.mockResolvedValueOnce({ status: 200, current_remaining_balance: '100.00' })
       .mockResolvedValueOnce({ status: 200, current_remaining_balance: '70.00', events: [
          { history_id: 1, created_at: '2026-09-01', event: 'invoice_corrected', detail: {} }
       ] });
    mount(<InvoiceDetails invoiceData={{ invoiceDetails: { customer_invoice_id: 3 } }} />);
-   const balance = screen.getByRole('row', { name: /Current balance/ });
+   const balance = screen.getByRole('group', { name: 'Current balance' });
    await waitFor(() => expect(balance).toHaveTextContent('100.00'));
    fireEvent.click(await screen.findByRole('button', { name: action }));
    if (action === 'Credit memo') {

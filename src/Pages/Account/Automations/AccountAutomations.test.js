@@ -94,6 +94,19 @@ describe('reminder recipients', () => {
    });
 });
 
+test('the titled page shows a loading skeleton while the automations load', () => {
+   fetchAccountAutomations.mockReturnValueOnce(new Promise(() => {}));
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local' } }}>
+         <AccountAutomations />
+      </context.Provider>
+   );
+
+   expect(screen.getByRole('heading', { level: 1, name: 'Automations' })).toBeInTheDocument();
+   expect(screen.getByRole('status', { name: 'Loading automations' })).toBeInTheDocument();
+   expect(screen.queryByText(none)).not.toBeInTheDocument();
+});
+
 test('a failed automations load is an error, not an empty list, and Retry refetches', async () => {
    // fetchAccountAutomations resolves this shape when the request fails.
    fetchAccountAutomations

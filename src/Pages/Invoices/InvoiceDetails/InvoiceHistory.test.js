@@ -17,6 +17,16 @@ it('shows the lock and reprints the original without a money mutation',async()=>
    await waitFor(()=>expect(fetchFileDownload).toHaveBeenCalledWith('original.zip','invoice_revision_0.zip',9001,90013));
    expect(invoiceExceptionCall).toHaveBeenCalledTimes(1);
 });
+it('heads the history section and marks only a sent invoice as locked',async()=> {
+   draw(); expect(await screen.findByText('Sent · locked')).toBeVisible();
+   expect(screen.getByRole('region',{name:'Invoice history'})).toBeVisible();
+   expect(screen.getByRole('heading',{name:'Invoice history'})).toBeVisible();
+});
+it('shows no lock status for an unsent invoice',async()=> {
+   invoiceExceptionCall.mockResolvedValue({...base,sent_locked:false}); draw();
+   await screen.findByRole('button',{name:/Reprint original/});
+   expect(screen.queryByText('Sent · locked')).not.toBeInTheDocument();
+});
 it('requires both a reason and selected payment before recording a flag',async()=> {
    draw(); fireEvent.click(await screen.findByRole('button',{name:'Flag exception'}));
    expect(screen.getByRole('button',{name:'Record exception'})).toBeDisabled();

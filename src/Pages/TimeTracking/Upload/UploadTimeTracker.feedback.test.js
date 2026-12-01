@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import UploadTimeTracker from './UploadTimeTracker';
 import { context } from '../../../App';
-import { uploadTimeTrackerFile } from '../../../Services/ApiCalls/TimeTrackingCalls';
+import { fetchTimeTrackingUsers, uploadTimeTrackerFile } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import LineFeedback, { feedbackLine } from './LineFeedback';
 
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
@@ -171,6 +171,48 @@ test('a refusal with validation errors still shows the Validation Errors section
    await mountAndUpload();
 
    expect(screen.getByText('Validation Errors')).toBeInTheDocument();
+});
+
+test('the page title carries the template download, and the form is one card', async () => {
+   fetchTimeTrackingUsers.mockResolvedValue([{ userId: 90013, displayName: 'Pat' }]);
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session', accessLevel: 'manager', displayName: 'Pat' } }}>
+         <UploadTimeTracker setPageTitle={jest.fn()} />
+      </context.Provider>
+   );
+   expect(await screen.findByText('Pat (You)')).toBeInTheDocument();
+
+   expect(screen.getByRole('heading', { level: 1, name: 'Upload time tracker' })).toBeInTheDocument();
+   const card = screen.getByRole('region', { name: 'Submit your time tracker' });
+   expect(within(card).getByText('Submitting For', { selector: 'label' })).toBeInTheDocument();
+   expect(within(card).getByRole('button', { name: 'Browse Files' })).toBeInTheDocument();
+   expect(within(card).getByRole('button', { name: 'Submit Tracker' })).toBeDisabled();
+   expect(screen.getByRole('button', { name: 'Download Latest Template' })).toBeEnabled();
+   expect(within(card).queryByRole('button', { name: 'Download Latest Template' })).toBeNull();
+});
+
+test('the tracker details list the dates and who it was submitted for and by', async () => {
+   uploadTimeTrackerFile.mockResolvedValue({
+      message: 'Uploaded.',
+      metadata: { startDate: '2026-11-16', submittedForDisplayName: 'Sam', submittedForUserId: 90014, submittedByDisplayName: 'Pat', submittedByUserId: 90013 }
+   });
+   await mountAndUpload();
+
+   expect(screen.getByRole('definition', { name: 'Start Date' })).toHaveTextContent('2026-11-16');
+   expect(screen.getByRole('definition', { name: 'End Date' })).toHaveTextContent('N/A');
+   expect(screen.getByRole('definition', { name: 'Submitted For' })).toHaveTextContent('Sam');
+   expect(screen.getByRole('definition', { name: 'Submitted By' })).toHaveTextContent('Pat');
+});
+
+test('a tracker submitted for oneself has no "Submitted By" row', async () => {
+   uploadTimeTrackerFile.mockResolvedValue({
+      message: 'Uploaded.',
+      metadata: { submittedForDisplayName: 'Pat', submittedForUserId: 90013, submittedByDisplayName: 'Pat', submittedByUserId: 90013 }
+   });
+   await mountAndUpload();
+
+   expect(screen.getByRole('definition', { name: 'Submitted For' })).toHaveTextContent('Pat');
+   expect(screen.queryByRole('definition', { name: 'Submitted By' })).toBeNull();
 });
 
 test('no feedback panel when the response has none', async () => {

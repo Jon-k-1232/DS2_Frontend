@@ -1,11 +1,11 @@
 import React from 'react';
 import { Stack } from '@mui/material';
 import ExpandableGrid from '../../../Components/DataGrids/ExpandableGrid';
+import { SectionSkeleton } from '../../../Components/Design/AsyncState';
 
 export default function InvoiceOutstandingInvoices({ invoiceData }) {
    if (!invoiceData || !invoiceData.invoiceOutstandingInvoicesData) {
-      // You can render a loading indicator or an empty state here
-      return <div>Loading...</div>;
+      return <SectionSkeleton label='Loading outstanding invoices' />;
    }
 
    const customerInvoice = invoiceData?.invoiceOutstandingInvoicesData ?? {};

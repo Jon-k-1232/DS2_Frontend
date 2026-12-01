@@ -1,4 +1,5 @@
 import {render,screen,fireEvent,waitFor,act} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import AccountsReceivablePage from './AccountsReceivablePage';
 import {context} from '../../App';
 import {fetchARAging,downloadARAgingCsv} from '../../Services/ApiCalls/AccountsReceivableCalls';
@@ -23,14 +24,14 @@ it('uses clear business columns, collapses report history and attaches estimates
 it('shows a signed credit and no payment due, separately from positive obligation buckets',async()=>{
  fetchARAging.mockResolvedValue({status:200,arAging:{customers:[{customer_id:2,display_name:'Credit client',total_outstanding:-25,bucket_0_30:0,statement_credit:25,bucket_31_60:0,bucket_61_90:0,bucket_over_90:0,oldest_days:0}],pagination:{totalPages:1,totalItems:1}}});
  render(<context.Provider value={{loggedInUser:{accountID:1,userID:1,token:'test'}}}><AccountsReceivablePage/></context.Provider>);
- expect(await screen.findByText('Credit — no payment due')).toBeInTheDocument();expect(screen.getAllByText('$-25.00').length).toBeGreaterThanOrEqual(1);expect(screen.getByText('Balance / credit')).toBeInTheDocument();
+ expect(await screen.findByText('Credit — no payment due')).toBeInTheDocument();expect(screen.getAllByText('-$25.00').length).toBeGreaterThanOrEqual(1);expect(screen.getByText('Balance / credit')).toBeInTheDocument();
 });
 
 it('combines the business selection with search and export and ignores late responses from the previous business',async()=>{
  const {entitiesCall}=require('../../Services/ApiCalls/BillingEntitiesCalls');entitiesCall.mockResolvedValue({entities:[{billing_entity_id:1,name:'Tax',active:true,is_default:true},{billing_entity_id:2,name:'Advisory',active:true}]});
  let oldResponse;fetchARAging.mockImplementation((a,u,filters)=>filters.entityId===1?new Promise(resolve=>{oldResponse=resolve;}):Promise.resolve({arAging:{customers:filters.entityId===2?[{customer_id:2,billing_entity_id:2,billing_entity_name:'Advisory',display_name:'Scoped client',total_outstanding:40}]:[],pagination:{totalPages:1,totalItems:1}}}));
  render(<context.Provider value={{loggedInUser:{accountID:1,userID:1,token:'test'}}}><AccountsReceivablePage/></context.Provider>);
- await screen.findByRole('option',{name:'Tax'});fireEvent.change(screen.getByPlaceholderText(/Search by business/),{target:{value:'Scoped'}});fireEvent.click(screen.getByRole('button',{name:'Search',exact:true}));
+ await screen.findByRole('option',{name:'Tax'});userEvent.type(screen.getByPlaceholderText(/Search by business/),'Scoped{enter}');
  fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'1'}});await waitFor(()=>expect(oldResponse).toBeDefined());fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'2'}});expect(await screen.findByText('Scoped client')).toBeVisible();
  await act(async()=>oldResponse({arAging:{customers:[{customer_id:1,display_name:'Stale Tax client',total_outstanding:99}]}}));expect(screen.queryByText('Stale Tax client')).not.toBeInTheDocument();
  expect(fetchARAging).toHaveBeenLastCalledWith(1,1,expect.objectContaining({search:'Scoped',entityId:2,page:1}),'test');fireEvent.click(screen.getByRole('button',{name:'Export CSV'}));await waitFor(()=>expect(downloadARAgingCsv).toHaveBeenCalledWith(1,1,expect.objectContaining({search:'Scoped',entityId:2}),'test'));
