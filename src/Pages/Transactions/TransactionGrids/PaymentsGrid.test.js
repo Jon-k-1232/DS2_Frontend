@@ -2,6 +2,7 @@ import {MemoryRouter} from 'react-router-dom';
 import { useState } from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import PaymentsGrid from './PaymentsGrid';
+import navigation from '../../../Routes/navigation.json';
 import { context } from '../../../App';
 import { fetchPayments } from '../../../Services/ApiCalls/FetchCalls';
 
@@ -13,6 +14,9 @@ jest.mock('../TransactionForms/AddTransaction/Payment', () => () => null);
 jest.mock('../../../Components/DataGrids/PaginationGrid', () => props => (
    <div>
       {props.renderToolbarContent()}
+      {props.tableData.rows.map(row => <div key={row.id}>{props.tableData.columns.filter(col => col.valueFormatter).map(col =>
+         <span key={col.field}>{col.valueFormatter({ value: row[col.field] })}</span>
+      )}</div>)}
       <pre data-testid='rows'>{JSON.stringify(props.tableData.rows)}</pre>
       <button onClick={() => props.onPaginationModelChange({ page: 2, pageSize: 20 })}>Go to page three</button>
    </div>
@@ -29,7 +33,10 @@ const response = (searchTerm, id) => ({
       activePaymentsData: {
          searchTerm,
          pagination: { page: 1, limit: 20, totalItems: 1 },
-         grid: { columns: [{ field: 'payment_id' }], rows: [{ id, payment_id: id }] }
+         grid: {
+            columns: ['payment_id', 'payment_date', 'payment_amount'].map(field => ({ field })),
+            rows: [{ id, payment_id: id, payment_date: '2026-09-01T00:00:00Z', payment_amount: '-1225.00' }]
+         }
       }
    }
 });
@@ -148,4 +155,13 @@ test('a shared "payments:updated" event refetches the grid\'s current page/searc
 
    // Still never written into the shared context.
    expect(screen.getByTestId('context')).toHaveTextContent('"payment_id":99');
+});
+
+test('the legacy register formats receipt money and dates and leaves Receive payment in the side menu', async () => {
+   render(<Harness />);
+   expect(screen.getByRole('heading', { level: 1, name: 'Legacy payments & applications' })).toBeVisible();
+   expect(screen.getByText('-$1,225.00')).toBeVisible();
+   expect(screen.getByText('Sep 1, 2026')).toBeVisible();
+   expect(screen.queryByRole('link', { name: /Receive payment/i })).not.toBeInTheDocument();
+   expect(navigation.flatMap(({ children }) => children)).toContainEqual(expect.objectContaining({ title: 'Receive payment', path: '/payments/receive' }));
 });

@@ -1,6 +1,7 @@
 import {act,render,screen,fireEvent,waitFor,within} from '@testing-library/react';
 import {MemoryRouter,useLocation} from 'react-router-dom';
 import ReceiptsPage from './ReceiptsPage';
+import navigation from '../../Routes/navigation.json';
 import {entitiesCall} from '../../Services/ApiCalls/BillingEntitiesCalls';
 import {receiptCall} from '../../Services/ApiCalls/ReceiptCalls';
 jest.mock('../../Services/ApiCalls/ReceiptCalls',()=>({receiptCall:jest.fn(),receiptError:e=>e.message}));
@@ -24,9 +25,11 @@ const selectTax=async()=>{
 test('loading, empty state and legacy application entry remain distinct',async()=>{
  let finish;receiptCall.mockReturnValue(new Promise(resolve=>finish=resolve));mount();expect(screen.getByText('Loading receipts…')).toHaveAttribute('role','status');await act(async()=>finish({receipts:[],totalCount:0}));expect(screen.getByRole('alert')).toHaveTextContent('No receipts match');expect(screen.getByRole('link',{name:'Legacy payments & applications'})).toHaveAttribute('href','/payments/receipts/legacy');
 });
-test('the Payments screen offers Receive payment',async()=>{
+test('Payment receipts leaves the Receive payment shortcut in the side menu',async()=>{
  receiptCall.mockResolvedValue({receipts:[],totalCount:0});mount();
- expect(screen.getByRole('link',{name:'Receive payment'})).toHaveAttribute('href','/payments/receive');
+ expect(screen.getByRole('heading',{level:1,name:'Payment receipts'})).toBeVisible();
+ expect(screen.queryByRole('link',{name:'Receive payment'})).not.toBeInTheDocument();
+ expect(navigation.flatMap(({children})=>children)).toContainEqual(expect.objectContaining({title:'Receive payment',path:'/payments/receive'}));
  expect(await screen.findByText('No receipts match this business. Receive a payment to record one.')).toBeInTheDocument();
 });
 test('failure is retryable and late business results cannot replace the current list',async()=>{
@@ -169,9 +172,9 @@ test.each([
  await screen.findByRole('link',{name:'Alpha Client'});
  if(term){
   fireEvent.change(screen.getByRole('searchbox'),{target:{value:term}});
-  // The search reads the receipts again before it shows its matches.
-  await waitFor(()=>expect(receiptCall).toHaveBeenCalledTimes(2));
  }
+ // The search reads the receipts again before it shows its matches.
+ await waitFor(()=>expect(receiptCall).toHaveBeenCalledTimes(term?2:1));
  expect(await screen.findByRole('link',{name:'Alpha Client'})).toHaveAttribute('href',href);
 });
 

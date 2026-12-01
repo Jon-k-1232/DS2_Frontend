@@ -22,7 +22,7 @@ const profile = {
    customerRetainerData: { customerRetainers: [], treeGrid: { rows: [], columns: [] } }
 };
 
-test('jump links identify both headed grids and the receipt list follows the selected business', async () => {
+test('jump links identify both client grids and the receipt list follows the selected business', async () => {
    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) });
    const tax = { receipt_id: 31, customer_id: 7, billing_entity_name: 'Tax', amount: 20 };
    const advisory = { ...tax, receipt_id: 42, billing_entity_name: 'Advisory' };
@@ -39,7 +39,7 @@ test('jump links identify both headed grids and the receipt list follows the sel
    expect(within(nav).getByRole('link', { name: 'Payment applications' }).hash).toBe('#' + within(applications).getByRole('heading').id);
    const receipts = screen.getByRole('region', { name: 'Receipts' });
    expect(within(nav).getByRole('link', { name: 'Receipts' }).hash).toBe('#' + receipts.id);
-   expect(within(receipts).getByRole('heading', { name: 'Payment receipts' })).toBeVisible();
+   expect(within(receipts).queryByRole('heading', { name: 'Payment receipts' })).not.toBeInTheDocument();
    // The grid is looked up each time: changing the business mounts a new receipt list.
    const receiptRows = () => within(within(receipts).getByRole('grid'));
    // Payments are received on the Payments screens, not from a client profile.

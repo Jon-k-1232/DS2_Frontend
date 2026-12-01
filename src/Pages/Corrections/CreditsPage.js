@@ -1,9 +1,9 @@
 import CustomerPicker from '../../Components/Lookups/CustomerPicker';
 import React,{useContext,useEffect,useRef,useState} from 'react';
-import {Alert,Button,Stack,TextField,Typography,Table,TableBody,TableCell,TableHead,TableRow} from '@mui/material';
-import {Link,useSearchParams} from 'react-router-dom';
+import {Alert,Button,Stack,TextField,Typography,Table,TableBody,TableCell,TableContainer,TableHead,TableRow} from '@mui/material';
+import {useSearchParams} from 'react-router-dom';
 import {context} from '../../App';
-import EntityPicker from '../../Components/BillingEntities/EntityPicker';
+import {BusinessScopePicker,FilterToolbar,PageHeader,StatTile,StatTileGroup,formatMoney} from '../../Components/Design';
 import {isAdjustmentAdmin} from '../../Components/AdminAdjustment';
 import {correctionCall,correctionError} from '../../Services/ApiCalls/CorrectionCalls';
 export default function CreditsPage({customerData}){
@@ -15,10 +15,29 @@ export default function CreditsPage({customerData}){
  const change=(k,value)=>{setForm(f=>({...f,[k]:value}));setReview(false);key.current=null;};
  const valid=credit && /^\d+(\.\d{1,2})?$/.test(form.amount) && Number(form.amount)>0 && Math.round(Number(form.amount)*100)<=credit.availableCents && form.reason.trim() && form.date && (form.method==='cash' || form.reference.trim());
  const submit=async()=>{if(flight.current || !valid || !admin)return;flight.current=true;setBusy(true);setError('');key.current ||= window.crypto.randomUUID();try{const r=await correctionCall(`/credits/${credit.credit_id}/refunds`,'post',{...form,entityId:entity,ledgerFingerprint:data.ledgerFingerprint},key.current);setMessage(`${r.message} Remaining credit $${r.remainingCredit}.`);setForm(f=>({...f,amount:'',reason:'',reference:''}));setRefresh(n=>n+1);}catch(e){setError(correctionError(e));}finally{flight.current=false;setBusy(false);}};
- return <Stack spacing={2} sx={{p:3}}><Typography variant='h4'>Client credits and refunds</Typography><Stack direction='row' spacing={2}><Button component={Link} to='/payments/refunds'>Refund history</Button><Button component={Link} to='/payments/transfers'>Credit transfers</Button></Stack>
+ const credits=data?.credits;
+ const availableCents=credits?.reduce((sum,c)=>sum+(c.receiptBlocked?0:Number(c.availableCents)),0);
+ const blockedCents=credits?.reduce((sum,c)=>sum+(c.receiptBlocked?Number(c.availableCents):0),0);
+ return <Stack spacing={2} sx={{p:3}}>
+ <PageHeader title='Client credits and refunds'/>
  {error && <Alert severity='error'>{error}<Button disabled={busy} onClick={()=>{setRefresh(n=>n+1);setError('');}}>Refresh available credit</Button></Alert>}{message && <Alert severity='success'>{message}</Alert>}{!admin && <Alert severity='info'>Only admins may refund client credit. Records remain available.</Alert>}
- <CustomerPicker native customerData={customerData}   InputLabelProps={{shrink:true}} label='Credit client' value={client} disabled={busy} onChange={value=>{setClient(value);setMessage('');}} /><EntityPicker label='Credit business' disabled={busy} all value={entity} onChange={v=>{if(!busy)setEntity(v);}}/>
- <Table><TableHead><TableRow>{['Credit','Source','Remaining credit','Action'].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{data?.credits.map(c=><TableRow key={c.credit_id}><TableCell>Credit #{c.credit_id}</TableCell><TableCell>{c.kind==='held_receipt'?`Receipt #${c.origin_receipt_id}`:c.derivation_label || 'Issued statement credit'}</TableCell><TableCell>${(c.availableCents/100).toFixed(2)}{c.receiptBlocked && ' (blocked by receipt exception)'}</TableCell><TableCell>{admin && !c.receiptBlocked && c.availableCents>0 && <Button disabled={busy} onClick={()=>{setCredit(c);setReview(false);key.current=null;}}>Refund credit #{c.credit_id}</Button>}</TableCell></TableRow>)}</TableBody></Table>
+ <FilterToolbar>
+  <CustomerPicker native size='small' sx={{width:260,maxWidth:'100%'}} customerData={customerData} InputLabelProps={{shrink:true}} label='Credit client' value={client} disabled={busy} onChange={value=>{setClient(value);setMessage('');}} />
+  <BusinessScopePicker label='Credit business' disabled={busy} all value={entity} onChange={v=>{if(!busy)setEntity(v);}}/>
+ </FilterToolbar>
+ <StatTileGroup>
+  <StatTile hero title='Available credit' value={formatMoney(availableCents/100)} explanation='Remaining credit on unblocked records for the selected client and business.'/>
+  <StatTile title='Blocked credit' value={formatMoney(blockedCents/100)} explanation='Remaining credit blocked by a receipt exception.'/>
+  <StatTile title='Credit records' value={credits?.length ?? '—'} explanation='Number of credit records for the selected client and business, including blocked records.'/>
+ </StatTileGroup>
+ <TableContainer><Table size='small' aria-label='Client credits'>
+  <TableHead><TableRow><TableCell>Credit</TableCell><TableCell>Source</TableCell><TableCell align='right'>Remaining credit</TableCell><TableCell>Action</TableCell></TableRow></TableHead>
+  <TableBody>{data?.credits.map(c=><TableRow key={c.credit_id}>
+   <TableCell>Credit #{c.credit_id}</TableCell><TableCell>{c.kind==='held_receipt'?`Receipt #${c.origin_receipt_id}`:c.derivation_label || 'Issued statement credit'}</TableCell>
+   <TableCell align='right'>{formatMoney(c.availableCents/100)}{c.receiptBlocked && ' (blocked by receipt exception)'}</TableCell>
+   <TableCell>{admin && !c.receiptBlocked && c.availableCents>0 && <Button disabled={busy} onClick={()=>{setCredit(c);setReview(false);key.current=null;}}>Refund credit #{c.credit_id}</Button>}</TableCell>
+  </TableRow>)}</TableBody>
+ </Table></TableContainer>
  {admin && credit && <Stack spacing={2}><Typography variant='h6'>Refund credit #{credit.credit_id}</Typography><TextField label='Refund amount' value={form.amount} disabled={busy} onChange={e=>change('amount',e.target.value)}/>{Math.round(Number(form.amount)*100)>credit.availableCents && <Alert severity='error'>Refund exceeds available credit.</Alert>}<TextField label='Refund date' type='date' InputLabelProps={{shrink:true}} value={form.date} disabled={busy} onChange={e=>change('date',e.target.value)}/><TextField select SelectProps={{native:true}} label='Refund method' value={form.method} disabled={busy} onChange={e=>change('method',e.target.value)}><option value='check'>Check</option><option value='cash'>Cash</option><option value='other'>Other</option></TextField><TextField label='Refund reference' value={form.reference} disabled={busy} onChange={e=>change('reference',e.target.value)}/><TextField label='Refund reason' required multiline inputProps={{maxLength:2000}} value={form.reason} disabled={busy} onChange={e=>change('reason',e.target.value)}/><Button disabled={!valid || busy} onClick={()=>setReview(true)}>Review refund</Button>{review && <Alert severity='warning'>Record ${Number(form.amount).toFixed(2)} as money returned. Available after: ${(credit.availableCents/100-Number(form.amount)).toFixed(2)}. {credit.kind==='held_receipt'?'Invoice debt stays unchanged.':'Issued credit moves toward zero.'}<Button disabled={busy} onClick={submit}>Record refund</Button></Alert>}</Stack>}
  </Stack>;
 }

@@ -1,9 +1,10 @@
 import React from 'react';
-import {render,screen,fireEvent,waitFor,act} from '@testing-library/react';
+import {render,screen,fireEvent,waitFor,act,within} from '@testing-library/react';
 import {MemoryRouter,Routes,Route} from 'react-router-dom';
 import {context} from '../../App';
 import ReceivePaymentPage,{allocateOldest} from './ReceivePaymentPage';
 import ReceiptsPage from './ReceiptsPage';
+import navigation from '../../Routes/navigation.json';
 import ReceiptDetailPage from './ReceiptDetailPage';
 import {receiptCall} from '../../Services/ApiCalls/ReceiptCalls';
 jest.mock('../../App',()=>({context:require('react').createContext({})}));
@@ -23,23 +24,46 @@ test('reviews one check and blocks double click during an outstanding save',asyn
  fireEvent.click(screen.getByRole('button',{name:'Review payment'}));fireEvent.click(screen.getByRole('button',{name:'Record payment'}));fireEvent.click(screen.getByRole('button',{name:'Saving…'}));expect(receiptCall.mock.calls.filter(c=>c[1]==='post')).toHaveLength(1);
  await act(async()=>resolve({receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}));expect(await screen.findByRole('link',{name:'View receipt'})).toHaveAttribute('href','/payments/receipts/9');
 });
-test('shows the $350 remainder when the check exceeds all three invoices',async()=>{await ready('1500');expect(screen.getByText('Remaining credit: $350.00')).toBeVisible();});
+test('shows the oldest-first allocation and the $350 remainder in the receipt summary',async()=>{
+ await ready('1500');
+ expect(screen.getByRole('heading',{level:1,name:'Receive payment'})).toBeVisible();
+ expect(screen.queryByRole('link',{name:'Receipt history'})).not.toBeInTheDocument();
+ expect(navigation.flatMap(({children})=>children)).toContainEqual(expect.objectContaining({title:'Payment receipts',path:'/payments/receipts'}));
+ for(const [name,value] of [['Received','$1,500.00'],['Applied','$1,150.00'],['Remaining credit','$350.00']]){
+  const tile=screen.getByRole('group',{name});
+  expect(tile).toHaveTextContent(value);
+  expect(tile).toHaveAccessibleDescription(/oldest/i);
+ }
+ const allocation=within(screen.getByRole('table',{name:'Invoice allocation'}));
+ expect(allocation.getAllByText('Jan 1, 2026')).toHaveLength(3);
+ expect(allocation.getByRole('cell',{name:'$300.00'})).toHaveStyle({textAlign:'right'});
+});
 for(const [amount,message] of [['0','Allocation lines must be positive'],['-1','Allocation lines must be positive'],['300.001','Allocation lines must be positive'],['1001','Applied total exceeds'],['301','allocation exceeds']])test(`prevents an invalid application ${amount}`,async()=>{await ready(amount==='301'?'1500':'1000');fireEvent.change(screen.getByLabelText('Apply to INV-1'),{target:{value:amount}});expect(screen.getByText(new RegExp(message,'i'))).toBeVisible();expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();});
 test('preserves entered receipt details after stale failure and explicitly refreshes allocations',async()=>{await ready();receiptCall.mockRejectedValueOnce(new Error('The open invoices changed. Refresh and review.'));fireEvent.click(screen.getByRole('button',{name:'Review payment'}));fireEvent.click(screen.getByRole('button',{name:'Record payment'}));expect(await screen.findByText(/open invoices changed/)).toBeVisible();expect(screen.getByLabelText('Check / payment reference')).toHaveValue('CHECK-123');await waitFor(()=>expect(screen.getByRole('button',{name:'Refresh open invoices'})).toBeVisible());fireEvent.click(screen.getByRole('button',{name:'Refresh open invoices'}));await screen.findByLabelText('Apply to INV-1');expect(screen.getByLabelText('Amount received')).toHaveValue('1000');});
 test('requires a reason to deviate from FIFO and discards allocations when changing the client',async()=>{await ready();fireEvent.change(screen.getByLabelText('Apply to INV-1'),{target:{value:''}});expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();fireEvent.change(screen.getByLabelText('Allocation reason'),{target:{value:'Client identified the later invoice'}});expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled();fireEvent.change(screen.getByLabelText('Client'),{target:{value:'8'}});expect(screen.queryByLabelText('Apply to INV-1')).not.toBeInTheDocument();await waitFor(()=>expect(receiptCall).toHaveBeenLastCalledWith('/open-obligations?customerId=8&entityId=1'));});
-test('lists receipt history with business and a detail link',async()=>{receiptCall.mockResolvedValue({receipts:[{receipt_id:9,display_name:'Client One',billing_entity_name:'Tax',receipt_date:'2026-09-01',amount:1000,reference:'123'}],totalCount:1});mount(<ReceiptsPage/>);expect(await screen.findByRole('link',{name:'Receipt #9'})).toHaveAttribute('href','/payments/receipts/9');expect(screen.getByText('$1000.00')).toBeVisible();});
-for(const role of ['manager','employee','admin','Super Admin'])test(`${role} receipt correction permissions`,async()=>{
- receiptCall.mockImplementation(async path=>path.includes('open-obligations')?{obligations}: {receipt:{receipt_id:9,source_kind:'manual',amount:1000,method:'check',customer_id:7,billing_entity_id:1},applications:[],events:[],ledgerFingerprint:'v'});
- mount(<Routes><Route path='/payments/receipts/:receiptId' element={<ReceiptDetailPage/>}/></Routes>,role,'/payments/receipts/9');await screen.findByText('Receipt history');
- if(['admin','Super Admin'].includes(role)){expect(screen.getByRole('button',{name:'Flag complete receipt as bounced'})).toBeDisabled();fireEvent.change(screen.getByLabelText('Reason for correction'),{target:{value:'Returned by bank'}});expect(screen.getByRole('button',{name:'Flag complete receipt as bounced'})).toBeEnabled();}
- else{expect(screen.getByText(/Only admins can correct applications/)).toBeVisible();expect(screen.queryByRole('button',{name:/bounced/})).not.toBeInTheDocument();}
+test('lists receipt history with business and a detail link',async()=>{receiptCall.mockResolvedValue({receipts:[{receipt_id:9,display_name:'Client One',billing_entity_name:'Tax',receipt_date:'2026-09-01',amount:1000,reference:'123'}],totalCount:1});mount(<ReceiptsPage/>);expect(await screen.findByRole('link',{name:'Receipt #9'})).toHaveAttribute('href','/payments/receipts/9');expect(screen.getByText('$1,000.00')).toBeVisible();expect(screen.getByText('Sep 1, 2026')).toBeVisible();});
+const mountCorrectionControls=async role=>{
+  receiptCall.mockImplementation(async path=>path.includes('open-obligations')?{obligations}: {receipt:{receipt_id:9,source_kind:'manual',amount:1000,method:'check',customer_id:7,billing_entity_id:1},applications:[],events:[],ledgerFingerprint:'v'});
+  mount(<Routes><Route path='/payments/receipts/:receiptId' element={<ReceiptDetailPage/>}/></Routes>,role,'/payments/receipts/9');
+  await screen.findByText('Receipt history');
+};
+test.each(['admin','Super Admin'])('%s can flag a receipt after entering a reason',async role=>{
+ await mountCorrectionControls(role);
+ expect(screen.getByRole('button',{name:'Flag complete receipt as bounced'})).toBeDisabled();
+ fireEvent.change(screen.getByLabelText('Reason for correction'),{target:{value:'Returned by bank'}});
+ expect(screen.getByRole('button',{name:'Flag complete receipt as bounced'})).toBeEnabled();
+});
+test.each(['manager','employee'])('%s sees the permission notice without receipt correction controls',async role=>{
+ await mountCorrectionControls(role);
+ expect(screen.getByText(/Only admins can correct applications/)).toBeVisible();
+ expect(screen.queryByRole('button',{name:/bounced/})).not.toBeInTheDocument();
 });
 
 test('receipt detail hides actions until both reads finish and retains no controls after a load failure',async()=>{
  let finish;receiptCall.mockImplementation(path=>path.includes('open-obligations')?new Promise(resolve=>{finish=resolve;}):Promise.resolve({receipt:{receipt_id:9,source_kind:'manual',amount:1000,method:'check',customer_id:7,billing_entity_id:1},applications:[{application_id:2,obligation_id:1,invoice_number:'INV-ONE',direction:1,amount:'10.00'}],events:[],ledgerFingerprint:'v'}));
  mount(<Routes><Route path='/payments/receipts/:receiptId' element={<ReceiptDetailPage/>}/></Routes>,'admin','/payments/receipts/9');
  await waitFor(()=>expect(finish).toBeDefined());expect(screen.queryByRole('button',{name:'Flag complete receipt as bounced'})).not.toBeInTheDocument();
- await act(async()=>finish({obligations}));expect(await screen.findByText(/INV-ONE/,{selector:'p'})).toBeVisible();expect(screen.queryByText(/Obligation #/)).not.toBeInTheDocument();
+ await act(async()=>finish({obligations}));expect(await screen.findByRole('cell',{name:'INV-ONE'})).toBeVisible();expect(screen.queryByText(/Obligation #/)).not.toBeInTheDocument();
 });
 
 
@@ -51,5 +75,28 @@ test('carried debt explains the later statement without presenting an internal i
 test('receipt detail marks credit from a check flagged as bounced as blocked',async()=>{
  receiptCall.mockImplementation(async path=>path.includes('open-obligations')?{obligations}:{receipt:{receipt_id:9,source_kind:'manual',amount:50,method:'check',customer_id:7,billing_entity_id:1},applications:[],credits:[{credit_id:4,business:'Tax',availableCents:5000,receiptBlocked:true}],events:[{event_id:1,kind:'exception_flagged',reason:'Returned check'}],ledgerFingerprint:'v'});
  mount(<Routes><Route path='/payments/receipts/:receiptId' element={<ReceiptDetailPage/>}/></Routes>,'manager','/payments/receipts/9');
- expect(await screen.findByText('Tax · $50.00 available (blocked by receipt exception)')).toBeVisible();
+ expect(await screen.findByRole('row',{name:'Tax $50.00 Blocked by receipt exception'})).toBeVisible();
+});
+
+test('receipt summary counts active applications and remaining credit across businesses',async()=>{
+ const applications=[
+  {application_id:1,direction:1,amount:'900.00'},
+  {application_id:2,direction:-1,reversal_of:1,amount:'900.00'},
+  {application_id:3,direction:1,finalized:true,amount:'1200.12'},
+  {application_id:4,direction:1,credit_id:5,amount:'45.67'}
+ ];
+ receiptCall.mockImplementation(async path=>path.includes('open-obligations')?{obligations}:{
+  receipt:{amount:'1500.00',source_kind:'manual',method:'check',reference:'CHK-9',receipt_date:'2026-09-01',customer_id:7,billing_entity_id:1},
+  applications,credits:[{credit_id:5,availableCents:12000},{credit_id:6,availableCents:13421,receiptBlocked:true}],
+  events:[{event_id:3,kind:'exception_flagged',reason:'Returned check',created_at:'2026-09-02T12:00:00Z'}]
+ });
+ mount(<Routes><Route path='/payments/receipts/:receiptId' element={<ReceiptDetailPage/>}/></Routes>,'manager','/payments/receipts/9');
+ expect(screen.getByRole('heading',{level:1,name:'Receipt #9'})).toBeVisible();
+ const summary=within(await screen.findByRole('region',{name:'Receipt summary'}));
+ for(const [name,value] of [['Received','$1,500.00'],['Applied','$1,245.79'],['Held credit','$254.21']]){
+  expect(summary.getByRole('group',{name})).toHaveTextContent(value);
+ }
+ expect(summary.getByText('Sep 1, 2026')).toBeVisible();
+ expect(within(screen.getByRole('table',{name:'Applications'})).getAllByRole('row')).toHaveLength(5);
+ expect(within(screen.getByRole('table',{name:'Receipt history'})).getByRole('row',{name:/exception flagged Returned check/})).toBeVisible();
 });

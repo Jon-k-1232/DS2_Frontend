@@ -5,6 +5,7 @@ import InvoiceCorrections from './InvoiceCorrections';
 import InvoiceDetails from '../Invoices/InvoiceDetails/InvoiceDetails';
 import { invoiceExceptionCall } from '../../Services/ApiCalls/InvoiceExceptionCalls';
 import CreditsPage from './CreditsPage';
+import navigation from '../../Routes/navigation.json';
 import CorrectionRegister from './CorrectionRegister';
 import {correctionCall,correctionPdf} from '../../Services/ApiCalls/CorrectionCalls';
 import RetainerEvents from '../Customer/CustomerProfile/RetainerEvents';
@@ -27,7 +28,7 @@ beforeEach(()=>{jest.clearAllMocks();Object.defineProperty(window,'crypto',{conf
 for(const role of ['manager','employee']){
  test(`${role} sees correction history without adjustment actions`,async()=>{mount(<InvoiceCorrections invoiceID={3}/>,role);await screen.findByText(/Available to credit/);expect(screen.queryByRole('button',{name:'Credit memo',exact:true})).not.toBeInTheDocument();expect(screen.queryByRole('button',{name:'Void and rebill'})).not.toBeInTheDocument();expect(screen.getByText(/Only admins may issue/)).toBeVisible();});
  test(`${role} sees retainer and duplicate history without adjustment controls`,async()=>{mount(<><RetainerEvents rows={[{retainer_id:1}]}/><PossibleDuplicates/><AdminAdjustment><button>Write off</button></AdminAdjustment></>,role);await screen.findByText('Available credit: $50.00');fireEvent.click(await screen.findByRole('button',{name:'Review #1'}));for(const name of ['Review event','Remove duplicate','Confirm removal','Write off'])expect(screen.queryByRole('button',{name,exact:true})).not.toBeInTheDocument();expect(screen.getByRole('button',{name:'Not a duplicate'})).toBeVisible();});
- test(`${role} reads credit and refund registers without posting`,async()=>{mount(<><CreditsPage customerData={clients}/><CorrectionRegister kind='refunds'/></>,role);change('Credit client','7');change('Credit business','1');await screen.findByText('$350.00');expect(screen.queryByRole('button',{name:/Refund credit #/})).not.toBeInTheDocument();});
+ test(`${role} reads credit and refund registers without posting`,async()=>{mount(<><CreditsPage customerData={clients}/><CorrectionRegister kind='refunds'/></>,role);change('Credit client','7');change('Credit business','1');await screen.findByRole('cell',{name:'$350.00'});expect(screen.queryByRole('button',{name:/Refund credit #/})).not.toBeInTheDocument();});
 }
 for(const role of ['admin','SUPER ADMIN'])test(`${role} can open correction actions alone`,async()=>{mount(<InvoiceCorrections invoiceID={3}/>,role);expect(await screen.findByRole('button',{name:'Credit memo',exact:true})).toBeEnabled();expect(screen.getByRole('button',{name:'Void and rebill'})).toBeEnabled();});
 for(const amount of ['0','-1','1.001','101'])test(`memo amount ${amount} cannot be finalized`,async()=>{await memo();change('Credit memo amount',amount);expect(screen.getByRole('button',{name:'Review correction'})).toBeDisabled();expect(correctionCall.mock.calls.filter(c=>c[1]==='post')).toHaveLength(0);});
@@ -65,3 +66,20 @@ test('refund350 confirms money returned once and leaves zero credit',async()=>{a
 test('refund over available, missing reason and changed business cannot submit stale credit',async()=>{await refund();change('Refund amount','351');expect(screen.getByText('Refund exceeds available credit.')).toBeVisible();expect(screen.getByRole('button',{name:'Review refund'})).toBeDisabled();change('Refund amount','10');change(/Refund reason/,'');expect(screen.getByRole('button',{name:'Review refund'})).toBeDisabled();change('Credit business','2');await waitFor(()=>expect(screen.queryByLabelText('Refund amount')).not.toBeInTheDocument());});
 test('failed refund retains input and displays recovery',async()=>{await refund();correctionCall.mockRejectedValueOnce(new Error('Credit changed'));fireEvent.click(screen.getByRole('button',{name:'Review refund'}));fireEvent.click(screen.getByRole('button',{name:'Record refund',exact:true}));await screen.findByText('Credit changed');expect(screen.getByLabelText('Refund amount')).toHaveValue('350');expect(screen.getByRole('button',{name:'Refresh available credit'})).toBeVisible();});
 test('register displays immutable documents and recovers from download failure',async()=>{correctionCall.mockResolvedValue({records:[{memo_id:1,number:'CM-1',amount:30,effective_date:'2026-09-26',display_name:'Client One',billing_entity_name:'Tax',reason:'Overcharge'}],totalCount:1});correctionPdf.mockRejectedValueOnce(new Error('Storage unavailable'));mount(<CorrectionRegister/>);fireEvent.click(await screen.findByRole('button',{name:'Download CM-1'}));expect(await screen.findByText('Storage unavailable')).toBeVisible();});
+
+test('credit summary separates available and blocked balances for the selection',async()=>{
+ correctionCall.mockResolvedValue({credits:[{...credit,availableCents:123456},{...credit,credit_id:10,availableCents:35000,receiptBlocked:true}]});
+ mount(<CreditsPage customerData={clients}/>);
+ expect(screen.getByRole('heading',{level:1,name:'Client credits and refunds'})).toBeVisible();
+ for(const [title,path] of [['Refund history','/payments/refunds'],['Credit transfers','/payments/transfers']]){
+  expect(screen.queryByRole('link',{name:title})).not.toBeInTheDocument();
+  expect(navigation.flatMap(({children})=>children)).toContainEqual(expect.objectContaining({title,path}));
+ }
+ expect(screen.getByRole('group',{name:'Available credit'})).toHaveTextContent('—');
+ change('Credit client','7');change('Credit business','1');
+ expect(await screen.findByRole('cell',{name:'$1,234.56'})).toHaveStyle({textAlign:'right'});
+ for(const [name,value] of [['Available credit','$1,234.56'],['Blocked credit','$350.00'],['Credit records','2']]){
+  expect(screen.getByRole('group',{name})).toHaveTextContent(value);
+ }
+ expect(screen.queryByRole('button',{name:'Refund credit #10'})).not.toBeInTheDocument();
+});

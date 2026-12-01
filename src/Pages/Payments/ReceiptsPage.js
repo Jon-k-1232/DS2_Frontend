@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
 import {Alert,Box,Button,Stack,TextField,Typography} from '@mui/material';
 import {DataGrid} from '@mui/x-data-grid';
-import EntityPicker from '../../Components/BillingEntities/EntityPicker';
+import {BusinessScopePicker,FilterToolbar,PageHeader,dateColumn,moneyColumn} from '../../Components/Design';
 import CustomToolbar from '../../Components/DataGrids/CustomToolbar';
 import getDynamicColumnWidths from '../../Components/DataGrids/DynamicColumnSizing';
 import {receiptCall,receiptError} from '../../Services/ApiCalls/ReceiptCalls';
@@ -20,12 +20,12 @@ const receiptColumns=defaultId=>[
   return business ? <Link to={`/clients/${row.customer_id}/receipts?entityId=${business}`} onClick={stop}>{row.client}</Link> : row.client;
  }},
  {field:'business',headerName:'Business',minWidth:180},
- {field:'receipt_date',headerName:'Date',minWidth:130},
+ dateColumn({field:'receipt_date',headerName:'Date',minWidth:130,calendarDate:true}),
  {field:'reference',headerName:'Reference',minWidth:150},
  {field:'method',headerName:'Method',minWidth:130},
- {field:'amount',headerName:'Received',type:'number',minWidth:130,valueFormatter:({value})=>`$${Number(value).toFixed(2)}`}
+ moneyColumn({field:'amount',headerName:'Received',minWidth:130})
 ];
-const toRow=r=>({id:r.receipt_id,receipt_id:r.receipt_id,customer_id:r.customer_id,billing_entity_id:r.billing_entity_id,receipt:Number(r.receipt_id),client:r.display_name,business:r.billing_entity_name,receipt_date:String(r.receipt_date).slice(0,10),reference:r.reference || '',method:r.method || '',amount:Number(r.amount)});
+const toRow=r=>({id:r.receipt_id,receipt_id:r.receipt_id,customer_id:r.customer_id,billing_entity_id:r.billing_entity_id,receipt:Number(r.receipt_id),client:r.display_name,business:r.billing_entity_name,receipt_date:r.receipt_date,reference:r.reference || '',method:r.method || '',amount:r.amount==null?null:Number(r.amount)});
 // Search covers client, reference and method only.
 const matches=(row,term)=>[row.client,row.reference,row.method].some(value=>String(value || '').toLowerCase().includes(term));
 const receiptsPath=(page,pageSize,scope)=>`/receipts?page=${page}&limit=${pageSize}${scope}`;
@@ -117,12 +117,13 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
   if(searching)setSearchPaging({view:searchView,page:next.page,pageSize:next.pageSize});
   else setPaging({scope,page:next.page,pageSize:next.pageSize});
  };
+ const filters=<FilterToolbar>
+  {!customerId && <BusinessScopePicker label='Billing business' all onDefaultIdChange={setDefaultId} value={entityId} onChange={value=>{setEntityId(value);setPaging(previous=>({...previous,page:0}));}}/>}
+  <TextField type='search' size='small' label='Search client, reference or method' value={searchInput} onChange={event=>setSearchInput(event.target.value)} sx={{width:280,maxWidth:'100%'}}/>
+  <Button size='small' component={Link} to='/payments/receipts/legacy'>Legacy payments & applications</Button>
+ </FilterToolbar>;
  return <Stack spacing={2} sx={{p:3}}>
-  <Typography variant='h4'>Payment receipts</Typography>
-  {/* A client profile embeds this list with its customerId; payments are received on the Payments screens. */}
-  <Stack direction='row' useFlexGap flexWrap='wrap' gap={1}>{!customerId && <Button component={Link} to='/payments/receive' variant='contained'>Receive payment</Button>}<Button component={Link} to='/payments/receipts/legacy'>Legacy payments & applications</Button></Stack>
-  {!customerId && <EntityPicker all onDefaultIdChange={setDefaultId} value={entityId} onChange={value=>{setEntityId(value);setPaging(previous=>({...previous,page:0}));}}/>}
-  <TextField type='search' size='small' label='Search client, reference or method' value={searchInput} onChange={event=>setSearchInput(event.target.value)} sx={{maxWidth:360}}/>
+  {customerId?filters:<PageHeader title='Payment receipts' businessPicker={filters}/>}
   {error && <Alert severity='error'>{error}{searching && ' The search is incomplete.'}<Button onClick={()=>searching?setSearchRetry(n=>n+1):setRetry(n=>n+1)}>Try again</Button></Alert>}
   {busy && <Typography role='status'>{searching?'Searching all receipts…':'Loading receipts…'}</Typography>}
   {!busy && !error && !rows.length && <Alert severity='info'>{searching?'No receipts match this search.':customerId?'No receipts match this business.':'No receipts match this business. Receive a payment to record one.'}</Alert>}

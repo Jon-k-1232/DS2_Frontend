@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { context } from '../../App';
 import { entitiesCall } from '../../Services/ApiCalls/BillingEntitiesCalls';
@@ -18,7 +18,7 @@ const mount = (page, accessLevel) =>
          <MemoryRouter>{page}</MemoryRouter>
       </context.Provider>
    );
-const transfer = { client_name: 'Client One', source_name: 'Tax', destination_name: 'Advisory', amount: 25, reason: 'Moved' };
+const transfer = { client_name: 'Client One', source_name: 'Tax', destination_name: 'Advisory', amount: 1225, reason: 'Moved', created_at: '2026-09-01T12:00:00Z' };
 
 beforeEach(() => creditCall.mockResolvedValue({ transfers: [], credits: [] }));
 
@@ -43,7 +43,10 @@ test('a failed retainer transfer history is not "No credit transfers", and Retry
 
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
-   expect(await screen.findByText(/Client One · Tax → Advisory · \$25\.00 · Moved/)).toBeInTheDocument();
+   expect(screen.getByRole('heading', { level: 1, name: 'Credit transfers' })).toBeVisible();
+   const card = within(screen.getByRole('region', { name: 'Retainer credit transfer' }));
+   const table = within(await card.findByRole('table', { name: 'Retainer transfer history' }));
+   expect(table.getByRole('row', { name: 'Sep 1, 2026 Client One Tax Advisory $1,225.00 Moved' })).toBeVisible();
    expect(screen.queryByText('History unavailable')).not.toBeInTheDocument();
    expect(entitiesCall).toHaveBeenLastCalledWith('/transfers');
 });
@@ -85,7 +88,9 @@ test('a failed receipt credit history is not an empty history, and Retry shows t
 
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
-   expect(await screen.findByText(/Moved · Receipt #9/)).toBeInTheDocument();
+   const card = within(screen.getByRole('region', { name: 'Receipt credit transfer' }));
+   const table = within(await card.findByRole('table', { name: 'Receipt credit transfer history' }));
+   expect(table.getByRole('row', { name: 'Sep 1, 2026 Client One Tax Advisory $1,225.00 Moved Receipt #9' })).toBeVisible();
    expect(screen.queryByText('Receipt history unavailable')).not.toBeInTheDocument();
    expect(creditCall).toHaveBeenCalledTimes(2);
 });

@@ -1,9 +1,7 @@
-import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
+import { BusinessScopePicker, PageHeader, dateColumn, moneyColumn } from '../../../Components/Design';
 import { Stack, TextField, InputAdornment } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import Payment from '../TransactionForms/AddTransaction/Payment';
-import {Link} from 'react-router-dom';
-import {Button} from '@mui/material';
 import PaymentIcon from '@mui/icons-material/Payment';
 import SearchIcon from '@mui/icons-material/Search';
 import palette from '../../../Theme/palette';
@@ -103,7 +101,19 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
       const filteredGrid = filterGridByColumnName(activePaymentsData.grid, arrayOfColumnNames);
       const totalCount = activePaymentsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
-      setGridData({ rows: filteredGrid.rows, columns: filteredGrid.columns, totalCount });
+      const columns = filteredGrid.columns.map(col => {
+         if (col.field === 'payment_amount') return moneyColumn(col);
+         if (col.field === 'payment_date') return dateColumn({ ...col, calendarDate: true });
+         if (col.field === 'created_at') return dateColumn(col);
+         return col;
+      });
+      // The shared column filter preformats dates in local time. The date columns need the original values.
+      const rows = filteredGrid.rows.map((row, index) => ({
+         ...row,
+         payment_date: activePaymentsData.grid.rows[index].payment_date,
+         created_at: activePaymentsData.grid.rows[index].created_at
+      }));
+      setGridData({ rows, columns, totalCount });
 
       // Query controls (search input/term, pagination model) only ever hydrate
       // from the initial context-supplied page — a subsequent page response
@@ -227,10 +237,11 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
    return (
       <>
          <Stack spacing={3}>
-            <Button component={Link} to='/payments/receive' variant='contained'>Receive payment across invoices</Button>
+            <PageHeader title='Legacy payments &amp; applications' businessPicker={
+               <BusinessScopePicker label='Billing business' all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} />
+            }/>
             {loadFailed && <LoadError message='Payments could not be loaded.' onRetry={() => fetchPageData()} />}
             <PaginationGrid
-               title='Payments'
                passedHeight={window.innerHeight - 140}
                tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
                emptyLabel={loadFailed ? 'Payments could not be loaded.' : undefined}
@@ -244,7 +255,7 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
                loading={loading}
                getRowId={getRowId}
                showQuickFilter={false}
-               renderToolbarContent={() => <>{searchField}<EntityPicker all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} /></>}
+               renderToolbarContent={() => searchField}
             />
          </Stack>
       </>
