@@ -1,4 +1,4 @@
-export default function Paper() {
+export default function Paper(theme) {
   return {
     MuiPaper: {
       defaultProps: {
@@ -9,6 +9,9 @@ export default function Paper() {
         root: {
           backgroundImage: "none",
         },
+        // The radius `sx={{ borderRadius: 2 }}` gives. A `square` Paper stays square.
+        outlined: ({ ownerState }) =>
+          ownerState?.square ? {} : { borderRadius: theme.shape.borderRadius * 2 },
       },
     },
   };

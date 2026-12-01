@@ -33,10 +33,13 @@ const getDynamicColumnWidths = (rows, columns) => {
       }
 
       const headerWidth = ctx.measureText(column.headerName).width;
-      const maxWidth = rows.reduce((maxWidth, row) => {
-         const textWidth = ctx.measureText(row[column.field]).width;
-         return Math.max(maxWidth, textWidth);
-      }, headerWidth);
+      // Raw values are measured. A column's valueFormatter is never called here: some, such as the
+      // selection checkbox's, need the grid API. A column whose text differs from its raw value says
+      // how to measure it, with `widthSample` or a `measureValue` that needs only the value.
+      const shown = row => (column.measureValue ? column.measureValue(row[column.field]) : row[column.field]);
+      const maxWidth = column.widthSample
+         ? Math.max(headerWidth, ctx.measureText(column.widthSample).width)
+         : rows.reduce((maxWidth, row) => Math.max(maxWidth, ctx.measureText(shown(row)).width), headerWidth);
       return { ...column, width: maxWidth + 60 + basePadding };
    });
 };

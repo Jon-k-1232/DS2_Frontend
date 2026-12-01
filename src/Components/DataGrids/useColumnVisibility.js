@@ -14,9 +14,10 @@ export default function useColumnVisibility(columns, initiallyHiddenColumns = []
    const onColumnVisibilityModelChange = useCallback(next => {
       const current = latest.current;
       if (next === current) return;
-      // The columns menu may report "show all" as an empty model: a missing field is visible.
-      const complete = { ...Object.fromEntries(Object.keys(current).map(field => [field, true])), ...next };
-      if (Object.keys(complete).some(field => complete[field] !== current[field])) setChoices(complete);
+      // Only the columns the user switched become choices, so the other defaults still follow the data.
+      // A missing field is visible: the columns menu may report "show all" as an empty model.
+      const switched = Object.keys({ ...current, ...next }).filter(field => (next[field] !== false) !== (current[field] !== false));
+      if (switched.length) setChoices(previous => ({ ...previous, ...Object.fromEntries(switched.map(field => [field, next[field] !== false])) }));
    }, []);
    return { columnVisibilityModel, onColumnVisibilityModelChange };
 }

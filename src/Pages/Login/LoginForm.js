@@ -1,6 +1,6 @@
 import { useState, useContext } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Stack, Typography } from '@mui/material';
+import { Alert, Stack } from '@mui/material';
 import { GoogleLogin } from '@react-oauth/google';
 import { postGoogleAuth } from '../../Services/ApiCalls/PostCalls';
 import TokenService from '../../Services/TokenService';
@@ -50,7 +50,7 @@ export default function LoginForm() {
    };
 
    return (
-      <Stack spacing={3} alignItems='center'>
+      <Stack spacing={3} alignItems='center' width='100%'>
          <GoogleLogin
             onSuccess={handleGoogleSuccess}
             onError={() => setErrorMessage('Google sign-in failed. Please try again.')}
@@ -61,9 +61,9 @@ export default function LoginForm() {
             size='large'
          />
          {errorMessage && (
-            <Typography variant='caption' style={{ color: 'red' }}>
+            <Alert severity='error' sx={{ width: '100%', textAlign: 'left' }}>
                {errorMessage}
-            </Typography>
+            </Alert>
          )}
       </Stack>
    );

@@ -1,20 +1,24 @@
 import CustomerPicker from '../../../../Components/Lookups/CustomerPicker';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, Checkbox, Chip, CircularProgress, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, TableSortLabel, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, CircularProgress, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, TableSortLabel, TextField, Tooltip, Typography } from '@mui/material';
 import { context } from '../../../../App';
 import { fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities, triggerReprocess } from '../../../../Services/ApiCalls/BillingReviewCalls';
 import HoldReasonBadge from '../components/HoldReasonBadge';
 import ReviewBillingDialog from '../components/ReviewBillingDialog';
 import NoMatchingJobSuggestions from '../components/NoMatchingJobSuggestions';
 import LoadError from '../../../../Components/LoadError';
+import { SectionSkeleton } from '../../../../Components/Design/AsyncState';
+import FilterToolbar from '../../../../Components/Design/FilterToolbar';
+import { StatTile, StatTileGroup } from '../../../../Components/Design/SummaryCard';
+import { formatDate } from '../../../../Components/Design/gridFormatters';
 
 const NA = 'Not Available';
 
-const _formatDateMDY = d => {
+// The first ten characters are the calendar day; a timestamp is not moved into local time.
+const _formatDay = d => {
    if (!d) return NA;
-   const iso = typeof d === 'string' ? d.slice(0, 10) : d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
-   return m ? `${m[2]}-${m[3]}-${m[1]}` : NA;
+   const iso = d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
+   return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? formatDate(iso) : NA;
 };
 
 const _trim = (s, max = 80) => {
@@ -80,6 +84,8 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
    const [debouncedEmployee, setDebouncedEmployee] = useState('');
    const [debouncedTracker, setDebouncedTracker] = useState('');
    const [debouncedNotes, setDebouncedNotes] = useState('');
+   // Shows or hides the less-used filter fields; their values apply either way.
+   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
    useEffect(() => { const t = setTimeout(() => setDebouncedEmployee(filterEmployee), 300); return () => clearTimeout(t); }, [filterEmployee]);
    useEffect(() => { const t = setTimeout(() => setDebouncedTracker(filterTracker), 300); return () => clearTimeout(t); }, [filterTracker]);
    useEffect(() => { const t = setTimeout(() => setDebouncedNotes(filterNotes), 300); return () => clearTimeout(t); }, [filterNotes]);
@@ -125,6 +131,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
       filterDateStart, filterDateEnd, filterHoldReason,
       filterEntity, debouncedEmployee, debouncedTracker, debouncedNotes
    ].filter(v => v !== '' && v != null).length;
+   const moreFilterCount = [filterWorkDescId, filterEmployee, filterTracker].filter(v => v !== '' && v != null).length;
 
    const clearFilters = () => {
       setFilterCustomerId(''); setFilterEmployeeUserId(''); setFilterWorkDescId('');
@@ -380,24 +387,27 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
    const pendingBusy = submitting || runningAll || (countKnown && runningIds.size > 0);
 
    if (loading && !hasLoadedOnce) {
-      return <Stack alignItems='center' sx={{ minHeight: 200, justifyContent: 'center' }}><CircularProgress /></Stack>;
+      return <SectionSkeleton tiles={3} label='Loading held entries' />;
    }
 
    return (
       <Stack spacing={2}>
-         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', md: 'center' }} justifyContent='space-between'>
-            <Stack direction='row' alignItems='center' spacing={1}>
-               {!loadError && (
-                  <Typography variant='subtitle2'>
-                     {total} held entr{total === 1 ? 'y' : 'ies'} need review
-                     {selectedIds.size > 0 && ` · ${selectedIds.size} selected`}
-                  </Typography>
-               )}
-               {loading && hasLoadedOnce && <CircularProgress size={14} thickness={5} />}
-            </Stack>
+         {!loadError && (
+            <StatTileGroup>
+               <StatTile hero title='Held entries' value={total} note='Matching the current filters'
+                  explanation='Held entries that need review and match the current filters, across all pages.' />
+               <StatTile title='AI-eligible' value={countKnown ? reprocessCount : '—'}
+                  note={knownIneligible ? 'Automated matching is off' : 'Pending, ignoring filters'}
+                  explanation='Held entries counted for a "Run AI on pending" run. The filters do not change this number.' />
+               <StatTile title='Selected' value={selectedIds.size} note='Ticked for a selected run'
+                  explanation='Entries ticked in the table. "Run AI on selected" sends only these.' />
+            </StatTileGroup>
+         )}
+         <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' justifyContent='flex-end' gap={1}>
+            {loading && hasLoadedOnce && <CircularProgress size={14} thickness={5} />}
             {/* Selected rows can be run without the pending count; only "pending" depends on it. */}
             {!loadError && (
-               <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
+               <>
                   <Button
                      variant='contained'
                      color='secondary'
@@ -418,7 +428,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                   >
                      {pendingBusy ? 'Processing…' : countKnown ? `Run AI on ${reprocessCount} pending` : 'Run AI on pending'}
                   </Button>
-               </Stack>
+               </>
             )}
          </Stack>
          {!loadError && knownIneligible && (
@@ -431,21 +441,9 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
          {loadError && <LoadError message={`Held entries could not be loaded. ${loadError}`} onRetry={() => reload()} />}
          {countError && <LoadError message={`The pending count for automated matching could not be loaded. ${countError}`} onRetry={() => refreshReprocessCount()} />}
          {entitiesError && <LoadError message={`Entity choices could not be loaded. ${entitiesError}`} onRetry={loadEntities} />}
-         <Box sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1, backgroundColor: 'grey.50' }}>
-            <Stack direction='row' spacing={1} alignItems='center' sx={{ mb: 1 }}>
-               <Typography variant='subtitle2'>Filters</Typography>
-               {activeFilterCount > 0 && (
-                  <>
-                     <Chip size='small' label={`${activeFilterCount} active`} color='primary' />
-                     <Button size='small' onClick={clearFilters}>Clear all</Button>
-                  </>
-               )}
-               <Typography variant='caption' color='text.secondary'>
-                  All filters combine (AND). Free-text fields debounce by 300ms.
-               </Typography>
-            </Stack>
-            {/* Filter order matches column order: Date · Entity · Customer · Work Desc · Notes · Hold reason · Employee · Time tracker */}
-            <Stack direction='row' spacing={1.5} flexWrap='wrap' useFlexGap>
+         <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, backgroundColor: 'grey.50' }}>
+            {/* Common filters stay in view; the rest sit behind "More filters". */}
+            <FilterToolbar activeCount={activeFilterCount} onClear={clearFilters}>
                <TextField
                   size='small'
                   type='date'
@@ -486,21 +484,6 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                   sx={{ minWidth: 220 }}
                 />
                <TextField
-                  select
-                  size='small'
-                  label='Work description'
-                  value={filterWorkDescId}
-                  onChange={e => setFilterWorkDescId(e.target.value)}
-                  sx={{ minWidth: 200 }}
-               >
-                  <MenuItem value=''>(any)</MenuItem>
-                  {workDescriptions.map(w => (
-                     <MenuItem key={w.general_work_description_id} value={w.general_work_description_id}>
-                        {w.general_work_description}
-                     </MenuItem>
-                  ))}
-               </TextField>
-               <TextField
                   size='small'
                   label='Notes contains'
                   value={filterNotes}
@@ -532,28 +515,55 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                      <MenuItem key={u.user_id} value={u.user_id}>{u.display_name}</MenuItem>
                   ))}
                </TextField>
-               <TextField
-                  size='small'
-                  label='Employee contains'
-                  value={filterEmployee}
-                  onChange={e => setFilterEmployee(e.target.value)}
-                  sx={{ minWidth: 180 }}
-               />
-               <TextField
-                  size='small'
-                  label='Time tracker contains'
-                  value={filterTracker}
-                  onChange={e => setFilterTracker(e.target.value)}
-                  placeholder='Johnson_Marsha…'
-                  sx={{ minWidth: 200 }}
-               />
-            </Stack>
+               {/* The toggle precedes the fields it reveals, so Tab moves into them. */}
+               <Button size='small' aria-expanded={moreFiltersOpen} onClick={() => setMoreFiltersOpen(open => !open)}>
+                  {moreFiltersOpen ? 'Fewer filters' : `More filters${moreFilterCount ? ` (${moreFilterCount} active)` : ''}`}
+               </Button>
+               {moreFiltersOpen && (
+                  <>
+                     <TextField
+                        select
+                        id='needs-review-work-description'
+                        size='small'
+                        label='Work description'
+                        value={filterWorkDescId}
+                        onChange={e => setFilterWorkDescId(e.target.value)}
+                        sx={{ minWidth: 200 }}
+                     >
+                        <MenuItem value=''>(any)</MenuItem>
+                        {workDescriptions.map(w => (
+                           <MenuItem key={w.general_work_description_id} value={w.general_work_description_id}>
+                              {w.general_work_description}
+                           </MenuItem>
+                        ))}
+                     </TextField>
+                     <TextField
+                        size='small'
+                        label='Employee contains'
+                        value={filterEmployee}
+                        onChange={e => setFilterEmployee(e.target.value)}
+                        sx={{ minWidth: 180 }}
+                     />
+                     <TextField
+                        size='small'
+                        label='Time tracker contains'
+                        value={filterTracker}
+                        onChange={e => setFilterTracker(e.target.value)}
+                        placeholder='Johnson_Marsha…'
+                        sx={{ minWidth: 200 }}
+                     />
+                  </>
+               )}
+            </FilterToolbar>
+            <Typography variant='caption' component='p' color='text.secondary' sx={{ px: 2, pb: 1 }}>
+               All filters combine (AND). Free-text fields debounce by 300ms.
+            </Typography>
          </Box>
          {loadError ? null : rows.length === 0 ? (
             !loading && <Alert severity='success'>0 rows match the current filters. Either everything's been applied or the filters are too narrow.</Alert>
          ) : (
             <Box sx={{ overflow: 'auto', maxWidth: '100%' }}>
-               <Table size='small' stickyHeader sx={{ minWidth: 1700, '& th, & td': { px: 1.25, py: 0.75 } }}>
+               <Table size='small' stickyHeader sx={{ minWidth: 1700, fontVariantNumeric: 'tabular-nums', '& th, & td': { px: 1.25, py: 0.75 } }}>
                   <TableHead>
                      <TableRow>
                         <TableCell padding='checkbox'>
@@ -619,7 +629,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                                     onChange={() => toggleRow(r.timesheet_entry_id)}
                                  />
                               </TableCell>
-                              <TableCell>{_formatDateMDY(r.date)}</TableCell>
+                              <TableCell sx={{ whiteSpace: 'nowrap' }}>{_formatDay(r.date)}</TableCell>
                               <TableCell>{r.entity || NA}</TableCell>
                               <TableCell>{customerLabel}</TableCell>
                               {/* Job — held entries don't have a job until applied */}

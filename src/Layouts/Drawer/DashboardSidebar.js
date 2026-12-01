@@ -9,9 +9,8 @@ import NavSection from '../../Components/NavSection';
 import { MHidden } from '../../Components/@material-extend';
 import { buildSidebarRoutes } from '../../Routes/SidebarRoutes';
 import { context } from '../../App';
+import { DRAWER_WIDTH } from './dimensions';
 // ServerStatus component removed - health checks now handled by AWS
-
-const DRAWER_WIDTH = 290;
 
 const RootStyle = styled('div', { shouldForwardProp: prop => prop !== 'isDesktopOpen' })(({ theme, isDesktopOpen }) => ({
    [theme.breakpoints.up('lg')]: {

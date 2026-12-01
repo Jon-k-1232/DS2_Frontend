@@ -8,6 +8,8 @@ import { DataGrid } from '@mui/x-data-grid';
 import CustomToolbar from './CustomToolbar';
 import getDynamicColumnWidths from './DynamicColumnSizing';
 import useColumnVisibility from './useColumnVisibility';
+import gridHeight from './gridHeight';
+import isRowOpenKey from './rowOpenKey';
 
 const DataGridTable = ({
    tableData,
@@ -20,6 +22,7 @@ const DataGridTable = ({
    routeToPass,
    arrayOfButtons,
    title,
+   hideTitle,
    dialogSize,
    hideGridTools,
    enableColumnsOnClick = [],
@@ -38,7 +41,7 @@ const DataGridTable = ({
       components: {
          Toolbar: CustomToolbar
       },
-      componentsProps: { toolbar: { hideGridTools, showGridTools: !hideGridTools, arrayOfButtons, title, dialogSize } },
+      componentsProps: { toolbar: { hideGridTools, showGridTools: !hideGridTools, arrayOfButtons, title, hideTitle, dialogSize } },
       checkboxSelection: checkboxSelection,
       onRowSelectionModelChange: newSelection => {
          if (checkboxSelection && !rowSelectionOnly) {
@@ -47,7 +50,7 @@ const DataGridTable = ({
          }
       },
       onCellKeyDown: (params, event) => {
-         if (event.key === 'Enter' && enableSingleRowClick && routeToPass && event.target === event.currentTarget) {
+         if (isRowOpenKey(event) && enableSingleRowClick && routeToPass) {
             event.preventDefault();
             const path = typeof routeToPass === 'function' ? routeToPass(params.row) : routeToPass;
             navigate(canonicalPath(path, params.row), {state:{rowData:params.row}});
@@ -97,17 +100,19 @@ const DataGridTable = ({
    // Listed columns and post-June ID columns start hidden.
    const columnVisibility = useColumnVisibility(columns, initiallyHiddenColumns);
 
+   const { autoHeight, sx } = gridHeight(passedHeight);
+
    return (
       <Box
          sx={{
-            height: passedHeight ? passedHeight : 680,
+            ...sx,
             width: 1,
             '.MuiDataGrid-cell.clickable-column:hover': {
                cursor: 'pointer'
             }
          }}
       >
-         <DataGrid rows={rows ? rows : []} columns={withSentLockColumn(columns ? dynamicColumns : [], rows || [])} {...columnVisibility} {...gridProps} />
+         <DataGrid rows={rows ? rows : []} columns={withSentLockColumn(columns ? dynamicColumns : [], rows || [])} autoHeight={autoHeight} {...columnVisibility} {...gridProps} />
       </Box>
    );
 };

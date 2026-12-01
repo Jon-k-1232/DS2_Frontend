@@ -57,6 +57,23 @@ test('a parent retainer expands to its history on the page, newest first, and co
    expect(axios.get).toHaveBeenCalledTimes(1);
 });
 
+test('the history expander points down when collapsed and up when expanded', async () => {
+   serve([retainer(10), retainer(11, 10)]);
+   mount();
+   await screen.findByText('Note 10');
+   const expander = screen.getByRole('button', { name: 'Expand row' });
+   expect(within(expander).getByTestId('ExpandMoreIcon')).toBeInTheDocument();
+   fireEvent.click(expander);
+   expect(within(await screen.findByRole('button', { name: 'Collapse row' })).getByTestId('ExpandLessIcon')).toBeInTheDocument();
+});
+
+test('a negative amount shows as money', async () => {
+   serve([retainer(10)]);
+   mount();
+   await screen.findByText('Note 10');
+   expect(screen.getByRole('cell', { name: '-$25.00' })).toBeInTheDocument();
+});
+
 test('a history row of a history row is listed under the top retainer', async () => {
    serve([retainer(10), retainer(11, 10), retainer(12, 11)]);
    mount();

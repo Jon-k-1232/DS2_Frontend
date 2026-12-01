@@ -51,9 +51,22 @@ function NavGroup({group,pathname}) {
   </Collapse>
  </>;
 }
+// A group with one page (Clients) is a direct link to it.
+function NavLink({group,pathname}) {
+ const [page]=group.children;
+ const current=pageForPath(pathname)?.path===page.path;
+ return <ListItemButton component={Link} to={page.path} aria-current={current?'page':undefined} selected={current}
+  sx={{minHeight:48,px:2,color:current?'primary.light':'grey.100'}}>
+  <ListItemIcon sx={{minWidth:34,color:'inherit'}}><Icon icon={icons[group.icon]} width={22} aria-hidden='true'/></ListItemIcon>
+  <ListItemText primary={page.title}/>
+ </ListItemButton>;
+}
 export default function NavSection({navConfig,...other}) {
  const {pathname}=useLocation();
  return <Box component='nav' aria-label='Primary navigation' {...other}><List disablePadding>
-  {navConfig.map(group=><NavGroup key={group.title} group={group} pathname={pathname}/>)}
+  {navConfig.map(group=>{
+   const Item=group.children.length===1?NavLink:NavGroup;
+   return <Item key={group.title} group={group} pathname={pathname}/>;
+  })}
  </List></Box>;
 }

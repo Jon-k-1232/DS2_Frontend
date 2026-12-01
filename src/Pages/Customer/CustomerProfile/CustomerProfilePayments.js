@@ -22,7 +22,7 @@ export default function CustomerProfilePayments({ profileData, entityId, default
       'created_by_user_name',
       'note'
    ];
-   const filteredGrid = filterGridByColumnName(customerPayments, arrayOfColumnNames);
+   const filteredGrid = filterGridByColumnName(customerPayments, arrayOfColumnNames, { oneBusiness: true });
 
    return (
       <Stack spacing={3}>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { context } from '../../../../App';
 import ConsolidatedTab from './ConsolidatedTab';
 import { fetchConsolidatedTransactions, fetchDistinctEntities } from '../../../../Services/ApiCalls/BillingReviewCalls';
@@ -19,7 +19,8 @@ test('a failed load shows no totals, and Retry restores the transactions', async
       </context.Provider>
    );
    expect(await screen.findByRole('alert')).toHaveTextContent('Transactions could not be loaded. Network Error');
-   expect(screen.queryByText(/matching transaction/)).not.toBeInTheDocument();
+   expect(screen.queryByRole('group', { name: 'Matching transactions' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('group', { name: 'Total amount' })).not.toBeInTheDocument();
    expect(screen.queryByText(/\$0\.00/)).not.toBeInTheDocument();
    expect(screen.queryByRole('table')).not.toBeInTheDocument();
 
@@ -31,6 +32,7 @@ test('a failed load shows no totals, and Retry restores the transactions', async
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
    expect(await screen.findByText('Recovered client')).toBeInTheDocument();
-   expect(screen.getByText(/1 matching transaction · \$100\.00 total/)).toBeInTheDocument();
+   expect(within(screen.getByRole('group', { name: 'Matching transactions' })).getByText('1')).toBeInTheDocument();
+   expect(within(screen.getByRole('group', { name: 'Total amount' })).getByText('$100.00')).toBeInTheDocument();
    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 });

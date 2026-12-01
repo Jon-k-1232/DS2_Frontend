@@ -7,7 +7,7 @@ const markers={
  '/reports/wip-aging':['heading','WIP / Unbilled Aging'], '/reports/job-budgets':['heading','Job Budgets'],
  '/reports/tax-capacity':['heading','Tax Season Capacity'],
  '/clients':['placeholder','Search clients'], '/work/entries':['placeholder','Search transactions'],
- '/work/review':['heading','Transaction Review'], '/work/review/entities':['heading','Business assignments needing review'],
+ '/work/review':['heading','Work review'], '/work/review/entities':['heading','Business assignments'],
  '/billing/create':['heading','Create New Invoices'], '/payments/receive':['heading','Receive payment'],
  '/payments/receipts':['heading','Payment receipts'], '/payments/credits':['heading','Client credits and refunds'],
  '/payments/refunds':['heading','Refunds'], '/payments/transfers':['heading','Credit transfers between businesses'],
@@ -22,9 +22,10 @@ for(const group of groups)for(const leaf of group.children){
  test(`sidebar: ${group.title} / ${leaf.title}`,async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   const nav=page.getByRole('navigation',{name:'Primary navigation'});
-  const button=nav.getByRole('button',{name:group.title,exact:true});
-  if(await button.getAttribute('aria-expanded')!=='true')await button.click();
-  const link=nav.locator('.MuiCollapse-entered').getByRole('link',{name:leaf.title,exact:true});
+  // A group with one page is a direct link; any other opens from its button.
+  const single=group.children.length===1;
+  if(!single){const button=nav.getByRole('button',{name:group.title,exact:true});if(await button.getAttribute('aria-expanded')!=='true')await button.click();}
+  const link=(single?nav:nav.locator('.MuiCollapse-entered')).getByRole('link',{name:leaf.title,exact:true});
   await expect(link).toBeVisible();await link.click();await expect(page).toHaveURL(leaf.path);
   await expect(link).toHaveAttribute('aria-current','page');
   await expect(page.getByTestId('workspace-title')).toHaveText(leaf.title);

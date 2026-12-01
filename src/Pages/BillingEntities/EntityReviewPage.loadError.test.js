@@ -20,6 +20,7 @@ test('a failed first load reports no counts or cleared queue, and Retry shows th
    );
    expect(await screen.findByRole('alert')).toHaveTextContent('Business assignments could not be loaded. Review unavailable');
    expect(screen.queryByText(/entries need an explicit business/)).not.toBeInTheDocument();
+   expect(screen.queryByRole('group', { name: 'Needing assignment' })).not.toBeInTheDocument();
    expect(screen.queryByText('No business assignments need review.')).not.toBeInTheDocument();
    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
 
@@ -28,5 +29,6 @@ test('a failed first load reports no counts or cleared queue, and Retry shows th
 
    expect(await screen.findByText('Recovered spelling')).toBeInTheDocument();
    expect(screen.getByText(/entries need an explicit business/)).toBeInTheDocument();
+   expect(screen.getByRole('group', { name: 'Needing assignment' })).toHaveTextContent('1');
    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 });

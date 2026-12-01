@@ -44,6 +44,22 @@ test('deep links open the correct category and employee menus contain only permi
  mount('/time-tracking/history','employee');
  expect(group('Time Tracking')).toHaveAttribute('aria-expanded','true');expect(screen.getAllByRole('link')).toHaveLength(2);expect(screen.getByRole('link',{name:'Your trackers'})).toHaveAttribute('aria-current','page');expect(screen.queryByRole('button',{name:'Settings'})).not.toBeInTheDocument();
 });
+test('Clients, a group with one page, is a direct link with no expand control',()=>{
+ mount('/billing/invoices','admin');
+ const clients=screen.getByRole('link',{name:'Clients'});
+ expect(clients).toHaveAttribute('href','/clients');
+ expect(clients).not.toHaveAttribute('aria-current');
+ expect(clients.querySelector('svg')).toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Clients'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:/Clients menu/})).not.toBeInTheDocument();
+ fireEvent.click(clients);
+ expect(screen.getByRole('status')).toHaveTextContent('/clients');
+ expect(clients).toHaveAttribute('aria-current','page');
+});
+test('the Clients link stays current on a client page',()=>{
+ mount('/clients/7/statements','admin');
+ expect(screen.getByRole('link',{name:'Clients'})).toHaveAttribute('aria-current','page');
+});
 test('each child link displays its own icon or inherits the group icon',()=>{
  const group=buildSidebarRoutes({accessLevel:'employee'}).find(g=>g.title==='Time Tracking');
  const [upload,history]=group.children;

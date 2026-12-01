@@ -51,6 +51,7 @@ export default function CustomerRetainers({ profileData, onChanged, entityId }) 
                parentColumnName='parent_retainer_id'
                tableData={customerRetainerData}
                displayColumnNames={displayColumnNames}
+               oneBusiness
             />
          ) : <EmptyLedger key={entityId || 'all'} entityId={entityId} />}
          <Alert severity='info'>

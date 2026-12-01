@@ -1,14 +1,4 @@
-import dayjs from 'dayjs';
 import { unlistedIdColumns } from '../Components/DataGrids/presentationColumns';
-
-// Only strings shaped like an ISO date ("2026-05-22..." / "2026-05-22T10:30:00.000Z")
-// are candidates for date formatting. Gating on this regex before calling dayjs
-// matters: grids run this on every cell, and a 44k-row tree (Jobs) means ~600k
-// cells — dayjs parse attempts on all of them blocked the UI for seconds.
-const ISO_DATE_PREFIX = /^\d{4}-\d{2}-\d{2}([T\s]|$)/;
-
-/** How grids show a date. Any other value is returned unchanged. */
-export const formatGridDate = value => (typeof value === 'string' && ISO_DATE_PREFIX.test(value) && dayjs(value).isValid() ? dayjs(value).format('MMMM D, YYYY hh:mm A') : value);
 
 /**
  * The backend Api generally gives all the column data nd row data. this will allow a user to specify what columns they want.
@@ -16,10 +6,16 @@ export const formatGridDate = value => (typeof value === 'string' && ISO_DATE_PR
  * @param {*} columns - when passing column names, id is required - ['id', 'name', 'age'] these should be columns that are to be showen.
  * @returns  {object} - returns an object with the columns and rows filtered based on user input.
  * ID columns that are not named are kept after the named ones, marked to start hidden.
+ * Row values stay raw, so they sort correctly; the grid columns format them.
+ * The billing business column is added to every grid. With `oneBusiness` (the page already names the only
+ * business listed) an unnamed one starts hidden instead.
  */
-export const filterGridByColumnName = (data, columns) => {
-   columns=[...new Set([...columns,'billing_entity_name'])];
+export const filterGridByColumnName = (data, columns, { oneBusiness = false } = {}) => {
+   if (!oneBusiness) columns=[...new Set([...columns,'billing_entity_name'])];
    data={columns:[],rows:[],...data};
+   const hiddenBusiness = oneBusiness && !columns.includes('billing_entity_name')
+      ? data.columns.filter(c => c.field === 'billing_entity_name').map(c => ({ ...c, headerName: 'Billing business', defaultHidden: true }))
+      : [];
    // Filter and sort columns based on the order in the 'columns' array
    const filteredColumns = columns
       .map(colName => {
@@ -27,14 +23,14 @@ export const filterGridByColumnName = (data, columns) => {
          return col && colName==='billing_entity_name'?{...col,headerName:'Billing business',minWidth:210}:col;
       })
       .filter(Boolean) // Remove undefined items
-      .concat(unlistedIdColumns(data.columns, columns));
+      .concat(unlistedIdColumns(data.columns, columns), hiddenBusiness);
 
    // Recursive function to filter and transform rows
    const filterRows = rows => {
       return rows.map(row => {
          const filteredRow = filteredColumns.reduce(
             (acc, col) => {
-               acc[col.field] = formatGridDate(row[col.field]);
+               acc[col.field] = row[col.field];
                return acc;
             },
             { id: row.id, ...(row.billing_entity_id!==undefined?{billing_entity_id:row.billing_entity_id}:{}), ...(row.sent_locked!==undefined?{sent_locked:row.sent_locked}:{}) }

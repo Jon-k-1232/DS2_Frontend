@@ -5,6 +5,7 @@ import {DataGrid} from '@mui/x-data-grid';
 import {BusinessScopePicker,FilterToolbar,PageHeader,dateColumn,moneyColumn} from '../../Components/Design';
 import CustomToolbar from '../../Components/DataGrids/CustomToolbar';
 import getDynamicColumnWidths from '../../Components/DataGrids/DynamicColumnSizing';
+import gridHeight from '../../Components/DataGrids/gridHeight';
 import {receiptCall,receiptError} from '../../Services/ApiCalls/ReceiptCalls';
 
 const PAGE_SIZE=100;
@@ -112,6 +113,8 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
  const gridColumns=useMemo(()=>rows.length?getDynamicColumnWidths(rows,columns):columns,[rows,columns]);
  // The grid compares this model by identity, so it changes only with its values.
  const paginationModel=useMemo(()=>({page,pageSize}),[page,pageSize]);
+ // A client profile embeds the list in less room.
+ const {autoHeight,sx}=gridHeight(customerId?420:680);
  const changePage=next=>{
   if(next.page===page && next.pageSize===pageSize)return;
   if(searching)setSearchPaging({view:searchView,page:next.page,pageSize:next.pageSize});
@@ -128,8 +131,8 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
   {busy && <Typography role='status'>{searching?'Searching all receipts…':'Loading receipts…'}</Typography>}
   {!busy && !error && !rows.length && <Alert severity='info'>{searching?'No receipts match this search.':customerId?'No receipts match this business.':'No receipts match this business. Receive a payment to record one.'}</Alert>}
   <Typography variant='caption'>Search covers every receipt for the selected business and client. Sorting, filters and export cover {searching?'all loaded matches':'the receipts on the page shown'}.</Typography>
-  <Box sx={{height:customerId?420:680,width:'100%'}}>
-   <DataGrid rows={rows} columns={gridColumns} density='compact' disableRowSelectionOnClick
+  <Box sx={{...sx,width:'100%'}}>
+   <DataGrid rows={rows} columns={gridColumns} autoHeight={autoHeight} density='compact' disableRowSelectionOnClick
     slots={{toolbar:CustomToolbar}} slotProps={{toolbar:{showQuickFilter:false}}}
     paginationMode={searching?'client':'server'} rowCount={searching?undefined:totalCount}
     paginationModel={paginationModel} onPaginationModelChange={changePage} pageSizeOptions={[5,10,20,25,50,100]}

@@ -11,17 +11,13 @@ import DataGridTable from '../DataGrids/PaginationGrid';
 import ServerExportMenu,{pageRowsToExport} from '../DataGrids/ServerExportMenu';
 import {downloadCsv,toCsv} from '../DataGrids/exportCsv';
 import gridRowFilter from '../DataGrids/gridRowFilter';
-import formattedFilterOperators from '../DataGrids/formattedFilterOperators';
 import {unlistedIdColumns} from '../DataGrids/presentationColumns';
 import {gridFor} from '../../Services/listViews';
-import {formatGridDate} from '../../Services/SharedFunctions';
 import useJobFamilies from './useJobFamilies';
 import JobVersionCell from './JobVersionCell';
 
 const EXPORT_PAGE_SIZE=100;
 const INCOMPLETE_EXPORT='The list changed during the export, so no file was saved. Export again.';
-// June filtered timestamp columns by the date as shown.
-const DATE_FILTERS=formattedFilterOperators(formatGridDate);
 const queryParams=(paging,search,entityId,sort)=>({...paging,search,...(entityId?{entityId}:{}),...(sort[0]?{sort:sort[0].field,direction:sort[0].sort}:{})});
 async function readRegister({url,params,signal,listKey,dataKey}){
  const {data}=await axios.get(url,{signal,params});
@@ -64,7 +60,7 @@ function PageFamilyCell({isChild,expandable,open,locked,onToggle}){
  // passes its clicks to the wrapper.
  return <span onClick={event=>event.stopPropagation()}>
   <IconButton size='small' disabled={locked} aria-label={open?'Collapse row':'Expand row'} aria-expanded={open} onClick={onToggle}>
-   {open?<ExpandMoreIcon style={{color}}/>:<ExpandLessIcon style={{color}}/>}
+   {open?<ExpandLessIcon style={{color}}/>:<ExpandMoreIcon style={{color}}/>}
   </IconButton>
  </span>;
 }
@@ -96,7 +92,7 @@ function PageFamilyExport({labels,output,onOutput,onFiltering}){
 
 // `sortFields` names the columns this register's endpoint can sort by; the server
 // receives the column name as `sort`. Without it no column is sortable.
-export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idField,columns,buttons,route,revision,sortFields=[],columnOverrides,checkboxSelection=false,formatDates=false,exportAll=false,jobFamilies=false,parentField}){
+export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idField,columns,buttons,route,revision,sortFields=[],columnOverrides,checkboxSelection=false,exportAll=false,jobFamilies=false,parentField}){
  const {accountID,userID,token}=useContext(context).loggedInUser;
  const [entityId,setEntityId]=useState(null),[search,setSearch]=useState(''),[page,setPage]=useState({page:0,pageSize:20}),[sort,setSort]=useState([]),[result,setResult]=useState({rows:[],total:0}),[loading,setLoading]=useState(true),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState('');
@@ -148,10 +144,9 @@ export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idFiel
  const reset=fn=>v=>{fn(v);setPage(p=>({...p,page:0}));};
  const rescope=fn=>v=>{setSelected([]);reset(fn)(v);};
  const grid=gridFor(jobFamilies?families.rows:pageFamilies.rows);
- const dates=formatDates?{valueFormatter:({value})=>formatGridDate(value),filterOperators:DATE_FILTERS}:{};
  const selection=checkboxSelection?{keepNonExistentRowsSelected:true,rowSelectionModel:selected,onRowSelectionChange:setSelected}:{};
  const listed=columns.map(field=>grid.columns.find(c=>c.field===field)).filter(Boolean);
- grid.columns=[...listed,...unlistedIdColumns(grid.columns,columns)].map(c=>({...c,...dates,...columnOverrides?.[c.field]}));
+ grid.columns=[...listed,...unlistedIdColumns(grid.columns,columns)].map(c=>({...c,...columnOverrides?.[c.field]}));
  const expander=jobFamilies?{headerName:'Versions',renderCell:params=><JobVersionCell {...families.describe(params.row)} onToggle={()=>families.toggle(params.row)}/>}
   :parentField?{headerName:'History',renderCell:params=><PageFamilyCell {...pageFamilies.describe(params.row)} onToggle={()=>pageFamilies.toggle(params.row)}/>}:null;
  // The grid helpers place and size an expand column by the name `job_versions`.

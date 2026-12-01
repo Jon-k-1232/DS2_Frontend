@@ -9,7 +9,7 @@ const cellValue = (column, row, id) => {
 const escapeCell = value => {
    let text = value === null || value === undefined ? '' : String(value);
    // A spreadsheet must not run typed text as a formula. Negative numbers stay numbers.
-   if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text) && !/^-\d+(\.\d+)?$/.test(text)) text = `'${text}`;
+   if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text) && !/^-(\d+|\$\d{1,3}(,\d{3})*)(\.\d+)?$/.test(text)) text = `'${text}`;
    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 

@@ -22,13 +22,12 @@ function leafPages() {
   const leaves = nodes => nodes.flatMap(node => node.children ? leaves(node.children) : [node]);
   return leaves(navigationGroups());
 }
-// The page header holds the breadcrumbs and page help only. The former quick-action row is gone,
-// so neither the top bar nor the header links anywhere from a page's own address.
+// The one top bar holds the breadcrumbs and page help. The former quick-action row is gone,
+// so the top bar links nowhere from a page's own address.
 async function expectNoQuickActions(page, timeout) {
-  const header = page.locator('#main-content > :first-child');
+  const header = page.getByRole('banner');
   await expect(header.getByRole('navigation',{name:'Breadcrumbs'})).toBeVisible({timeout});
   await expect(header.getByRole('link')).toHaveCount(0,{timeout});
-  await expect(page.getByRole('banner').getByRole('link')).toHaveCount(0,{timeout});
   for (const role of ['button','link']) await expect(page.getByRole(role,{name:'Enter time',exact:true})).toHaveCount(0,{timeout});
 }
 // Pairs of visible form controls whose boxes intersect by more than 2px both ways.
@@ -116,9 +115,10 @@ for (const identity of ['admin','employee']) {
       const menu = page.getByRole('navigation',{name:'Primary navigation'});
       await expect(menu).toBeVisible();
       for (const {title,allowed} of groups) {
-        // A group with no permitted page is left out altogether.
-        await expect(menu.getByRole('button',{name:title,exact:true}),title).toHaveCount(allowed.length ? 1 : 0);
-        if (!allowed.length) continue;
+        // A group with one permitted page is a direct link to it; one with none is left out altogether.
+        await expect(menu.getByRole('button',{name:title,exact:true}),title).toHaveCount(allowed.length > 1 ? 1 : 0);
+        if (allowed.length === 1) await expect(menu.getByRole('link',{name:allowed[0].title,exact:true})).toBeVisible();
+        if (allowed.length < 2) continue;
         const expand = menu.getByRole('button',{name:`Expand ${title} menu`,exact:true});
         // The current page's group is already open.
         if (await expand.count()) await expand.click();

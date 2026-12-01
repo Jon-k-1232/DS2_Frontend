@@ -104,8 +104,8 @@ const palette = {
    chart: CHART_COLORS,
    divider: GREY[500_24],
    text: { primary: GREY[800], secondary: GREY[600], disabled: GREY[500] },
-   // paper: '#fff', default: '#fff' controls the apps background color
-   background: { paper: '#fff', default: '#fff', neutral: GREY[200], drawerDefault: '#1c2536' },
+   // `default` is the app's background; cards, tables and the top bar sit on it as white `paper`.
+   background: { paper: '#fff', default: GREY[100], neutral: GREY[200], drawerDefault: '#1c2536' },
    action: {
       active: GREY[600],
       hover: GREY[500_8],

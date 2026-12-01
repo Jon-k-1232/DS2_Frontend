@@ -26,7 +26,9 @@ test('shows group totals and manual holds, and caps the action at 200 lines', as
    mount();
    const button = await screen.findByRole('button', { name: 'Post these 200 as not billable' });
    const row = within(screen.getByRole('row', { name: /Post these 200 as not billable/ }));
-   for (const value of ['No matching job', '205', '1.5', '$125.00']) expect(row.getByText(value)).toBeVisible();
+   for (const value of ['No matching job', '205', '1.50', '$125.00']) expect(row.getByText(value)).toBeVisible();
+   for (const value of ['205', '1.50', '$125.00']) expect(row.getByText(value)).toHaveClass('MuiTableCell-alignRight');
+   for (const name of ['Lines', 'Hours', 'Estimated amount']) expect(screen.getByRole('columnheader', { name })).toHaveClass('MuiTableCell-alignRight');
    expect(screen.getByRole('button', { name: 'Post these 2 as suggested' })).toBeVisible();
    const manual = within(screen.getByRole('row', { name: /Client needs matching/ }));
    expect(manual.getByText(/Open one by one/)).toBeVisible();
@@ -83,6 +85,18 @@ test.each([503, undefined])('keeps the same request on ambiguous failure (%s), t
    } finally {
       Object.defineProperty(window.crypto, 'randomUUID', { configurable: true, value: previous });
    }
+});
+
+test('formats thousands in the estimate and shows a missing estimate as a dash, not zero', async () => {
+   axios.get.mockResolvedValue({ data: [
+      { ...group, minutes: 75000, amountEstimate: 1234.5 },
+      { ...group, key: 'unknown', label: 'Client needs matching', amountEstimate: null }
+   ] });
+   mount();
+   const priced = within(await screen.findByRole('row', { name: /No matching job/ }));
+   expect(priced.getByText('$1,234.50')).toBeVisible();
+   expect(priced.getByText('1,250.00')).toBeVisible();
+   expect(within(screen.getByRole('row', { name: /Client needs matching/ })).getByText('—')).toBeVisible();
 });
 
 test('a not-processed group never offers to create a job and post', async () => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ExpandableGrid from './ExpandableGrid';
 
@@ -37,6 +37,22 @@ function Harness() {
       </>
    );
 }
+
+test('the expander points down when collapsed and up when expanded', () => {
+   const treeGrid = {
+      columns: [{ field: 'name', headerName: 'Name' }],
+      rows: [{ id: 1, parentId: null, name: 'Parent', children: [{ id: 2, parentId: 1, name: 'Child' }] }]
+   };
+   render(
+      <MemoryRouter>
+         <ExpandableGrid tableData={{ treeGrid }} idField='id' expandColumn='name' parentColumnName='parentId' />
+      </MemoryRouter>
+   );
+   const expander = screen.getByRole('button', { name: 'Expand row' });
+   expect(within(expander).getByTestId('ExpandMoreIcon')).toBeInTheDocument();
+   fireEvent.click(expander);
+   expect(within(screen.getByRole('button', { name: 'Collapse row' })).getByTestId('ExpandLessIcon')).toBeInTheDocument();
+});
 
 describe('ExpandableGrid — toolbar stays mounted across parent re-renders', () => {
    it('keeps an open "Add" dialog open after the parent re-renders', () => {

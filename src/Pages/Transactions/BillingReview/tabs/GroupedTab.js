@@ -6,9 +6,12 @@ import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
 import ReasonDialog from '../../../../Components/BillingRules/ReasonDialog';
 import { isAmbiguousFailure, SETTINGS_REASON_MIN } from '../../../../Components/BillingRules/ruleHelpers';
 import { bulkReview, fetchHeldGroups } from '../../../../Services/ApiCalls/BillingRulesCalls';
-import { formatCurrency } from '../../../AccountAudit/auditFormatters';
+import { formatMoney, hoursColumn } from '../../../../Components/Design/gridFormatters';
 
 const MAX_ENTRIES = 200;
+// The shared hours format, for a plain table cell.
+const formatHours = value => hoursColumn({}).valueFormatter({ value });
+const COLUMNS = [['Hold reason'], ['Lines', 'right'], ['Hours', 'right'], ['Estimated amount', 'right'], ['Action']];
 // Keep unresolved receipts across tab and business changes. The backend binds
 // each UUID to the entire request, including entry order and the audit reason.
 const pendingKeys = new Map();
@@ -78,16 +81,16 @@ function GroupList({ accountID, userID, entityId }) {
       {error && <Alert severity='error' action={<Button onClick={() => setRevision(v => v + 1)}>Retry</Button>}>{error}</Alert>}
       {!error && !groups && <Typography role='status'>Loading held groups…</Typography>}
       {groups?.length === 0 && <Typography role='status'>Nothing waiting for review</Typography>}
-      {groups?.length > 0 && <TableContainer><Table size='small' aria-label='Held work by reason'>
-         <TableHead><TableRow>{['Hold reason', 'Lines', 'Hours', 'Estimated amount', 'Action'].map(label => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
+      {groups?.length > 0 && <TableContainer><Table size='small' aria-label='Held work by reason' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+         <TableHead><TableRow>{COLUMNS.map(([label, align]) => <TableCell key={label} align={align}>{label}</TableCell>)}</TableRow></TableHead>
          <TableBody>{groups.map(group => {
             const blocked = isNotProcessed(group) && group.suggestedAction?.type === 'create_job_and_post';
             const label = blocked ? null : actionLabel(group.suggestedAction, Math.min(group.entryIds.length, MAX_ENTRIES));
             return <TableRow key={group.key}>
                <TableCell>{group.label}</TableCell>
-               <TableCell>{group.count}</TableCell>
-               <TableCell>{(group.minutes / 60).toFixed(1)}</TableCell>
-               <TableCell>{formatCurrency(group.amountEstimate)}</TableCell>
+               <TableCell align='right'>{group.count}</TableCell>
+               <TableCell align='right'>{formatHours(group.minutes / 60)}</TableCell>
+               <TableCell align='right'>{formatMoney(group.amountEstimate)}</TableCell>
                <TableCell>{label && group.entryIds.length ? <Button onClick={() => setSelection(group)}>{label}</Button> : 'Open one by one in Needs Review.'}</TableCell>
             </TableRow>;
          })}</TableBody>

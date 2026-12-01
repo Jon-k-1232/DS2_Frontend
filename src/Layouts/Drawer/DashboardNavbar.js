@@ -1,22 +1,18 @@
 import PropTypes from 'prop-types';
 import { Icon } from '@iconify/react';
 import menu2Fill from '@iconify/icons-eva/menu-2-fill';
-import { alpha, styled } from '@mui/material/styles';
-import { Box, Stack, AppBar, Toolbar, IconButton, Typography } from '@mui/material';
+import { styled } from '@mui/material/styles';
+import { Box, Stack, AppBar, Toolbar, IconButton } from '@mui/material';
 import { MHidden } from '../../Components/@material-extend';
 import AccountPopover from './AccountPopover';
 import NotificationBell from '../../Components/Notifications/NotificationBell';
-import theme from '../../Theme/typography';
-
-const DRAWER_WIDTH = 290;
-const APPBAR_MOBILE = 64;
-const APPBAR_DESKTOP = 92;
+import WorkspaceHeader from '../../Components/Workspace/WorkspaceHeader';
+import { APP_BAR_HEIGHT, DRAWER_WIDTH } from './dimensions';
 
 const RootStyle = styled(AppBar, { shouldForwardProp: prop => prop !== 'desktopOpen' })(({ theme, desktopOpen }) => ({
   boxShadow: 'none',
-  backdropFilter: 'blur(6px)',
-  WebkitBackdropFilter: 'blur(6px)', // Fix on Mobile
-  backgroundColor: alpha(theme.palette.background.default, 0.72),
+  backgroundColor: theme.palette.background.paper,
+  borderBottom: `1px solid ${theme.palette.divider}`,
   [theme.breakpoints.up('lg')]: {
     left: desktopOpen ? DRAWER_WIDTH : 0,
     right: 0,
@@ -28,11 +24,12 @@ const RootStyle = styled(AppBar, { shouldForwardProp: prop => prop !== 'desktopO
   }
 }));
 
+// The doubled class outranks the theme's taller toolbar heights at every breakpoint.
 const ToolbarStyle = styled(Toolbar)(({ theme }) => ({
-  minHeight: APPBAR_MOBILE,
-  [theme.breakpoints.up('lg')]: {
-    minHeight: APPBAR_DESKTOP,
-    padding: theme.spacing(0, 5)
+  '&.MuiToolbar-root': {
+    height: APP_BAR_HEIGHT,
+    minHeight: APP_BAR_HEIGHT,
+    padding: theme.spacing(0, 2)
   }
 }));
 
@@ -64,9 +61,10 @@ export default function DashboardNavbar({ desktopOpen, onToggleMobileSidebar, on
           </IconButton>
         </MHidden>
 
-        <Typography component='div' data-testid='workspace-title' sx={{ color: 'text.primary', ...theme.h3, fontSize: {xs:18,md:24}, minWidth:0 }} noWrap>{pageTitle}</Typography>
-
-        <Box sx={{ flexGrow: 1 }} />
+        {/* Breadcrumbs and page help. */}
+        <Box sx={{ flexGrow: 1, minWidth: 0, mr: { xs: 0.5, sm: 1.5 } }}>
+          <WorkspaceHeader fallbackTitle={pageTitle} />
+        </Box>
 
         <Stack direction='row' alignItems='center' spacing={{ xs: 0.5, sm: 1.5 }}>
           <NotificationBell />

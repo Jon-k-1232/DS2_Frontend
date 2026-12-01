@@ -38,6 +38,7 @@ export default function CustomerProfileJobs({ profileData }) {
                checkboxSelection
                rowSelectionOnly
                displayColumnNames={displayColumnNames}
+               oneBusiness
                columnOverrides={jobGridColumnOverrides}
             />
          </Stack>

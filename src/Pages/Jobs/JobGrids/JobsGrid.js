@@ -33,5 +33,5 @@ export default function JobsGrid({customerData,setCustomerData}) {
       'notes'
    ];
 
-   return <PagedRegister title='Jobs' path='/jobs/getJobs' listKey='accountJobsList' dataKey='activeJobData' rowsKey='activeJobs' idField='customer_job_id' route='/work/jobs/editJob' sortFields={sortFields} checkboxSelection formatDates exportAll jobFamilies columns={displayColumnNames} columnOverrides={jobGridColumnOverrides} buttons={gridButtons} revision={customerData?.workspaceRevision || 0}/>;
+   return <PagedRegister title='Jobs' path='/jobs/getJobs' listKey='accountJobsList' dataKey='activeJobData' rowsKey='activeJobs' idField='customer_job_id' route='/work/jobs/editJob' sortFields={sortFields} checkboxSelection exportAll jobFamilies columns={displayColumnNames} columnOverrides={jobGridColumnOverrides} buttons={gridButtons} revision={customerData?.workspaceRevision || 0}/>;
 }

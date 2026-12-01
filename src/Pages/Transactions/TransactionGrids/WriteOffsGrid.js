@@ -97,9 +97,10 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
    ];
    const getRowId = useCallback(row => row.writeoff_id || row.id, []);
 
-   const applyFilteredGrid = (activeWriteOffsData, syncQuery = false) => {
+   // `scope` is the business the rows were read for; none means all businesses.
+   const applyFilteredGrid = (activeWriteOffsData, syncQuery = false, scope = null) => {
       if (!activeWriteOffsData?.grid) return;
-      const filteredGrid = filterGridByColumnName(activeWriteOffsData.grid, arrayOfColumnNames);
+      const filteredGrid = filterGridByColumnName(activeWriteOffsData.grid, arrayOfColumnNames, { oneBusiness: Boolean(scope) });
       const totalCount = activeWriteOffsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
       setGridData({ rows: filteredGrid.rows, columns: filteredGrid.columns, totalCount });
@@ -162,7 +163,7 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
          }
          if (response?.writeOffsList?.activeWriteOffsData) {
             const { writeOffsList } = response;
-            applyFilteredGrid(writeOffsList.activeWriteOffsData);
+            applyFilteredGrid(writeOffsList.activeWriteOffsData, false, entityId);
             // Grid-local only — never write a page into shared customerData.
          }
       } catch (error) {

@@ -45,6 +45,17 @@ const showDate = (value, pattern, calendarDate) => parseDate(value, calendarDate
 
 export const formatDate = (d, { calendarDate = false } = {}) => showDate(d, 'MMM D, YYYY', calendarDate);
 
+// A date-only value, or the midnight that stores a calendar date: it carries no time of its own.
+const midnight = /^\d{4}-\d{2}-\d{2}(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]00(?::?00)?)?)?$/i;
+
+// What a file or printout says, where there is no tooltip: the local day and time of the value, or
+// only the day for a calendar date without a time. Empty for a missing or unreadable value.
+export const recordDate = (value, { calendarDate = false, pattern = 'MMMM D, YYYY hh:mm A' } = {}) => {
+   if (!parseDate(value, calendarDate)) return '';
+   const dayOnly = calendarDate && midnight.test(value instanceof Date ? value.toISOString() : String(value));
+   return dayOnly ? formatDate(value, { calendarDate }) : showDate(value, pattern);
+};
+
 const withNumericClass = existing => typeof existing === 'function'
    ? params => [existing(params), numericClass].filter(Boolean).join(' ')
    : [existing, numericClass].filter(Boolean).join(' ');
@@ -81,7 +92,8 @@ export const dateColumn = col => {
       // The grid's tabIndex lets keyboard navigation focus the date, which opens its tooltip.
       renderCell: ({ value, tabIndex }) => parseDate(value, calendarDate) ? (
          <Tooltip describeChild title={showDate(value, 'MMM D, YYYY h:mm A')}>
-            <span tabIndex={tabIndex}>{formatDate(value, { calendarDate })}</span>
+            {/* A printout shows `data-print` in place of the short day: see the stylesheet. */}
+            <span tabIndex={tabIndex} className='ds2-date' data-print={recordDate(value, { calendarDate, pattern: 'MMM D, YYYY h:mm A' })}>{formatDate(value, { calendarDate })}</span>
          </Tooltip>
       ) : blank
    };

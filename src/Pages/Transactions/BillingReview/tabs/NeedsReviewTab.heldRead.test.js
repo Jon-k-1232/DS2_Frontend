@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { context } from '../../../../App';
 import NeedsReviewTab from './NeedsReviewTab';
 import ReviewBillingDialog from '../components/ReviewBillingDialog';
@@ -19,7 +19,8 @@ test('the review dialog’s refresh reports whether the held list read succeeded
          <NeedsReviewTab customerData={{}} />
       </context.Provider>
    );
-   expect(await screen.findByText('0 held entries need review')).toBeInTheDocument();
+   const heldTile = await screen.findByRole('group', { name: 'Held entries' });
+   expect(within(heldTile).getByText('0')).toBeInTheDocument();
    const refresh = async () => {
       const { onApplied } = ReviewBillingDialog.mock.calls[ReviewBillingDialog.mock.calls.length - 1][0];
       let result;

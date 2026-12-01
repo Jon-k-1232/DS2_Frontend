@@ -340,7 +340,7 @@ test('Credits & retainers shows the empty ledger message, then the ledger as the
   const row = grid.locator('[role="row"][data-id]');
   await expect(row).toHaveCount(1);
   expect((await grid.boundingBox()).y).toBeLessThan((await credits.boundingBox()).y);
-  await expectGridValueInRow(page,row,'current_amount','-15.00');
+  await expectGridValueInRow(page,row,'current_amount','-$15.00');
   await expect(page.getByText(/No retainers or prepayments recorded for this client/)).toHaveCount(0);
 });
 

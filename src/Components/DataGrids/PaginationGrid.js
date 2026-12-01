@@ -8,6 +8,8 @@ import { DataGrid } from '@mui/x-data-grid';
 import CustomToolbar from './CustomToolbar';
 import getDynamicColumnWidths from './DynamicColumnSizing';
 import useColumnVisibility from './useColumnVisibility';
+import gridHeight from './gridHeight';
+import isRowOpenKey from './rowOpenKey';
 
 const DataGridTable = ({
    tableData,
@@ -23,6 +25,7 @@ const DataGridTable = ({
    routeToPass,
    arrayOfButtons = [],
    title = '',
+   hideTitle = false,
    dialogSize,
    hideGridTools = false,
    paginationModel,
@@ -93,6 +96,7 @@ const DataGridTable = ({
             showGridTools: !hideGridTools,
             arrayOfButtons,
             title,
+            hideTitle,
             dialogSize,
             showQuickFilter,
             renderToolbarContent,
@@ -112,7 +116,7 @@ const DataGridTable = ({
          }
       },
       onCellKeyDown: (params, event) => {
-         if (event.key === 'Enter' && enableSingleRowClick && routeToPass && event.target === event.currentTarget) {
+         if (isRowOpenKey(event) && enableSingleRowClick && routeToPass) {
             event.preventDefault();
             const path = typeof routeToPass === 'function' ? routeToPass(params.row) : routeToPass;
             navigate(canonicalPath(path, params.row), {state:{rowData:params.row}});
@@ -155,9 +159,11 @@ const DataGridTable = ({
    const shownColumns = withSentLockColumn(dynamicColumns, rows);
    const finalColumns = sortableFields ? shownColumns.map(c => ({ ...c, sortable: sortableFields.includes(c.field) })) : shownColumns;
 
+   const { autoHeight, sx } = gridHeight(passedHeight);
+
    return (
-      <Box ref={scrollRef} sx={{ height: passedHeight || 680, width: '100%' }}>
-         <DataGrid rows={rows} columns={finalColumns} {...columnVisibility} {...gridProps} />
+      <Box ref={scrollRef} sx={{ ...sx, width: '100%' }}>
+         <DataGrid rows={rows} columns={finalColumns} autoHeight={autoHeight} {...columnVisibility} {...gridProps} />
       </Box>
    );
 };

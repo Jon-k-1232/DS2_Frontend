@@ -37,6 +37,8 @@ const held = {
 };
 const other = { timesheet_entry_id: 1, date: '2026-11-19', hold_reason: 'low_ai_confidence', notes: 'Other work' };
 
+const expectTile = (name, value) => expect(within(screen.getByRole('group', { name })).getByText(String(value))).toBeInTheDocument();
+
 const originalUUID = window.crypto.randomUUID;
 let keyCount = 0;
 beforeEach(() => {
@@ -83,7 +85,7 @@ test('shows suggestions; an ambiguous 504 keeps the same Idempotency-Key; only a
    expect(await screen.findByText('Posted to 2025 Partnership Return.')).toBeVisible();
    expect(fetchPendingHeldEntries).toHaveBeenCalledWith(9001, 90013, 'session', expect.objectContaining({ page: 1, limit: 50 }));
    expect(screen.queryByRole('button', { name: /Post to/ })).not.toBeInTheDocument();
-   expect(screen.getByText(/0 held entries need review/)).toBeInTheDocument();
+   expectTile('Held entries', 0);
 });
 
 test('a non-auto_insert answer is not a success, and the next attempt uses a fresh key', async () => {
@@ -204,11 +206,11 @@ test('a refresh that finishes after a newer filtered request does not replace it
    expect(filtered).toBeTruthy();
 
    await act(async () => filtered.resolve({ entries: [other], total: 1 }));
-   expect(screen.getByText(/1 held entry need review/)).toBeInTheDocument();
+   expectTile('Held entries', 1);
 
    // The older refresh lands last and must be ignored.
    await act(async () => pending[0].resolve({ entries: [{ timesheet_entry_id: 5, hold_reason: 'low_ai_confidence', notes: 'Stale row' }], total: 7 }));
-   expect(screen.getByText(/1 held entry need review/)).toBeInTheDocument();
+   expectTile('Held entries', 1);
    expect(screen.queryByText('Stale row')).not.toBeInTheDocument();
    expect(screen.getByText('Other work')).toBeInTheDocument();
 });
@@ -230,7 +232,7 @@ test('when the last entry is posted from a later page and the total reaches zero
    await act(async () => fireEvent.click(postButton));
    expect(await screen.findByText('Posted to 2025 Partnership Return.')).toBeVisible();
    await waitFor(() => expect(fetchPendingHeldEntries).toHaveBeenLastCalledWith(9001, 90013, 'session', expect.objectContaining({ page: 1, limit: 50 })));
-   expect(screen.getByText(/0 held entries need review/)).toBeInTheDocument();
+   expectTile('Held entries', 0);
 });
 
 test('a posted entry leaves the selection; other selected entries stay selected for bulk actions', async () => {
@@ -242,12 +244,14 @@ test('a posted entry leaves the selection; other selected entries stay selected 
    const [, heldBox, otherBox] = screen.getAllByRole('checkbox');
    fireEvent.click(heldBox);
    fireEvent.click(otherBox);
-   expect(screen.getByText('2 held entries need review · 2 selected')).toBeInTheDocument();
+   expectTile('Held entries', 2);
+   expectTile('Selected', 2);
 
    fetchPendingHeldEntries.mockResolvedValue({ entries: [other], total: 1 });
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Post to 2025 Partnership Return' })));
    expect(await screen.findByText('Posted to 2025 Partnership Return.')).toBeVisible();
-   expect(screen.getByText('1 held entry need review · 1 selected')).toBeInTheDocument();
+   expectTile('Held entries', 1);
+   expectTile('Selected', 1);
    expect(screen.getByRole('button', { name: 'Run AI on 1 selected' })).toBeEnabled();
 
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Run AI on 1 selected' })));

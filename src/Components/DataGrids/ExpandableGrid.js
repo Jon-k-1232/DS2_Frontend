@@ -10,6 +10,9 @@ import CustomToolbar from './CustomToolbar';
 import { filterGridByColumnName } from '../../Services/SharedFunctions';
 import getDynamicColumnWidths from './DynamicColumnSizing';
 import useColumnVisibility from './useColumnVisibility';
+import { formatColumn } from './presentationColumns';
+import gridHeight from './gridHeight';
+import isRowOpenKey from './rowOpenKey';
 
 const ExpandableGrid = ({
    tableData,
@@ -22,6 +25,7 @@ const ExpandableGrid = ({
    routeToPass,
    arrayOfButtons,
    title,
+   hideTitle,
    dialogSize,
    hideGridTools,
    idField,
@@ -29,24 +33,26 @@ const ExpandableGrid = ({
    initiallyHiddenColumns = [],
    parentColumnName,
    displayColumnNames,
-   columnOverrides
+   columnOverrides,
+   // Set when every row belongs to the business already named on the page.
+   oneBusiness = false
 }) => {
    const navigate = useNavigate();
    const [expandedRows, setExpandedRows] = useState(new Set());
 
    const { activeInvoices, treeGrid } = tableData || {};
 
-   // Column filtering + date formatting walks every cell of every row (children
-   // included — 44k rows on the Jobs grid), so it must only re-run when the data
-   // actually changes, never on expand/selection re-renders.
+   // Column filtering walks every cell of every row (children included — 44k rows
+   // on the Jobs grid), so it must only re-run when the data actually changes,
+   // never on expand/selection re-renders.
    const { rows, columns } = useMemo(() => {
       if (displayColumnNames && displayColumnNames.length) {
-         return filterGridByColumnName(treeGrid, displayColumnNames);
+         return filterGridByColumnName(treeGrid, displayColumnNames, { oneBusiness });
       }
       // rather than write over the json object, create a new one with the filtered data
       return { rows: treeGrid.rows, columns: treeGrid.columns };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [treeGrid, displayColumnNames && displayColumnNames.join(',')]);
+   }, [treeGrid, displayColumnNames && displayColumnNames.join(','), oneBusiness]);
 
    // Listed columns, unlisted IDs and post-June ID columns start hidden.
    const columnVisibility = useColumnVisibility(columns, initiallyHiddenColumns);
@@ -66,6 +72,7 @@ const ExpandableGrid = ({
             showGridTools: !hideGridTools,
             arrayOfButtons,
             title,
+            hideTitle,
             dialogSize
          }
       },
@@ -81,7 +88,7 @@ const ExpandableGrid = ({
          if (!rowSelectionOnly) e.stopPropagation();
       },
       onCellKeyDown: (params, event) => {
-         if (event.key === 'Enter' && enableSingleRowClick && routeToPass && event.target === event.currentTarget) {
+         if (isRowOpenKey(event) && enableSingleRowClick && routeToPass) {
             event.preventDefault();
             const path = typeof routeToPass === 'function' ? routeToPass(params.row) : routeToPass;
             navigate(canonicalPath(path, params.row), {state:{rowData:params.row}});
@@ -120,7 +127,7 @@ const ExpandableGrid = ({
                   <div style={{ display: 'flex', alignItems: 'center' }}>
                      {isParent && (
                         <IconButton size='small' aria-label={expandedRows.has(rowId) ? 'Collapse row' : 'Expand row'} aria-expanded={expandedRows.has(rowId)} onClick={e => handleExpandClick(e, rowId)}>
-                           {expandedRows.has(rowId) ? <ExpandMoreIcon style={{ color: '#00AB55' }} /> : <ExpandLessIcon style={{ color: '#00AB55' }} />}
+                           {expandedRows.has(rowId) ? <ExpandLessIcon style={{ color: '#00AB55' }} /> : <ExpandMoreIcon style={{ color: '#00AB55' }} />}
                         </IconButton>
                      )}
                      <div style={{ paddingLeft: isChild ? '35px' : '0px' }}>{params.value}</div>
@@ -129,7 +136,7 @@ const ExpandableGrid = ({
             }
          };
       }
-      return { ...column, ...columnOverrides?.[column.field] };
+      return formatColumn({ ...column, ...columnOverrides?.[column.field] });
       // eslint-disable-next-line react-hooks/exhaustive-deps
    }), [columns, expandedRows, idField, expandColumn, parentColumnName, columnOverrides]);
 
@@ -155,9 +162,11 @@ const ExpandableGrid = ({
       [flattenedData, modifiedColumns]
    );
 
+   const { autoHeight, sx } = gridHeight(passedHeight);
+
    return (
-      <Box sx={{ height: passedHeight ? passedHeight : 680, width: 1 }}>
-         <DataGrid rows={flattenedData ? flattenedData : []} columns={withSentLockColumn(columns ? dynamicColumns : [], flattenedData || [])} {...columnVisibility} {...gridProps} />
+      <Box sx={{ ...sx, width: 1 }}>
+         <DataGrid rows={flattenedData ? flattenedData : []} columns={withSentLockColumn(columns ? dynamicColumns : [], flattenedData || [])} autoHeight={autoHeight} {...columnVisibility} {...gridProps} />
       </Box>
    );
 };

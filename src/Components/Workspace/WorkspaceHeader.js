@@ -1,24 +1,51 @@
 import { useLayoutEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, matchPath, useLocation } from 'react-router-dom';
 import { Breadcrumbs, Stack, Typography } from '@mui/material';
 import { pageForPath } from '../../Routes/SidebarRoutes';
 import { helpForPath } from '../../help/pageHelp';
 import PageHelpButton from './PageHelpButton';
 
-export default function WorkspaceHeader() {
+// Record pages are `<base>/<record>/<action>`; each base names its record.
+const records={'/work/entries/:customerId':'work entry','/work/jobs':'job','/payments/receipts/legacy':'legacy payment','/payments/retainers':'retainer','/receivables/write-offs':'write-off','/settings/job-types':'job type','/settings/job-categories':'job category','/settings/work-descriptions':'work description','/settings/users':'user'};
+const actions=['view','edit','delete','reverse'];
+
+// The name of a page below a menu page: its record and action, else the title of its own help.
+function nestedTitle(path,listPath){
+ const at=pattern=>matchPath(pattern,path);
+ if(path.endsWith('/selected'))return 'Select a record';
+ if(at('/payments/receipts/legacy'))return 'Legacy payments';
+ for(const [base,noun] of Object.entries(records)){
+  const action=at(`${base}/:recordId/:action`)?.params.action;
+  if(actions.includes(action))return `${action.charAt(0).toUpperCase()}${action.slice(1)} ${noun}`;
+ }
+ const help=helpForPath(path);
+ if(help && help!==helpForPath(listPath))return help.title;
+ if(at('/billing/recurring/new'))return 'New recurring plan';
+ if(at('/billing/recurring/:planId'))return 'Recurring plan';
+ if(at('/settings/entities/:entityId'))return 'Billing business';
+ return 'Details';
+}
+
+// The breadcrumbs and page help in the top bar. The bold last crumb is the page's visible name.
+// `fallbackTitle` names a page that has neither a menu entry nor help.
+export default function WorkspaceHeader({ fallbackTitle }) {
  const {pathname}=useLocation();
- const help=helpForPath(pathname);
- const page=pageForPath(pathname) || (help && {title:help.title,group:'Workspace',path:pathname});
+ // A trailing slash is the same page.
+ const path=pathname.replace(/\/+$/,'') || '/';
+ const help=helpForPath(path);
+ const page=pageForPath(path) || (help && {title:help.title,group:'Workspace',path}) || (fallbackTitle ? {title:fallbackTitle,path} : null);
  useLayoutEffect(()=>{
   document.title=`${page?.title || 'DS2'} | DS2`;
   if(document.activeElement?.getAttribute('role')!=='tab') document.getElementById('main-content')?.focus({preventScroll:true});
  },[pathname,page?.title]);
  if(!page)return null;
- return<Stack direction='row' alignItems='center' justifyContent='space-between' gap={2} sx={{px:{xs:2,md:3},py:2,borderBottom:1,borderColor:'divider'}}>
-  <Breadcrumbs aria-label='Breadcrumbs'>
-   <Typography color='text.secondary'>{page.group}</Typography>
-   {pathname===page.path?<Typography color='text.primary'>{page.title}</Typography>:<Link to={page.path}>{page.title}</Link>}
-   {pathname!==page.path && <Typography color='text.primary'>Details</Typography>}
+ const isDetail=path!==page.path;
+ const current=label=><Typography data-testid='workspace-title' aria-current='page' color='text.primary' fontWeight={700} noWrap>{label}</Typography>;
+ return<Stack direction='row' alignItems='center' justifyContent='space-between' gap={1} sx={{minWidth:0}}>
+  <Breadcrumbs aria-label='Breadcrumbs' sx={{minWidth:0,'& ol':{flexWrap:'nowrap'},'& li':{minWidth:0,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}}>
+   {page.group && <Typography color='text.secondary' noWrap>{page.group}</Typography>}
+   {isDetail?<Link to={page.path}>{page.title}</Link>:current(page.title)}
+   {isDetail && current(nestedTitle(path,page.path))}
   </Breadcrumbs><PageHelpButton key={pathname} help={help}/>
  </Stack>;
 }

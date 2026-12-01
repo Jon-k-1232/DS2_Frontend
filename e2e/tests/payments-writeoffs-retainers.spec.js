@@ -18,7 +18,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   await closeForm(page);
   // No reload: the mounted grid must refresh after the mutation.
   await page.getByPlaceholder('Search payments').fill(prefix);
-  await expectGridValue(page,c.name,'payment_amount','-5.00');
+  await expectGridValue(page,c.name,'payment_amount','-$5.00');
   const [payment] = rows(`SELECT payment_id,payment_amount FROM customer_payments WHERE account_id=9001 AND customer_id=${c.id}`);
   expect(Number(payment.payment_amount)).toBe(-5);
 
@@ -32,7 +32,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   await submit(page,d,'/writeOffs/createWriteOffs/');
   await closeForm(page);
   await page.getByPlaceholder('Search write-offs').fill(prefix);
-  await expectGridValue(page,c.name,'writeoff_amount','-2.00');
+  await expectGridValue(page,c.name,'writeoff_amount','-$2.00');
 
   await page.goto(routes.payments);
   await page.getByPlaceholder('Search payments').fill(prefix);
@@ -87,7 +87,7 @@ test('create a negative retainer credit and delete it through the UI', async ({p
   await closeForm(page);
   await fillQuickFilter(page, prefix);
   const row = page.getByRole('row').filter({hasText:prefix});
-  await expectGridValue(page,row,'current_amount','-25.00');
+  await expectGridValue(page,row,'current_amount','-$25.00');
   const [retainer] = rows(`SELECT current_amount FROM customer_retainers_and_prepayments WHERE account_id=9001 AND customer_id=${c.id}`);
   expect(Number(retainer.current_amount)).toBe(-25);
   await row.click();

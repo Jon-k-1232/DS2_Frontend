@@ -1,3 +1,17 @@
 .ds2-tabular-nums {
    font-variant-numeric: tabular-nums;
 }
+
+/* Paper has no tooltips, so a printed date carries its time. */
+@media print {
+   .ds2-date {
+      font-size: 0;
+      line-height: 1.2;
+      white-space: normal;
+   }
+
+   .ds2-date::after {
+      content: attr(data-print);
+      font-size: 0.875rem;
+   }
+}

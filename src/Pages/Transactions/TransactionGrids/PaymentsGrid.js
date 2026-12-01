@@ -96,9 +96,10 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
 
    const getRowId = useCallback(row => row.payment_id || row.id, []);
 
-   const applyFilteredGrid = (activePaymentsData, syncQuery = false) => {
+   // `scope` is the business the rows were read for; none means all businesses.
+   const applyFilteredGrid = (activePaymentsData, syncQuery = false, scope = null) => {
       if (!activePaymentsData?.grid) return;
-      const filteredGrid = filterGridByColumnName(activePaymentsData.grid, arrayOfColumnNames);
+      const filteredGrid = filterGridByColumnName(activePaymentsData.grid, arrayOfColumnNames, { oneBusiness: Boolean(scope) });
       const totalCount = activePaymentsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
       const columns = filteredGrid.columns.map(col => {
@@ -189,7 +190,7 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
          }
          if (response?.paymentsList?.activePaymentsData) {
             const { paymentsList } = response;
-            applyFilteredGrid(paymentsList.activePaymentsData);
+            applyFilteredGrid(paymentsList.activePaymentsData, false, entityId);
             // Page results are grid-local (gridData state) — they must never be
             // written into the shared customerData.paymentsList context. That
             // context is for app-wide coordination (e.g. "something changed,

@@ -6,6 +6,8 @@ import { DialogContent, DialogTitle, Dialog, Box, Button } from '@mui/material';
 const CustomToolbar = ({
    arrayOfButtons,
    title,
+   // A page that already shows the title in its header passes this.
+   hideTitle = false,
    dialogSize,
    hideGridTools,
    showGridTools,
@@ -21,7 +23,7 @@ const CustomToolbar = ({
    const shouldShowGridTools = showGridTools !== undefined ? showGridTools : !hideGridTools;
    return (
       <GridToolbarContainer>
-         {title && <Box sx={{ padding: '10px', fontSize: '18px', fontWeight: 'bold' }}>{title}</Box>}
+         {title && !hideTitle && <Box sx={{ padding: '10px', fontSize: '18px', fontWeight: 'bold' }}>{title}</Box>}
          {arrayOfButtons &&
             arrayOfButtons.map((button, index) => (
                <div key={index}>

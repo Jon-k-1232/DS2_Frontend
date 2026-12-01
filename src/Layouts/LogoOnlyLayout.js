@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { styled } from '@mui/material/styles';
 import Logo from '../Components/Logo';
 
@@ -15,11 +15,15 @@ const HeaderStyle = styled('header')(({ theme }) => ({
 }));
 
 export default function LogoOnlyLayout() {
+   // The sign-in card carries its own logo.
+   const onLogin = /^\/login\/*$/i.test(useLocation().pathname);
    return (
       <>
-         <HeaderStyle>
-            <Logo />
-         </HeaderStyle>
+         {!onLogin && (
+            <HeaderStyle>
+               <Logo />
+            </HeaderStyle>
+         )}
          <Outlet />
       </>
    );

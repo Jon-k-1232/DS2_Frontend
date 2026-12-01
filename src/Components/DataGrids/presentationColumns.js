@@ -1,3 +1,57 @@
+import { dateColumn, formatDate, hoursColumn, moneyColumn, recordDate } from '../Design/gridFormatters';
+import formattedFilterOperators from './formattedFilterOperators';
+import amountFilterOperators from './amountFilterOperators';
+
+// Money, date and hours columns are recognised by field name.
+const moneyField=/(?:_amount|_total|_balance|_rate|_cost)$|^(?:total_(?:transaction|charges|payments|write_offs|retainers|amount_due)|remaining_balance_on_invoice)$/;
+// Calendar days, which may be stored as UTC timestamps. A name ending `_to_date` is a running count or total.
+const dayField=/^date$|(?<!_to)_date$/;
+const timestampField=/^(?:created_at|updated_at)$/;
+// The day of the month a recurring plan bills on, 1 through 31, is a number.
+const dayOfMonthField='bill_on_date';
+// Quick search finds part of what is stored or shown, whatever the column type.
+// The empty V7 entry keeps the type's own search from taking precedence.
+const quickSearch=textsOf=>({
+ getApplyQuickFilterFnV7:undefined,
+ getApplyQuickFilterFn:term=>{
+  const needle=String(term ?? '').toLowerCase();
+  return needle?params=>textsOf(params).some(text=>text!=null && String(text).toLowerCase().includes(needle)):null;
+ }
+});
+// A number column is right-aligned and sized to its formatted text; the formatter needs only the value.
+// Its column filters offer both text matching and number comparisons.
+const numeric=column=>({
+ ...quickSearch(({value,formattedValue})=>[value,formattedValue]),
+ filterOperators:amountFilterOperators(),
+ valueParser:value=>value,
+ measureValue:value=>column.valueFormatter({value}),
+ ...column
+});
+const dated=column=>{
+ const {calendarDate}=column;
+ // Column filters compare the date as shown, and a missing date stays empty.
+ const shown=value=>{const text=formatDate(value,{calendarDate});return text==='—'?'':text;};
+ return {
+  filterOperators:formattedFilterOperators(shown),
+  ...quickSearch(({value,formattedValue})=>[shown(value),formattedValue]),
+  // Every date takes about the same room, so column sizing measures one sample and parses no rows.
+  widthSample:'Sep 30, 2026',
+  ...dateColumn(column),
+  // The cell draws the short day itself. Exports use this text, which keeps the time.
+  valueFormatter:({value})=>recordDate(value,{calendarDate})
+ };
+};
+// A column with its own renderCell or valueFormatter is left as it is.
+export function formatColumn(column){
+ if(column.renderCell || column.valueFormatter)return column;
+ const {field}=column;
+ if(moneyField.test(field))return numeric(moneyColumn(column));
+ if(field==='quantity')return numeric(hoursColumn(column));
+ if(field===dayOfMonthField)return column;
+ if(dayField.test(field))return dated({...column,calendarDate:true});
+ if(timestampField.test(field))return dated(column);
+ return column;
+}
 // Grids show business names first and ID columns last. No column is removed:
 // every ID stays available in the Columns menu and in exports once shown.
 const labels={display_name:'Display name',customer_name:'Client name',business_name:'Client company',billing_entity_name:'Our business',created_by_user_name:'Created by',user_display_name:'Staff member',actor_name:'Recorded by'};
@@ -25,6 +79,6 @@ export function presentationColumns(columns=[]){
   let text=c.headerName || c.field.replace(/_/g,' ').replace(/\bcustomer(?=s?\b)/gi,'client');
   if(isIdField(c.field))text=text.replace(/\bcustomer(?=s?\b)/gi,'client');
   const headerName=labels[c.field] || (text.charAt(0).toUpperCase()+text.slice(1).toLowerCase()).replace(/\b(ar|wip|pdf|csv|ai|id)\b/gi,x=>x.toUpperCase());
-  return {...c,headerName};
+  return formatColumn({...c,headerName});
  });
 }

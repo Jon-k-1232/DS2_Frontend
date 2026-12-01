@@ -1,7 +1,7 @@
 import { Stack, Typography } from '@mui/material';
 
 // A page's title row. `actions` are this page's own actions only: never put shortcuts to other pages here.
-// The "About this page" help button belongs to WorkspaceHeader.
+// The "About this page" help button belongs to WorkspaceHeader, in the top bar.
 export default function PageHeader({ title, subtitle, badges, businessPicker, actions }) {
    return (
       <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' justifyContent='space-between' gap={1.5} sx={{ mb: 2 }}>

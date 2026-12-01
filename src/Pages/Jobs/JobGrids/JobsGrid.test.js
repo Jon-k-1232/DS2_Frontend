@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import dayjs from 'dayjs';
@@ -17,7 +17,9 @@ jest.mock('@mui/x-data-grid', () => {
 });
 
 const CREATED = '2026-05-22T17:30:00.000Z';
-const SHOWN_DATE = dayjs(CREATED).format('MMMM D, YYYY hh:mm A');
+const SHOWN_DATE = dayjs(CREATED).format('MMM D, YYYY');
+// Files keep the time of day.
+const filed = value => dayjs(value).format('MMMM D, YYYY hh:mm A');
 const job = (id, extra = {}) => ({
    customer_job_id: id, parent_job_id: null, customer_id: 3, customer_name: 'Family client', job_description: 'Bookkeeping',
    customer_job_category: 'Accounting', agreed_job_amount: 500, current_job_total: 250, book_rate: 100, is_job_complete: false,
@@ -135,11 +137,23 @@ test('versions on the page are listed while the history is still loading', async
    expect(await screen.findByRole('progressbar', { name: 'Loading job versions' })).toBeInTheDocument();
 });
 
-test('dates are shown the way June showed them', async () => {
+test('dates are shown short, with the full timestamp in a tooltip', async () => {
    serve([job(10)]);
    mount();
-   expect(await screen.findByText(SHOWN_DATE)).toBeInTheDocument();
+   const date = await screen.findByText(SHOWN_DATE);
    expect(screen.queryByText(CREATED)).not.toBeInTheDocument();
+   fireEvent.mouseOver(date);
+   expect(await screen.findByRole('tooltip')).toHaveTextContent(dayjs(CREATED).format('MMM D, YYYY h:mm A'));
+});
+
+test('the version expander points down when collapsed and up when expanded', async () => {
+   serve([job(10)], [job(10), version(11)]);
+   mount();
+   await screen.findByText('Notes 10');
+   const expander = screen.getByRole('button', { name: 'Expand row' });
+   expect(within(expander).getByTestId('ExpandMoreIcon')).toBeInTheDocument();
+   fireEvent.click(expander);
+   expect(within(await screen.findByRole('button', { name: 'Collapse row' })).getByTestId('ExpandLessIcon')).toBeInTheDocument();
 });
 
 // The sort keys the server accepts, in alphabetical order.
@@ -237,7 +251,7 @@ test('Export all matching fetches every page before saving the file', async () =
    expect(lines[0]).toContain('Client name');
    expect(lines[0]).not.toContain('Versions');
    expect(lines[150]).toContain('Client 150');
-   expect(lines[150]).toContain(SHOWN_DATE);
+   expect(lines[150]).toContain(filed(CREATED));
 });
 
 test('Export all matching applies the active column filter to every page', async () => {
@@ -275,6 +289,25 @@ const exportCsv = async item => {
 const occurrences = (text, part) => text.split(part).length - 1;
 
 test.each([
+   ['=', ['10', '30']],
+   ['!=', ['20']]
+])('both exports keep the jobs the screen keeps for Current job total %s 250', async (operator, expected) => {
+   serve([job(10), job(20, { current_job_total: 99 }), job(30, { current_job_total: '250.00' })]);
+   captureDownloads();
+   mount();
+   await screen.findByText('Notes 10');
+   fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
+   fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: 'current_job_total' } });
+   fireEvent.change(screen.getByRole('combobox', { name: /^Operators?$/ }), { target: { value: operator } });
+   fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value: '250' } });
+   await waitFor(() => expect(rowIds()).toEqual(expected));
+   for (const item of ['Export this page', 'Export all matching']) {
+      const csv = await exportCsv(item);
+      expect(['10', '20', '30'].filter(id => csv.includes(`Notes ${id}`))).toEqual(expected);
+   }
+});
+
+test.each([
    ['only the parent', [job(10)]],
    ['the parent and one version', [job(10), version(11)]]
 ])('Export this page includes each expanded version once when the register returns %s', async (_, register) => {
@@ -305,6 +338,17 @@ test('Export all matching saves only the rows the search returns, not the expand
    expect(occurrences(csv, 'Notes 10')).toBe(1);
    expect(csv).not.toContain('Notes 11');
    expect(csv).not.toContain('Notes 12');
+});
+
+test.each(['Export this page', 'Export all matching'])('%s keeps the times that tell two records of one day apart', async item => {
+   const later = '2026-05-22T19:45:00.000Z';
+   serve([job(10), job(20, { customer_id: 4, created_at: later })]);
+   captureDownloads();
+   mount();
+   await screen.findByText('Notes 10');
+   const csv = await exportCsv(item);
+   expect(csv).toContain(filed(CREATED));
+   expect(csv).toContain(filed(later));
 });
 
 test('a repeated final page with a stale total ends the export without saving a file', async () => {

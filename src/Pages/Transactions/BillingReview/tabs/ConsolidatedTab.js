@@ -32,6 +32,8 @@ import AutoCompleteWithDialog from '../../../../Components/Dialogs/AutoCompleteW
 import NewJob from '../../../Jobs/JobForms/AddJob/NewJob';
 import { DEFAULT_BILLING_INCREMENT, billingHoursStep, formatBilledHours, hoursToMinutes, incrementHours, minutesToHoursText, priceTimeQuantity } from '../../TransactionForms/AddTransaction/FormSubComponents/TimeTrackingIncrements';
 import useBillingIncrement, { billingIncrementError } from '../../TransactionForms/AddTransaction/FormSubComponents/useBillingIncrement';
+import { StatTile, StatTileGroup } from '../../../../Components/Design/SummaryCard';
+import { formatMoney } from '../../../../Components/Design/gridFormatters';
 
 const _todayISO = (offsetDays = 0) => {
    const d = new Date();
@@ -116,6 +118,28 @@ const _withTypedHours = (edits, saved, text, increment) => {
    const total = priceTimeQuantity(quantity, edits.unit_cost);
    return { ...rest, quantity, minutes, total_transaction: Number.isFinite(total) ? total : edits.total_transaction };
 };
+
+// A native date input reports a whole date after each keystroke (typing 2026
+// passes through the years 0002, 0020 and 0202). A year that is still being typed
+// stays in a draft; a completed date, typed or picked, applies at once. Leaving
+// the field with an unfinished year restores the date in use.
+function CommittedDateField({ value, onCommit, ...props }) {
+   const [draft, setDraft] = useState(null);
+   return (
+      <TextField
+         {...props}
+         type='date'
+         value={draft ?? value}
+         onChange={e => {
+            const date = e.target.value;
+            const unfinished = date.startsWith('0');
+            setDraft(unfinished ? date : null);
+            if (!unfinished && date !== value) onCommit(date);
+         }}
+         onBlur={() => setDraft(null)}
+      />
+   );
+}
 
 export default function ConsolidatedTab({ period, customerData, setCustomerData }) {
    const { accountID, userID, token } = useContext(context).loggedInUser;
@@ -379,9 +403,9 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
 
    return (
       <Stack spacing={2}>
-         <Stack direction='row' spacing={2} alignItems='center' flexWrap='wrap'>
-            <TextField label='Start' size='small' value={startInitialized ? start : ''} disabled={!startInitialized} onChange={e => { setStart(e.target.value); setError(''); setPage(0); }} />
-            <TextField label='End' size='small' value={end} onChange={e => { setEnd(e.target.value); setError(''); setPage(0); }} />
+         <Stack direction='row' spacing={2} alignItems='center' flexWrap='wrap' useFlexGap>
+            <CommittedDateField label='Start' size='small' InputLabelProps={{ shrink: true }} sx={{ minWidth: 160 }} value={startInitialized ? start : ''} disabled={!startInitialized} onCommit={date => { setStart(date); setError(''); setPage(0); }} />
+            <CommittedDateField label='End' size='small' InputLabelProps={{ shrink: true }} sx={{ minWidth: 160 }} value={end} onCommit={date => { setEnd(date); setError(''); setPage(0); }} />
             <Button variant='outlined' onClick={reload} disabled={!startInitialized}>Refresh</Button>
             <FormControlLabel
                control={<Checkbox size='small' checked={aiOnly} onChange={e => setAiOnly(e.target.checked)} />}
@@ -496,12 +520,12 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
             </Stack>
          </Box>
          {showResults && (
-            <Typography variant='subtitle2'>
-               {totalCount} matching transaction{totalCount === 1 ? '' : 's'} · ${totalSum.toFixed(2)} total
-               <Typography variant='caption' component='span' color='text.secondary' sx={{ ml: 1 }}>
-                  (showing {filteredRows.length} on this page)
-               </Typography>
-            </Typography>
+            <StatTileGroup>
+               <StatTile title='Matching transactions' value={totalCount} note={`Showing ${filteredRows.length} on this page`}
+                  explanation='Transactions not yet on an invoice that match the dates and filters, across all pages.' />
+               <StatTile title='Total amount' value={formatMoney(totalSum)} note='All matching pages'
+                  explanation='The sum of every matching transaction, not only the ones on this page.' />
+            </StatTileGroup>
          )}
          {(loading || (!startInitialized && !startError)) && <CircularProgress size={20} />}
          {error && <Alert severity='error'>{error}</Alert>}
@@ -512,7 +536,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
          <CascadeImpactPanel sideEffects={sideEffects} />
          {showResults && (<>
          <Box sx={{ overflow: 'auto', maxWidth: '100%' }}>
-            <Table size='small' stickyHeader sx={{ minWidth: 1600, '& th, & td': { px: 1.25, py: 0.75 } }}>
+            <Table size='small' stickyHeader sx={{ minWidth: 1600, fontVariantNumeric: 'tabular-nums', '& th, & td': { px: 1.25, py: 0.75 } }}>
                <TableHead>
                   <TableRow>
                      <TableCell sx={{ minWidth: 100, width: 100 }}>Source</TableCell>
@@ -744,7 +768,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                        sx={{ width: 110 }}
                                     />
                                  ) : r.total_transaction != null ? (
-                                    `$${Number(r.total_transaction).toFixed(2)}`
+                                    formatMoney(r.total_transaction)
                                  ) : (
                                     NA
                                  )}

@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,waitFor,act} from '@testing-library/react';
+import {render,screen,fireEvent,waitFor,act,within} from '@testing-library/react';
 import {MemoryRouter} from 'react-router-dom';
 import PossibleDuplicates from './PossibleDuplicates';
 import {context} from '../../../App';
@@ -18,7 +18,22 @@ it('manually flags a record and requires a valid positive ID',async()=>{draw();a
 it('shows read failure and prevents removal of missing records',async()=>{duplicatesCall.mockResolvedValue({status:500,message:'Review unavailable'});draw();expect(await screen.findByText('Review unavailable')).toBeInTheDocument();expect(screen.queryByRole('button',{name:'Remove duplicate'})).not.toBeInTheDocument();});
 
 it('shows receipt gross and reference once per record and routes immutable cash to its receipt correction',async()=>{
- duplicatesCall.mockResolvedValue({status:200,duplicates:[{...row,kind:'payment_receipt',record:{amount:100,receipt_date:'2026-09-25',reference:'RECEIPT-CHECK'},canonical:{amount:100,receipt_date:'2026-09-25',reference:'RECEIPT-CHECK'}}]});draw();await screen.findByRole('button',{name:'Open receipt'});why();expect(screen.getByRole('button',{name:'Remove duplicate'})).toBeDisabled();expect(screen.getAllByText(/Amount 100; date 2026-09-25; RECEIPT-CHECK/)).toHaveLength(2);expect(screen.getByRole('button',{name:'Not a duplicate'})).toBeEnabled();
+ duplicatesCall.mockResolvedValue({status:200,duplicates:[{...row,kind:'payment_receipt',record:{amount:100,receipt_date:'2026-09-25',reference:'RECEIPT-CHECK'},canonical:{amount:100,receipt_date:'2026-09-25',reference:'RECEIPT-CHECK'}}]});draw();await screen.findByRole('button',{name:'Open receipt'});why();expect(screen.getByRole('button',{name:'Remove duplicate'})).toBeDisabled();expect(screen.getAllByText(/Amount \$100\.00; date Sep 25, 2026; RECEIPT-CHECK/)).toHaveLength(2);expect(screen.getByRole('button',{name:'Not a duplicate'})).toBeEnabled();
+});
+
+it('shows the page title, groups the scan and flag controls, and puts history in its own section',async()=>{
+ draw();expect(screen.getByRole('heading',{level:1,name:'Possible duplicates'})).toBeVisible();await screen.findByRole('button',{name:'Review #3'});
+ const controls=within(screen.getByRole('region',{name:'Scan and flag'}));
+ for(const name of ['Scan for possible duplicates','Flag possible duplicate'])expect(controls.getByRole('button',{name})).toBeInTheDocument();
+ for(const label of [/^Reason/,'Record ID','Original record ID (optional)','Include resolved reviews'])expect(controls.getByLabelText(label)).toBeInTheDocument();
+ expect(screen.getByRole('table',{name:'Possible duplicate reviews'})).toHaveClass('MuiTable-stickyHeader');
+ expect(screen.getByRole('heading',{name:'Review history'})).toBeVisible();
+});
+
+it('formats amounts and dates, and shows a missing amount as a dash rather than zero',async()=>{
+ duplicatesCall.mockResolvedValue({status:200,duplicates:[{...row,record:{total_transaction:'1234.5',transaction_date:'2026-09-05T00:00:00.000Z',detailed_work_description:'Priced work'},canonical:{transaction_date:'2026-09-05',detailed_work_description:'Unpriced work'}}]});draw();
+ expect(await screen.findByRole('cell',{name:'#8: Amount $1,234.50; date Sep 5, 2026; Priced work'})).toBeInTheDocument();
+ expect(screen.getByRole('cell',{name:'#7: Amount —; date Sep 5, 2026; Unpriced work'})).toBeInTheDocument();
 });
 
 it('shows client and reviewer names instead of raw IDs',async()=>{draw();expect(await screen.findByText('Ada Admin')).toBeVisible();expect(screen.getByText(/Client Nine/)).toBeVisible();expect(screen.queryByText(/User 2/)).not.toBeInTheDocument();});

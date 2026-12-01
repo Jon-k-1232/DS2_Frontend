@@ -12,6 +12,7 @@ test.describe('Employee role gating', () => {
     await expect(nav.getByRole('link',{name:'Upload time tracker',exact:true})).toBeVisible();
     await expect(nav.getByRole('link',{name:'Your trackers',exact:true})).toBeVisible();
     for(const group of ['Clients','Time & Work','Billing','Payments & Credits','Receivables','Reports','Settings'])await expect(nav.getByRole('button',{name:group,exact:true})).toHaveCount(0);
+    await expect(nav.getByRole('link',{name:'Clients',exact:true})).toHaveCount(0);
     await expect(nav.getByRole('link',{name:'Credit transfers',exact:true})).toHaveCount(0);
     for (const path of ['/payments/transfers','/clients','/work/entries','/billing/invoices','/work/jobs','/customers/customersList','/transactions/customerTransactions','/jobs/jobsList','/invoices/invoices']) {
       await page.goto(path);

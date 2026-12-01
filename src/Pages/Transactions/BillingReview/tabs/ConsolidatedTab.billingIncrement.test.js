@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { context } from '../../../../App';
 import ConsolidatedTab from './ConsolidatedTab';
 import useJobChoices from '../../../../Components/Lookups/useJobChoices';
@@ -185,5 +185,19 @@ test('billed hours show up to four decimals', async () => {
       </context.Provider>
    );
    expect(await screen.findByText('0.1667')).toBeInTheDocument();
-   expect(screen.getByText('$8.34')).toBeInTheDocument();
+   expect(within(screen.getByRole('table')).getByText('$8.34')).toBeInTheDocument();
+});
+
+test('the totals tiles and the row total show money with thousands separators', async () => {
+   fetchConsolidatedTransactions.mockResolvedValue({ transactions: [{ ...line, total_transaction: 1234.5 }], totalCount: 2, totalSum: 9876.5 });
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local' } }}>
+         <ConsolidatedTab period='month' customerData={{}} setCustomerData={() => {}} />
+      </context.Provider>
+   );
+   const count = await screen.findByRole('group', { name: 'Matching transactions' });
+   expect(within(count).getByText('2')).toBeInTheDocument();
+   expect(count).toHaveTextContent('Showing 1 on this page');
+   expect(within(screen.getByRole('group', { name: 'Total amount' })).getByText('$9,876.50')).toBeInTheDocument();
+   expect(within(screen.getByRole('table')).getByText('$1,234.50')).toBeInTheDocument();
 });

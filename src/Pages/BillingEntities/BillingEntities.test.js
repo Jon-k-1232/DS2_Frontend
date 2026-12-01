@@ -80,5 +80,16 @@ test('empty assignment review does not claim to show rows one through zero',asyn
 });
 test('assignment review shows the available client name rather than its raw key',async()=>{
  entitiesCall.mockImplementation(async path=>path?.startsWith('/review?')?{reviews:[{review_id:7,customer_id:1234,raw_entity:'Unmatched business',source:{company_name:'Named client'}}],totalCount:1}:{entities});mount(<EntityReviewPage/>);
- expect(await screen.findByText(/Client Named client/)).toBeVisible();expect(screen.queryByText(/Client 1234/)).not.toBeInTheDocument();
+ const client=await screen.findByRole('definition',{name:'Client'});expect(client).toBeVisible();expect(client).toHaveTextContent('Named client');expect(screen.queryByText(/1234/)).not.toBeInTheDocument();
+});
+test('assignment review shows its title, the total needing assignment and each entry’s details',async()=>{
+ entitiesCall.mockImplementation(async path=>path?.startsWith('/review?')?{reviews:[{review_id:7,raw_entity:'Unmatched business',source:{transaction_date:'2026-09-05T00:00:00.000Z',notes:'Unknown tracker work'}}],totalCount:31}:{entities});mount(<EntityReviewPage/>);
+ expect(screen.getByRole('heading',{level:1,name:'Business assignments'})).toBeVisible();
+ expect(screen.getByRole('status',{name:'Loading business assignments'})).toBeInTheDocument();
+ const tile=await screen.findByRole('group',{name:'Needing assignment'});expect(tile).toHaveTextContent('31');
+ expect(screen.queryByRole('status',{name:'Loading business assignments'})).not.toBeInTheDocument();
+ expect(screen.getByText('Showing 1–25.')).toBeVisible();
+ expect(screen.getByRole('definition',{name:'Client'})).toHaveTextContent('not yet matched');
+ expect(screen.getByRole('definition',{name:'Date'})).toHaveTextContent('Sep 5, 2026');
+ expect(screen.getByRole('definition',{name:'Description'})).toHaveTextContent('Unknown tracker work');
 });

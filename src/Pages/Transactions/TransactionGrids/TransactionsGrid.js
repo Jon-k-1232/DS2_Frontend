@@ -120,10 +120,11 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
 
    const getTransactionRowId = useCallback(row => row.transaction_id || row.id, []);
 
-   const applyFilteredGrid = (activeTransactionsData, syncQuery = false) => {
+   // `scope` is the business the rows were read for; none means all businesses.
+   const applyFilteredGrid = (activeTransactionsData, syncQuery = false, scope = null) => {
       if (!activeTransactionsData?.grid) return;
 
-      const filteredGrid = filterGridByColumnName(activeTransactionsData.grid, TRANSACTION_COLUMNS);
+      const filteredGrid = filterGridByColumnName(activeTransactionsData.grid, TRANSACTION_COLUMNS, { oneBusiness: Boolean(scope) });
       const totalCount = activeTransactionsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
       setGridData({
@@ -239,7 +240,7 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
          }
          if (response?.transactionsList?.activeTransactionsData) {
             const { transactionsList } = response;
-            applyFilteredGrid(transactionsList.activeTransactionsData);
+            applyFilteredGrid(transactionsList.activeTransactionsData, false, entityId);
             // Grid-local only — never write a page into shared customerData.
          }
       } catch (error) {

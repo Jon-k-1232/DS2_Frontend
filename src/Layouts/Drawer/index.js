@@ -2,14 +2,10 @@ import { useEffect, useState } from 'react';
 import { styled } from '@mui/material/styles';
 import DashboardNavbar from './DashboardNavbar';
 import DashboardSidebar from './DashboardSidebar';
-import WorkspaceHeader from '../../Components/Workspace/WorkspaceHeader';
-import { useLocation } from 'react-router-dom';
-import { pageForPath } from '../../Routes/SidebarRoutes';
 import { Alert, Box, Button } from '@mui/material';
 import PrivateRoute from '../../Routes/PrivateRoute';
+import { APP_BAR_HEIGHT } from './dimensions';
 
-const APP_BAR_MOBILE = 64;
-const APP_BAR_DESKTOP = 92;
 const DESKTOP_OPEN_STORAGE_KEY = 'ds2:desktopSidebarOpen';
 
 const RootStyle = styled('div')({
@@ -23,18 +19,14 @@ const MainStyle = styled('main')(({ theme }) => ({
    minWidth: 0,
    overflow: 'auto',
    minHeight: '100%',
-   paddingTop: APP_BAR_MOBILE,
-   paddingBottom: 0,
-   [theme.breakpoints.up('lg')]: {
-      paddingTop: APP_BAR_DESKTOP,
-      paddingLeft: theme.spacing(2),
-      paddingRight: theme.spacing(2)
-   }
+   // The fixed top bar, then the same gutters at every width.
+   paddingTop: `calc(${APP_BAR_HEIGHT}px + ${theme.spacing(2)})`,
+   paddingBottom: theme.spacing(4),
+   paddingLeft: theme.spacing(3),
+   paddingRight: theme.spacing(3)
 }));
 
 export default function DashboardLayout({ pageTitle, referenceLoading, referenceError, retryReference }) {
-   const {pathname}=useLocation();
-   const currentPage=pageForPath(pathname);
    const [mobileOpen, setMobileOpen] = useState(false);
    const [desktopOpen, setDesktopOpen] = useState(() => {
       try {
@@ -53,7 +45,7 @@ export default function DashboardLayout({ pageTitle, referenceLoading, reference
       <RootStyle>
          <Box component='a' href='#main-content' sx={{position:'fixed',top:8,left:8,zIndex:2000,p:1,bgcolor:'background.paper',transform:'translateY(-200%)','&:focus':{transform:'none'}}}>Skip to content</Box>
          <DashboardNavbar
-            pageTitle={currentPage?.title || pageTitle}
+            pageTitle={pageTitle}
             desktopOpen={desktopOpen}
             onToggleMobileSidebar={() => setMobileOpen(o => !o)}
             onToggleDesktopSidebar={() => setDesktopOpen(o => !o)}
@@ -65,7 +57,6 @@ export default function DashboardLayout({ pageTitle, referenceLoading, reference
             onCloseDesktop={() => setDesktopOpen(false)}
          />
          <MainStyle id='main-content' tabIndex={-1}>
-            <WorkspaceHeader/>
             {referenceLoading && <Box role='status' sx={{px:3,py:1}}>Loading reference lists…</Box>}
             {referenceError && <Alert severity='error'>{referenceError}<Button onClick={retryReference}>Reload reference lists</Button></Alert>}
 

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { context } from '../../../../App';
 import NeedsReviewTab from './NeedsReviewTab';
 import { fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities, triggerReprocess } from '../../../../Services/ApiCalls/BillingReviewCalls';
@@ -12,6 +12,7 @@ jest.mock('../../../../Components/Lookups/CustomerPicker', () => () => null);
 
 const held = { timesheet_entry_id: 1, date: '2026-11-19', hold_reason: 'low_ai_confidence', notes: 'Recovered work' };
 const failure = { entries: [], total: 0, error: 'Network Error' };
+const tile = name => within(screen.getByRole('group', { name }));
 const mount = () =>
    render(
       <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session', accessLevel: 'manager' } }}>
@@ -28,7 +29,8 @@ test('a failed load shows no count or cleared queue, and Retry loads the held en
    mount();
    expect(await screen.findByText('Held entries could not be loaded. Network Error')).toBeInTheDocument();
    expect(await screen.findByText('The pending count for automated matching could not be loaded. Network Error')).toBeInTheDocument();
-   expect(screen.queryByText(/need review/)).not.toBeInTheDocument();
+   expect(screen.queryByRole('group', { name: 'Held entries' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('group', { name: 'AI-eligible' })).not.toBeInTheDocument();
    expect(screen.queryByText(/0 rows match/)).not.toBeInTheDocument();
    expect(screen.queryByText(/Automated matching is unavailable/)).not.toBeInTheDocument();
    expect(screen.queryByRole('button', { name: /Run AI/ })).not.toBeInTheDocument();
@@ -38,7 +40,7 @@ test('a failed load shows no count or cleared queue, and Retry loads the held en
    screen.getAllByRole('button', { name: 'Retry' }).forEach(button => fireEvent.click(button));
 
    expect(await screen.findByText('Recovered work')).toBeInTheDocument();
-   expect(screen.getByText('1 held entry need review')).toBeInTheDocument();
+   expect(tile('Held entries').getByText('1')).toBeInTheDocument();
    expect(await screen.findByRole('button', { name: 'Run AI on 1 pending' })).toBeEnabled();
    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 });
@@ -49,7 +51,9 @@ test('a failed pending count keeps the work visible, claims nothing about eligib
    mount();
    expect(await screen.findByRole('alert')).toHaveTextContent('The pending count for automated matching could not be loaded. Network Error');
    expect(screen.getByText('Recovered work')).toBeInTheDocument();
-   expect(screen.getByText('1 held entry need review')).toBeInTheDocument();
+   expect(tile('Held entries').getByText('1')).toBeInTheDocument();
+   // An unknown count shows as a dash, never as zero.
+   expect(tile('AI-eligible').getByText('—')).toBeInTheDocument();
    expect(screen.queryByText(/Automated matching is unavailable/)).not.toBeInTheDocument();
    expect(screen.getByRole('button', { name: 'Run AI on 0 selected' })).toBeDisabled();
    expect(screen.getByRole('button', { name: 'Run AI on pending' })).toBeDisabled();

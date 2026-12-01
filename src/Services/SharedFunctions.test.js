@@ -1,4 +1,31 @@
-import { getOpenInvoicesForPayment } from './SharedFunctions';
+import { filterGridByColumnName, getOpenInvoicesForPayment } from './SharedFunctions';
+
+describe('filterGridByColumnName', () => {
+   const grid = {
+      columns: [{ field: 'created_at' }, { field: 'billing_entity_name' }],
+      rows: [{ id: 1, created_at: '2026-05-22T17:30:00.000Z', billing_entity_name: 'Tax' }]
+   };
+   const fields = result => result.columns.map(column => column.field);
+
+   it('keeps raw values and adds the billing business to a grid that may list several', () => {
+      const result = filterGridByColumnName(grid, ['created_at']);
+      expect(fields(result)).toEqual(['created_at', 'billing_entity_name']);
+      expect(result.columns[1].defaultHidden).toBeUndefined();
+      expect(result.rows[0].created_at).toBe('2026-05-22T17:30:00.000Z');
+   });
+
+   it('starts the billing business hidden, still available, in a grid scoped to one business', () => {
+      const result = filterGridByColumnName(grid, ['created_at'], { oneBusiness: true });
+      expect(result.columns[1]).toMatchObject({ field: 'billing_entity_name', defaultHidden: true });
+      expect(result.rows[0].billing_entity_name).toBe('Tax');
+   });
+
+   it('shows the billing business in a one-business grid that names it', () => {
+      const result = filterGridByColumnName(grid, ['billing_entity_name', 'created_at'], { oneBusiness: true });
+      expect(fields(result)).toEqual(['billing_entity_name', 'created_at']);
+      expect(result.columns[0].defaultHidden).toBeUndefined();
+   });
+});
 
 // Absorbed parents remain excluded; live parents use current snapshots.
 describe('getOpenInvoicesForPayment', () => {
