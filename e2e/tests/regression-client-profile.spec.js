@@ -20,7 +20,9 @@ const auditCaption = "This record covers all of this client's businesses.";
 
 const exactly = text => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}$`);
 const summary = page => page.getByRole('region',{name:'Client summary',exact:true});
-const toggle = page => page.getByRole('group',{name:'Business',exact:true});
+// The card offers a toggle for up to four businesses, and a native select above that.
+const toggle = page => summary(page).getByRole('group',{name:'Business',exact:true});
+const businessSelect = page => summary(page).getByRole('combobox',{name:'Business',exact:true});
 const choice = (page, business) => toggle(page).getByRole('button',{name:business.name,exact:true});
 const tile = (page, name) => summary(page).getByRole('group',{name,exact:true});
 // A section of the details band, found by its heading.
@@ -50,18 +52,42 @@ async function addBusiness(page, prefix) {
   expect(found[0].is_default).toBe(false);
   return found[0];
 }
-// The card offers a toggle for up to four businesses, and a select above that.
-function expectToggleSizedAccount() {
-  const [{count}] = rows('SELECT count(*)::int AS count FROM billing_entities WHERE account_id=9001 AND active');
-  expect(count,'the Business toggle needs at most four active businesses in the sandbox account').toBeLessThanOrEqual(4);
-}
+// Works with either picker, so the number of businesses in the sandbox account does not matter.
 async function expectSelected(page, business) {
+  await expect(toggle(page).or(businessSelect(page))).toBeVisible();
+  if (await businessSelect(page).count()) {
+    await expect(businessSelect(page)).toHaveValue(String(business.billing_entity_id));
+    return;
+  }
   await expect(choice(page,business)).toHaveAttribute('aria-pressed','true');
   await expect(toggle(page).getByRole('button',{pressed:true})).toHaveCount(1);
 }
+// Gives the client page a directory of only these businesses, whatever else the sandbox account holds.
+async function limitDirectory(page, businesses) {
+  const ids = businesses.map(business => Number(business.billing_entity_id));
+  await page.route(url => url.port === '8003' && url.pathname === '/billing-entities',async route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({response,json:{...body,entities:body.entities.filter(entity => ids.includes(Number(entity.billing_entity_id)))}});
+  });
+}
+// Columns far to the right are virtualized: scroll the grid until the header is rendered.
+async function expectScrolledHeader(page, grid, name) {
+  const header = grid.getByRole('columnheader',{name});
+  const scroller = grid.locator('.MuiDataGrid-virtualScroller');
+  await expect(async () => {
+    const width = await scroller.evaluate(el => el.scrollWidth);
+    for (let left=0; left<=width; left+=300) {
+      await scroller.evaluate((el,x) => { el.scrollLeft=x; },left);
+      await page.waitForTimeout(50); // allow MUI's virtual window to paint
+      if (await header.count()) break;
+    }
+    await expect(header).toBeVisible({timeout:1000});
+  }).toPass({timeout:20000});
+}
 // Opens the client without a business in the URL and waits for the automatic choice.
 async function openOnBusiness(page, customer, business, tab='') {
-  expectToggleSizedAccount();
   const path = `/clients/${customer.id}${tab}`;
   // A client opened without a tab lands on Statements.
   const landed = `/clients/${customer.id}${tab || '/statements'}`;
@@ -196,7 +222,10 @@ test('switching business changes the URL and keeps the client card and the toggl
   const business = await addBusiness(page,prefix);
   const customer = await billedCustomer(page,prefix,{entityId:business.billing_entity_id});
   const other = defaultBusiness();
+  // The focus check is about the toggle.
+  await limitDirectory(page,[other,business]);
   await openOnBusiness(page,customer,business);
+  await expect(toggle(page).getByRole('button')).toHaveCount(2);
   const heading = summary(page).getByRole('heading',{name:customer.name,exact:true});
   await expect(tile(page,'Current Balance')).toBeVisible();
 
@@ -281,7 +310,7 @@ test('Statements lists the invoice ID and parent invoice ID columns and shows bo
   for (const name of names) await expect(page.getByRole('checkbox',{name})).toBeVisible();
   for (const name of names) await expect(page.getByRole('checkbox',{name})).toBeChecked();
   await page.keyboard.press('Escape');
-  for (const name of names) await expect(grid.getByRole('columnheader',{name})).toBeVisible();
+  for (const name of names) await expectScrolledHeader(page,grid,name);
 });
 
 test('Credits & retainers shows the empty ledger message, then the ledger as the first grid', async ({page,prefix}) => {

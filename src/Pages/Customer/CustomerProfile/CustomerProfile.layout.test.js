@@ -85,7 +85,6 @@ describe('the summary card', () => {
       expect(screen.getByRole('status', { name: 'Loading balances' })).toBeVisible();
       expect(screen.queryByRole('group', { name: 'Current Balance' })).not.toBeInTheDocument();
       expect(screen.getByRole('status', { name: 'Loading billing and balances' })).toBeVisible();
-      expect(screen.getByRole('status', { name: 'Loading recurring plan' })).toBeVisible();
       expect(detail('Company')).toBe('Fixture LLC');
       await act(async () => finish(preview()));
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -243,6 +242,70 @@ describe('the recurring plan section', () => {
       renderProfile(5, client, undefined, { isDefault: true });
       await screen.findByText('$75.00');
       expect(detail('Amount')).toBe('$75.00');
+   });
+
+   const deferred = () => {
+      let resolve;
+      const promise = new Promise(done => { resolve = done; });
+      return { promise, resolve };
+   };
+   const recurringSkeleton = () => screen.queryByRole('status', { name: 'Loading recurring plan' });
+
+   it('shows plans that have loaded while the invoice preview is still pending', async () => {
+      const preparing = deferred();
+      const reading = deferred();
+      postInvoiceCreation.mockReturnValueOnce(preparing.promise);
+      recurringCall.mockReturnValueOnce(reading.promise);
+      renderProfile(2);
+      expect(recurringSkeleton()).toBeVisible();
+
+      await act(async () => reading.resolve({ plans: [plan(1, 2, '125.00')] }));
+      expect(recurringSkeleton()).not.toBeInTheDocument();
+      expect(detail('Amount')).toBe('$125.00');
+      expect(screen.getByRole('status', { name: 'Loading balances' })).toBeVisible();
+      expect(screen.getByRole('status', { name: 'Loading billing and balances' })).toBeVisible();
+
+      await act(async () => preparing.resolve(preview()));
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(detail('Amount')).toBe('$125.00');
+   });
+
+   it('keeps the recurring skeleton, without placeholder dashes, when the preview arrives before the plans', async () => {
+      const preparing = deferred();
+      const reading = deferred();
+      postInvoiceCreation.mockReturnValueOnce(preparing.promise);
+      recurringCall.mockReturnValueOnce(reading.promise);
+      renderProfile(2);
+
+      await act(async () => preparing.resolve(preview()));
+      expect(screen.getByText('$290.00')).toBeVisible();
+      expect(recurringSkeleton()).toBeVisible();
+      expect(screen.queryByRole('definition', { name: 'Recurring client' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('definition', { name: 'Amount' })).not.toBeInTheDocument();
+
+      await act(async () => reading.resolve({ plans: [plan(1, 2, '125.00')] }));
+      expect(recurringSkeleton()).not.toBeInTheDocument();
+      expect(detail('Amount')).toBe('$125.00');
+   });
+
+   it('keeps the recurring skeleton until the selected profile arrives, even with the plans already read', async () => {
+      const reading = deferred();
+      postInvoiceCreation.mockReturnValueOnce(new Promise(() => {}));
+      recurringCall.mockReturnValueOnce(reading.promise);
+      // Another business of the same client is loading: only the held contact is known.
+      const { rerender } = render(
+         <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+            <CustomerProfile entityId={2} isDefaultBusiness={false} businessName='Tax' heldContact={client} />
+         </context.Provider>
+      );
+
+      await act(async () => reading.resolve({ plans: [plan(1, 2, '125.00')] }));
+      expect(recurringSkeleton()).toBeVisible();
+      expect(screen.queryByRole('definition', { name: 'Amount' })).not.toBeInTheDocument();
+
+      rerender(profile(2));
+      expect(recurringSkeleton()).not.toBeInTheDocument();
+      expect(detail('Amount')).toBe('$125.00');
    });
 
    it('shows dashes and a retry, not "No", when the plans cannot be read', async () => {

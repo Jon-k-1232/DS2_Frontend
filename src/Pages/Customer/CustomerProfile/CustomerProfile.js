@@ -129,6 +129,8 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
    const lastBill = outstanding[0] || (balance && newestStatement);
    const multipleOpen = balance ? (outstanding.length > 1 ? `Yes (${outstanding.length})` : 'No') : '—';
    const loadingBalances = !current && (!profileData || customerData);
+   // The plans are their own read: they neither wait for the invoice preview nor show before they arrive.
+   const loadingRecurring = !profileData || (!plans && !recurringFailure);
    // Ledger payments reduce the balance. Reverse that sign for the amount received.
    const received = -(payments?.paymentsReceivedTotal ?? 0) || 0;
    // Retainer credits also reduce the ledger balance. Display them as funds held.
@@ -223,7 +225,7 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
                      {loadingBalances ? <RowSkeletons label='Loading billing and balances' /> : <DetailRows rows={billingRows} />}
                   </DetailSection>
                   <DetailSection title='Recurring plan'>
-                     {loadingBalances ? <RowSkeletons label='Loading recurring plan' /> : <>
+                     {loadingRecurring ? <RowSkeletons label='Loading recurring plan' /> : <>
                         <DetailRows rows={[['Recurring client', plans ? (plans.length ? 'Yes' : 'No') : '—']]} />
                         {(plans?.length ? plans : [null]).map(plan => {
                            const empty = plans ? 'N/A' : '—';
