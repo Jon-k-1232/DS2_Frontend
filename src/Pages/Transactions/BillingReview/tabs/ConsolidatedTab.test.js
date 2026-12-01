@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import axios from 'axios';
@@ -44,7 +44,13 @@ it('shows where to edit a recurring charge when reached by keyboard',async()=>{
  expect(await screen.findByText('Recurring charge')).toBeVisible();
  const wrapper=screen.getByLabelText("Edit recurring charges from the client's recurring plan.");
  expect(screen.queryByRole('link',{name:'Open recurring plan'})).not.toBeInTheDocument();
- for(let i=0;i<100&&document.activeElement!==wrapper;i+=1)userEvent.tab();
+ // Start on the control just before the wrapper in tab order and press Tab once. Walking from the top of the page makes user-event re-scan the whole DOM on every press, which is what timed out under load.
+ const tabbable=[...document.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')].filter(el=>!el.disabled&&el.getAttribute('tabindex')!=='-1');
+ const before=tabbable[tabbable.indexOf(wrapper)-1];
+ expect(before).toBeDefined();
+ act(()=>before.focus());
+ expect(wrapper).not.toHaveFocus();
+ userEvent.tab();
  expect(wrapper).toHaveFocus();
  await waitFor(()=>expect(screen.getByRole('tooltip')).toHaveTextContent("Edit recurring charges from the client's recurring plan."));
 },15000);
