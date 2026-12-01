@@ -7,7 +7,8 @@ import RetainersGrid from './RetainersGrid';
 jest.mock('axios', () => ({ get: jest.fn() }));
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../TransactionForms/AddTransaction/Retainer', () => () => null);
-jest.mock('../../../Components/BillingEntities/EntityPicker', () => () => null);
+// Stands in for the business picker: one button that chooses another business.
+jest.mock('../../../Components/BillingEntities/EntityPicker', () => ({ onChange }) => <button onClick={() => onChange(9)}>Choose business</button>);
 // jsdom has no layout; render every row and column of the real grid.
 jest.mock('@mui/x-data-grid', () => {
    const actual = jest.requireActual('@mui/x-data-grid');
@@ -52,6 +53,19 @@ test('the page is headed, and both amounts are right-aligned dollars explained a
    const heading = document.querySelector('[role="columnheader"][data-field="current_amount"]');
    fireEvent.mouseOver(within(heading).getByText('Current amount'));
    expect(await screen.findByRole('tooltip')).toHaveTextContent('funds held for the client');
+});
+
+test('the one business picker sits in the page header, and choosing a business reads the list for it', async () => {
+   serve([retainer(10)]);
+   mount();
+   await screen.findByText('Note 10');
+   // `getByRole` fails if a second picker is left anywhere on the page.
+   const picker = screen.getByRole('button', { name: 'Choose business' });
+   expect(screen.getByRole('heading', { level: 1, name: 'Retainers and deposits' }).parentElement.parentElement).toContainElement(picker);
+   expect(document.querySelector('.MuiDataGrid-toolbarContainer')).not.toContainElement(picker);
+   fireEvent.click(picker);
+   await waitFor(() => expect(axios.get.mock.calls.at(-1)[1].params).toMatchObject({ page: 1, entityId: 9 }));
+   expect(axios.get).toHaveBeenCalledTimes(2);
 });
 
 test.each(['starting_amount', 'current_amount'])('the %s column filter matches part of the stored amount', async field => {

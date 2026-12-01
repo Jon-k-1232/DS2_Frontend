@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import WriteOffsGrid from './WriteOffsGrid';
 import { context } from '../../../App';
@@ -16,13 +16,13 @@ jest.mock('@mui/x-data-grid', () => {
 });
 
 const row = { writeoff_id: 13, customer_id: 3, customer_name: 'Sample client', writeoff_amount: '-1234.56', writeoff_date: '2026-09-15', created_at: '2026-09-16T12:00:00.000Z' };
-const activeWriteOffsData = { grid: gridFor([row]), pagination: { page: 1, limit: 20, totalItems: 1 }, searchTerm: '' };
-const mount = async accessLevel => {
+const block = rows => ({ grid: gridFor(rows), pagination: { page: 1, limit: 20, totalItems: rows.length }, searchTerm: '' });
+const mount = async (accessLevel, rows = [row]) => {
    await act(async () => {
       render(
          <MemoryRouter>
             <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local', accessLevel } }}>
-               <WriteOffsGrid customerData={{ writeOffsList: { activeWriteOffsData } }} setCustomerData={() => {}} />
+               <WriteOffsGrid customerData={{ writeOffsList: { activeWriteOffsData: block(rows) } }} setCustomerData={() => {}} />
             </context.Provider>
          </MemoryRouter>
       );
@@ -30,6 +30,7 @@ const mount = async accessLevel => {
 };
 const cell = field => document.querySelector(`[role="row"][data-id="13"] [data-field="${field}"]`);
 const header = () => screen.getByRole('heading', { level: 1, name: 'Write-offs' }).parentElement.parentElement;
+const rowIds = () => [...document.querySelectorAll('[role="row"][data-id]')].map(each => each.getAttribute('data-id'));
 
 beforeEach(() => {
    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) });
@@ -49,6 +50,20 @@ test('anyone else gets the picker and the notice, but no New write-off action', 
    expect(within(header()).getByRole('button', { name: 'Billing business' })).toBeInTheDocument();
    expect(screen.queryByRole('button', { name: 'New write-off' })).not.toBeInTheDocument();
    expect(screen.getByRole('alert')).toHaveTextContent('Only admins may apply, edit or remove write-offs.');
+});
+
+test.each([
+   ['contains', '1234', ['13']],
+   // -99 is greater than -1000; -1234.56 is not.
+   ['>', '-1000', ['14']]
+])('the amount column filter "%s %s" uses the stored amount', async (operator, value, expected) => {
+   await mount('admin', [row, { ...row, writeoff_id: 14, writeoff_amount: '-99.00' }]);
+   expect(rowIds()).toEqual(['13', '14']);
+   fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
+   fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: 'writeoff_amount' } });
+   fireEvent.change(screen.getByRole('combobox', { name: /^Operators?$/ }), { target: { value: operator } });
+   fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value } });
+   await waitFor(() => expect(rowIds()).toEqual(expected));
 });
 
 test('the amount is right-aligned dollars and the dates are short', async () => {

@@ -18,12 +18,8 @@ jest.mock('@mui/x-data-grid', () => {
 
 const CREATED = '2026-05-22T17:30:00.000Z';
 const SHOWN_DATE = dayjs(CREATED).format('MMM D, YYYY');
-<<<<<<< ours
 // Files keep the time of day.
 const filed = value => dayjs(value).format('MMMM D, YYYY hh:mm A');
-=======
-const EXPORTED_DATE = dayjs(CREATED).format('MMMM D, YYYY hh:mm A');
->>>>>>> theirs
 const job = (id, extra = {}) => ({
    customer_job_id: id, parent_job_id: null, customer_id: 3, customer_name: 'Family client', job_description: 'Bookkeeping',
    customer_job_category: 'Accounting', agreed_job_amount: 500, current_job_total: 250, book_rate: 100, is_job_complete: false,
@@ -141,8 +137,7 @@ test('versions on the page are listed while the history is still loading', async
    expect(await screen.findByRole('progressbar', { name: 'Loading job versions' })).toBeInTheDocument();
 });
 
-<<<<<<< ours
-test('dates are shown short, with the full timestamp in a tooltip', async () => {
+test('Created at shows the day, with the full timestamp in a tooltip', async () => {
    serve([job(10)]);
    mount();
    const date = await screen.findByText(SHOWN_DATE);
@@ -159,14 +154,6 @@ test('the version expander points down when collapsed and up when expanded', asy
    expect(within(expander).getByTestId('ExpandMoreIcon')).toBeInTheDocument();
    fireEvent.click(expander);
    expect(within(await screen.findByRole('button', { name: 'Collapse row' })).getByTestId('ExpandLessIcon')).toBeInTheDocument();
-=======
-test('Created at shows the day, with the time in a tooltip', async () => {
-   serve([job(10)]);
-   mount();
-   const shown = await screen.findByText(SHOWN_DATE);
-   expect(screen.queryByText(CREATED)).not.toBeInTheDocument();
-   fireEvent.mouseOver(shown);
-   expect(await screen.findByRole('tooltip')).toHaveTextContent(dayjs(CREATED).format('MMM D, YYYY h:mm A'));
 });
 
 test('the page is headed Client jobs', async () => {
@@ -182,7 +169,6 @@ test.each(['agreed_job_amount', 'current_job_total', 'book_rate', 'job_quote_amo
    const cell = await screen.findByRole('cell', { name: '$1,234.56' });
    expect(cell).toHaveAttribute('data-field', field);
    expect(cell).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');
->>>>>>> theirs
 });
 
 // The sort keys the server accepts, in alphabetical order.
@@ -280,13 +266,9 @@ test('Export all matching fetches every page before saving the file', async () =
    expect(lines[0]).toContain('Client name');
    expect(lines[0]).not.toContain('Versions');
    expect(lines[150]).toContain('Client 150');
-<<<<<<< ours
-   expect(lines[150]).toContain(filed(CREATED));
-=======
    // The file keeps the full time and the stored amounts, whatever the cells show.
-   expect(lines[150]).toContain(EXPORTED_DATE);
+   expect(lines[150]).toContain(filed(CREATED));
    expect(lines[150]).not.toContain('$');
->>>>>>> theirs
 });
 
 test('Export all matching applies the active column filter to every page', async () => {
@@ -554,6 +536,22 @@ test('another business clears the selection', async () => {
    fireEvent.click(screen.getByRole('button', { name: 'Choose business' }));
    await waitFor(() => expect(axios.get.mock.calls.at(-1)[1].params.entityId).toBe(9));
    await waitFor(() => expect(selectedBoxes()).toHaveLength(0));
+});
+
+test('the one business picker sits in the page header, and choosing a business reads page one for it', async () => {
+   serve(manyJobs);
+   mount();
+   await screen.findByText('Notes 1');
+   fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
+   await screen.findByText('Notes 21');
+   // `getByRole` fails if a second picker is left anywhere on the page.
+   const picker = screen.getByRole('button', { name: 'Choose business' });
+   expect(screen.getByRole('heading', { level: 1, name: 'Client jobs' }).parentElement.parentElement).toContainElement(picker);
+   expect(document.querySelector('.MuiDataGrid-toolbarContainer')).not.toContainElement(picker);
+   fireEvent.click(picker);
+   await waitFor(() => expect(lastParams()).toMatchObject({ page: 1, entityId: 9 }));
+   // No read for the chosen business ever asked for the page that was being shown.
+   expect(axios.get.mock.calls.filter(([, options]) => options.params.entityId).map(([, options]) => options.params.page)).toEqual([1]);
 });
 
 test('a failed export page saves no partial file', async () => {

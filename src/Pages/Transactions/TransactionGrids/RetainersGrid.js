@@ -1,9 +1,8 @@
-import { Box } from '@mui/material';
 import PagedRegister from '../../../Components/Lookups/PagedRegister';
 import Retainer from '../TransactionForms/AddTransaction/Retainer';
 import LibraryAddIcon from '@mui/icons-material/LibraryAdd';
 import palette from '../../../Theme/palette';
-import { formatMoney, moneyColumn, PageHeader } from '../../../Components/Design';
+import { BusinessScopePicker, formatMoney, moneyColumn, PageHeader } from '../../../Components/Design';
 
 // Dollars on screen, right-aligned. The column stays a text column, so its filters and exports use the stored amount.
 const amountColumn = column => {
@@ -16,6 +15,9 @@ const columnOverrides = {
    starting_amount: heldFunds('Amount first received.'),
    current_amount: heldFunds('Amount still held.')
 };
+const pageHeader = ({ entityId, onEntityChange }) => (
+   <PageHeader title='Retainers and deposits' businessPicker={<BusinessScopePicker label='Billing business' all value={entityId} onChange={onEntityChange} />} />
+);
 
 export default function RetainersGrid({customerData,setCustomerData}) {
    const gridButtons = [
@@ -44,10 +46,5 @@ export default function RetainersGrid({customerData,setCustomerData}) {
       'note'
    ];
 
-   return (
-      <Box>
-         <PageHeader title='Retainers and deposits' />
-         <PagedRegister title='Retainers and Deposits' path='/retainers/getRetainers' listKey='accountRetainersList' dataKey='activeRetainerData' rowsKey='activeRetainers' idField='retainer_id' parentField='parent_retainer_id' checkboxSelection route='/payments/retainers/viewRetainer' columns={displayColumnNames} columnOverrides={columnOverrides} buttons={gridButtons} revision={customerData?.workspaceRevision || 0}/>
-      </Box>
-   );
+   return <PagedRegister title='Retainers and Deposits' path='/retainers/getRetainers' listKey='accountRetainersList' dataKey='activeRetainerData' rowsKey='activeRetainers' idField='retainer_id' parentField='parent_retainer_id' checkboxSelection route='/payments/retainers/viewRetainer' columns={displayColumnNames} columnOverrides={columnOverrides} buttons={gridButtons} renderHeader={pageHeader} revision={customerData?.workspaceRevision || 0}/>;
 }

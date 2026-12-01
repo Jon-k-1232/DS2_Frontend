@@ -5,8 +5,7 @@ import { context } from '../../../App';
 import ExpandableGrid from '../../../Components/DataGrids/ExpandableGrid';
 import formattedFilterOperators from '../../../Components/DataGrids/formattedFilterOperators';
 import { downloadCustomerStatement } from '../../../Services/ApiCalls/AnalyticsCalls';
-import { formatGridDate } from '../../../Services/SharedFunctions';
-import { dateColumn, FilterToolbar, formatDate, formatMoney, moneyColumn, SectionSkeleton } from '../../../Components/Design';
+import { dateColumn, FilterToolbar, formatDate, formatMoney, moneyColumn, recordDate, SectionSkeleton } from '../../../Components/Design';
 
 const MONEY_FIELDS = ['beginning_balance', 'total_payments', 'total_charges', 'total_write_offs', 'total_retainers', 'total_amount_due', 'remaining_balance_on_invoice'];
 const CALENDAR_FIELDS = ['invoice_date', 'due_date', 'fully_paid_date'];
@@ -19,10 +18,9 @@ const amountColumn = column => {
 
 const calendarLabel = value => value && formatDate(value, { calendarDate: true });
 const CALENDAR_FILTERS = formattedFilterOperators(calendarLabel);
-// A timestamp arrives written out in local time. Filters match that full time, or the short day the cell shows.
-// Blank stays blank for "is empty".
+// Filters match a timestamp's full local time, or the short day the cell shows. Blank stays blank for "is empty".
 const timestampFilters = () => {
-   const full = formattedFilterOperators(formatGridDate);
+   const full = formattedFilterOperators(recordDate);
    const short = formattedFilterOperators(value => value && formatDate(value));
    return full.map((operator, index) => {
       const either = key => operator[key] && {
@@ -44,8 +42,7 @@ const shownDayTest = search => {
    return term ? value => Boolean(calendarLabel(value)?.toLowerCase().includes(term)) : null;
 };
 
-// The grid's rows hold dates already moved to local time, which puts a calendar date on the wrong day,
-// so the calendar date columns read each invoice's value as received.
+// The calendar date columns read each invoice's value as received.
 const statementColumns = rows => {
    const received = new Map(everyRow(rows).map(row => [row.customer_invoice_id, row]));
    const calendarColumn = field => ({
@@ -66,7 +63,7 @@ const statementColumns = rows => {
       ...MONEY_FIELDS.map(field => [field, amountColumn({})]),
       ...CALENDAR_FIELDS.map(field => [field, calendarColumn(field)]),
       // Exports keep the full time.
-      ['created_at', { ...dateColumn({}), valueFormatter: ({ value }) => value, filterOperators: TIMESTAMP_FILTERS }]
+      ['created_at', { ...dateColumn({}), valueFormatter: ({ value }) => recordDate(value), filterOperators: TIMESTAMP_FILTERS }]
    ]);
 };
 

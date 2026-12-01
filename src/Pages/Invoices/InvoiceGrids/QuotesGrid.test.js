@@ -23,7 +23,7 @@ test('a failed quotes load shows an error instead of loading forever, and Retry 
    fetchQuotesList.mockResolvedValueOnce([]).mockResolvedValue({ activeQuoteData: { grid: { rows: [{ id: 1 }], columns: [] } } });
    render(<Harness />);
    expect(await screen.findByRole('alert')).toHaveTextContent('Quotes could not be loaded.');
-   expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+   expect(screen.queryByRole('status', { name: 'Loading quotes' })).not.toBeInTheDocument();
 
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 

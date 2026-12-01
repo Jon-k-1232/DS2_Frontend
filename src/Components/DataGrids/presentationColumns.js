@@ -3,7 +3,7 @@ import formattedFilterOperators from './formattedFilterOperators';
 import amountFilterOperators from './amountFilterOperators';
 
 // Money, date and hours columns are recognised by field name.
-const moneyField=/(?:_amount|_total|_balance|_rate|_cost)$|^(?:total_(?:transaction|charges|payments|write_offs|retainers|amount_due)|remaining_balance_on_invoice)$/;
+const moneyField=/(?:_amount|_total|_balance|_rate|_cost)$|^(?:total_(?:transaction|charges|payments|write_offs|retainers|amount_due)|remaining_balance_on_invoice|amount_quoted)$/;
 // Calendar days, which may be stored as UTC timestamps. A name ending `_to_date` is a running count or total.
 const dayField=/^date$|(?<!_to)_date$/;
 const timestampField=/^(?:created_at|updated_at)$/;

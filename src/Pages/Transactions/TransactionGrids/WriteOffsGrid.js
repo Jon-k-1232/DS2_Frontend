@@ -2,34 +2,42 @@ import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, 
 import {isAdjustmentAdmin} from '../../../Components/AdminAdjustment';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import formattedFilterOperators from '../../../Components/DataGrids/formattedFilterOperators';
-import WriteOff from '../TransactionForms/AddTransaction/WriteOff';
+import amountFilterOperators from '../../../Components/DataGrids/amountFilterOperators';
+import WriteOfffrom '../TransactionForms/AddTransaction/WriteOff';
 import PlaylistRemoveIcon from '@mui/icons-material/PlaylistRemove';
 import SearchIcon from '@mui/icons-material/Search';
-import { filterGridByColumnName, formatGridDate } from '../../../Services/SharedFunctions';
+import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fetchWriteOffs } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
-import { BusinessScopePicker, dateColumn, FilterToolbar, formatDate, formatMoney, moneyColumn, PageHeader } from '../../../Components/Design';
+import { BusinessScopePicker, dateColumn, FilterToolbar, formatDate, formatMoney, moneyColumn, PageHeader, recordDate } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 
-// Dollars on screen, right-aligned. The column stays a text column, so its filters, sorting and exports use the stored amount.
+// Dollars on screen, right-aligned. The column stays a text column, so its text filters, sorting and exports use the
+// stored amount; the shared amount operators add number comparisons.
 const amountColumn = column => {
    const { align, headerAlign, cellClassName } = moneyColumn(column);
-   return { ...column, align, headerAlign, cellClassName, renderCell: ({ value }) => formatMoney(value) };
+   return {
+      ...column,
+      align,
+      headerAlign,
+      cellClassName,
+      renderCell: ({ value }) => formatMoney(value),
+      filterOperators: amountFilterOperators(),
+      valueParser: value => value
+   };
 };
 
-// Shown rows hold dates already moved to local time, which puts a calendar date on the wrong day.
-// This keeps each shown row's values as received.
+// Each shown row's values as received: calendar date columns read the saved day from here.
 const receivedRows = new WeakMap();
 const calendarLabel = value => value && formatDate(value, { calendarDate: true });
 const CALENDAR_FILTERS = formattedFilterOperators(calendarLabel);
-// A timestamp arrives written out in local time. Filters match that full time, or the short day the cell shows.
-// Blank stays blank for "is empty".
+// Filters match a timestamp's full local time, or the short day the cell shows. Blank stays blank for "is empty".
 const timestampFilters = () => {
-   const full = formattedFilterOperators(formatGridDate);
+   const full = formattedFilterOperators(recordDate);
    const short = formattedFilterOperators(value => value && formatDate(value));
    return full.map((operator, index) => {
       const either = key => operator[key] && {
@@ -48,12 +56,13 @@ const formatColumns = columns =>
       const { field } = column;
       if (field === 'writeoff_amount') return amountColumn(column);
       // Exports keep the full time.
-      if (field === 'created_at') return { ...dateColumn(column), valueFormatter: ({ value }) => value, filterOperators: TIMESTAMP_FILTERS };
+      if (field === 'created_at') return { ...dateColumn(column), valueFormatter: ({ value }) => recordDate(value), filterOperators: TIMESTAMP_FILTERS };
       if (field !== 'writeoff_date') return column;
       return {
          ...dateColumn({ ...column, calendarDate: true }),
          valueGetter: ({ row }) => receivedRows.get(row)?.[field],
-         valueFormatter: ({ value }) => calendarLabel(value),
+         // The cell shows the saved day; exports also keep a time that is not midnight.
+         valueFormatter: ({ value }) => recordDate(value, { calendarDate: true }),
          // No tooltip: a calendar date has no time of day.
          renderCell: ({ value }) => calendarLabel(value) || '—',
          filterOperators: CALENDAR_FILTERS
@@ -151,19 +160,13 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
    ];
    const getRowId = useCallback(row => row.writeoff_id || row.id, []);
 
-<<<<<<< ours
    // `scope` is the business the rows were read for; none means all businesses.
    const applyFilteredGrid = (activeWriteOffsData, syncQuery = false, scope = null) => {
-      if (!activeWriteOffsData?.grid) return;
-      const filteredGrid = filterGridByColumnName(activeWriteOffsData.grid, arrayOfColumnNames, { oneBusiness: Boolean(scope) });
-=======
-   const applyFilteredGrid = (activeWriteOffsData, syncQuery = false) => {
       // `grid` is rebuilt on every read, so it is read once.
       const grid = activeWriteOffsData?.grid;
       if (!grid) return;
-      const filteredGrid = filterGridByColumnName(grid, arrayOfColumnNames);
+      const filteredGrid = filterGridByColumnName(grid, arrayOfColumnNames, { oneBusiness: Boolean(scope) });
       filteredGrid.rows.forEach((row, index) => receivedRows.set(row, grid.rows[index]));
->>>>>>> theirs
       const totalCount = activeWriteOffsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
       setGridData({ rows: filteredGrid.rows, columns: formatColumns(filteredGrid.columns), totalCount });

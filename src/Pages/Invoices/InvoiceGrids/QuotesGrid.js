@@ -1,9 +1,10 @@
-import EntityPicker,{filterEntityGrid} from '../../../Components/BillingEntities/EntityPicker';
+import {filterEntityGrid} from '../../../Components/BillingEntities/EntityPicker';
 import React, { useContext, useEffect,useState } from 'react';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import { fetchQuotesList } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
+import { BusinessScopePicker, PageHeader, SectionSkeleton } from '../../../Components/Design';
 
 export default function QuotesGrid({ customerData, setCustomerData }) {
   const [entityId,setEntityId]=useState(null);
@@ -51,15 +52,19 @@ export default function QuotesGrid({ customerData, setCustomerData }) {
     // eslint-disable-next-line
   }, [accountID, userID, customerData?.customersList, attempt]);
 
-  if (!customerData || !customerData.quotesList || !customerData.quotesList.activeQuoteData) {
-    if (loadFailed) return <LoadError message='Quotes could not be loaded.' onRetry={() => setAttempt(n => n + 1)} />;
-    // Still waiting on the dedicated fetch above.
-    return <div>Loading...</div>;
-  }
+  const content = () => {
+    if (!customerData || !customerData.quotesList || !customerData.quotesList.activeQuoteData) {
+      if (loadFailed) return <LoadError message='Quotes could not be loaded.' onRetry={() => setAttempt(n => n + 1)} />;
+      // Still waiting on the dedicated fetch above.
+      return <SectionSkeleton label='Loading quotes' />;
+    }
+    return <DataGridTable title='Quotes' hideTitle tableData={filterEntityGrid(activeQuoteData.grid,entityId)} />;
+  };
 
   return (
-    <><EntityPicker all value={entityId} onChange={setEntityId} />
-      <DataGridTable title='Quotes' tableData={filterEntityGrid(activeQuoteData.grid,entityId)} />
+    <>
+      <PageHeader title='Quotes' businessPicker={<BusinessScopePicker label='Billing business' all value={entityId} onChange={setEntityId} />} />
+      {content()}
     </>
   );
 }

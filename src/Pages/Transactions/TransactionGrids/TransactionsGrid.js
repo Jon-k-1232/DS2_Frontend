@@ -5,16 +5,17 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, 
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import ServerExportMenu from '../../../Components/DataGrids/ServerExportMenu';
 import formattedFilterOperators from '../../../Components/DataGrids/formattedFilterOperators';
+import amountFilterOperators from '../../../Components/DataGrids/amountFilterOperators';
 import Charge from '../TransactionForms/AddTransaction/Charge';
 import Time from '../TransactionForms/AddTransaction/Time';
 import MoreTimeIcon from '@mui/icons-material/MoreTime';
 import LibraryAddIcon from '@mui/icons-material/LibraryAdd';
 import SearchIcon from '@mui/icons-material/Search';
-import { filterGridByColumnName, formatGridDate } from '../../../Services/SharedFunctions';
+import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { fetchTransactions, exportAllTransactions } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
-import { BusinessScopePicker, dateColumn, formatDate, formatMoney, hoursColumn, moneyColumn, PageHeader } from '../../../Components/Design';
+import { BusinessScopePicker, dateColumn, formatDate, formatMoney, hoursColumn, moneyColumn, PageHeader, recordDate } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -44,22 +45,28 @@ const MONEY_FIELDS = ['unit_cost', 'total_transaction'];
 const quantityFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const formatQuantity = value => (String(value ?? '').trim() && Number.isFinite(Number(value)) ? quantityFormat.format(Number(value)) : '—');
 
-// Right-aligns a number and changes only what the cell shows. The column stays a text column, so its filters,
-// sorting and exports use the stored value.
+// Right-aligns a number and changes only what the cell shows. The column stays a text column, so its text filters,
+// sorting and exports use the stored value; the shared amount operators add number comparisons.
 const shownNumber = (column, helper, format) => {
    const { align, headerAlign, cellClassName } = helper(column);
-   return { ...column, align, headerAlign, cellClassName, renderCell: ({ value }) => format(value) };
+   return {
+      ...column,
+      align,
+      headerAlign,
+      cellClassName,
+      renderCell: ({ value }) => format(value),
+      filterOperators: amountFilterOperators(),
+      valueParser: value => value
+   };
 };
 
-// Shown rows hold dates already moved to local time, which puts a calendar date on the wrong day.
-// This keeps each shown row's values as received.
+// Each shown row's values as received: calendar date columns read the saved day from here.
 const receivedRows = new WeakMap();
 const calendarLabel = value => value && formatDate(value, { calendarDate: true });
 const CALENDAR_FILTERS = formattedFilterOperators(calendarLabel);
-// A timestamp arrives written out in local time. Filters match that full time, or the short day the cell shows.
-// Blank stays blank for "is empty".
+// Filters match a timestamp's full local time, or the short day the cell shows. Blank stays blank for "is empty".
 const timestampFilters = () => {
-   const full = formattedFilterOperators(formatGridDate);
+   const full = formattedFilterOperators(recordDate);
    const short = formattedFilterOperators(value => value && formatDate(value));
    return full.map((operator, index) => {
       const either = key => operator[key] && {
@@ -79,12 +86,13 @@ const formatColumns = columns =>
       if (MONEY_FIELDS.includes(field)) return shownNumber(column, moneyColumn, formatMoney);
       if (field === 'quantity') return shownNumber(column, hoursColumn, formatQuantity);
       // Exports keep the full time.
-      if (field === 'created_at') return { ...dateColumn(column), valueFormatter: ({ value }) => value, filterOperators: TIMESTAMP_FILTERS };
+      if (field === 'created_at') return { ...dateColumn(column), valueFormatter: ({ value }) => recordDate(value), filterOperators: TIMESTAMP_FILTERS };
       if (field !== 'transaction_date') return column;
       return {
          ...dateColumn({ ...column, calendarDate: true }),
          valueGetter: ({ row }) => receivedRows.get(row)?.[field],
-         valueFormatter: ({ value }) => calendarLabel(value),
+         // The cell shows the saved day; exports also keep a time that is not midnight.
+         valueFormatter: ({ value }) => recordDate(value, { calendarDate: true }),
          // No tooltip: a calendar date has no time of day.
          renderCell: ({ value }) => calendarLabel(value) || '—',
          filterOperators: CALENDAR_FILTERS
@@ -193,21 +201,14 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
 
    const getTransactionRowId = useCallback(row => row.transaction_id || row.id, []);
 
-<<<<<<< ours
    // `scope` is the business the rows were read for; none means all businesses.
    const applyFilteredGrid = (activeTransactionsData, syncQuery = false, scope = null) => {
-      if (!activeTransactionsData?.grid) return;
-
-      const filteredGrid = filterGridByColumnName(activeTransactionsData.grid, TRANSACTION_COLUMNS, { oneBusiness: Boolean(scope) });
-=======
-   const applyFilteredGrid = (activeTransactionsData, syncQuery = false) => {
       // `grid` is rebuilt on every read, so it is read once.
       const grid = activeTransactionsData?.grid;
       if (!grid) return;
 
-      const filteredGrid = filterGridByColumnName(grid, TRANSACTION_COLUMNS);
+      const filteredGrid = filterGridByColumnName(grid, TRANSACTION_COLUMNS, { oneBusiness: Boolean(scope) });
       filteredGrid.rows.forEach((row, index) => receivedRows.set(row, grid.rows[index]));
->>>>>>> theirs
       const totalCount = activeTransactionsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
       setGridData({

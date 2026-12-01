@@ -2,12 +2,12 @@ import { Box, Stack, TextField, InputAdornment } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import formattedFilterOperators from '../../../Components/DataGrids/formattedFilterOperators';
 import SearchIcon from '@mui/icons-material/Search';
-import { filterGridByColumnName, formatGridDate } from '../../../Services/SharedFunctions';
+import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchInvoices } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
-import { BusinessScopePicker, dateColumn, FilterToolbar, formatDate, formatMoney, moneyColumn, PageHeader } from '../../../Components/Design';
+import { BusinessScopePicker, dateColumn, FilterToolbar, formatDate, formatMoney, moneyColumn, PageHeader, recordDate } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -21,15 +21,13 @@ const amountColumn = column => {
    return { ...column, align, headerAlign, cellClassName, renderCell: ({ value }) => formatMoney(value) };
 };
 
-// Shown rows hold dates already moved to local time, which puts a calendar date on the wrong day.
-// This keeps each shown row's values as received.
+// Each shown row's values as received: calendar date columns read the saved day from here.
 const receivedRows = new WeakMap();
 const calendarLabel = value => value && formatDate(value, { calendarDate: true });
 const CALENDAR_FILTERS = formattedFilterOperators(calendarLabel);
-// A timestamp arrives written out in local time. Filters match that full time, or the short day the cell shows.
-// Blank stays blank for "is empty".
+// Filters match a timestamp's full local time, or the short day the cell shows. Blank stays blank for "is empty".
 const timestampFilters = () => {
-   const full = formattedFilterOperators(formatGridDate);
+   const full = formattedFilterOperators(recordDate);
    const short = formattedFilterOperators(value => value && formatDate(value));
    return full.map((operator, index) => {
       const either = key => operator[key] && {
@@ -48,7 +46,7 @@ const formatColumns = columns =>
       const { field } = column;
       if (MONEY_FIELDS.includes(field)) return amountColumn(column);
       // Exports keep the full time.
-      if (field === 'created_at') return { ...dateColumn(column), valueFormatter: ({ value }) => value, filterOperators: TIMESTAMP_FILTERS };
+      if (field === 'created_at') return { ...dateColumn(column), valueFormatter: ({ value }) => recordDate(value), filterOperators: TIMESTAMP_FILTERS };
       if (!CALENDAR_FIELDS.includes(field)) return column;
       return {
          ...dateColumn({ ...column, calendarDate: true }),

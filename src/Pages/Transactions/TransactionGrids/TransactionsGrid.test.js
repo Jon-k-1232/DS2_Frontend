@@ -20,7 +20,7 @@ const row = {
    transaction_id: 11, customer_id: 3, customer_name: 'Sample client', transaction_type: 'Time', quantity: '0.1667',
    unit_cost: '7406.99', total_transaction: '1234.56', transaction_date: '2026-09-15', created_at: '2026-09-16T12:00:00.000Z'
 };
-const data = () => ({ transactionsList: { activeTransactionsData: { grid: gridFor([row]), pagination: { page: 1, limit: 20, totalItems: 1 }, searchTerm: '' } } });
+const data = (rows = [row]) => ({ transactionsList: { activeTransactionsData: { grid: gridFor(rows), pagination: { page: 1, limit: 20, totalItems: rows.length }, searchTerm: '' } } });
 const view = customerData => (
    <MemoryRouter>
       <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local' } }}>
@@ -28,14 +28,15 @@ const view = customerData => (
       </context.Provider>
    </MemoryRouter>
 );
-const mount = async () => {
+const mount = async rows => {
    let result;
    await act(async () => {
-      result = render(view(data()));
+      result = render(view(data(rows)));
    });
    return result;
 };
 const cell = field => document.querySelector(`[role="row"][data-id="11"] [data-field="${field}"]`);
+const rowIds = () => [...document.querySelectorAll('[role="row"][data-id]')].map(each => each.getAttribute('data-id'));
 const header = () => screen.getByRole('heading', { level: 1, name: 'Work entries' }).parentElement.parentElement;
 
 beforeEach(() => {
@@ -74,6 +75,23 @@ test.each([
    await waitFor(() => expect(cell(field)).not.toBeInTheDocument());
    fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value: part } });
    await waitFor(() => expect(cell(field)).toBeInTheDocument());
+});
+
+// Compared as text, 999.00 would be greater than 1000 and 99.00 greater than 100.
+const smaller = { ...row, transaction_id: 12, quantity: '2', unit_cost: '99.00', total_transaction: '999.00' };
+
+test.each([
+   ['total_transaction', '1000', ['11']],
+   ['unit_cost', '100', ['11']],
+   ['quantity', '1', ['12']]
+])('the %s column filter compares numbers with greater than', async (field, bound, expected) => {
+   await mount([row, smaller]);
+   expect(rowIds()).toEqual(['11', '12']);
+   fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
+   fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: field } });
+   fireEvent.change(screen.getByRole('combobox', { name: /^Operators?$/ }), { target: { value: '>' } });
+   fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value: bound } });
+   await waitFor(() => expect(rowIds()).toEqual(expected));
 });
 
 test('amounts, quantity and dates are formatted, keeping a fraction of an hour', async () => {
