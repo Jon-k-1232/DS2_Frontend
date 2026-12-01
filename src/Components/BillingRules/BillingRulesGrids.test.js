@@ -91,6 +91,11 @@ test('the default business is listed first and loaded without asking', async () 
    mount(WorkDescriptionsGrid, wdData);
    expect(await screen.findByText('Billable rules for JFK & Associates.')).toBeVisible();
    expect(fetchBillingRules).toHaveBeenCalledWith(9001, 90013, null);
+   expect(screen.getByRole('heading', { level: 1, name: 'Work descriptions' })).toBeVisible();
+   expect(screen.getAllByText('1.00')).toHaveLength(2);
+   const info = screen.getByRole('button', { name: 'About business rules' });
+   fireEvent.mouseOver(info);
+   expect(await screen.findByRole('tooltip')).toHaveTextContent('Billable rules apply to work for this business.');
    const options = within(screen.getByLabelText('Business')).getAllByRole('option').map(o => o.textContent);
    expect(options).toEqual(['JFK & Associates (default)', 'Kimmel Financial']);
 });
@@ -275,8 +280,8 @@ const jtData = {
    jobTypesList: {
       activeJobTypesData: {
          grid: {
-            columns: [{ field: 'job_type_id' }, { field: 'job_description' }, { field: 'customer_job_category' }, { field: 'customer_job_category_id' }, { field: 'is_job_type_active' }],
-            rows: [{ id: 7, job_type_id: 7, job_description: '2025 Partnership Return', customer_job_category: 'Tax', customer_job_category_id: 3, is_job_type_active: true }]
+            columns: [{ field: 'job_type_id' }, { field: 'job_description' }, { field: 'customer_job_category' }, { field: 'customer_job_category_id' }, { field: 'is_job_type_active' }, { field: 'book_rate' }, { field: 'estimated_straight_time' }],
+            rows: [{ id: 7, job_type_id: 7, job_description: '2025 Partnership Return', customer_job_category: 'Tax', customer_job_category_id: 3, is_job_type_active: true, book_rate: 1234.5, estimated_straight_time: 1.5 }]
          }
       }
    }
@@ -288,6 +293,9 @@ test('job type with its own rule billable but a blocking category shows the effe
       jobCategories: [{ id: 3, label: 'Tax', active: true, billingEntityId: 1, rule: false, effective: false }]
    }));
    mount(JobTypesGrid, jtData);
+   expect(screen.getByRole('heading', { level: 1, name: 'Job types' })).toBeVisible();
+   expect(screen.getByText('$1,234.50')).toBeVisible();
+   expect(screen.getByText('1.50')).toBeVisible();
    const box = await screen.findByRole('checkbox', { name: 'Billable: 2025 Partnership Return' });
    expect(box).toBeChecked();
    expect(box).toBeEnabled();
@@ -332,6 +340,7 @@ const catRules = id => rulesFor(id ?? 1, { jobCategories: [{ id: 3, label: 'Secu
 test('job categories: admin sets the Business column through PUT /billing-rules/category', async () => {
    fetchBillingRules.mockImplementation(async (_a, _u, id) => catRules(id));
    mount(JobCatagoriesGrid, catData);
+   expect(screen.getByRole('heading', { level: 1, name: 'Job categories' })).toBeVisible();
    const owner = await screen.findByLabelText('Business for Securities');
    expect(owner).toHaveValue('');
    expect(screen.getByRole('checkbox', { name: 'Billable: Securities' })).toBeChecked();

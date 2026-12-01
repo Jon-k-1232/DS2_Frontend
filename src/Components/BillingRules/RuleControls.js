@@ -1,5 +1,9 @@
-import React, { createContext, useContext } from 'react';
-import { Alert, Button, Checkbox, Stack, TextField, Typography } from '@mui/material';
+import React, { createContext, useContext, useState } from 'react';
+import { Alert, Button, Checkbox, IconButton, Stack, TextField, Tooltip, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import { PageHeader } from '../Design';
+import GeneralDialog from '../Dialogs/GeneralDialog';
 import ReasonDialog from './ReasonDialog';
 import { SETTINGS_REASON_MIN } from './ruleHelpers';
 
@@ -47,31 +51,47 @@ export const billableSummary = (data, kind, item) => {
    return `Rule: ${item.rule ? 'billable' : 'not billable'}`;
 };
 
-export function BusinessRulesBar({ rules, noun, children }) {
+export function BusinessRulesBar({ rules, noun, title, addLabel, dialogTitle, addForm, children }) {
+   const [adding, setAdding] = useState(false);
    const { entities, selectedId, select, ready, error, canEdit, message, clearMessage, retry, selectedEntity, data } = rules;
    const name = selectedEntity?.name || (selectedId == null ? 'the default business' : 'the selected business');
    return (
       <Stack spacing={1}>
-         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', sm: 'center' }}>
-            <TextField
-               select
-               SelectProps={{ native: true }}
-               size='small'
-               label='Business'
-               value={selectedId ?? ''}
-               onChange={e => select(e.target.value)}
-               disabled={!entities.length}
-               InputLabelProps={{ shrink: true }}
-               sx={{ minWidth: 280 }}
-               helperText='Billable rules apply to work for this business.'
-            >
-               {selectedId == null && <option value=''>Loading businesses…</option>}
-               {entities.map(e => (
-                  <option key={e.billing_entity_id} value={e.billing_entity_id}>
-                     {e.name}{e.is_default ? ' (default)' : ''}
-                  </option>
-               ))}
-            </TextField>
+         <PageHeader
+            title={title}
+            businessPicker={
+               <Stack direction='row' spacing={0.5} alignItems='center' sx={{ maxWidth: '100%' }}>
+                  <TextField
+                     select
+                     SelectProps={{ native: true }}
+                     size='small'
+                     label='Business'
+                     value={selectedId ?? ''}
+                     onChange={e => select(e.target.value)}
+                     disabled={!entities.length}
+                     InputLabelProps={{ shrink: true }}
+                     sx={{ width: 280, minWidth: 0 }}
+                  >
+                     {selectedId == null && <option value=''>Loading businesses…</option>}
+                     {entities.map(e => (
+                        <option key={e.billing_entity_id} value={e.billing_entity_id}>
+                           {e.name}{e.is_default ? ' (default)' : ''}
+                        </option>
+                     ))}
+                  </TextField>
+                  <Tooltip describeChild title='Billable rules apply to work for this business.'>
+                     <IconButton size='small' aria-label='About business rules'><InfoOutlinedIcon fontSize='small' /></IconButton>
+                  </Tooltip>
+               </Stack>
+            }
+            actions={<Button size='small' startIcon={<AddIcon />} onClick={() => setAdding(true)}>{addLabel}</Button>}
+         />
+         {adding && (
+            <GeneralDialog dialogTitle={dialogTitle} openDialogWindow onClose={() => setAdding(false)}>
+               {addForm}
+            </GeneralDialog>
+         )}
+         <Stack direction='row' useFlexGap flexWrap='wrap' gap={2} alignItems='center'>
             {children}
             <Typography variant='body2' role='status' aria-live='polite'>
                {ready ? `Billable rules for ${data.entity.name}.` : error ? '' : `Loading billable rules for ${name}…`}

@@ -1,5 +1,5 @@
 import ReportingBasis from './ReportingBasis';
-import EntityPicker from '../../Components/BillingEntities/EntityPicker';
+import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup } from '../../Components/Design';
 import React, { useState, useEffect, useContext, useMemo } from 'react';
 import {
    Box,
@@ -17,8 +17,7 @@ import {
    TableBody,
    LinearProgress,
    CircularProgress,
-   Chip,
-   Tooltip
+   Chip
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import { Alert } from '@mui/material';
@@ -51,30 +50,13 @@ const nameCounts = (rows, nameField, idField) => rows.reduce((m, r) => (r[idFiel
 const staffLabel = (r, counts) => (r.user_id == null ? `${r.staff} (unmatched tracker name)` : counts.get(r.staff) > 1 ? `${r.staff} (#${r.user_id})` : r.staff);
 const clientLabel = (r, counts) => (r.customer_id != null && counts.get(r.customer) > 1 ? `${r.customer} (#${r.customer_id})` : r.customer);
 
-const SummaryCard = ({ label, value, hint, adornment }) => (
-   <Paper variant='outlined' role='group' aria-label={label} sx={{ p: 2, flex: 1, minWidth: 150 }}>
-      <Typography variant='body2' color='text.secondary'>
-         {label}
-      </Typography>
-      <Stack direction='row' spacing={1} alignItems='center'>
-         <Typography variant='h5'>{value}</Typography>
-         {adornment}
-      </Stack>
-      {hint && (
-         <Typography variant='caption' color='text.secondary'>
-            {hint}
-         </Typography>
-      )}
-   </Paper>
-);
-
 const HoursBar = ({ value, max }) => (
    <LinearProgress variant='determinate' value={max > 0 ? Math.min(100, (value / max) * 100) : 0} sx={{ height: 8, borderRadius: 4, minWidth: 80 }} />
 );
 
 const ReportGrid = ({ rows, columns, getRowId }) => <DataGridTable tableData={{ rows, columns, totalCount: rows.length }} getRowId={getRowId} passedHeight='100%' useClientPagination renderExport={() => null} />;
 // Sorts on the numeric field; the cell shows the row's cost label.
-const amountColumn = (field, headerName, label, width = 170) => ({ field, headerName, width, type: 'number', renderCell: p => label(p.row) });
+const amountColumn = (field, headerName, label, width = 170) => ({ field, headerName, width, type: 'number', align: 'right', headerAlign: 'right', renderCell: p => label(p.row) });
 const hoursColumn = (field, headerName, width = 130) => ({ field, headerName, width, type: 'number', valueFormatter: p => effortHours(p.value) });
 const MEASURE_COLUMNS = [
    hoursColumn('hours', 'Total hours'),
@@ -146,21 +128,15 @@ const EffortSection = ({ effort }) => {
             <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
                Where staff time went and what it cost, whether or not it is billed.
             </Typography>
-            <Stack direction='row' spacing={2} flexWrap='wrap' useFlexGap>
-               <Tooltip title={definitions.hours || ''}>
-                  <Box sx={{ display: 'flex', flex: 1, minWidth: 150 }}>
-                     <SummaryCard label='Total hours' value={effortHours(s.hours)} hint={s.entries == null ? '' : `${s.entries.toLocaleString()} entries`} />
-                  </Box>
-               </Tooltip>
-               <SummaryCard label='Billable hours' value={effortHours(s.billable_hours)} />
-               <SummaryCard label='Non-billable hours' value={effortHours(s.nonbillable_hours)} />
-               <SummaryCard label='Unposted hours' value={effortHours(s.unposted_hours)} />
-               <Tooltip title={definitions.labor_cost || ''}>
-                  <Box sx={{ display: 'flex', flex: 1, minWidth: 150 }}>
-                     <SummaryCard label='Labor cost' value={laborCost(s.labor_cost)} adornment={estimated ? <Chip size='small' color='warning' label='Estimated' /> : null} hint={costHint} />
-                  </Box>
-               </Tooltip>
-            </Stack>
+            <StatTileGroup>
+               <StatTile title='Total hours' value={effortHours(s.hours)} explanation={definitions.hours}
+                  note={s.entries == null ? '' : `${s.entries.toLocaleString()} entries`} />
+               <StatTile title='Billable hours' value={effortHours(s.billable_hours)} explanation='Posted hours classified as billable.' />
+               <StatTile title='Non-billable hours' value={effortHours(s.nonbillable_hours)} explanation='Posted hours classified as non-billable.' />
+               <StatTile title='Unposted hours' value={effortHours(s.unposted_hours)} explanation={definitions.unposted || 'Tracker hours that have not been posted.'} />
+               <StatTile title='Labor cost' value={laborCost(s.labor_cost)} explanation={definitions.labor_cost}
+                  note={<>{estimated && <Chip component='span' size='small' color='warning' label='Estimated' sx={{ mr: 0.5 }} />}{costHint}</>} />
+            </StatTileGroup>
             <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>
                {`Billable ${effortHours(s.billable_hours)} + non-billable ${effortHours(s.nonbillable_hours)} + unposted ${effortHours(s.unposted_hours)} = ${effortHours(s.hours)} total hours`}
             </Typography>
@@ -306,41 +282,37 @@ export default function TimeAllocationPage() {
 
    return (
       <Stack spacing={2}>
+         <PageHeader
+            title='Time Allocation'
+            subtitle={`Where ${year}'s hours went — client work vs administrative and everything else.`}
+            businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+         />
+         <FilterToolbar>
+            {filter}
+            <TextField select size='small' label='Year' value={year} onChange={e => setYear(Number(e.target.value))} sx={{ width: 110 }}>
+               {yearOptions.map(y => (
+                  <MenuItem key={y} value={y}>
+                     {y}
+                  </MenuItem>
+               ))}
+            </TextField>
+            <Button
+               startIcon={<DownloadIcon />}
+               disabled={!ready}
+               onClick={() => downloadTimeAllocationCsv(accountID, userID, { year, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'CSV export failed.'))}
+            >
+               CSV
+            </Button>
+            <Button
+               startIcon={<DownloadIcon />}
+               variant='outlined'
+               disabled={!ready}
+               onClick={() => downloadYearEndPacket(accountID, userID, { year, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'Packet export failed.'))}
+            >
+               Year-End Packet
+            </Button>
+         </FilterToolbar>
          <ReportingBasis kind="time" />
-         <EntityPicker all allowInactive value={entityId} onChange={setEntityId} />
-         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent='space-between'>
-            <Box>
-               <Typography variant='h5'>Time Allocation</Typography>
-               <Typography variant='body2' color='text.secondary'>
-                  Where {year}'s hours went — client work vs administrative and everything else.
-               </Typography>
-            </Box>
-            <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap' useFlexGap>
-               {filter}
-               <TextField select size='small' label='Year' value={year} onChange={e => setYear(Number(e.target.value))} sx={{ width: 110 }}>
-                  {yearOptions.map(y => (
-                     <MenuItem key={y} value={y}>
-                        {y}
-                     </MenuItem>
-                  ))}
-               </TextField>
-               <Button
-                  startIcon={<DownloadIcon />}
-                  disabled={!ready}
-                  onClick={() => downloadTimeAllocationCsv(accountID, userID, { year, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'CSV export failed.'))}
-               >
-                  CSV
-               </Button>
-               <Button
-                  startIcon={<DownloadIcon />}
-                  variant='outlined'
-                  disabled={!ready}
-                  onClick={() => downloadYearEndPacket(accountID, userID, { year, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'Packet export failed.'))}
-               >
-                  Year-End Packet
-               </Button>
-            </Stack>
-         </Stack>
 
          {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
          {exclusionsError}
@@ -355,13 +327,18 @@ export default function TimeAllocationPage() {
             <>
                {data.effort && <EffortSection effort={data.effort} />}
                {data.effort && <Typography variant='h6'>Posted work and billing</Typography>}
-               <Stack direction='row' spacing={2} flexWrap='wrap' useFlexGap>
-                  <SummaryCard label='Total Hours' value={fmtHours(data.summary.total_hours)} hint={`${data.summary.entries.toLocaleString()} entries`} />
-                  <SummaryCard label='Billable Hours' value={fmtHours(data.summary.billable_hours)} hint={data.summary.billable_pct == null ? '' : `${data.summary.billable_pct}% of total`} />
-                  <SummaryCard label='Non-Billable Hours' value={fmtHours(data.summary.nonbillable_hours)} />
-                  <SummaryCard label='Work entered value' value={fmtMoney(data.summary.work_entered_value)} />
-                  <SummaryCard label='Net issued' value={fmtMoney(data.summary.billed_amount)} />
-               </Stack>
+               <StatTileGroup>
+                  <StatTile title='Total Hours' value={fmtHours(data.summary.total_hours)} note={`${data.summary.entries.toLocaleString()} entries`}
+                     explanation='Billable and non-billable hours posted for the selected year.' />
+                  <StatTile title='Billable Hours' value={fmtHours(data.summary.billable_hours)} note={data.summary.billable_pct == null ? '' : `${data.summary.billable_pct}% of total`}
+                     explanation='Posted billable hours and their share of total posted hours.' />
+                  <StatTile title='Non-Billable Hours' value={fmtHours(data.summary.nonbillable_hours)}
+                     explanation='Posted hours classified as non-billable.' />
+                  <StatTile title='Work entered value' value={fmtMoney(data.summary.work_entered_value)}
+                     explanation='Value of work entered, including unissued work.' />
+                  <StatTile title='Net issued' value={fmtMoney(data.summary.billed_amount)}
+                     explanation='Net issued amount based on statement and correction dates.' />
+               </StatTileGroup>
 
                <Grid container spacing={2}>
                   <Grid item xs={12} md={7}>

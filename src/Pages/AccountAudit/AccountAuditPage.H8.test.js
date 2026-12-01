@@ -35,3 +35,21 @@ it('keeps the newest search when an older response finishes last',async()=>{
  await screen.findByText('First client');search('Older');await waitFor(()=>expect(late).toBeDefined());search('Newest');await screen.findByText('Newest client');
  await act(async()=>late(response('Older client')));expect(screen.getByText('Newest client')).toBeVisible();expect(screen.queryByText('Older client')).not.toBeInTheDocument();
 });
+
+it('formats the filtered client count and explains the audit date and balance difference', async () => {
+ const lastAudit = '2025-01-03T10:25:00';
+ fetchAuditableCustomers.mockResolvedValue({
+  customers: [{customer_id: 10, display_name: 'First client', last_audit_at: lastAudit, last_app_invoice_total: 90, last_audit_balance: 95, last_balance_difference: 5}],
+  pagination: {totalCount: 1200, totalPages: 48}
+ });
+ open();
+ expect(screen.getByRole('heading', {level: 1, name: 'Account Audit'})).toBeVisible();
+ expect(await screen.findByRole('group', {name: 'Clients'})).toHaveTextContent('1,200');
+ const date = screen.getByText('Jan 3, 2025');
+ fireEvent.mouseOver(date);
+ expect(await screen.findByRole('tooltip')).toHaveTextContent(new Date(lastAudit).toLocaleString());
+ fireEvent.mouseLeave(date);
+ await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+ fireEvent.mouseOver(screen.getByText('$5.00'));
+ expect(await screen.findByRole('tooltip')).toHaveTextContent('Audit balance − app balance');
+});

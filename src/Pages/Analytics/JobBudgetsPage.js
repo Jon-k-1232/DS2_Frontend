@@ -1,6 +1,6 @@
 import ReportHistoryFilter from '../../Components/Workspace/ReportHistoryFilter';
 import ReportingBasis from './ReportingBasis';
-import EntityPicker from '../../Components/BillingEntities/EntityPicker';
+import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup } from '../../Components/Design';
 import React, { useState, useEffect, useContext, useMemo } from 'react';
 import {
    Box,
@@ -9,6 +9,7 @@ import {
    TextField,
    Paper,
    Chip,
+   Tooltip,
    LinearProgress,
    CircularProgress
 } from '@mui/material';
@@ -27,20 +28,6 @@ const consumedColor = pct => {
    if (pct > 80) return 'warning';
    return 'primary';
 };
-
-const SummaryCard = ({ label, value, hint }) => (
-   <Paper variant='outlined' sx={{ p: 2, flex: 1, minWidth: 150 }}>
-      <Typography variant='body2' color='text.secondary'>
-         {label}
-      </Typography>
-      <Typography variant='h5'>{value}</Typography>
-      {hint && (
-         <Typography variant='caption' color='text.secondary'>
-            {hint}
-         </Typography>
-      )}
-   </Paper>
-);
 
 /**
  * Job Budgets — budget vs actual for jobs with an agreed amount. Budget is
@@ -130,9 +117,11 @@ export default function JobBudgetsPage() {
             width: 130,
             type: 'number',
             renderCell: params => (
-               <Box component='span' sx={{ color: params.value < 0 ? 'error.main' : 'inherit' }}>
-                  {fmtMoney(params.value)}
-               </Box>
+               <Tooltip describeChild title='Budget − actual billable work entered.'>
+                  <Box component='span' tabIndex={params.tabIndex} sx={{ color: params.value < 0 ? 'error.main' : 'inherit' }}>
+                     {fmtMoney(params.value)}
+                  </Box>
+               </Tooltip>
             )
          },
          {
@@ -166,28 +155,24 @@ export default function JobBudgetsPage() {
 
    return (
       <Stack spacing={2}>
+         <PageHeader
+            title='Job Budgets'
+            subtitle='Agreed job budgets compared with billable work entered. Set the agreed amount on a job to include it here.'
+            businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+         />
+         <FilterToolbar>
+            <TextField size='small' type='date' label='As of' value={asOf} onChange={e => setAsOf(e.target.value)} InputLabelProps={{ shrink: true }} />
+            <ReportHistoryFilter value={recordedThrough} onChange={setRecordedThrough} />
+            {filter}
+            <TextField size='small' label='Search client or job' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 220 }} />
+            <Chip
+               label={openOnly ? 'Open jobs' : 'All jobs'}
+               color={openOnly ? 'primary' : 'default'}
+               onClick={() => setOpenOnly(v => !v)}
+               variant={openOnly ? 'filled' : 'outlined'}
+            />
+         </FilterToolbar>
          <ReportingBasis kind="budgets" />
-         <EntityPicker all allowInactive value={entityId} onChange={setEntityId} />
-         <Stack direction='row' spacing={2}><TextField size='small' type='date' label='As of' value={asOf} onChange={e=>setAsOf(e.target.value)} InputLabelProps={{shrink:true}}/></Stack>
-         <ReportHistoryFilter value={recordedThrough} onChange={setRecordedThrough}/>
-         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent='space-between'>
-            <Box>
-               <Typography variant='h5'>Job Budgets</Typography>
-               <Typography variant='body2' color='text.secondary'>
-                  Agreed job budgets compared with billable work entered. Set the agreed amount on a job to include it here.
-               </Typography>
-            </Box>
-            <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap' useFlexGap>
-               {filter}
-               <TextField size='small' label='Search client or job' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 220 }} />
-               <Chip
-                  label={openOnly ? 'Open jobs' : 'All jobs'}
-                  color={openOnly ? 'primary' : 'default'}
-                  onClick={() => setOpenOnly(v => !v)}
-                  variant={openOnly ? 'filled' : 'outlined'}
-               />
-            </Stack>
-         </Stack>
 
          {exclusionsError}
 
@@ -205,12 +190,16 @@ export default function JobBudgetsPage() {
             </Paper>
          ) : (
             <>
-               <Stack direction='row' spacing={2} flexWrap='wrap' useFlexGap>
-                  <SummaryCard label='Jobs Tracked' value={rows.length.toLocaleString()} />
-                  <SummaryCard label='Total Budget' value={fmtMoney(totals.budget)} />
-                  <SummaryCard label='Billable work entered' value={fmtMoney(totals.actual)} />
-                  <SummaryCard label='Over Budget' value={totals.overBudget.toLocaleString()} hint='Jobs past 100% consumed' />
-               </Stack>
+               <StatTileGroup>
+                  <StatTile title='Jobs Tracked' value={rows.length.toLocaleString()}
+                     explanation='Number of jobs matching the current filters.' />
+                  <StatTile title='Total Budget' value={fmtMoney(totals.budget)}
+                     explanation='Sum of the agreed budgets for the jobs shown.' />
+                  <StatTile title='Billable work entered' value={fmtMoney(totals.actual)}
+                     explanation='Billable work entered against the jobs shown, including unissued work.' />
+                  <StatTile title='Over Budget' value={totals.overBudget.toLocaleString()} note='Jobs past 100% consumed'
+                     explanation='Number of jobs where billable work entered exceeds the agreed budget.' />
+               </StatTileGroup>
 
                <Box sx={{ height: 640, width: '100%' }}>
                   <DataGrid

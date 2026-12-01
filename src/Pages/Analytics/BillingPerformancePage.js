@@ -1,15 +1,15 @@
 import ReportHistoryFilter from '../../Components/Workspace/ReportHistoryFilter';
 import React, {useContext, useEffect, useState} from 'react';
-import {Alert, Box, Button, Chip, Paper, Stack, TextField, Tooltip, Typography} from '@mui/material';
+import {Alert, Box, Button, Chip, Stack, TextField, Typography} from '@mui/material';
 import DataGridTable from '../../Components/DataGrids/PaginationGrid';
 import {context} from '../../App';
-import EntityPicker from '../../Components/BillingEntities/EntityPicker';
+import { BusinessScopePicker, DetailRows, FilterToolbar, PageHeader, StatTile, StatTileGroup, SummaryCard } from '../../Components/Design';
 import {fetchBillingPerformance, downloadBillingPerformance} from '../../Services/ApiCalls/AnalyticsCalls';
 import useExcludedCustomers from './useExcludedCustomers';
 const money = n => n == null ? 'N/A' : Number(n).toLocaleString('en-US',{style:'currency',currency:'USD'});
 const pct = n => n == null ? 'N/A' : `${Number(n).toFixed(2)}%`;
 const ReportGrid=({rows,columns,getRowId})=><DataGridTable tableData={{rows,columns,totalCount:rows.length}} getRowId={getRowId} passedHeight='100%' useClientPagination renderExport={()=>null}/>;
-const amountColumn=(field,headerName,width=140)=>({field,headerName,width,valueFormatter:p=>money(p.value)});
+const amountColumn=(field,headerName,width=140)=>({field,headerName,width,align:'right',headerAlign:'right',valueFormatter:p=>money(p.value)});
 export default function BillingPerformancePage(){
  const {loggedInUser:{accountID,userID}}=useContext(context);
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Phoenix'});
@@ -29,14 +29,18 @@ export default function BillingPerformancePage(){
   ['Work entered',money(t.work_entered_value),'work_entered'],['Unbilled WIP',money(t.wip),'wip'],['Net billed',money(t.net_billed),'billed'],['Applied receipts',money(t.collected),'collected'],['Held receipt credit',money(t.held_receipt_credit),'collected'],['Cohort margin',money(t.margin),'margin'],['Billing realization',pct(t.billing_realization_pct),'cohort'],['Collection realization',pct(t.collection_realization_pct),'cohort']
  ]:[];
  return <Stack spacing={2}>
-  <Typography variant='h5'>Billing performance</Typography>
-  <Typography>Work entered, issued statements, and applied receipts, with the same dates and business selection.</Typography>
-  <Stack direction={{xs:'column',md:'row'}} spacing={2}>
-   <EntityPicker all allowInactive value={entityId} onChange={setEntityId}/>
+  <PageHeader title='Billing performance'
+   subtitle='Work entered, issued statements, and applied receipts, with the same dates and business selection.'
+   businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+  />
+  <FilterToolbar>
    {[[start,setStart,'Start date'],[end,setEnd,'End date'],[asOf,setAsOf,'As of']].map(([value,set,label])=><TextField key={label} type='date' size='small' label={label} value={value} onChange={e=>set(e.target.value)} InputLabelProps={{shrink:true}}/>)}
-  </Stack>
-  <ReportHistoryFilter value={recordedThrough} onChange={setRecordedThrough}/>
-  <Stack direction='row' spacing={1}>{filter}<Button onClick={()=>setReload(n=>n+1)}>Refresh</Button><Button disabled={!data || loading || exporting} onClick={()=>download('csv')}>CSV</Button><Button disabled={!data || loading || exporting} onClick={()=>download('pdf')}>PDF</Button></Stack>
+   <ReportHistoryFilter value={recordedThrough} onChange={setRecordedThrough}/>
+   {filter}
+   <Button onClick={()=>setReload(n=>n+1)}>Refresh</Button>
+   <Button disabled={!data || loading || exporting} onClick={()=>download('csv')}>CSV</Button>
+   <Button disabled={!data || loading || exporting} onClick={()=>download('pdf')}>PDF</Button>
+  </FilterToolbar>
   {error && <Alert severity='error'>{error}</Alert>}
   {exclusionsError}
   {loading && !(exclusionsError && !ready) && <Typography role='status'>Loading billing performance…</Typography>}
@@ -46,9 +50,23 @@ export default function BillingPerformancePage(){
    <Stack direction='row' spacing={1} alignItems='center'><Chip label={`Cost basis: ${t.cost_status}`}/><Typography>{t.estimated_cost_count} estimated cost records; {t.unknown_cost_count} unknown cost records.</Typography></Stack>
    {t.unknown_cost_count>0 && <Alert severity='warning'>Some supporting work has unknown labor cost. Margin is unavailable until reliable cost evidence exists.</Alert>}
    {!t.entries && !t.issued_statements && !t.held_work_hours && !t.held_work_value && !(data.events || []).length && !t.gross_cash_received && !t.collected && !t.net_billed && !t.cash_returned && !t.writeoffs && <Alert severity='info'>No activity in this period.</Alert>}
-   <Box sx={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))',gap:2}}>{cards.map(([label,value,basis])=><Tooltip key={label} title={data.definitions[basis]}><Paper variant='outlined' sx={{p:2}}><Typography variant='body2'>{label}</Typography><Typography variant='h5'>{value}</Typography></Paper></Tooltip>)}</Box>
-   <Typography>Gross issued {money(t.gross_billed)} · Prebill concessions {money(t.prebill_concessions)} · Credit memos {money(t.credit_memos)} · Voided charges {money(t.voided_charges)} · Bad-debt write-offs {money(t.writeoffs)}</Typography>
-   <Typography>Cash received {money(t.gross_cash_received)} · Reversed {money(t.cash_reversed)} · Returned {money(t.cash_returned)} · Noncash applications {money(t.noncash_applications)} · Held work {money(t.held_work_value)}</Typography>
+   <StatTileGroup columns={4}>
+    {cards.map(([title,value,basis]) => <StatTile key={title} title={title} value={value} explanation={data.definitions[basis]} />)}
+   </StatTileGroup>
+   <SummaryCard label='Reconciliation' header={<Typography component='h2' variant='h6'>Reconciliation</Typography>}>
+    <DetailRows rows={[
+     ['Gross issued', money(t.gross_billed)],
+     ['Prebill concessions', money(t.prebill_concessions)],
+     ['Credit memos', money(t.credit_memos)],
+     ['Voided charges', money(t.voided_charges)],
+     ['Bad-debt write-offs', money(t.writeoffs)],
+     ['Cash received', money(t.gross_cash_received)],
+     ['Reversed', money(t.cash_reversed)],
+     ['Returned', money(t.cash_returned)],
+     ['Noncash applications', money(t.noncash_applications)],
+     ['Held work', money(t.held_work_value)]
+    ]} />
+   </SummaryCard>
    <Typography variant='h6'>Business totals</Typography>
    <Box sx={{height:260}}><ReportGrid rows={data.byEntity} getRowId={r=>r.entity_id} columns={[{field:'name',headerName:'Business',minWidth:250,flex:1},amountColumn('work_entered_value','Work entered'),amountColumn('net_billed','Net billed'),amountColumn('collected','Applied receipts'),amountColumn('margin','Cohort margin'),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
    <Typography>Unattributed legacy work: {money(data.unattributed_legacy_work.value)} / {data.unattributed_legacy_work.hours} hours.</Typography>

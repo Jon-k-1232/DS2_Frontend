@@ -172,7 +172,7 @@ const mount = () =>
       </MemoryRouter>
    );
 const summary = () => screen.findByRole('region', { name: 'Effort summary' });
-const cardValue = (region, label) => within(region).getByRole('group', { name: label }).querySelector('h5').textContent;
+const cardValue = (region, label) => within(within(region).getByRole('group', { name: label })).getByText(/^(?:Unknown|[\d$,.]+)$/).textContent;
 // Body rows of a breakdown grid once they have rendered.
 const gridRows = async (name, count) => {
    const region = await screen.findByRole('region', { name });
@@ -192,6 +192,10 @@ beforeEach(() => {
 test('the KFA summary shows zero billable hours and reconciles to the total and the staff breakdown', async () => {
    mount();
    const region = await summary();
+   expect(screen.getByRole('heading', { level: 1, name: 'Time Allocation' })).toBeVisible();
+   const hours = within(region).getByRole('group', { name: 'Total hours' });
+   fireEvent.mouseOver(hours);
+   expect(await screen.findByRole('tooltip')).toHaveTextContent('Hours = billable + non-billable + unposted.');
    expect(cardValue(region, 'Billable hours')).toBe('0.00');
    expect(cardValue(region, 'Non-billable hours')).toBe('1.17');
    expect(cardValue(region, 'Unposted hours')).toBe('0.16');

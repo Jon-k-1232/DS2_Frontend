@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import TaxSeasonCapacityPage from './TaxSeasonCapacityPage';
 import { context } from '../../App';
 import { fetchTaxSeasonCapacity } from '../../Services/ApiCalls/AnalyticsCalls';
@@ -18,9 +18,16 @@ it('F35 keeps same-name employee cards distinct across current and prior years',
       { user_id: 90011, employee: 'Alex', week: 2, hours: 1 }, { user_id: 90012, employee: 'Alex', week: 2, hours: 3 }
    ] } });
    render(<context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}><TaxSeasonCapacityPage /></context.Provider>);
-   const first = await screen.findByText('Alex (#90011)');
-   const second = screen.getByText('Alex (#90012)');
-   expect(first.closest('.MuiPaper-root')).not.toBe(second.closest('.MuiPaper-root'));
-   expect(first.closest('.MuiPaper-root').querySelector('tbody').textContent).toContain('4');
-   expect(second.closest('.MuiPaper-root').querySelector('tbody').textContent).toContain('6');
+   expect(screen.getByRole('heading', { level: 1, name: 'Tax Season Capacity' })).toBeVisible();
+   const larger = await screen.findByRole('button', { name: /Alex \(#90012\).*6 hrs vs 3 last year/ });
+   const smaller = screen.getByRole('button', { name: /Alex \(#90011\).*4 hrs vs 1 last year/ });
+   expect(larger).toHaveAttribute('aria-expanded', 'true');
+   expect(smaller).toHaveAttribute('aria-expanded', 'false');
+   expect(within(screen.getByRole('region', { name: /Alex \(#90012\)/ })).getByRole('cell', { name: '6' })).toBeVisible();
+   fireEvent.click(smaller);
+   expect(within(screen.getByRole('region', { name: /Alex \(#90011\)/ })).getByRole('cell', { name: '4' })).toBeInTheDocument();
+   const tile = screen.getByRole('group', { name: 'Change %' });
+   expect(tile).toHaveTextContent('+150.0%');
+   fireEvent.mouseOver(tile);
+   expect(await screen.findByRole('tooltip')).toHaveTextContent('Change in total hours divided by prior-year hours');
 });

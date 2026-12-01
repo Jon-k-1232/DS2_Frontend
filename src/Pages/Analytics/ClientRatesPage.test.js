@@ -12,12 +12,15 @@ jest.mock('./useExcludedCustomers', () => {
 });
 jest.mock('../../Components/BillingEntities/EntityPicker', () => () => null);
 jest.mock('@mui/x-data-grid', () => ({
-   DataGrid: ({ rows, onRowClick }) => (
+   DataGrid: ({ rows, columns, onRowClick }) => (
       <div>
          {rows.map(row => (
-            <button key={row.id} onClick={() => onRowClick({ row })}>
-               {row.display_name}
-            </button>
+            <div key={row.id}>
+               <button onClick={() => onRowClick({ row })}>{row.display_name}</button>
+               {columns.filter(column => column.renderCell).map(column => (
+                  <span key={column.field}>{column.renderCell({ row, value: row[column.field], tabIndex: 0 })}</span>
+               ))}
+            </div>
          ))}
       </div>
    )
@@ -83,4 +86,30 @@ test('a failed rates load shows an error instead of an empty list, and Retry loa
    expect(await screen.findByRole('button', { name: 'Acme' })).toBeInTheDocument();
    expect(screen.queryByText('Rates unavailable')).not.toBeInTheDocument();
    expect(fetchClientRates).toHaveBeenCalledTimes(2);
+});
+
+test('shows firm rates and explains each derived client amount', async () => {
+   const formula = 'Last effective rate adjusted by median growth.';
+   fetchClientRates.mockResolvedValue({ clientRates: {
+      years: [year - 1],
+      firm: { last_full_year: year - 1, years: { [year - 1]: { median_rate: 120 } }, median_yoy_pct: 5.5, suggestion_formula: formula },
+      clients: [{ customer_id: 3, display_name: 'Acme', is_active: true, suggested_rate: 125,
+         years: { [year - 1]: { rate_variance: -15, margin: 1120 } } }]
+   } });
+   mount();
+   expect(screen.getByRole('heading', { level: 1, name: 'Client Rates' })).toBeVisible();
+   expect(await screen.findByRole('group', { name: `Firm median rate ${year - 1}` })).toHaveTextContent('$120.00');
+   const growth = screen.getByRole('group', { name: 'Median YoY rate growth' });
+   expect(growth).toHaveTextContent('+5.5%');
+   for (const [target, definition] of [
+      [growth, formula],
+      [screen.getByText('$-15.00'), 'Effective hourly rate minus the agreed hourly rate'],
+      [screen.getByText('$1,120.00'), 'Net issued for the cohort minus the cost of its labor'],
+      [screen.getByText('$125.00'), formula]
+   ]) {
+      fireEvent.mouseOver(target);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(definition);
+      fireEvent.mouseLeave(target);
+      await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+   }
 });

@@ -5,7 +5,6 @@ import {
    Box,
    CircularProgress,
    IconButton,
-   Paper,
    Stack,
    TextField,
    Tooltip,
@@ -20,7 +19,7 @@ import {
 } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ConfirmDialog from '../../../Components/Dialogs/ConfirmDialog';
-import LoadError from '../../../Components/LoadError';
+import { LoadError, PageHeader, StatTile, StatTileGroup, SummaryCard } from '../../../Components/Design';
 
 const policyNote = 'Users can only submit their own time tracker files.';
 
@@ -164,20 +163,18 @@ const TimeTrackingSettings = () => {
 
    return (
       <Stack spacing={3}>
-         <Paper
-            sx={{
-               p: 4,
-               display: 'flex',
-               flexDirection: 'column',
-               gap: 3
-            }}
-         >
-            <Typography variant='h5'>Time Tracker Staff</Typography>
-
+         <PageHeader title='Tracker settings' />
+         <SummaryCard label='Time Tracker Staff' header={<Typography component='h2' variant='h6'>Time Tracker Staff</Typography>}>
             {loadError ? (
                <LoadError message={loadError} onRetry={loadData} />
             ) : (
                <>
+                  {!loading && (
+                     <StatTileGroup>
+                        <StatTile title='Active staff' value={activeStaffRows.length} explanation='Staff currently assigned to the time tracker.' />
+                        <StatTile title='Available users' value={addableUsers.length} explanation='Users available to add to the time tracker staff.' />
+                     </StatTileGroup>
+                  )}
                   <Autocomplete
                      fullWidth
                      options={addableUsers}
@@ -231,7 +228,7 @@ const TimeTrackingSettings = () => {
                   {feedback.message}
                </Alert>
             )}
-         </Paper>
+         </SummaryCard>
 
          {pendingRemove && (
             <ConfirmDialog

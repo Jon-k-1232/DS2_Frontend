@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Alert, Box, Button, Chip, Link, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Link, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { FilterToolbar, formatDate, PageHeader, StatTile, StatTileGroup, SummaryCard } from '../../../Components/Design';
 import { context } from '../../../App';
 import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
 import { fetchAiMonitoringRows, fetchAiMonitoringSummary } from '../../../Services/ApiCalls/AiMonitoringCalls';
@@ -117,6 +118,15 @@ const rowId = r => r.entryId ?? r.timesheetEntryId ?? r.rowId ?? r.id;
 const rowCodes = r => (Array.isArray(r.reasonCodes) ? r.reasonCodes : Array.isArray(r.codes) ? r.codes : [r.reasonCode || r.holdReason || r.reason].filter(Boolean));
 const reasonText = (code, fallback = code) => (code === 'not_processed' ? 'Not processed yet' : CLIENT_REASON_LABELS[code] || fallback);
 
+function MonitoringTableSection({ title, hint, children }) {
+   return (
+      <SummaryCard label={title} header={<Typography component='h2' variant='h6'>{title}</Typography>}>
+         {hint && <Typography variant='body2' color='text.secondary'>{hint}</Typography>}
+         <Box sx={{ overflowX: 'auto' }}>{children}</Box>
+      </SummaryCard>
+   );
+}
+
 export default function AiMonitoringPage() {
    const { loggedInUser: { accountID, userID } } = useContext(context);
    const today = phoenixToday();
@@ -192,14 +202,17 @@ export default function AiMonitoringPage() {
 
    return (
       <Stack spacing={2}>
-         <Typography variant='h5'>AI accuracy</Typography>
-         <Typography>How often tracker rows post automatically, how often reviewers correct them, and how the judge model and Bedrock are doing.</Typography>
-         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'flex-start' }}>
-            <EntityPicker all allowInactive value={entityId} onChange={setEntityId} />
+         <PageHeader
+            title='AI monitoring'
+            subtitle='How often tracker rows post automatically, how often reviewers correct them, and how the judge model and Bedrock are doing.'
+            businessPicker={<EntityPicker toolbar all allowInactive value={entityId} onChange={setEntityId} />}
+         />
+         <FilterToolbar>
             <TextField type='date' size='small' label='From' value={from} onChange={e => setFrom(e.target.value)} InputLabelProps={{ shrink: true }} inputProps={{ max: to || today }} />
-            <TextField type='date' size='small' label='To' value={to} onChange={e => setTo(e.target.value)} InputLabelProps={{ shrink: true }} inputProps={{ max: today }} helperText={`Up to ${MAX_DAYS} days.`} />
+            <TextField type='date' size='small' label='To' value={to} onChange={e => setTo(e.target.value)} InputLabelProps={{ shrink: true }} inputProps={{ max: today, 'aria-describedby': 'ai-range-limit' }} />
             <Button onClick={() => setReload(n => n + 1)} disabled={loading || Boolean(rangeError)}>Refresh</Button>
-         </Stack>
+            <Typography id='ai-range-limit' variant='caption' color='text.secondary'>Up to {MAX_DAYS} days.</Typography>
+         </FilterToolbar>
          {rangeError && <Alert severity='error'>{rangeError}</Alert>}
          {error && <Alert severity='error'>{error}</Alert>}
          {loading && <Typography role='status'>Loading AI accuracy…</Typography>}
@@ -209,25 +222,16 @@ export default function AiMonitoringPage() {
          {totals && (
             <>
                {!num(totals.processed) && <Alert severity='info'>No tracker rows were processed in this period.</Alert>}
-               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 2 }} role='list' aria-label='Key figures'>
-                  {cards.map(([label, value, hint]) => (
-                     <Tooltip key={label} title={hint}>
-                        <Paper variant='outlined' sx={{ p: 2 }} role='listitem' aria-label={`${label}: ${value}`}>
-                           <Typography variant='body2'>{label}</Typography>
-                           <Typography variant='h5'>{value}</Typography>
-                        </Paper>
-                     </Tooltip>
-                  ))}
-               </Box>
+               <StatTileGroup columns={3} role='group' aria-label='Key figures' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {cards.map(([label, value, hint]) => <StatTile key={label} title={label} value={value} explanation={hint} />)}
+               </StatTileGroup>
                {Object.keys(totals.heldByReason || {}).length > 0 && (
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }} aria-label='Held by reason'>
                      {Object.entries(totals.heldByReason).map(([reason, count]) => <Chip key={reason} size='small' label={`Held – ${reasonText(reason, reason.replace(/_/g, ' '))}: ${count}`} />)}
                   </Box>
                )}
 
-               <Typography variant='h6'>By day</Typography>
-               <Typography variant='body2' color='text.secondary'>Select a number to list the rows behind it.</Typography>
-               <Box sx={{ overflowX: 'auto' }}>
+               <MonitoringTableSection title='By day' hint='Select a number to list the rows behind it.'>
                   <Table size='small' aria-label='Daily AI accuracy'>
                      <TableHead>
                         <TableRow>
@@ -241,13 +245,13 @@ export default function AiMonitoringPage() {
                      <TableBody>
                         {days.map(d => (
                            <TableRow key={dayOf(d)}>
-                              <TableCell>{dayOf(d)}</TableCell>
+                              <TableCell>{formatDate(dayOf(d))}</TableCell>
                               {METRICS.map(([key, label, value]) => {
                                  const n = value(d);
                                  return (
                                     <TableCell key={key} align='right'>
                                        {n == null ? '—' : n > 0
-                                          ? <Button size='small' sx={{ minWidth: 0 }} onClick={() => openDrill(key, label, dayOf(d))} aria-label={`Show ${label.toLowerCase()} rows for ${dayOf(d)}`}>{n}</Button>
+                                          ? <Button size='small' sx={{ minWidth: 0 }} onClick={() => openDrill(key, label, dayOf(d))} aria-label={`Show ${label.toLowerCase()} rows for ${formatDate(dayOf(d))}`}>{n}</Button>
                                           : 0}
                                     </TableCell>
                                  );
@@ -259,12 +263,12 @@ export default function AiMonitoringPage() {
                         ))}
                      </TableBody>
                   </Table>
-               </Box>
+               </MonitoringTableSection>
 
                {drill && (
                   <Paper variant='outlined' sx={{ p: 2 }} component='section' aria-label='Rows behind the selected number'>
                      <Stack direction='row' justifyContent='space-between' alignItems='center'>
-                        <Typography variant='subtitle1'>{`${drill.label} on ${drill.day}`}</Typography>
+                        <Typography variant='subtitle1'>{`${drill.label} on ${formatDate(drill.day)}`}</Typography>
                         <Button size='small' onClick={closeDrill}>Close</Button>
                      </Stack>
                      {drill.loading && <Typography role='status'>Loading rows…</Typography>}
@@ -292,65 +296,57 @@ export default function AiMonitoringPage() {
                )}
 
                {bedrock.length > 0 && (
-                  <>
-                     <Typography variant='h6'>Bedrock models</Typography>
-                     <Typography variant='body2' color='text.secondary'>
-                        Daily latency percentiles cannot be combined, so p50/p95 show only for a single day or when the server reports them for the whole period.
-                     </Typography>
-                     <Box sx={{ overflowX: 'auto' }}>
-                        <Table size='small' aria-label='Bedrock models'>
-                           <TableHead>
-                              <TableRow>
-                                 {['Model', 'Feature', 'Calls', 'Errors', 'Fallbacks', 'p50 ms', 'p95 ms', 'Cost'].map(h => <TableCell key={h}>{h}</TableCell>)}
+                  <MonitoringTableSection title='Bedrock models'
+                     hint='Daily latency percentiles cannot be combined, so p50/p95 show only for a single day or when the server reports them for the whole period.'>
+                     <Table size='small' aria-label='Bedrock models'>
+                        <TableHead>
+                           <TableRow>
+                              {['Model', 'Feature', 'Calls', 'Errors', 'Fallbacks', 'p50 ms', 'p95 ms', 'Cost'].map(h => <TableCell key={h}>{h}</TableCell>)}
+                           </TableRow>
+                        </TableHead>
+                        <TableBody>
+                           {bedrock.map(b => (
+                              <TableRow key={`${b.model}|${b.feature}`}>
+                                 <TableCell>{b.model}</TableCell>
+                                 <TableCell>{b.feature}</TableCell>
+                                 <TableCell>{num(b.calls)}</TableCell>
+                                 <TableCell>{num(b.errors)}</TableCell>
+                                 <TableCell>{num(b.fallbacks)}</TableCell>
+                                 <TableCell>{b.p50Ms ?? 'n/a'}</TableCell>
+                                 <TableCell>{b.p95Ms ?? 'n/a'}</TableCell>
+                                 <TableCell>{costSummary([b])}</TableCell>
                               </TableRow>
-                           </TableHead>
-                           <TableBody>
-                              {bedrock.map(b => (
-                                 <TableRow key={`${b.model}|${b.feature}`}>
-                                    <TableCell>{b.model}</TableCell>
-                                    <TableCell>{b.feature}</TableCell>
-                                    <TableCell>{num(b.calls)}</TableCell>
-                                    <TableCell>{num(b.errors)}</TableCell>
-                                    <TableCell>{num(b.fallbacks)}</TableCell>
-                                    <TableCell>{b.p50Ms ?? 'n/a'}</TableCell>
-                                    <TableCell>{b.p95Ms ?? 'n/a'}</TableCell>
-                                    <TableCell>{costSummary([b])}</TableCell>
-                                 </TableRow>
-                              ))}
-                           </TableBody>
-                        </Table>
-                     </Box>
-                  </>
+                           ))}
+                        </TableBody>
+                     </Table>
+                  </MonitoringTableSection>
                )}
 
                {businesses.length > 0 && (
-                  <>
-                     <Typography variant='h6'>By business</Typography>
-                     <Box sx={{ overflowX: 'auto' }}>
-                        <Table size='small' aria-label='AI accuracy by business'>
-                           <TableHead>
-                              <TableRow>
-                                 {['Business', 'Processed', 'Auto-post rate', 'Correction rate', 'Judge disagreement', ...PROVIDER_FIGURES.map(([label]) => label)].map(h => <TableCell key={h}>{h}</TableCell>)}
-                              </TableRow>
-                           </TableHead>
-                           <TableBody>
-                              {businesses.map(b => {
-                                 const r = ratesFor(b);
-                                 return (
-                                    <TableRow key={b.entityId ?? b.billing_entity_id ?? b.name}>
-                                       <TableCell>{b.name || b.entityName || `Business ${b.entityId}`}</TableCell>
-                                       <TableCell>{num(b.processed)}</TableCell>
-                                       <TableCell>{pct(r.autoPostRate)}</TableCell>
-                                       <TableCell>{pct(r.correctionRate)}</TableCell>
-                                       <TableCell>{pct(r.judgeDisagreementRate)}</TableCell>
-                                       {PROVIDER_FIGURES.map(([label, value]) => <TableCell key={label}>{value(b)}</TableCell>)}
-                                    </TableRow>
-                                 );
-                              })}
-                           </TableBody>
-                        </Table>
-                     </Box>
-                  </>
+                  <MonitoringTableSection title='By business'>
+                     <Table size='small' aria-label='AI accuracy by business'>
+                        <TableHead>
+                           <TableRow>
+                              {['Business', 'Processed', 'Auto-post rate', 'Correction rate', 'Judge disagreement', ...PROVIDER_FIGURES.map(([label]) => label)].map(h => <TableCell key={h}>{h}</TableCell>)}
+                           </TableRow>
+                        </TableHead>
+                        <TableBody>
+                           {businesses.map(b => {
+                              const r = ratesFor(b);
+                              return (
+                                 <TableRow key={b.entityId ?? b.billing_entity_id ?? b.name}>
+                                    <TableCell>{b.name || b.entityName || `Business ${b.entityId}`}</TableCell>
+                                    <TableCell>{num(b.processed)}</TableCell>
+                                    <TableCell>{pct(r.autoPostRate)}</TableCell>
+                                    <TableCell>{pct(r.correctionRate)}</TableCell>
+                                    <TableCell>{pct(r.judgeDisagreementRate)}</TableCell>
+                                    {PROVIDER_FIGURES.map(([label, value]) => <TableCell key={label}>{value(b)}</TableCell>)}
+                                 </TableRow>
+                              );
+                           })}
+                        </TableBody>
+                     </Table>
+                  </MonitoringTableSection>
                )}
             </>
          )}

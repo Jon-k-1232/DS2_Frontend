@@ -1,4 +1,4 @@
-import EntityPicker from '../../Components/BillingEntities/EntityPicker';
+import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, formatDate } from '../../Components/Design';
 import { useEffect, useState, useContext, useCallback, useRef } from 'react';
 import { Link, useInRouterContext, useLocation } from 'react-router-dom';
 import {
@@ -25,7 +25,7 @@ import {
    LinearProgress,
    FormControlLabel,
    Switch,
-   Divider
+   Tooltip
 } from '@mui/material';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -119,7 +119,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
 
    // Intentionally do NOT override the top-of-screen page title here — the
    // Invoices parent route sets it to 'Invoices' and we want it to stay that
-   // way.  The h5 below is the local section header.
+   // way. The report supplies its own heading.
 
    // Clean up poll interval on unmount
    useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
@@ -297,103 +297,88 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
    return (
       <Box>
          <Stack spacing={2}>
-            <Box>
-               <EntityPicker all disabled={running} value={entityId} onChange={v=>{setEntityId(v);setPage(1);setSelected(new Set());setRunResults(null);}} /><Typography variant='h5'>Account Audit</Typography>
-               <Typography variant='caption' color='text.secondary'>
-                  Independent recomputation of each client's ledger. Auditor: <strong>{displayName}</strong>. Results are stored
-                  and reviewable from the client profile.
-               </Typography>
-            </Box>
-
-            <Paper variant='outlined' sx={{ p: 2 }}>
-               <Stack spacing={1.5}>
-                  {/* Row 1 — Search + action buttons */}
-                  <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ xs: 'stretch', md: 'center' }}>
-                     <Box component='form' onSubmit={handleSearchSubmit} sx={{ flex: 1, display: 'flex', gap: 1 }}>
-                        <TextField
-                           size='small'
-                           placeholder='Search by name or client ID'
-                           value={searchInput}
-                           onChange={e => setSearchInput(e.target.value)}
-                           fullWidth
-                           disabled={running}
-                        />
-                        <Button type='submit' variant='outlined' size='small' disabled={running}>
-                           Search
-                        </Button>
-                        {search && (
-                           <Button
-                              variant='text'
-                              size='small'
-                              disabled={running}
-                              onClick={() => {
-                                 setSearch('');
-                                 setSearchInput('');
-                                 setPage(1);
-                              }}
-                           >
-                              Clear
-                           </Button>
-                        )}
-                     </Box>
-                     <Stack direction='row' spacing={1}>
-                        <Button
-                           variant='contained'
-                           size='small'
-                           startIcon={running ? <CircularProgress size={16} color='inherit' /> : <PlayArrowIcon />}
-                           disabled={loading || !!error || !!loadError || running || rows.length === 0 || selected.size === 0}
-                           onClick={() => runSelected()}
-                        >
-                           Audit selected ({selected.size})
-                        </Button>
-                        <Button
-                           size='small'
-                           startIcon={<RefreshIcon />}
-                           disabled={loading || running}
-                           onClick={() => {
-                              setSelected(new Set());
-                              load();
-                           }}
-                        >
-                           Refresh
-                        </Button>
-                     </Stack>
-                  </Stack>
-
-                  {/* Row 2 — Quick filter chips (single-select, click to toggle off) */}
-                  <Stack direction='row' spacing={1} flexWrap='wrap'>
-                     {FILTER_OPTIONS.map(opt => (
-                        <Chip
-                           key={String(opt.value)}
-                           label={opt.label}
-                           size='small'
-                           clickable
-                           disabled={running}
-                           color={filter === opt.value ? 'primary' : 'default'}
-                           variant={filter === opt.value ? 'filled' : 'outlined'}
-                           onClick={() => handleFilterChange(opt.value)}
-                        />
-                     ))}
-                  </Stack>
-
-                  <Divider />
-
-                  {/* Row 3 — Additional toggle filter */}
-                  <Stack direction='row' spacing={2} alignItems='center' flexWrap='wrap'>
-                     <FormControlLabel
-                        control={
-                           <Switch
-                              size='small'
-                              checked={hideZeroAppBalance}
-                              onChange={toggleHideZero}
-                              disabled={running}
-                           />
-                        }
-                        label={<Typography variant='body2'>Hide $0 app balance</Typography>}
+            <PageHeader
+               title='Account Audit'
+               subtitle={<>Independent recomputation of each client's ledger. Auditor: <strong>{displayName}</strong>. Results are stored and reviewable from the client profile.</>}
+               businessPicker={<BusinessScopePicker all disabled={running} value={entityId} onChange={v => {
+                  setEntityId(v);
+                  setPage(1);
+                  setSelected(new Set());
+                  setRunResults(null);
+               }} />}
+            />
+            <FilterToolbar>
+               <Box component='form' onSubmit={handleSearchSubmit} sx={{ flex: '1 1 270px', minWidth: 0, display: 'flex', gap: 1 }}>
+                  <TextField
+                     size='small'
+                     placeholder='Search by name or client ID'
+                     value={searchInput}
+                     onChange={e => setSearchInput(e.target.value)}
+                     fullWidth
+                     disabled={running}
+                  />
+                  <Button type='submit' variant='outlined' size='small' disabled={running}>
+                     Search
+                  </Button>
+                  {search && (
+                     <Button
+                        variant='text'
+                        size='small'
+                        disabled={running}
+                        onClick={() => {
+                           setSearch('');
+                           setSearchInput('');
+                           setPage(1);
+                        }}
+                     >
+                        Clear
+                     </Button>
+                  )}
+               </Box>
+               <Button
+                  variant='contained'
+                  size='small'
+                  startIcon={running ? <CircularProgress size={16} color='inherit' /> : <PlayArrowIcon />}
+                  disabled={loading || !!error || !!loadError || running || rows.length === 0 || selected.size === 0}
+                  onClick={() => runSelected()}
+               >
+                  Audit selected ({selected.size})
+               </Button>
+               <Button
+                  size='small'
+                  startIcon={<RefreshIcon />}
+                  disabled={loading || running}
+                  onClick={() => {
+                     setSelected(new Set());
+                     load();
+                  }}
+               >
+                  Refresh
+               </Button>
+               {FILTER_OPTIONS.map(opt => (
+                  <Chip
+                     key={String(opt.value)}
+                     label={opt.label}
+                     size='small'
+                     clickable
+                     disabled={running}
+                     color={filter === opt.value ? 'primary' : 'default'}
+                     variant={filter === opt.value ? 'filled' : 'outlined'}
+                     onClick={() => handleFilterChange(opt.value)}
+                  />
+               ))}
+               <FormControlLabel
+                  control={
+                     <Switch
+                        size='small'
+                        checked={hideZeroAppBalance}
+                        onChange={toggleHideZero}
+                        disabled={running}
                      />
-                  </Stack>
-               </Stack>
-            </Paper>
+                  }
+                  label={<Typography variant='body2'>Hide $0 app balance</Typography>}
+               />
+            </FilterToolbar>
 
             {/* Progress indicator while audit job runs */}
             {running && jobProgress && (
@@ -415,8 +400,8 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
             {loadError && <LoadError message={loadError} onRetry={load} />}
 
             {!loadError && (<>
-            <Paper variant='outlined'>
-               <Table size='small'>
+            <Paper variant='outlined' sx={{ maxHeight: '70vh', overflow: 'auto' }}>
+               <Table size='small' stickyHeader>
                   <TableHead>
                      <TableRow>
                         <TableCell padding='checkbox'>
@@ -476,7 +461,9 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
                               <TableCell>
                                  {r.last_audit_at ? (
                                     <Stack direction='row' spacing={1} alignItems='center'>
-                                       <Typography variant='body2'>{fmtDateTime(r.last_audit_at)}</Typography>
+                                       <Tooltip describeChild title={fmtDateTime(r.last_audit_at)}>
+                                          <Typography component='span' tabIndex={0} variant='body2'>{formatDate(r.last_audit_at)}</Typography>
+                                       </Tooltip>
                                        <Button size='small' variant='text' onClick={() => setOpenAuditId(r.last_audit_id)}>
                                           View
                                        </Button>
@@ -494,15 +481,16 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
                               <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
                                  {r.last_balance_difference == null ? (
                                     '—'
-                                 ) : Math.abs(r.last_balance_difference) < 0.01 ? (
-                                    <Chip size='small' label='Match' color='success' variant='outlined' />
                                  ) : (
-                                    <Typography
-                                       variant='body2'
-                                       sx={{ color: 'error.main', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
-                                    >
-                                       {formatCurrency(r.last_balance_difference)}
-                                    </Typography>
+                                    <Tooltip describeChild title='Audit balance − app balance'>
+                                       {Math.abs(r.last_balance_difference) < 0.01 ? (
+                                          <Chip size='small' tabIndex={0} label='Match' color='success' variant='outlined' />
+                                       ) : (
+                                          <Typography component='span' tabIndex={0} variant='body2' sx={{ color: 'error.main', fontWeight: 600 }}>
+                                             {formatCurrency(r.last_balance_difference)}
+                                          </Typography>
+                                       )}
+                                    </Tooltip>
                                  )}
                               </TableCell>
                               <TableCell align='right'>
@@ -526,15 +514,11 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
 
             {/* Bottom bar — count · page jump · pagination · per-page selector */}
             <Stack direction='row' justifyContent='space-between' alignItems='center' flexWrap='wrap' gap={1}>
-               <Typography variant='caption' color='text.secondary'>
-                  {!loading && (
-                     <>
-                        {pagination.totalCount} client{pagination.totalCount === 1 ? '' : 's'}
-                        {search ? ` matching "${search}"` : ''}
-                        {filter ? ` · ${activeFilterLabel}` : ''}
-                     </>
-                  )}
-               </Typography>
+               {!loading && (
+                  <StatTile title='Clients' value={pagination.totalCount?.toLocaleString('en-US') ?? '—'}
+                     explanation='Number of clients matching the current filters across all pages.'
+                     note={[search && `matching "${search}"`, filter && activeFilterLabel].filter(Boolean).join(' · ')} />
+               )}
 
                <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
                   {/* Page jump */}

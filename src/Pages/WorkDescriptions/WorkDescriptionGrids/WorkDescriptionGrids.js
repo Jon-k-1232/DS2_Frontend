@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Stack } from '@mui/material';
 import { validId } from '../../../Routes/routePaths';
+import { applyStandardColumnTypes, SectionSkeleton } from '../../../Components/Design';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
-import LibraryAddIcon from '@mui/icons-material/LibraryAdd';
-import palette from '../../../Theme/palette';
 import AddWorkDescription from '../WorkDescriptionForms/AddWorkDescription/AddWorkDescription';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import RecheckUnbilled from '../../../Components/BillingRules/RecheckUnbilled';
@@ -19,8 +18,7 @@ export default function WorkDescriptionsGrid({ customerData, setCustomerData }) 
    const [request, setRequest] = useState(null);
 
    if (!customerData || !customerData.workDescriptionsList || !customerData.workDescriptionsList.activeWorkDescriptionsData) {
-      // You can render a loading indicator or an empty state here
-      return <div>Loading...</div>;
+      return <SectionSkeleton label='Loading work descriptions' />;
    }
 
    const {
@@ -33,15 +31,6 @@ export default function WorkDescriptionsGrid({ customerData, setCustomerData }) 
       rules.refresh();
    };
 
-   const gridButtons = [
-      {
-         dialogTitle: 'Add Work Description',
-         tooltipText: 'Add Work Description',
-         icon: () => <LibraryAddIcon style={{ color: palette.primary.main }} />,
-         component: () => <AddWorkDescription customerData={customerData} setCustomerData={setDataAndRefreshRules} />
-      }
-   ];
-
    // The cell stamps the request with the business it is showing.
    const onRequest = change => setRequest(change);
 
@@ -53,16 +42,18 @@ export default function WorkDescriptionsGrid({ customerData, setCustomerData }) 
    return (
       <BillingRulesContext.Provider value={rules}>
          <Stack spacing={3}>
-            <BusinessRulesBar rules={rules} noun='work types'>
+            <BusinessRulesBar
+               rules={rules} noun='work types' title='Work descriptions'
+               addLabel='Add Work Description' dialogTitle='Add Work Description'
+               addForm={<AddWorkDescription customerData={customerData} setCustomerData={setDataAndRefreshRules} />}
+            >
                {rules.canEdit && <RecheckUnbilled key={rules.selectedId} entityId={rules.selectedId} name={rules.selectedEntity?.name} disabled={!rules.actionsEnabled} />}
             </BusinessRulesBar>
             <DataGridTable
-               title='General Work Descriptions'
-               tableData={filteredGrid}
+               tableData={{ ...filteredGrid, columns: applyStandardColumnTypes(filteredGrid.columns, { hours: ['estimated_time'] }) }}
                checkboxSelection={false}
                enableSingleRowClick
                rowSelectionOnly
-               arrayOfButtons={gridButtons}
                routeToPass={'/settings/work-descriptions/editWorkDescription'}
             />
          </Stack>

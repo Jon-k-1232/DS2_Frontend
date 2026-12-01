@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Stack } from '@mui/material';
+import { applyStandardColumnTypes, SectionSkeleton } from '../../../Components/Design';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import NewJobType from '../JobForms/AddJob/NewJobType';
-import AddIcon from '@mui/icons-material/Add';
-import palette from '../../../Theme/palette';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import useBillingRules from '../../../Components/BillingRules/useBillingRules';
 import { BillingRulesContext, BusinessRulesBar, RuleChangeDialog, billableColumn, withRuleColumns } from '../../../Components/BillingRules/RuleControls';
@@ -14,8 +13,7 @@ export default function JobTypesGrid({ customerData, setCustomerData }) {
    const { jobTypesList: { activeJobTypesData = {} } = {} } = customerData || {};
 
    if (!customerData || !customerData.jobTypesList || !customerData.jobTypesList.activeJobTypesData) {
-      // Render a loading indicator or an empty state here
-      return <div>Loading...</div>;
+      return <SectionSkeleton label='Loading job types' />;
    }
 
    // A new job type has no rule row yet; re-read the rules so it gets its controls.
@@ -23,15 +21,6 @@ export default function JobTypesGrid({ customerData, setCustomerData }) {
       setCustomerData(data);
       rules.refresh();
    };
-
-   const gridButtons = [
-      {
-         dialogTitle: 'New Type Of Job',
-         tooltipText: 'Add New Type of Job',
-         icon: () => <AddIcon style={{ color: palette.primary.main }} />,
-         component: () => <NewJobType customerData={customerData} setCustomerData={setDataAndRefreshRules} />
-      }
-   ];
 
    // The cell stamps the request with the business it is showing.
    const onRequest = change => setRequest(change);
@@ -44,12 +33,14 @@ export default function JobTypesGrid({ customerData, setCustomerData }) {
    return (
       <BillingRulesContext.Provider value={rules}>
          <Stack spacing={3}>
-            <BusinessRulesBar rules={rules} noun='job types' />
+            <BusinessRulesBar
+               rules={rules} noun='job types' title='Job types'
+               addLabel='Add New Type of Job' dialogTitle='New Type Of Job'
+               addForm={<NewJobType customerData={customerData} setCustomerData={setDataAndRefreshRules} />}
+            />
             <DataGridTable
-               title='Job Options'
-               tableData={filteredGrid}
+               tableData={{ ...filteredGrid, columns: applyStandardColumnTypes(filteredGrid.columns, { money: ['book_rate'], hours: ['estimated_straight_time'] }) }}
                checkboxSelection={false}
-               arrayOfButtons={gridButtons}
                enableSingleRowClick
                rowSelectionOnly
                routeToPass={'/settings/job-types/editJobType'}

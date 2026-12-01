@@ -20,12 +20,13 @@ const mount = () =>
          <UpdateTimeTrackerTemplate setPageTitle={jest.fn()} />
       </context.Provider>
    );
-const loaded = { templates: [{ id: 1, key: 'k1', fileName: 'tracker-v2.xlsx' }], managedByOwnerAccount: false };
+const loaded = { templates: [{ id: 1, key: 'k1', fileName: 'tracker-v2.xlsx', uploadedAt: '2026-11-20T12:00:00' }], managedByOwnerAccount: false };
 
 test('a pending template read shows no grid or owner-managed message until it succeeds', async () => {
    let finish;
    fetchTimeTrackerTemplates.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
    mount();
+   expect(screen.getByRole('heading', { level: 1, name: 'Tracker template' })).toBeVisible();
    expect(screen.getByRole('progressbar', { name: 'Loading tracker templates' })).toBeInTheDocument();
    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
    expect(screen.queryByText(/there are no templates to show/)).not.toBeInTheDocument();
@@ -33,6 +34,7 @@ test('a pending template read shows no grid or owner-managed message until it su
    await act(async () => finish({ templates: [], managedByOwnerAccount: true }));
 
    expect(screen.getByRole('grid')).toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Upload Template' })).not.toBeInTheDocument();
    expect(screen.getByText(/there are no templates to show/)).toBeInTheDocument();
    expect(screen.queryByRole('progressbar', { name: 'Loading tracker templates' })).not.toBeInTheDocument();
 });
@@ -103,6 +105,7 @@ test('a failed template read is not an empty grid, and Retry shows the templates
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
    expect(await screen.findByText('tracker-v2.xlsx')).toBeInTheDocument();
+   expect(within(screen.getByRole('grid')).getByText('Nov 20, 2026')).toBeVisible();
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
    expect(fetchTimeTrackerTemplates).toHaveBeenCalledTimes(2);
 });

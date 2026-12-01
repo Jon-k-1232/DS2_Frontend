@@ -1,32 +1,16 @@
 import ReportHistoryFilter from '../../Components/Workspace/ReportHistoryFilter';
 import ReportingBasis from './ReportingBasis';
-import EntityPicker from '../../Components/BillingEntities/EntityPicker';
+import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup, dateColumn } from '../../Components/Design';
 import React, { useState, useEffect, useContext, useMemo } from 'react';
-import { Box, Stack, Typography, TextField, Paper, Chip, CircularProgress } from '@mui/material';
+import { Box, Stack, TextField, Chip, CircularProgress } from '@mui/material';
 import LoadError from '../../Components/LoadError';
 import { DataGrid } from '@mui/x-data-grid';
-import dayjs from 'dayjs';
 import { context } from '../../App';
 import { fetchWipAging } from '../../Services/ApiCalls/AnalyticsCalls';
 import useExcludedCustomers from './useExcludedCustomers';
 
 const fmtMoney = v => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const fmtHours = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 }));
-const fmtDate = v => (v == null ? '—' : dayjs(v).format('MM/DD/YYYY'));
-
-const SummaryCard = ({ label, value, hint }) => (
-   <Paper variant='outlined' sx={{ p: 2, flex: 1, minWidth: 150 }}>
-      <Typography variant='body2' color='text.secondary'>
-         {label}
-      </Typography>
-      <Typography variant='h5'>{value}</Typography>
-      {hint && (
-         <Typography variant='caption' color='text.secondary'>
-            {hint}
-         </Typography>
-      )}
-   </Paper>
-);
 
 /**
  * WIP / Unbilled Aging — billable work that was performed but never made it
@@ -113,12 +97,7 @@ export default function WipAgingPage() {
             valueFormatter: params => fmtHours(params.value)
          },
          { field: 'entries', headerName: 'Entries', width: 90, type: 'number' },
-         {
-            field: 'oldest_date',
-            headerName: 'Oldest',
-            width: 110,
-            valueFormatter: params => fmtDate(params.value)
-         },
+         dateColumn({ field: 'oldest_date', headerName: 'Oldest', width: 120, calendarDate: true }),
          {
             field: 'days_old',
             headerName: 'Days Old',
@@ -135,28 +114,24 @@ export default function WipAgingPage() {
 
    return (
       <Stack spacing={2}>
+         <PageHeader
+            title='WIP / Unbilled Aging'
+            subtitle='Billable work performed but not yet invoiced, aged from the transaction date.'
+            businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+         />
+         <FilterToolbar>
+            <TextField size='small' type='date' label='As of' value={asOf} onChange={e => setAsOf(e.target.value)} InputLabelProps={{ shrink: true }} />
+            <ReportHistoryFilter value={recordedThrough} onChange={setRecordedThrough} />
+            {filter}
+            <TextField size='small' label='Search client' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 200 }} />
+            <Chip
+               label={activeOnly ? 'Active clients' : 'All clients'}
+               color={activeOnly ? 'primary' : 'default'}
+               onClick={() => setActiveOnly(v => !v)}
+               variant={activeOnly ? 'filled' : 'outlined'}
+            />
+         </FilterToolbar>
          <ReportingBasis kind="wip" />
-         <EntityPicker all allowInactive value={entityId} onChange={setEntityId} />
-         <Stack direction='row' spacing={2}><TextField size='small' type='date' label='As of' value={asOf} onChange={e=>setAsOf(e.target.value)} InputLabelProps={{shrink:true}}/></Stack>
-         <ReportHistoryFilter value={recordedThrough} onChange={setRecordedThrough}/>
-         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent='space-between'>
-            <Box>
-               <Typography variant='h5'>WIP / Unbilled Aging</Typography>
-               <Typography variant='body2' color='text.secondary'>
-                  Billable work performed but not yet invoiced, aged from the transaction date.
-               </Typography>
-            </Box>
-            <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap' useFlexGap>
-               {filter}
-               <TextField size='small' label='Search client' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 200 }} />
-               <Chip
-                  label={activeOnly ? 'Active clients' : 'All clients'}
-                  color={activeOnly ? 'primary' : 'default'}
-                  onClick={() => setActiveOnly(v => !v)}
-                  variant={activeOnly ? 'filled' : 'outlined'}
-               />
-            </Stack>
-         </Stack>
 
          {exclusionsError}
 
@@ -168,12 +143,16 @@ export default function WipAgingPage() {
             <LoadError message={error} onRetry={() => setAttempt(n => n + 1)} />
          ) : (
             <>
-               <Stack direction='row' spacing={2} flexWrap='wrap' useFlexGap>
-                  <SummaryCard label='Total Unbilled' value={fmtMoney(summary.unbilled)} />
-                  <SummaryCard label='Total Hours' value={fmtHours(summary.hours)} />
-                  <SummaryCard label='Clients' value={rows.length.toLocaleString('en-US')} />
-                  <SummaryCard label='Over 90 Days' value={fmtMoney(summary.over90)} hint='Oldest unbilled work' />
-               </Stack>
+               <StatTileGroup>
+                  <StatTile title='Total Unbilled' value={fmtMoney(summary.unbilled)}
+                     explanation='Unbilled value across the clients shown.' />
+                  <StatTile title='Total Hours' value={fmtHours(summary.hours)}
+                     explanation='Unbilled hours across the clients shown.' />
+                  <StatTile title='Clients' value={rows.length.toLocaleString('en-US')}
+                     explanation='Number of clients shown in this report.' />
+                  <StatTile title='Over 90 Days' value={fmtMoney(summary.over90)} note='Oldest unbilled work'
+                     explanation='Unbilled value aged more than 90 days from the transaction date.' />
+               </StatTileGroup>
 
                <Box sx={{ height: 640, width: '100%' }}>
                   <DataGrid

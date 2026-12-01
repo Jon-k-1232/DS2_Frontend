@@ -83,17 +83,22 @@ test('shows KPI cards for the default 30-day range, with null cost as unknown', 
    await mount();
    const today = phoenixToday();
    expect(fetchAiMonitoringSummary).toHaveBeenCalledWith(9001, 90013, { from: addDays(today, -29), to: today, entityId: null });
-   const cards = await screen.findByRole('list', { name: 'Key figures' });
-   expect(within(cards).getByRole('listitem', { name: 'Auto-post rate: 75.0%' })).toBeInTheDocument();
-   expect(within(cards).getByRole('listitem', { name: 'Correction rate (auto-posted): 6.7%' })).toBeInTheDocument();
-   expect(within(cards).getByRole('listitem', { name: 'Judge disagreement rate: 20.0%' })).toBeInTheDocument();
-   expect(within(cards).getByRole('listitem', { name: 'Bedrock errors: 3' })).toBeInTheDocument();
-   expect(within(cards).getByRole('listitem', { name: 'Bedrock cost: unknown' })).toBeInTheDocument();
+   const cards = await screen.findByRole('group', { name: 'Key figures' });
+   expect(screen.getByRole('heading', { level: 1, name: 'AI monitoring' })).toBeVisible();
+   [
+      ['Auto-post rate', '75.0%'],
+      ['Correction rate (auto-posted)', '6.7%'],
+      ['Judge disagreement rate', '20.0%'],
+      ['Bedrock errors', '3'],
+      ['Bedrock cost', 'unknown']
+   ].forEach(([name, value]) => expect(within(within(cards).getByRole('group', { name })).getByText(value)).toBeVisible());
+   expect(within(cards).getByRole('group', { name: 'Bedrock errors' })).toHaveAccessibleDescription('22 calls, 1 fallbacks.');
    const table = screen.getByRole('table', { name: 'Daily AI accuracy' });
    expect(within(table).getAllByRole('row')).toHaveLength(3);
+   expect(within(table).getByRole('cell', { name: 'Nov 20, 2026' })).toBeVisible();
    expect(within(table).getByText('80.0%')).toBeInTheDocument();
    // Corrected rows, not field corrections.
-   expect(within(table).getByRole('button', { name: 'Show corrected rows for 2026-11-20' })).toHaveTextContent(/^1$/);
+   expect(within(table).getByRole('button', { name: 'Show corrected rows for Nov 20, 2026' })).toHaveTextContent(/^1$/);
    // Two days of latency cannot be merged into period percentiles.
    const models = screen.getByRole('table', { name: 'Bedrock models' });
    expect(within(models).getAllByText('n/a')).toHaveLength(2);
@@ -111,8 +116,8 @@ test('shows cloud, on-prem and name-guard figures for the period, each day and e
       businesses: [{ entityId: 1, name: 'First business', ...usage(21, 14, 2, 1) }]
    });
    await mount();
-   const cards = await screen.findByRole('list', { name: 'Key figures' });
-   [30, 20, 4, 5].forEach((n, i) => expect(within(cards).getByRole('listitem', { name: `${PROVIDER_LABELS[i]}: ${n}` })).toBeInTheDocument());
+   const cards = await screen.findByRole('group', { name: 'Key figures' });
+   [30, 20, 4, 5].forEach((n, i) => expect(within(within(cards).getByRole('group', { name: PROVIDER_LABELS[i] })).getByText(String(n))).toBeVisible());
    const daily = screen.getByRole('table', { name: 'Daily AI accuracy' });
    const byBusiness = screen.getByRole('table', { name: 'AI accuracy by business' });
    PROVIDER_LABELS.forEach(label => {
@@ -129,8 +134,8 @@ test('provider figures missing from an older backend show as 0', async () => {
    const { providerCalls, local, piiBlocked, ...oldTotals } = aggregate(days);
    fetchAiMonitoringSummary.mockResolvedValue({ totals: oldTotals, days, businesses: [{ entityId: 1, name: 'First business' }] });
    await mount();
-   const cards = await screen.findByRole('list', { name: 'Key figures' });
-   PROVIDER_LABELS.forEach(label => expect(within(cards).getByRole('listitem', { name: `${label}: 0` })).toBeInTheDocument());
+   const cards = await screen.findByRole('group', { name: 'Key figures' });
+   PROVIDER_LABELS.forEach(label => expect(within(within(cards).getByRole('group', { name: label })).getByText('0')).toBeVisible());
    expect(providerCells(screen.getByRole('table', { name: 'Daily AI accuracy' }), 1)).toEqual(['0', '0', '0', '0']);
    expect(providerCells(screen.getByRole('table', { name: 'AI accuracy by business' }), 1)).toEqual(['0', '0', '0', '0']);
 });
@@ -153,17 +158,17 @@ test('endpoint not deployed (404) shows an empty state', async () => {
    fetchAiMonitoringSummary.mockResolvedValue({ notDeployed: true });
    await mount();
    expect(await screen.findByText(/AI monitoring is not available on this server yet/)).toBeInTheDocument();
-   expect(screen.queryByRole('list', { name: 'Key figures' })).toBeNull();
+   expect(screen.queryByRole('group', { name: 'Key figures' })).toBeNull();
 });
 
 test('clicking a number lists the row IDs as plain text with a single link to Work review', async () => {
    fetchAiMonitoringSummary.mockResolvedValue({ days });
    fetchAiMonitoringRows.mockResolvedValue({ rows: [{ entryId: 501, reasonCode: 'judge_disagreed' }, { entryId: 502, reasonCodes: ['judge_disagreed', 'no_matching_job'] }] });
    await mount();
-   await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Show held rows for 2026-11-21' })));
+   await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Show held rows for Nov 21, 2026' })));
    expect(fetchAiMonitoringRows).toHaveBeenCalledWith(9001, 90013, { metric: 'held', day: '2026-11-21', entityId: null, limit: 50 });
    const panel = await screen.findByRole('region', { name: 'Rows behind the selected number' });
-   expect(within(panel).getByText('Held on 2026-11-21')).toBeInTheDocument();
+   expect(within(panel).getByText('Held on Nov 21, 2026')).toBeInTheDocument();
    const ids = within(panel).getByRole('list', { name: 'Row IDs' });
    expect(ids).toHaveTextContent('Row 501 – judge_disagreed');
    await waitFor(() => expect(ids).toHaveTextContent('Row 502 – judge_disagreed, no_matching_job'));
@@ -179,7 +184,7 @@ test('the not_processed hold reason is shown as "Not processed yet"', async () =
    fetchAiMonitoringRows.mockResolvedValue({ rows: [{ entryId: 501, reasonCode: 'not_processed' }] });
    await mount();
    expect(await screen.findByText('Held – Not processed yet: 3')).toBeInTheDocument();
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show held rows for 2026-11-21' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show held rows for Nov 21, 2026' })));
    expect(await screen.findByRole('list', { name: 'Row IDs' })).toHaveTextContent('Row 501 – Not processed yet');
 });
 
@@ -189,7 +194,7 @@ test('client-related hold codes are shown with client wording in the summary and
    await mount();
    expect(await screen.findByText('Held – No client match: 3')).toBeInTheDocument();
    expect(screen.getByText('Held – New client – needs to be added: 2')).toBeInTheDocument();
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show held rows for 2026-11-21' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show held rows for Nov 21, 2026' })));
    const ids = await screen.findByRole('list', { name: 'Row IDs' });
    expect(ids).toHaveTextContent('Row 501 – No client match, New client – needs to be added, Ambiguous client match');
    expect(ids).not.toHaveTextContent(/customer/i);
@@ -200,18 +205,18 @@ test('while a new business loads, the old counts are hidden; drill-down uses the
    fetchAiMonitoringSummary.mockResolvedValueOnce({ days }).mockImplementationOnce(() => next.promise);
    fetchAiMonitoringRows.mockResolvedValue({ rows: [] });
    await mount();
-   expect(await screen.findByRole('button', { name: 'Show held rows for 2026-11-21' })).toBeInTheDocument();
+   expect(await screen.findByRole('button', { name: 'Show held rows for Nov 21, 2026' })).toBeInTheDocument();
    const picker = screen.getByLabelText(/Billing business/);
    await waitFor(() => expect(picker).toBeEnabled());
    await act(async () => fireEvent.change(picker, { target: { value: '900101' } }));
    expect(fetchAiMonitoringSummary).toHaveBeenLastCalledWith(9001, 90013, expect.objectContaining({ entityId: 900101 }));
    // The all-business counts cannot be clicked while the 900101 summary is pending.
-   expect(screen.queryByRole('button', { name: 'Show held rows for 2026-11-21' })).toBeNull();
+   expect(screen.queryByRole('button', { name: 'Show held rows for Nov 21, 2026' })).toBeNull();
    expect(screen.queryByRole('table', { name: 'Daily AI accuracy' })).toBeNull();
    expect(screen.getByRole('status')).toHaveTextContent('Loading AI accuracy…');
 
    await act(async () => next.resolve({ days: [days[1]] }));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show held rows for 2026-11-21' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show held rows for Nov 21, 2026' })));
    expect(fetchAiMonitoringRows).toHaveBeenCalledTimes(1);
    expect(fetchAiMonitoringRows).toHaveBeenCalledWith(9001, 90013, { metric: 'held', day: '2026-11-21', entityId: 900101, limit: 50 });
 });
@@ -222,12 +227,12 @@ describe('drill-down requests that resolve late', () => {
       const held = deferred(), corrected = deferred();
       fetchAiMonitoringRows.mockImplementationOnce(() => held.promise).mockImplementationOnce(() => corrected.promise);
       await mount();
-      await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Show held rows for 2026-11-21' })));
-      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show corrected rows for 2026-11-20' })));
+      await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Show held rows for Nov 21, 2026' })));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show corrected rows for Nov 20, 2026' })));
       await act(async () => corrected.resolve({ rows: [{ entryId: 701, reasonCode: 'job_changed' }] }));
       await act(async () => held.resolve({ rows: [{ entryId: 601, reasonCode: 'judge_disagreed' }] }));
       const panel = screen.getByRole('region', { name: 'Rows behind the selected number' });
-      expect(within(panel).getByText('Corrected on 2026-11-20')).toBeInTheDocument();
+      expect(within(panel).getByText('Corrected on Nov 20, 2026')).toBeInTheDocument();
       expect(panel).toHaveTextContent('Row 701');
       expect(panel).not.toHaveTextContent('Row 601');
    });
@@ -237,12 +242,12 @@ describe('drill-down requests that resolve late', () => {
       const first = deferred(), second = deferred();
       fetchAiMonitoringRows.mockImplementationOnce(() => first.promise).mockImplementationOnce(() => second.promise);
       await mount();
-      await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Show held rows for 2026-11-21' })));
+      await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Show held rows for Nov 21, 2026' })));
       fireEvent.click(within(screen.getByRole('region', { name: 'Rows behind the selected number' })).getByRole('button', { name: 'Close' }));
       await act(async () => first.resolve({ rows: [{ entryId: 601 }] }));
       expect(screen.queryByRole('region', { name: 'Rows behind the selected number' })).toBeNull();
 
-      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show held rows for 2026-11-21' })));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Show held rows for Nov 21, 2026' })));
       await act(async () => fireEvent.change(screen.getByLabelText('From'), { target: { value: addDays(phoenixToday(), -10) } }));
       await act(async () => second.resolve({ rows: [{ entryId: 602 }] }));
       expect(screen.queryByRole('region', { name: 'Rows behind the selected number' })).toBeNull();

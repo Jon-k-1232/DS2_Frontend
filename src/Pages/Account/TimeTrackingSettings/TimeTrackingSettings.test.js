@@ -46,6 +46,18 @@ beforeEach(() => {
    updateTimeTrackerStaffMember.mockResolvedValue({});
 });
 
+test('the page counts active staff and users still available to add', async () => {
+   fetchTimeTrackerStaffSettings.mockResolvedValue({
+      ...staff,
+      staff: [...staff.staff, { id: 6, display_name: 'Former staff', is_active: false }],
+      availableUsers: [...staff.availableUsers, { user_id: 2, display_name: 'Avery' }, { user_id: 3, display_name: 'Morgan' }]
+   });
+   mount();
+   expect(screen.getByRole('heading', { level: 1, name: 'Tracker settings' })).toBeVisible();
+   expect(within(await screen.findByRole('group', { name: 'Active staff' })).getByText('1')).toBeVisible();
+   expect(within(screen.getByRole('group', { name: 'Available users' })).getByText('2')).toBeVisible();
+});
+
 test('removing tracker staff asks first, and Cancel removes nobody', async () => {
    const dialog = await openConfirmation();
    expect(within(dialog).getByText('Remove Sam Staff from time tracker staff?')).toBeInTheDocument();

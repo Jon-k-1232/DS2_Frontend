@@ -1,5 +1,5 @@
 import ReportingBasis from './ReportingBasis';
-import EntityPicker from '../../Components/BillingEntities/EntityPicker';
+import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup } from '../../Components/Design';
 import React, { useState, useEffect, useContext, useMemo } from 'react';
 import {
    Box,
@@ -88,6 +88,9 @@ export default function ClientRatesPage() {
    const years = useMemo(() => data?.years || [], [data]);
    const firm = data?.firm;
 
+   const suggestionFormula = firm?.suggestion_formula;
+   const marginDefinition = data?.definitions?.margin || 'Net issued for the cohort minus the cost of its labor. Margin is unavailable when labor cost is unknown.';
+
    const rows = useMemo(() => {
       if (!data) return [];
       const term = search.trim().toLowerCase();
@@ -143,12 +146,11 @@ export default function ClientRatesPage() {
             headerName: 'Var',
             width: 85,
             type: 'number',
-            renderCell: params =>
-               params.value == null ? (
-                  '—'
-               ) : (
-                  <Box component='span' sx={{ color: params.value < 0 ? 'error.main' : 'success.main' }}>{fmtRate(params.value)}</Box>
-               )
+            renderCell: params => (
+               <Tooltip describeChild title='Effective hourly rate minus the agreed hourly rate for the last full year.'>
+                  <Box component='span' tabIndex={params.tabIndex} sx={{ color: params.value == null ? 'inherit' : params.value < 0 ? 'error.main' : 'success.main' }}>{fmtRate(params.value)}</Box>
+               </Tooltip>
+            )
          },
          {
             field: 'cost_basis', headerName:'Cost basis', width:140
@@ -158,22 +160,26 @@ export default function ClientRatesPage() {
             headerName: 'Margin',
             width: 110,
             type: 'number',
-            renderCell: params =>
-               params.value == null ? (
-                  '—'
-               ) : (
-                  <Box component='span' sx={{ color: params.value < 0 ? 'error.main' : 'inherit' }}>{fmtMoney(params.value)}</Box>
-               )
+            renderCell: params => (
+               <Tooltip describeChild title={marginDefinition}>
+                  <Box component='span' tabIndex={params.tabIndex} sx={{ color: params.value < 0 ? 'error.main' : 'inherit' }}>{fmtMoney(params.value)}</Box>
+               </Tooltip>
+            )
          },
          {
             field: 'suggested_rate',
             headerName: `Suggested ${new Date().getFullYear()}`,
             width: 140,
             type: 'number',
-            valueFormatter: params => fmtRate(params.value)
+            valueFormatter: params => fmtRate(params.value),
+            renderCell: params => (
+               <Tooltip describeChild title={suggestionFormula}>
+                  <span tabIndex={params.tabIndex}>{fmtRate(params.value)}</span>
+               </Tooltip>
+            )
          }
       ];
-   }, [years]);
+   }, [years, marginDefinition, suggestionFormula]);
 
    const saveAgreement = async ({ customerId, year, agreedRate }) => {
       setSavingAgreement(true);
@@ -193,58 +199,48 @@ export default function ClientRatesPage() {
 
    return (
       <Stack spacing={2}>
+         <PageHeader
+            title='Client Rates'
+            subtitle='Issued cohort hourly rate per client and year. Work entered and estimated costs are shown separately.'
+            businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+         />
+         <FilterToolbar>
+            {filter}
+            <TextField select size='small' label='Years' value={yearsBack} onChange={e => setYearsBack(Number(e.target.value))} sx={{ width: 110 }}>
+               {[3, 4, 5, 6, 8, 10].map(n => (
+                  <MenuItem key={n} value={n}>
+                     Last {n}
+                  </MenuItem>
+               ))}
+            </TextField>
+            <TextField size='small' label='Search client' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 200 }} />
+            <Chip
+               label={activeOnly ? 'Active clients' : 'All clients'}
+               color={activeOnly ? 'primary' : 'default'}
+               onClick={() => setActiveOnly(v => !v)}
+               variant={activeOnly ? 'filled' : 'outlined'}
+            />
+            <Button
+               startIcon={<DownloadIcon />}
+               disabled={!ready}
+               onClick={() => downloadClientRatesCsv(accountID, userID, { yearsBack, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'CSV export failed.'))}
+            >
+               CSV
+            </Button>
+         </FilterToolbar>
          <ReportingBasis kind="rates" />
-         <EntityPicker all allowInactive value={entityId} onChange={setEntityId} />
-         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent='space-between'>
-            <Box>
-               <Typography variant='h5'>Client Rates</Typography>
-               <Typography variant='body2' color='text.secondary'>
-                  Issued cohort hourly rate per client and year. Work entered and estimated costs are shown separately.
-               </Typography>
-            </Box>
-            <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap' useFlexGap>
-               {filter}
-               <TextField select size='small' label='Years' value={yearsBack} onChange={e => setYearsBack(Number(e.target.value))} sx={{ width: 110 }}>
-                  {[3, 4, 5, 6, 8, 10].map(n => (
-                     <MenuItem key={n} value={n}>
-                        Last {n}
-                     </MenuItem>
-                  ))}
-               </TextField>
-               <TextField size='small' label='Search client' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 200 }} />
-               <Chip
-                  label={activeOnly ? 'Active clients' : 'All clients'}
-                  color={activeOnly ? 'primary' : 'default'}
-                  onClick={() => setActiveOnly(v => !v)}
-                  variant={activeOnly ? 'filled' : 'outlined'}
-               />
-               <Button
-                  startIcon={<DownloadIcon />}
-                  disabled={!ready}
-                  onClick={() => downloadClientRatesCsv(accountID, userID, { yearsBack, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'CSV export failed.'))}
-               >
-                  CSV
-               </Button>
-            </Stack>
-         </Stack>
 
          {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
          {exclusionsError}
 
          {firm && (
-            <Paper variant='outlined' sx={{ p: 1.5 }}>
-               <Stack direction='row' spacing={3} flexWrap='wrap' useFlexGap>
-                  <Typography variant='body2'>
-                     Firm median rate {firm.last_full_year}: <b>{fmtRate(firm.years?.[firm.last_full_year]?.median_rate)}</b>
-                  </Typography>
-                  <Typography variant='body2'>
-                     Median YoY rate growth: <b>{fmtPct(firm.median_yoy_pct)}</b>
-                  </Typography>
-                  <Typography variant='body2' color='text.secondary'>
-                     Suggested rate = {firm.suggestion_formula}
-                  </Typography>
-               </Stack>
-            </Paper>
+            <StatTileGroup>
+               <StatTile title={`Firm median rate ${firm.last_full_year}`} value={fmtRate(firm.years?.[firm.last_full_year]?.median_rate)}
+                  explanation='Median effective hourly rate across clients for the last full year.' />
+               <StatTile title='Median YoY rate growth' value={fmtPct(firm.median_yoy_pct)}
+                  explanation={suggestionFormula ? `Suggested rate = ${suggestionFormula}` : 'Median year-over-year change in client rates.'}
+                  note={suggestionFormula && `Suggested rate = ${suggestionFormula}`} />
+            </StatTileGroup>
          )}
 
          {!ready && exclusionsError ? null : loadError ? (

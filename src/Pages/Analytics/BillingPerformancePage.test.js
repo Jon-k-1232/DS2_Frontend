@@ -19,3 +19,17 @@ it('shows unknown cost and empty periods without a misleading margin',async()=>{
 it('keeps the result available when a download fails',async()=>{downloadBillingPerformance.mockRejectedValue(Error('Download failed'));mount();await screen.findByText('Cost basis: estimated');fireEvent.click(screen.getByRole('button',{name:'PDF',exact:true}));expect(await screen.findByText('Download failed')).toBeInTheDocument();expect(screen.getByText('$160.00')).toBeInTheDocument();});
 
 it('does not label a period empty when its only activity is held work',async()=>{const r=data();r.totals={...r.totals,entries:0,issued_statements:0,gross_cash_received:0,collected:0,net_billed:0,held_work_hours:1,held_work_value:100};fetchBillingPerformance.mockResolvedValue({billingPerformance:r});mount();await screen.findByText('Cost basis: estimated');expect(screen.queryByText('No activity in this period.')).not.toBeInTheDocument();});
+
+it('shows the billing definition on the formatted tile and itemizes reconciliation', async () => {
+ const report = data();
+ report.definitions.billed = 'Net issued for the statement cohort.';
+ report.totals.gross_billed = 180;
+ fetchBillingPerformance.mockResolvedValue({billingPerformance: report});
+ mount();
+ expect(screen.getByRole('heading', {level: 1, name: 'Billing performance'})).toBeVisible();
+ const tile = await screen.findByRole('group', {name: 'Net billed'});
+ expect(tile).toHaveTextContent('$160.00');
+ fireEvent.mouseOver(tile);
+ expect(await screen.findByRole('tooltip')).toHaveTextContent(report.definitions.billed);
+ expect(screen.getByRole('definition', {name: 'Gross issued'})).toHaveTextContent('$180.00');
+});

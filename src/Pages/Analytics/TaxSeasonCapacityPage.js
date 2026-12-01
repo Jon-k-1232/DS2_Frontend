@@ -1,8 +1,10 @@
 import ReportingBasis from './ReportingBasis';
-import EntityPicker from '../../Components/BillingEntities/EntityPicker';
+import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup } from '../../Components/Design';
 import React, { useState, useEffect, useContext } from 'react';
 import {
-   Box,
+   Accordion,
+   AccordionSummary,
+   AccordionDetails,
    Stack,
    Typography,
    TextField,
@@ -16,6 +18,7 @@ import {
    LinearProgress,
    CircularProgress
 } from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import LoadError from '../../Components/LoadError';
 import { context } from '../../App';
 import { fetchTaxSeasonCapacity } from '../../Services/ApiCalls/AnalyticsCalls';
@@ -42,20 +45,6 @@ const groupByEmployee = rows => {
 };
 
 const totalOf = byWeek => Object.values(byWeek).reduce((s, v) => s + v, 0);
-
-const SummaryCard = ({ label, value, hint }) => (
-   <Paper variant='outlined' sx={{ p: 2, flex: 1, minWidth: 150 }}>
-      <Typography variant='body2' color='text.secondary'>
-         {label}
-      </Typography>
-      <Typography variant='h5'>{value}</Typography>
-      {hint && (
-         <Typography variant='caption' color='text.secondary'>
-            {hint}
-         </Typography>
-      )}
-   </Paper>
-);
 
 const HoursBar = ({ value, max }) => (
    <LinearProgress variant='determinate' value={max > 0 ? Math.min(100, (value / max) * 100) : 0} sx={{ height: 8, borderRadius: 4, minWidth: 80 }} />
@@ -160,26 +149,22 @@ export default function TaxSeasonCapacityPage() {
 
    return (
       <Stack spacing={2}>
+         <PageHeader
+            title='Tax Season Capacity'
+            subtitle={`Hours per employee per week, January 1 – April 15 — ${year} vs ${year - 1}.`}
+            businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+         />
+         <FilterToolbar>
+            {filter}
+            <TextField select size='small' label='Year' value={year} onChange={e => setYear(Number(e.target.value))} sx={{ width: 110 }}>
+               {yearOptions.map(y => (
+                  <MenuItem key={y} value={y}>
+                     {y}
+                  </MenuItem>
+               ))}
+            </TextField>
+         </FilterToolbar>
          <ReportingBasis kind="capacity" />
-         <EntityPicker all allowInactive value={entityId} onChange={setEntityId} />
-         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent='space-between'>
-            <Box>
-               <Typography variant='h5'>Tax Season Capacity</Typography>
-               <Typography variant='body2' color='text.secondary'>
-                  Hours per employee per week, January 1 – April 15 — {year} vs {year - 1}.
-               </Typography>
-            </Box>
-            <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap' useFlexGap>
-               {filter}
-               <TextField select size='small' label='Year' value={year} onChange={e => setYear(Number(e.target.value))} sx={{ width: 110 }}>
-                  {yearOptions.map(y => (
-                     <MenuItem key={y} value={y}>
-                        {y}
-                     </MenuItem>
-                  ))}
-               </TextField>
-            </Stack>
-         </Stack>
 
          {exclusionsError}
 
@@ -191,16 +176,20 @@ export default function TaxSeasonCapacityPage() {
             </Stack>
          ) : (
             <>
-               <Stack direction='row' spacing={2} flexWrap='wrap' useFlexGap>
-                  <SummaryCard label={`Total Hours ${year}`} value={fmtHours(totalCurrent)} />
-                  <SummaryCard label={`Total Hours ${year - 1}`} value={fmtHours(totalPrior)} />
-                  <SummaryCard
-                     label='Change %'
+               <StatTileGroup>
+                  <StatTile title={`Total Hours ${year}`} value={fmtHours(totalCurrent)}
+                     explanation='Total staff hours from January 1 through April 15 in the selected year.' />
+                  <StatTile title={`Total Hours ${year - 1}`} value={fmtHours(totalPrior)}
+                     explanation='Total staff hours in the same period of the prior year.' />
+                  <StatTile
+                     title='Change %'
+                     explanation='Change in total hours divided by prior-year hours, expressed as a percentage.'
                      value={changePct == null ? '—' : `${changePct >= 0 ? '+' : ''}${changePct.toFixed(1)}%`}
-                     hint={`vs ${year - 1}`}
+                     note={`vs ${year - 1}`}
                   />
-                  <SummaryCard label='Peak Week' value={peakWeek == null ? '—' : `Week ${peakWeek}`} hint={`highest total hours in ${year}`} />
-               </Stack>
+                  <StatTile title='Peak Week' value={peakWeek == null ? '—' : `Week ${peakWeek}`} note={`highest total hours in ${year}`}
+                     explanation='The week with the most staff hours in the selected season.' />
+               </StatTileGroup>
 
                <Paper variant='outlined' sx={{ p: 2 }}>
                   <Typography variant='subtitle1' sx={{ mb: 1 }}>
@@ -209,17 +198,23 @@ export default function TaxSeasonCapacityPage() {
                   <WeekTable year={year} currentByWeek={firmCurrentByWeek} priorByWeek={firmPriorByWeek} />
                </Paper>
 
-               {employees.map(employee => {
+               {employees.map((employee, index) => {
                   const curByWeek = currentByEmployee[employee] || {};
                   const priByWeek = priorByEmployee[employee] || {};
                   return (
-                     <Paper key={employee} variant='outlined' sx={{ p: 2 }}>
-                        <Typography variant='subtitle1'>{employeeLabels[employee]}</Typography>
-                        <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 1 }}>
-                           {fmtHours(totalOf(curByWeek))} hrs vs {fmtHours(totalOf(priByWeek))} last year
-                        </Typography>
-                        <WeekTable year={year} currentByWeek={curByWeek} priorByWeek={priByWeek} />
-                     </Paper>
+                     <Accordion key={employee} variant='outlined' disableGutters defaultExpanded={index === 0}>
+                        <AccordionSummary id={`employee-${index}-header`} aria-controls={`employee-${index}-weeks`} expandIcon={<ExpandMoreIcon />}>
+                           <Stack direction='row' flexWrap='wrap' useFlexGap gap={1} alignItems='baseline'>
+                              <Typography variant='subtitle1'>{employeeLabels[employee]}</Typography>
+                              <Typography variant='body2' color='text.secondary'>
+                                 {fmtHours(totalOf(curByWeek))} hrs vs {fmtHours(totalOf(priByWeek))} last year
+                              </Typography>
+                           </Stack>
+                        </AccordionSummary>
+                        <AccordionDetails>
+                           <WeekTable year={year} currentByWeek={curByWeek} priorByWeek={priByWeek} />
+                        </AccordionDetails>
+                     </Accordion>
                   );
                })}
             </>

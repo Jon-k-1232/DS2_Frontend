@@ -1,9 +1,9 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { DataGrid } from '@mui/x-data-grid';
-import dayjs from 'dayjs';
+import { dateColumn, PageHeader, SummaryCard } from '../../../Components/Design';
 import { context } from '../../../App';
 import FileDropzone from '../../../Components/FileDropzone/FileDropzone';
 import { deleteTimeTrackerTemplate, fetchTimeTrackerTemplates, uploadTimeTrackerTemplate } from '../../../Services/ApiCalls/TimeTrackingCalls';
@@ -64,16 +64,7 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
             flex: 1,
             minWidth: 250
          },
-         {
-            field: 'uploadedAt',
-            headerName: 'Uploaded',
-            flex: 1,
-            minWidth: 200,
-            valueFormatter: params => {
-               if (!params.value) return '—';
-               return dayjs(params.value).format('MMMM D, YYYY h:mm:ss A');
-            }
-         },
+         dateColumn({ field: 'uploadedAt', headerName: 'Uploaded', flex: 1, minWidth: 200 }),
          {
             field: 'size',
             headerName: 'Size',
@@ -147,6 +138,7 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
 
    return (
       <Stack spacing={3}>
+         <PageHeader title='Tracker template' />
          {showOwnerManagedMessage && (
             <Alert severity='info'>
                The shared tracker template is managed by the primary firm account. There is nothing to upload or delete here.
@@ -160,15 +152,7 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
          )}
 
          {!managedByOwnerAccount && (
-            <Paper
-               sx={{
-                  p: 4,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 3
-               }}
-            >
-               <Typography variant='h5'>Upload New Tracker Template</Typography>
+            <SummaryCard label='Upload New Tracker Template' header={<Typography component='h2' variant='h6'>Upload New Tracker Template</Typography>}>
                <Typography variant='body2' color='text.secondary'>
                   Upload the latest time tracker template. Uploads are stored in S3 under the tracker versions directory and made available for download to your team.
                </Typography>
@@ -192,18 +176,10 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
                      {uploading ? 'Saving...' : 'Upload Template'}
                   </Button>
                </Stack>
-            </Paper>
+            </SummaryCard>
          )}
 
-         <Paper
-            sx={{
-               p: 4,
-               display: 'flex',
-               flexDirection: 'column',
-               gap: 2
-            }}
-         >
-            <Typography variant='h6'>Existing Tracker Templates</Typography>
+         <SummaryCard label='Existing Tracker Templates' header={<Typography component='h2' variant='h6'>Existing Tracker Templates</Typography>}>
             <Typography variant='body2' color='text.secondary'>
                {showOwnerManagedMessage
                   ? 'Managed by the primary firm account — there are no templates to show here.'
@@ -224,7 +200,7 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
                   }}
                />
             )}
-         </Paper>
+         </SummaryCard>
 
          <Dialog
             open={deleteDialogOpen}

@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Stack } from '@mui/material';
+import { SectionSkeleton } from '../../../Components/Design';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import NewJobCategory from '../JobForms/AddJob/NewJobCategory';
-import AddIcon from '@mui/icons-material/Add';
-import palette from '../../../Theme/palette';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import useBillingRules from '../../../Components/BillingRules/useBillingRules';
 import { BillingRulesContext, BusinessRulesBar, RuleChangeDialog, billableColumn, categoryBusinessColumn, withRuleColumns } from '../../../Components/BillingRules/RuleControls';
@@ -14,8 +13,7 @@ export default function JobCatagoriesGrid({ customerData, setCustomerData }) {
    const { jobCategoriesList: { activeJobCategoriesData = {} } = {} } = customerData || {};
 
    if (!customerData || !customerData.jobCategoriesList || !customerData.jobCategoriesList.activeJobCategoriesData) {
-      // Render a loading indicator or an empty state here
-      return <div>Loading...</div>;
+      return <SectionSkeleton label='Loading job categories' />;
    }
 
    // A new category has no rule row yet; re-read the rules so it gets its controls.
@@ -23,15 +21,6 @@ export default function JobCatagoriesGrid({ customerData, setCustomerData }) {
       setCustomerData(data);
       rules.refresh();
    };
-
-   const gridButtons = [
-      {
-         dialogTitle: 'New Job Category',
-         tooltipText: 'Add a New Job Category',
-         icon: () => <AddIcon style={{ color: palette.primary.main }} />,
-         component: () => <NewJobCategory customerData={customerData} setCustomerData={setDataAndRefreshRules} />
-      }
-   ];
 
    // The cell stamps the request with the business it is showing.
    const onRequest = change => setRequest(change);
@@ -45,14 +34,16 @@ export default function JobCatagoriesGrid({ customerData, setCustomerData }) {
    return (
       <BillingRulesContext.Provider value={rules}>
          <Stack spacing={3}>
-            <BusinessRulesBar rules={rules} noun='job categories' />
+            <BusinessRulesBar
+               rules={rules} noun='job categories' title='Job categories'
+               addLabel='Add a New Job Category' dialogTitle='New Job Category'
+               addForm={<NewJobCategory customerData={customerData} setCustomerData={setDataAndRefreshRules} />}
+            />
             <DataGridTable
-               title='Job Categories'
                tableData={filteredGrid}
                checkboxSelection={false}
                enableSingleRowClick
                rowSelectionOnly
-               arrayOfButtons={gridButtons}
                routeToPass={'/settings/job-categories/editJobCategory'}
             />
          </Stack>
