@@ -30,7 +30,17 @@ test('help has no stale sidebar keys and the Obsidian document is the generated 
     expect(destinations).toContain(route);
   }
   expect(renderHelpMarkdown()).toContain('# About DS2 pages');
-  expect(require('fs').readFileSync(require('path').resolve(__dirname, '../../../DS2_Backend/docs/platform/page-help.md'), 'utf8')).toBe(renderHelpMarkdown());
+});
+
+// The mirror lives in the sibling DS2_Backend checkout. CI has no sibling, so only this comparison
+// is skipped there; the local release gate has the sibling and still runs it.
+const pageHelpMirror = require('path').resolve(__dirname, '../../../DS2_Backend/docs/platform/page-help.md');
+const mirrorPresent = require('fs').existsSync(pageHelpMirror);
+if (!mirrorPresent) {
+  console.info(`page-help mirror comparison skipped: ${pageHelpMirror} not found (no sibling DS2_Backend checkout). Run it in the local release gate.`);
+}
+(mirrorPresent ? test : test.skip)('the Obsidian page-help document in DS2_Backend is the generated content', () => {
+  expect(require('fs').readFileSync(pageHelpMirror, 'utf8')).toBe(renderHelpMarkdown());
 });
 test('billing rules help explains the Billable boxes, business setting, Bill anyway and the Post to buttons', () => {
   const text = route => pageHelp[route].bullets.join(' ');
