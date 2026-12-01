@@ -8,7 +8,8 @@ import LoadError from '../../../Components/LoadError';
 const money=v=>Number(v || 0).toLocaleString('en-US',{style:'currency',currency:'USD'});
 export const auditTime=v=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Phoenix',dateStyle:'medium',timeStyle:'short'}).format(new Date(v));
 const recordLabel=type=>type==='client'?'Client record':'Full evidence record';
-export default function CustomerProfileAuditRecord({profileData,entityId=null}) {
+// The record is client-wide: no request names a business, because a business filter leaves entries out.
+export default function CustomerProfileAuditRecord({profileData}) {
    const {loggedInUser}=useContext(context);
    const customerID=profileData?.customerData?.customerData?.customer_id;
    const {accountID,userID}=loggedInUser;
@@ -25,21 +26,22 @@ export default function CustomerProfileAuditRecord({profileData,entityId=null}) 
       let active=true;
       if(!allowed || !customerID)return undefined;
       setLoading(true);setData(null);setPrinted({records:[],total:0});setError('');setLoadError('');
-      Promise.all([fetchAuditRecord(ids,{...filter,...(entityId?{entityId}:{})}),fetchPrintedRecords(ids,recordOffset,entityId)])
+      Promise.all([fetchAuditRecord(ids,filter),fetchPrintedRecords(ids,recordOffset)])
          .then(([history,records])=>{if(active){setData(history);setPrinted(records);}})
          .catch(e=>{if(active)setLoadError(e.response?.data?.message || e.message || 'Unable to load Audit Record.');})
          .finally(()=>{if(active)setLoading(false);});
       return ()=>{active=false;};
-   },[ids,allowed,customerID,filter,recordOffset,refresh,entityId]);
+   },[ids,allowed,customerID,filter,recordOffset,refresh]);
    const action=async fn=>{setBusy(true);setError('');try{await fn();}catch(e){setError(e.response?.data?.message || e.message || 'Unable to complete request.');}finally{setBusy(false);}};
    if(!allowed)return <Alert severity='error'>Audit Record is restricted to admins and super admins.</Alert>;
    const apply=()=>{if(range.startDate && range.endDate && range.startDate>range.endDate){setError('Start date must not be after end date.');return;}setFilter({...range,offset:0,limit:25});};
    const print=()=>action(async()=>{
-      const result=await printAuditRecord(ids,{startDate:filter.startDate,endDate:filter.endDate,recordType,...(entityId?{entityId}:{})});
+      const result=await printAuditRecord(ids,{startDate:filter.startDate,endDate:filter.endDate,recordType});
       setRefresh(n=>n+1);await openAuditRecord(ids,result.record.record_id);
    });
    return <Box sx={{pt:2}}><Stack spacing={2}>
       <Typography variant='h6'>Audit Record</Typography>
+      <Typography variant='caption'>This record covers all of this client's businesses.</Typography>
       <Typography variant='body2'>Account history from saved records. All times America/Phoenix. Drafts remain editable; finalize means sent and locked.</Typography>
       <Stack direction='row' spacing={1} flexWrap='wrap'>
          <TextField size='small' label='From' type='date' value={range.startDate} onChange={e=>setRange({...range,startDate:e.target.value})} InputLabelProps={{shrink:true}} />

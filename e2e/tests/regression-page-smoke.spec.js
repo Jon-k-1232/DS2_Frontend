@@ -17,10 +17,19 @@ function canOpen(accessLevel, permission = 'staff') {
   if (!roles[permission]) throw new Error(`Unknown page permission: ${permission}`);
   return roles[permission].includes(role);
 }
+const navigationGroups = () => JSON.parse(fs.readFileSync(path.join(__dirname,'../../src/Routes/navigation.json'),'utf8'));
 function leafPages() {
-  const navigation = JSON.parse(fs.readFileSync(path.join(__dirname,'../../src/Routes/navigation.json'),'utf8'));
   const leaves = nodes => nodes.flatMap(node => node.children ? leaves(node.children) : [node]);
-  return leaves(navigation);
+  return leaves(navigationGroups());
+}
+// The page header holds the breadcrumbs and page help only. The former quick-action row is gone,
+// so neither the top bar nor the header links anywhere from a page's own address.
+async function expectNoQuickActions(page, timeout) {
+  const header = page.locator('#main-content > :first-child');
+  await expect(header.getByRole('navigation',{name:'Breadcrumbs'})).toBeVisible({timeout});
+  await expect(header.getByRole('link')).toHaveCount(0,{timeout});
+  await expect(page.getByRole('banner').getByRole('link')).toHaveCount(0,{timeout});
+  for (const role of ['button','link']) await expect(page.getByRole(role,{name:'Enter time',exact:true})).toHaveCount(0,{timeout});
 }
 // Pairs of visible form controls whose boxes intersect by more than 2px both ways.
 function overlappingControls() {
@@ -73,6 +82,7 @@ async function visit(context, leaf, allowed) {
       // Checked after loading, so a late redirect to another page is caught.
       const {pathname} = new URL(page.url());
       if (pathname !== leaf.path) fail(`ended on ${pathname}`);
+      await check('quick actions shown in the page header', () => expectNoQuickActions(page,remaining()));
       await check('could not check for Unauthorized text', async () => {
         if (await page.getByText(/Unauthorized/).filter({visible:true}).count()) fail('shows "Unauthorized"');
       });
@@ -98,6 +108,24 @@ for (const identity of ['admin','employee']) {
         });
       }
       expect(failures,`\n${failures.join('\n')}\n`).toEqual([]);
+    });
+    test(`the menu offers only the pages ${identity} may open`, async ({page}) => {
+      const {accessLevel} = identities[identity];
+      const groups = navigationGroups().map(group => ({...group,allowed:group.children.filter(leaf => canOpen(accessLevel,leaf.permission))}));
+      await page.goto(groups.flatMap(group => group.allowed)[0].path);
+      const menu = page.getByRole('navigation',{name:'Primary navigation'});
+      await expect(menu).toBeVisible();
+      for (const {title,allowed} of groups) {
+        // A group with no permitted page is left out altogether.
+        await expect(menu.getByRole('button',{name:title,exact:true}),title).toHaveCount(allowed.length ? 1 : 0);
+        if (!allowed.length) continue;
+        const expand = menu.getByRole('button',{name:`Expand ${title} menu`,exact:true});
+        // The current page's group is already open.
+        if (await expand.count()) await expand.click();
+        await expect(menu.getByRole('button',{name:`Collapse ${title} menu`,exact:true})).toBeVisible();
+        const links = menu.locator(`[aria-label="${title}"]`).getByRole('link');
+        await expect(links,title).toHaveText(allowed.map(leaf => leaf.title));
+      }
     });
   });
 }

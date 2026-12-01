@@ -153,6 +153,15 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
       heldContact.current = { customerID, contact: profileData.customerData.customerData };
    }
    const editContact = heldContact.current?.contact;
+   // A client's name and contact are the same in every business, so the card keeps the last loaded ones while
+   // another business of that client loads. A reload (callProfileData) starts again without them.
+   const lastClient = useRef(null);
+   const loadedContact = profileData?.status === 200 ? profileData.customerData?.customerData : null;
+   if (loadedContact) lastClient.current = { customerID, loadedAt: callProfileData, contact: loadedContact };
+   const switchingContact =
+      !profileData && lastClient.current?.customerID === customerID && lastClient.current.loadedAt === callProfileData
+         ? lastClient.current.contact
+         : null;
    // What the header and the ledger tabs show: the selected business's records only.
    const businessProfile = useMemo(() => scopeProfile(profileData, entityId, entityId === defaultId), [profileData, entityId, defaultId]);
 
@@ -214,7 +223,7 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
          ) : (
             <CustomerProfile
                profileData={businessProfile}
-               heldContact={editContact}
+               heldContact={editContact || switchingContact}
                entityId={entityId}
                isDefaultBusiness={entityId === defaultId}
                businessName={findBusiness(entities, entityId)?.name}
@@ -256,7 +265,7 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
                            />
                         }
                      />
-                     <Route path='auditRecord' element={<AuditRecordProtectedAccess><CustomerProfileAuditRecord profileData={businessProfile} entityId={entityId} /></AuditRecordProtectedAccess>} />
+                     <Route path='auditRecord' element={<AuditRecordProtectedAccess><CustomerProfileAuditRecord profileData={businessProfile} /></AuditRecordProtectedAccess>} />
                   </Routes>
                </Box>
             )}

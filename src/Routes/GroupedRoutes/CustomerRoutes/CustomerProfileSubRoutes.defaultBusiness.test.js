@@ -43,6 +43,8 @@ function Where() {
          <div data-testid='where'>{location.pathname + location.search + location.hash}</div>
          <button onClick={() => navigate(-1)}>Back</button>
          <Link to='/clients/8'>Next client</Link>
+         {/* Stays on the mounted profile: no redirect to the opening tab, no business to choose. */}
+         <Link to='/clients/8/statements?entityId=2'>Next client statements</Link>
       </>
    );
 }
@@ -140,6 +142,64 @@ it('changing the Business selector replaces entityId and reloads the header, and
    await screen.findByText('$200.00');
    expect(url()).toBe('/clients/7/credits?entityId=2');
    expect(balanceReads()).toHaveLength(1);
+});
+
+const loaded = customerID => ({ status: 200, customerData: { customerData: { customer_id: customerID, customer_name: `Client ${customerID}` } } });
+// The next profile read stays pending until the returned function is called.
+const holdNextProfile = () => {
+   let finish;
+   fetchCustomerProfileInformation.mockImplementationOnce(() => new Promise(resolve => (finish = resolve)));
+   return response => act(async () => finish(response));
+};
+const loadingSections = ['Loading balances', 'Loading billing and balances', 'Loading recurring plan'];
+
+it('keeps the client card, the toggle and its focus while another business loads', async () => {
+   mockBalances([balanceRow(2, { billed: 100 }), balanceRow(3, { heldFunds: 5 })]);
+   renderProfile('/clients/7');
+   await screen.findByText('$300.00');
+   const card = screen.getByRole('region', { name: 'Client summary' });
+   const tax = await screen.findByRole('button', { name: 'Tax' });
+   const finish = holdNextProfile();
+
+   tax.focus();
+   fireEvent.click(tax);
+
+   expect(url()).toBe('/clients/7/statements?entityId=2');
+   expect(screen.getByRole('region', { name: 'Client summary' })).toBe(card);
+   expect(within(card).getByRole('heading', { name: 'Client 7' })).toBeVisible();
+   expect(within(card).getByText('Client #7')).toBeVisible();
+   expect(within(card).getByRole('definition', { name: 'Contact name' })).toHaveTextContent('Client 7');
+   expect(within(card).getByRole('button', { name: 'Edit client' })).toBeVisible();
+   expect(picker().getByRole('button', { pressed: true })).toBe(tax);
+   expect(tax).toHaveFocus();
+   // Only the tiles and the two business columns wait; nothing of the old business is left in them.
+   expect(within(card).getAllByRole('status').map(status => status.getAttribute('aria-label'))).toEqual(loadingSections);
+   expect(screen.queryByRole('group', { name: 'Current Balance' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('definition', { name: 'Outstanding total' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('definition', { name: 'Recurring client' })).not.toBeInTheDocument();
+
+   await finish(loaded(7));
+
+   expect(await screen.findByText('$200.00')).toBeVisible();
+   expect(within(card).queryByRole('status')).not.toBeInTheDocument();
+   expect(tax).toHaveFocus();
+});
+
+it('does not keep one client’s card while another client loads', async () => {
+   mockBalances([balanceRow(2, { billed: 100 }), balanceRow(3)]);
+   renderProfile('/clients/7');
+   await screen.findByText('$200.00');
+   const finish = holdNextProfile();
+
+   fireEvent.click(screen.getByRole('link', { name: 'Next client statements' }));
+
+   expect(screen.getByRole('region', { name: 'Loading client summary', busy: true })).toBeVisible();
+   expect(screen.queryByRole('heading', { name: 'Client 7' })).not.toBeInTheDocument();
+   await waitFor(() => expect(profileLoads()).toEqual([[7, 2], [8, 2]]));
+   expect(screen.queryByRole('heading', { name: 'Client 7' })).not.toBeInTheDocument();
+
+   await finish(loaded(8));
+   expect(await screen.findByRole('heading', { name: 'Client 8' })).toBeVisible();
 });
 
 it('chooses again for another client', async () => {

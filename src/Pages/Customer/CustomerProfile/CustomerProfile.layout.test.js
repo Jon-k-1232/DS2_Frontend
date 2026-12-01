@@ -55,14 +55,21 @@ describe('the summary card', () => {
       expect(card.queryByLabelText('Statement from')).not.toBeInTheDocument();
       expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings.entityId).toBe(2);
 
-      fireEvent.click(card.getByRole('button', { name: 'Hide details' }));
+      const hide = card.getByRole('button', { name: 'Hide details' });
+      expect(document.getElementById(hide.getAttribute('aria-controls'))).toHaveTextContent('Contact name');
+      fireEvent.click(hide);
       await waitFor(() => expect(screen.queryByText('Contact name')).not.toBeInTheDocument());
+      // The details are gone, so nothing points at them.
+      expect(card.getByRole('button', { name: 'Show details' })).not.toHaveAttribute('aria-controls');
       expect(card.getByText('$290.00')).toBeVisible();
       view.unmount();
       renderProfile(2);
       await screen.findByText('$290.00');
-      fireEvent.click(screen.getByRole('button', { name: 'Show details', expanded: false }));
+      const show = screen.getByRole('button', { name: 'Show details', expanded: false });
+      expect(show).not.toHaveAttribute('aria-controls');
+      fireEvent.click(show);
       expect(await screen.findByText('Contact name')).toBeVisible();
+      expect(document.getElementById(show.getAttribute('aria-controls'))).toHaveTextContent('Contact name');
    });
 
    it('keeps a partly filled address', async () => {
@@ -77,8 +84,11 @@ describe('the summary card', () => {
       renderProfile(2);
       expect(screen.getByRole('status', { name: 'Loading balances' })).toBeVisible();
       expect(screen.queryByRole('group', { name: 'Current Balance' })).not.toBeInTheDocument();
+      expect(screen.getByRole('status', { name: 'Loading billing and balances' })).toBeVisible();
+      expect(screen.getByRole('status', { name: 'Loading recurring plan' })).toBeVisible();
+      expect(detail('Company')).toBe('Fixture LLC');
       await act(async () => finish(preview()));
-      expect(screen.queryByRole('status', { name: 'Loading balances' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
       expect(screen.getByText('$290.00')).toBeVisible();
    });
 });

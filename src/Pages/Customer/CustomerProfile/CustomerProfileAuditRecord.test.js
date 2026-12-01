@@ -7,7 +7,7 @@ jest.mock('../../../App',()=>({context:require('react').createContext({})}));
 jest.mock('../../../Services/ApiCalls/AuditRecordCalls',()=>({fetchAuditRecord:jest.fn(),fetchPrintedRecords:jest.fn(),printAuditRecord:jest.fn(),openAuditRecord:jest.fn(),verifyAuditRecord:jest.fn()}));
 const record={record_id:'saved-id',record_type:'client',generated_by:2,generated_by_name:'Ada Admin',generated_at:'2026-09-25T06:00:00Z',document_sha256:'123abc',start_date:'2026-01-01T07:00:00.000Z',end_date:'2026-02-01T07:00:00.000Z'};
 const history={opening_balance:10,closing_balance:30,current:{running_balance:30,billed_balance:20,unbilled_balance:10,retainer_available:5},total:26,methodology:'Saved database records',entries:[{id:1,occurred_at:'2026-09-25T06:00:00Z',running_balance:30,retainer_available:5,correlation_id:'request-id',presentation:{description:'Work changed - Form 1040: 1 h x $30.00',actors:['Ada Admin'],debit:'$20.00',credit:'$0.00',balance:'$30.00',retainer:'$5.00',changes:[{event_id:1,operation:'Changed',label:'Form 1040 work on Mar 3, 2026',actor:'Ada Admin',reason:'Fix charge',fields:[{field:'total_transaction',text:'Charge: $10.00 -> $30.00'}],summaries:[]}]},events:[{event_id:1,entity:'customer_transactions',entity_id:8,kind:'Work',action:'update',actor_name:'Ada Admin',actor_user_id:2,source:'PUT /transactions',reason:'Fix charge',debit:20,changes:{total_transaction:{before:10,after:30}}}]}]};
-const view=(role='Admin',customer=7,entityId=null)=><context.Provider value={{loggedInUser:{accountID:1,userID:2,accessLevel:role}}}><AuditRecord profileData={{customerData:{customerData:{customer_id:customer}}}} entityId={entityId} /></context.Provider>;
+const view=(role='Admin',customer=7,props={})=><context.Provider value={{loggedInUser:{accountID:1,userID:2,accessLevel:role}}}><AuditRecord profileData={{customerData:{customerData:{customer_id:customer}}}} {...props} /></context.Provider>;
 beforeEach(()=>{jest.clearAllMocks();calls.fetchAuditRecord.mockResolvedValue(history);calls.fetchPrintedRecords.mockResolvedValue({records:[record],total:26});calls.printAuditRecord.mockResolvedValue({record});calls.openAuditRecord.mockResolvedValue();calls.verifyAuditRecord.mockResolvedValue({valid:true});});
 it.each(['Admin','Super Admin'])('allows %s and shows deterministic changes, amounts and Phoenix time',async role=>{render(view(role));await screen.findByText('Fix charge',{exact:false});expect(screen.getByText('Charge: $10.00 → $30.00')).toBeInTheDocument();expect(screen.getByText(/SHA-256: 123abc/)).toBeInTheDocument();expect(screen.getAllByText(/Sep 24, 2026/).length).toBeGreaterThan(0);expect(auditTime('2026-09-25T06:00:00Z')).toContain('Sep 24');expect(screen.getByText(/2026-01-01 – 2026-02-01/)).toBeInTheDocument();});
 it.each(['User','Manager','Owner',''])('refuses %s before fetching and protects direct navigation',role=>{render(view(role));expect(screen.getByRole('alert')).toHaveTextContent('restricted');expect(calls.fetchAuditRecord).not.toHaveBeenCalled();expect(canAccessAuditRecord({accessLevel:role})).toBe(false);});
@@ -19,7 +19,16 @@ it('filters and paginates history and records independently',async()=>{
  await waitFor(()=>expect(screen.getByText('Next history')).not.toBeDisabled());fireEvent.click(screen.getByText('Next history'));
  await waitFor(()=>expect(calls.fetchAuditRecord).toHaveBeenLastCalledWith(expect.any(Object),expect.objectContaining({offset:25})));
  await waitFor(()=>expect(screen.getByText('Next records')).not.toBeDisabled());fireEvent.click(screen.getByText('Next records'));
- await waitFor(()=>expect(calls.fetchPrintedRecords).toHaveBeenLastCalledWith(expect.any(Object),25,null));
+ await waitFor(()=>expect(calls.fetchPrintedRecords).toHaveBeenLastCalledWith(expect.any(Object),25));
+});
+it('covers every business: says so, and names no business when reading or printing, even if one is handed to it',async()=>{
+ render(view('Admin',7,{entityId:5}));await screen.findByText(/SHA-256: 123abc/);
+ expect(screen.getByText("This record covers all of this client's businesses.")).toBeVisible();
+ expect(calls.fetchAuditRecord.mock.calls).toEqual([[{accountID:1,userID:2,customerID:7},{startDate:'',endDate:'',offset:0,limit:25}]]);
+ expect(calls.fetchPrintedRecords.mock.calls).toEqual([[{accountID:1,userID:2,customerID:7},0]]);
+ fireEvent.click(screen.getByText('Print record'));
+ await waitFor(()=>expect(calls.printAuditRecord.mock.calls).toEqual([[{accountID:1,userID:2,customerID:7},{startDate:'',endDate:'',recordType:'client'}]]));
+ await waitFor(()=>expect(screen.getByText('Print record')).not.toBeDisabled());
 });
 it('validates reversed ranges without fetching',async()=>{render(view());await screen.findByText(/SHA-256: 123abc/);const count=calls.fetchAuditRecord.mock.calls.length;fireEvent.change(screen.getByLabelText('From'),{target:{value:'2027-01-01'}});fireEvent.change(screen.getByLabelText('Through'),{target:{value:'2026-01-01'}});fireEvent.click(screen.getByText('Apply dates'));expect(screen.getByRole('alert')).toHaveTextContent('Start date');expect(calls.fetchAuditRecord).toHaveBeenCalledTimes(count);});
 it('prints the applied range, reopens its ID and reopens older stored bytes without regeneration',async()=>{
@@ -31,9 +40,9 @@ it('prints the applied range, reopens its ID and reopens older stored bytes with
 });
 it('verifies and reports integrity failures',async()=>{calls.verifyAuditRecord.mockResolvedValue({valid:false});render(view());await screen.findByText(/SHA-256: 123abc/);fireEvent.click(screen.getByText('Verify'));expect(await screen.findByText('Verification failed')).toBeInTheDocument();});
 it('shows load and print failures and allows retry',async()=>{calls.fetchAuditRecord.mockRejectedValueOnce({response:{data:{message:'Audit DB failed'}}});render(view());expect(await screen.findByText('Audit DB failed')).toBeInTheDocument();fireEvent.click(screen.getByText('Apply dates'));await screen.findByText('Saved database records');calls.printAuditRecord.mockRejectedValueOnce(Error('Storage unavailable'));fireEvent.click(screen.getByText('Print record'));expect(await screen.findByText('Storage unavailable')).toBeInTheDocument();expect(calls.openAuditRecord).not.toHaveBeenCalled();});
-it('does not call a failed read "No printed records", and Retry reloads the same client, business and date range',async()=>{
+it('does not call a failed read "No printed records", and Retry reloads the same client and date range',async()=>{
  calls.fetchPrintedRecords.mockResolvedValue({records:[],total:0});
- render(view('Admin',7,5));await screen.findByText('No printed records.');
+ render(view());await screen.findByText('No printed records.');
  calls.fetchPrintedRecords.mockRejectedValueOnce(Error('Printed records unavailable'));
  fireEvent.change(screen.getByLabelText('From'),{target:{value:'2026-01-01'}});fireEvent.change(screen.getByLabelText('Through'),{target:{value:'2026-02-01'}});fireEvent.click(screen.getByText('Apply dates'));
  expect(await screen.findByText('Printed records unavailable')).toBeInTheDocument();
@@ -42,9 +51,9 @@ it('does not call a failed read "No printed records", and Retry reloads the same
  expect(await screen.findByText('No printed records.')).toBeInTheDocument();
  expect(screen.queryByText('Printed records unavailable')).not.toBeInTheDocument();
  expect(calls.fetchAuditRecord).toHaveBeenCalledTimes(3);
- expect(calls.fetchAuditRecord).toHaveBeenLastCalledWith({accountID:1,userID:2,customerID:7},{startDate:'2026-01-01',endDate:'2026-02-01',offset:0,limit:25,entityId:5});
+ expect(calls.fetchAuditRecord).toHaveBeenLastCalledWith({accountID:1,userID:2,customerID:7},{startDate:'2026-01-01',endDate:'2026-02-01',offset:0,limit:25});
  expect(calls.fetchPrintedRecords).toHaveBeenCalledTimes(3);
- expect(calls.fetchPrintedRecords).toHaveBeenLastCalledWith({accountID:1,userID:2,customerID:7},0,5);
+ expect(calls.fetchPrintedRecords).toHaveBeenLastCalledWith({accountID:1,userID:2,customerID:7},0);
 });
 it('ignores a slower response for a previous customer',async()=>{let finish;calls.fetchAuditRecord.mockImplementationOnce(()=>new Promise(r=>{finish=r;}));const result=render(view());result.rerender(view('Admin',8));await screen.findByText('Saved database records');await act(async()=>finish({...history,methodology:'Wrong client'}));expect(screen.queryByText('Wrong client')).not.toBeInTheDocument();});
 it('renders empty and reconstructed history honestly',async()=>{calls.fetchAuditRecord.mockResolvedValue({...history,entries:[],total:0});calls.fetchPrintedRecords.mockResolvedValue({records:[],total:0});const result=render(view());expect(await screen.findByText('No history in this date range.')).toBeInTheDocument();expect(screen.getByText('No printed records.')).toBeInTheDocument();result.unmount();calls.fetchAuditRecord.mockResolvedValue({...history,entries:[{...history.entries[0],reconstructed:true}]});render(view());expect(await screen.findByText('Reconstructed from existing records, before audit logging began')).toBeInTheDocument();});

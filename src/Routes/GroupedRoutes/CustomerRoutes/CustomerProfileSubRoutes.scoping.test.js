@@ -20,7 +20,7 @@ jest.mock('../../../Services/ApiCalls/PutCalls', () => ({ putEditCustomer: jest.
 // The header, the grid tabs and the receipt list are real. These pages read by entityId themselves, so they only report it.
 jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileAIAudit', () => props => <div>AI Audit for business {props.entityId}</div>);
 jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileExplain', () => props => <div>Explain for business {props.entityId}</div>);
-jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileAuditRecord', () => props => <div>Audit Record for business {props.entityId}</div>);
+jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileAuditRecord', () => props => <div>Audit Record for business {props.entityId ?? 'none'}</div>);
 jest.mock('../../../Pages/Customer/CustomerProfile/RetainerEvents', () => props => <div data-testid='events'>{props.rows.map(row => row.display_name).join(', ')}</div>);
 // jsdom has no layout; render every row and column of the real grid.
 jest.mock('@mui/x-data-grid', () => {
@@ -303,9 +303,13 @@ test('the receipt list requests the selected business, and offers no Receive pay
 
 test.each([
    ['explain', 'Explain for business 2'],
-   ['aiAudit', 'AI Audit for business 2'],
-   ['auditRecord', 'Audit Record for business 2']
+   ['aiAudit', 'AI Audit for business 2']
 ])('the %s tab is given the selected business to request', async (tab, text) => {
    renderProfile(`/clients/7/${tab}?entityId=2`, 'Super Admin');
    expect(await screen.findByText(text)).toBeInTheDocument();
+});
+
+test('the auditRecord tab is client-wide, so it is given no business', async () => {
+   renderProfile('/clients/7/auditRecord?entityId=2', 'Super Admin');
+   expect(await screen.findByText('Audit Record for business none')).toBeInTheDocument();
 });

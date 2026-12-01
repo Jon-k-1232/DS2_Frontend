@@ -69,7 +69,8 @@ test('an Account audit link selects its business; switching businesses through t
 
    await choose('5');
    // The old profile is not shown for the new business: Explain waits for the profile of business 5.
-   expect(screen.getByRole('region', { name: 'Loading client summary', busy: true })).toBeVisible();
+   expect(screen.getByRole('status', { name: 'Loading balances' })).toBeVisible();
+   expect(screen.queryByText(/Nothing to fix/)).not.toBeInTheDocument();
    expect(await screen.findByText(/Nothing to fix/)).toBeVisible();
    await pickerShows('5');
    expect(screen.getByTestId('where')).toHaveTextContent(/^\/clients\/7\/explain\?entityId=5$/);

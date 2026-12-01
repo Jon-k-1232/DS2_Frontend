@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import CustomerProfilePayments from './CustomerProfilePayments';
 import CustomerRetainers from './CustomerRetainers';
@@ -8,6 +8,11 @@ jest.mock('../../../App', () => ({ context: require('react').createContext({}) }
 jest.mock('../../../Services/ApiCalls/ReceiptCalls', () => ({ receiptCall: jest.fn() }));
 jest.mock('../../../Components/DataGrids/DataGrid', () => () => <div role='grid' />);
 jest.mock('./RetainerEvents', () => () => <div>Retainer events</div>);
+// jsdom has no layout; render every row and column of the real grids.
+jest.mock('@mui/x-data-grid', () => {
+   const actual = jest.requireActual('@mui/x-data-grid');
+   return { ...actual, DataGrid: props => <actual.DataGrid {...props} disableVirtualization /> };
+});
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -21,8 +26,9 @@ test('jump links identify both headed grids and the receipt list follows the sel
    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) });
    const tax = { receipt_id: 31, customer_id: 7, billing_entity_name: 'Tax', amount: 20 };
    const advisory = { ...tax, receipt_id: 42, billing_entity_name: 'Advisory' };
+   const byBusiness = { 3: [tax], 4: [advisory] };
    receiptCall.mockImplementation(async path => {
-      const receipts = path.includes('entityId=3') ? [tax] : [tax, advisory];
+      const receipts = byBusiness[new URLSearchParams(path.split('?')[1]).get('entityId')] || [];
       return { receipts, totalCount: receipts.length };
    });
    const page = entityId => <MemoryRouter><CustomerProfilePayments profileData={profile} entityId={entityId} /></MemoryRouter>;
@@ -34,27 +40,28 @@ test('jump links identify both headed grids and the receipt list follows the sel
    const receipts = screen.getByRole('region', { name: 'Receipts' });
    expect(within(nav).getByRole('link', { name: 'Receipts' }).hash).toBe('#' + receipts.id);
    expect(within(receipts).getByRole('heading', { name: 'Payment receipts' })).toBeVisible();
-<<<<<<< ours
+   // The grid is looked up each time: changing the business mounts a new receipt list.
    const receiptRows = () => within(within(receipts).getByRole('grid'));
+   // Payments are received on the Payments screens, not from a client profile.
+   const expectNoReceivePayment = () => expect(within(receipts).queryByRole('link', { name: 'Receive payment' })).not.toBeInTheDocument();
+
    expect(await receiptRows().findByRole('link', { name: 'Receipt #31' })).toBeVisible();
    expect(receiptRows().queryByRole('link', { name: 'Receipt #42' })).not.toBeInTheDocument();
+   expect(within(receipts).queryByText('No receipts match this business.')).not.toBeInTheDocument();
+   expectNoReceivePayment();
    expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=3&customerId=7');
-   rerender(page(null));
-   expect(await receiptRows().findByRole('link', { name: 'Receipt #42' })).toBeVisible();
-   expect(receiptRows().getByRole('link', { name: 'Receipt #31' })).toBeVisible();
-   expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&customerId=7');
-=======
-   expect(await within(receipts).findByText('No receipts match this business.')).toBeVisible();
-   expect(within(receipts).getByRole('grid')).toBeVisible();
-   // Payments are received on the Payments screens, not from a client profile.
-   expect(within(receipts).queryByRole('link', { name: 'Receive payment' })).not.toBeInTheDocument();
-   expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=3&customerId=7');
+
    rerender(page(4));
-   await waitFor(() => expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=4&customerId=7'));
+   expect(await receiptRows().findByRole('link', { name: 'Receipt #42' })).toBeVisible();
+   expect(receiptRows().queryByRole('link', { name: 'Receipt #31' })).not.toBeInTheDocument();
+   expectNoReceivePayment();
+   expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=4&customerId=7');
+
+   rerender(page(5));
    expect(await within(receipts).findByText('No receipts match this business.')).toBeVisible();
-   expect(within(receipts).getByRole('grid')).toBeVisible();
-   expect(within(receipts).queryByRole('link', { name: 'Receive payment' })).not.toBeInTheDocument();
->>>>>>> theirs
+   expect(receiptRows().queryByRole('link', { name: /^Receipt #/ })).not.toBeInTheDocument();
+   expectNoReceivePayment();
+   expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=5&customerId=7');
 });
 
 test('the retainer ledger expands before the credit notice and events', () => {

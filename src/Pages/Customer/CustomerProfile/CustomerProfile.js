@@ -71,6 +71,14 @@ function BalanceSkeletons() {
    );
 }
 
+function RowSkeletons({ label }) {
+   return (
+      <Box role='status' aria-label={label}>
+         {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} height={22} />)}
+      </Box>
+   );
+}
+
 export default function CustomerProfile({ profileData, heldContact, entityId, isDefaultBusiness, businessName, businessPicker, onEdit }) {
    const { loggedInUser: { accountID, userID, token } } = useContext(context);
    const customerData = profileData?.customerData?.customerData;
@@ -174,7 +182,8 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
                </Stack>
                <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={1} sx={{ maxWidth: '100%' }}>
                   {businessPicker}
-                  <Button size='small' color='inherit' aria-controls='client-details' aria-expanded={detailsOpen} onClick={toggleDetails}>
+                  {/* The details are unmounted while hidden, so they are referenced only while open. */}
+                  <Button size='small' color='inherit' aria-controls={detailsOpen ? 'client-details' : undefined} aria-expanded={detailsOpen} onClick={toggleDetails}>
                      {detailsOpen ? 'Hide details' : 'Show details'}
                   </Button>
                   <Button size='small' variant='outlined' color='inherit' onClick={onEdit}>Edit client</Button>
@@ -211,18 +220,20 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
                      ]} />
                   </DetailSection>
                   <DetailSection title={`Billing & balances${businessName ? ` (${businessName})` : ''}`}>
-                     <DetailRows rows={billingRows} />
+                     {loadingBalances ? <RowSkeletons label='Loading billing and balances' /> : <DetailRows rows={billingRows} />}
                   </DetailSection>
                   <DetailSection title='Recurring plan'>
-                     <DetailRows rows={[['Recurring client', plans ? (plans.length ? 'Yes' : 'No') : '—']]} />
-                     {(plans?.length ? plans : [null]).map(plan => {
-                        const empty = plans ? 'N/A' : '—';
-                        return <DetailRows key={plan?.recurring_customer_id ?? 'empty'} rows={[
-                           ['Frequency', plan?.subscription_frequency ?? empty], ['Billing day', plan?.bill_on_date ?? empty],
-                           ['Amount', plan ? money(plan.recurring_bill_amount) : empty],
-                           ['Start', plan?.start_date ? date(plan.start_date) : empty], ['End', plan?.end_date ? date(plan.end_date) : empty]
-                        ]} />;
-                     })}
+                     {loadingBalances ? <RowSkeletons label='Loading recurring plan' /> : <>
+                        <DetailRows rows={[['Recurring client', plans ? (plans.length ? 'Yes' : 'No') : '—']]} />
+                        {(plans?.length ? plans : [null]).map(plan => {
+                           const empty = plans ? 'N/A' : '—';
+                           return <DetailRows key={plan?.recurring_customer_id ?? 'empty'} rows={[
+                              ['Frequency', plan?.subscription_frequency ?? empty], ['Billing day', plan?.bill_on_date ?? empty],
+                              ['Amount', plan ? money(plan.recurring_bill_amount) : empty],
+                              ['Start', plan?.start_date ? date(plan.start_date) : empty], ['End', plan?.end_date ? date(plan.end_date) : empty]
+                           ]} />;
+                        })}
+                     </>}
                   </DetailSection>
                </Box>
             </Collapse>
