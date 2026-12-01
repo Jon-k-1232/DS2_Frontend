@@ -1,0 +1,103 @@
+const fs = require('fs');
+const path = require('path');
+const { test, expect } = require('../lib/fixtures');
+const { identities } = require('../lib/auth');
+
+const readyWithin = 20000;
+const isAPI = request => new URL(request.url()).port === '8003';
+// Mirrors canOpenPage in src/Routes/SidebarRoutes.js (an ES module).
+const roles = {
+  manager: ['admin','super admin','manager','owner'],
+  admin: ['admin','super admin'],
+  super: ['super admin']
+};
+function canOpen(accessLevel, permission = 'staff') {
+  const role = accessLevel.toLowerCase();
+  if (permission === 'staff') return Boolean(role);
+  if (!roles[permission]) throw new Error(`Unknown page permission: ${permission}`);
+  return roles[permission].includes(role);
+}
+function leafPages() {
+  const navigation = JSON.parse(fs.readFileSync(path.join(__dirname,'../../src/Routes/navigation.json'),'utf8'));
+  const leaves = nodes => nodes.flatMap(node => node.children ? leaves(node.children) : [node]);
+  return leaves(navigation);
+}
+// Pairs of visible form controls whose boxes intersect by more than 2px both ways.
+function overlappingControls() {
+  const controls = [...document.querySelectorAll('.MuiFormControl-root')].filter(element => {
+    const box = element.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 && element.checkVisibility({checkOpacity:true,checkVisibilityCSS:true});
+  });
+  const name = element => (element.querySelector('label')?.textContent || element.querySelector('input[placeholder]')?.getAttribute('placeholder') || element.textContent || 'unnamed control').trim().slice(0,60);
+  const found = [];
+  controls.forEach((first,i) => controls.slice(i+1).forEach(second => {
+    const a = first.getBoundingClientRect(), b = second.getBoundingClientRect();
+    const x = Math.min(a.right,b.right) - Math.max(a.left,b.left);
+    const y = Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top);
+    if (x > 2 && y > 2) found.push(`"${name(first)}" overlaps "${name(second)}" by ${Math.round(x)}x${Math.round(y)}px`);
+  }));
+  return found;
+}
+
+async function visit(context, leaf, allowed) {
+  const failures = [];
+  const fail = message => failures.push(`${leaf.path}: ${message}`);
+  const check = async (what, assertion) => { try { await assertion(); } catch (error) { fail(`${what} (${error.message.split('\n')[0]})`); } };
+  // A new tab per page, so a late error is never attributed to the next page.
+  const page = await context.newPage();
+  try {
+    page.on('pageerror', error => fail(`page error: ${error.message}`));
+    page.on('console', message => { if (allowed && message.type() === 'error') fail(`console error: ${message.text()} ${message.location().url || ''}`); });
+    const unfinished = new Set();
+    page.on('request', request => { if (isAPI(request)) unfinished.add(request); });
+    page.on('requestfinished', request => unfinished.delete(request));
+    page.on('requestfailed', request => unfinished.delete(request));
+    page.on('response', response => {
+      const url = new URL(response.url());
+      if (allowed && isAPI(response.request()) && response.status() >= 500) fail(`API ${response.status()} from ${response.request().method()} ${url.pathname}`);
+    });
+    // One deadline, counted from navigation, covers readiness and "Loading...".
+    const deadline = Date.now() + readyWithin;
+    // At least 1 ms: Playwright reads a timeout of 0 as no limit.
+    const remaining = () => Math.max(1,deadline - Date.now());
+    await check('page did not open', () => page.goto(leaf.path,{timeout:remaining()}));
+    if (!allowed) {
+      await check('Unauthorized heading not shown', () => expect(page.getByRole('heading',{name:'Unauthorized',exact:true})).toBeVisible({timeout:remaining()}));
+    } else {
+      await check(`page title is not "${leaf.title}"`, () => expect(page.getByTestId('workspace-title')).toHaveText(leaf.title,{timeout:remaining()}));
+      // These two waits only let the page settle; what is still wrong is reported below.
+      await page.waitForLoadState('networkidle',{timeout:remaining()}).catch(() => {});
+      await check('"Loading..." still visible after 20 s', () => expect(page.getByText('Loading...',{exact:true}).filter({visible:true})).toHaveCount(0,{timeout:remaining()}));
+      await expect.poll(() => unfinished.size,{timeout:remaining()}).toBe(0).catch(() => {});
+      for (const request of unfinished) fail(`API request unfinished after 20 s: ${request.method()} ${new URL(request.url()).pathname}`);
+      // Checked after loading, so a late redirect to another page is caught.
+      const {pathname} = new URL(page.url());
+      if (pathname !== leaf.path) fail(`ended on ${pathname}`);
+      await check('could not check for Unauthorized text', async () => {
+        if (await page.getByText(/Unauthorized/).filter({visible:true}).count()) fail('shows "Unauthorized"');
+      });
+    }
+    await check('could not measure form controls', async () => { for (const overlap of await page.evaluate(overlappingControls)) fail(overlap); });
+    return failures;
+  } finally {
+    await page.close();
+  }
+}
+
+for (const identity of ['admin','employee']) {
+  test.describe(`${identity} page smoke`, () => {
+    test.use({ identity });
+    test(`every navigation page loads cleanly or refuses ${identity}`, async ({context}) => {
+      const pages = leafPages();
+      expect(pages.length).toBeGreaterThan(0);
+      test.setTimeout(pages.length * 45000);
+      const failures = [];
+      for (const leaf of pages) {
+        await test.step(leaf.path, async () => {
+          failures.push(...await visit(context,leaf,canOpen(identities[identity].accessLevel,leaf.permission)));
+        });
+      }
+      expect(failures,`\n${failures.join('\n')}\n`).toEqual([]);
+    });
+  });
+}

@@ -60,18 +60,22 @@ async function createCustomer(page, prefix) {
   expect(customer).toBeTruthy();
   return { name, id: customer.customer_id, prefix };
 }
-async function createJob(page, customer) {
+// entityId: file under this billing business instead of the form's own choice.
+const chooseBusiness = async (dialog, entityId) => { if (entityId) await dialog.getByRole('combobox',{name:/Billing business/}).selectOption(String(entityId)); };
+async function createJob(page, customer, {entityId} = {}) {
   const d = await openForm(page, routes.jobs, 'Add New Client Job');
   await choose(page,d,'Select Client',customer.name);
+  await chooseBusiness(d,entityId);
   await choose(page,d,'Filter Job Types By Category','Tax Compliance');
   await choose(page,d,'Type Of Job','1040 Individual Return');
   await d.getByLabel('Job Notes').fill(customer.prefix);
   await submit(page,d,'/jobs/create');
   await closeForm(page);
 }
-async function addTransaction(page, customer, type='Time') {
+async function addTransaction(page, customer, type='Time', {entityId} = {}) {
   const d = await openForm(page, routes.transactions, type === 'Time' ? 'Add Time' : 'New charge');
   await choose(page,d,'Select Client',customer.name);
+  await chooseBusiness(d,entityId);
   await choose(page,d,'Select Job','1040 Individual Return');
   await choose(page,d,'Select Team Member','Eliza Smith');
   await choose(page,d,'General Work Description','Tax Return Preparation');
@@ -94,10 +98,10 @@ async function addTransaction(page, customer, type='Time') {
   await expectGridValue(page,row,'total_transaction',type === 'Time' ? '22.50' : '20.00');
   return row;
 }
-async function billedCustomer(page, prefix) {
+async function billedCustomer(page, prefix, {entityId} = {}) {
   const customer = await createCustomer(page,prefix);
-  await createJob(page,customer);
-  await addTransaction(page,customer);
+  await createJob(page,customer,{entityId});
+  await addTransaction(page,customer,'Time',{entityId});
   return customer;
 }
 // Root cause (found via diagnosis, not a flake): CreateInvoiceGrid.js now
