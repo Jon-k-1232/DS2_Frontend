@@ -1,8 +1,9 @@
 import { entitiesCall, entityError } from '../../../Services/ApiCalls/BillingEntitiesCalls';
 import React, { useEffect, useState, useContext, useMemo, useRef } from 'react';
-import { Alert, Box, Paper, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { Alert, Box, Paper, Tab, Tabs } from '@mui/material';
 import { useLocation, useNavigate, useParams, useSearchParams, Routes, Route, Link, Navigate } from 'react-router-dom';
 import LoadError from '../../../Components/LoadError';
+import { BusinessChoice } from '../../../Components/Design/BusinessScopePicker';
 import { fetchCustomerProfileInformation } from '../../../Services/ApiCalls/FetchCalls';
 import CustomerProfile from '../../../Pages/Customer/CustomerProfile/CustomerProfile';
 import CustomerProfileInvoices from '../../../Pages/Customer/CustomerProfile/CustomerProfileInvoices';
@@ -34,33 +35,6 @@ const openingBusinessFor = async (customerID, entities, defaultId) => {
    const only = active.length === 1 && findBusiness(entities, active[0].billing_entity_id);
    return only ? Number(only.billing_entity_id) : defaultId;
 };
-
-function BusinessPicker({ entities, entityId, onChange }) {
-   // Bookmarks and the default rules can select a retired business. Keep that scope visible.
-   const options = entities.filter(business => business.active || Number(business.billing_entity_id) === entityId);
-   const label = business => business.active ? business.name : `${business.name} (inactive)`;
-   if (options.length > 4) return (
-      <TextField select size='small' label='Business' SelectProps={{ native: true }} value={entityId}
-         onChange={event => onChange(Number(event.target.value))} sx={{ width: 240, maxWidth: '100%' }}>
-         {options.map(business => <option key={business.billing_entity_id} value={business.billing_entity_id} disabled={!business.active}>{label(business)}</option>)}
-      </TextField>
-   );
-   return (
-      <ToggleButtonGroup exclusive size='small' aria-label='Business' value={entityId}
-         onChange={(_, value) => { if (value != null) onChange(value); }}
-         sx={{
-            p: 0.375, maxWidth: '100%', flexWrap: 'wrap', bgcolor: 'grey.100', border: 1, borderColor: 'divider', borderRadius: 1,
-            '& .MuiToggleButtonGroup-grouped': { border: 0, borderRadius: 1, m: 0, px: 1.25, py: 0.5, textTransform: 'none', overflowWrap: 'anywhere' },
-            '& .Mui-selected, & .Mui-selected:hover': { color: 'primary.dark', bgcolor: 'background.paper', boxShadow: 1 }
-         }}>
-         {options.map(business => (
-            <ToggleButton key={business.billing_entity_id} value={Number(business.billing_entity_id)} disabled={!business.active}>
-               {label(business)}
-            </ToggleButton>
-         ))}
-      </ToggleButtonGroup>
-   );
-}
 
 export default function CustomerProfileSubRoutes(props) {
    const { customerId, '*': tab } = useParams();
@@ -227,7 +201,7 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
                entityId={entityId}
                isDefaultBusiness={entityId === defaultId}
                businessName={findBusiness(entities, entityId)?.name}
-               businessPicker={entities && entityId && <BusinessPicker entities={entities} entityId={entityId} onChange={changeBusiness} />}
+               businessPicker={entities && entityId && <BusinessChoice entities={entities} value={entityId} onChange={changeBusiness} />}
                onEdit={() => navigate(basePath + '/edit' + location.search)}
             />
          )}
