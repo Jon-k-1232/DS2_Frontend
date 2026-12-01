@@ -41,6 +41,30 @@ const rowOf = id => within(document.querySelector(`[role="row"][data-id="${id}"]
 beforeEach(() => jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) }));
 afterEach(() => jest.restoreAllMocks());
 
+test('the page is headed, and both amounts are right-aligned dollars explained as funds held', async () => {
+   serve([{ ...retainer(10), starting_amount: '-2000', current_amount: '-1234.56' }]);
+   mount();
+   expect(screen.getByRole('heading', { level: 1, name: 'Retainers and deposits' })).toBeInTheDocument();
+   const current = await screen.findByRole('cell', { name: '-$1,234.56' });
+   const starting = screen.getByRole('cell', { name: '-$2,000.00' });
+   for (const cell of [current, starting]) expect(cell).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');
+
+   const heading = document.querySelector('[role="columnheader"][data-field="current_amount"]');
+   fireEvent.mouseOver(within(heading).getByText('Current amount'));
+   expect(await screen.findByRole('tooltip')).toHaveTextContent('funds held for the client');
+});
+
+test.each(['starting_amount', 'current_amount'])('the %s column filter matches part of the stored amount', async field => {
+   serve([{ ...retainer(10), starting_amount: '-1234.56', current_amount: '-1234.56' }, { ...retainer(20), starting_amount: '-25.00', current_amount: '-25.00' }]);
+   mount();
+   await screen.findByText('Note 10');
+   fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
+   fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: field } });
+   expect(screen.getByRole('combobox', { name: /^Operators?$/ })).toHaveValue('contains');
+   fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value: '1234' } });
+   await waitFor(() => expect(rowIds()).toEqual(['10']));
+});
+
 test('a parent retainer expands to its history on the page, newest first, and collapses again', async () => {
    serve([retainer(11, 10), retainer(10), retainer(20), retainer(12, 10)]);
    mount();

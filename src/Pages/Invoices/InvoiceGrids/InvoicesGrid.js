@@ -1,15 +1,64 @@
-import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
-import { Stack, TextField, InputAdornment } from '@mui/material';
+import { Box, Stack, TextField, InputAdornment } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
+import formattedFilterOperators from '../../../Components/DataGrids/formattedFilterOperators';
 import SearchIcon from '@mui/icons-material/Search';
-import { filterGridByColumnName } from '../../../Services/SharedFunctions';
+import { filterGridByColumnName, formatGridDate } from '../../../Services/SharedFunctions';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchInvoices } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
+import { BusinessScopePicker, dateColumn, FilterToolbar, formatDate, formatMoney, moneyColumn, PageHeader } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
+
+const MONEY_FIELDS = ['beginning_balance', 'total_payments', 'total_charges', 'total_write_offs', 'total_retainers', 'total_amount_due', 'remaining_balance_on_invoice'];
+const CALENDAR_FIELDS = ['invoice_date', 'due_date', 'fully_paid_date'];
+
+// Dollars on screen, right-aligned. The column stays a text column, so its filters, sorting and exports use the stored amount.
+const amountColumn = column => {
+   const { align, headerAlign, cellClassName } = moneyColumn(column);
+   return { ...column, align, headerAlign, cellClassName, renderCell: ({ value }) => formatMoney(value) };
+};
+
+// Shown rows hold dates already moved to local time, which puts a calendar date on the wrong day.
+// This keeps each shown row's values as received.
+const receivedRows = new WeakMap();
+const calendarLabel = value => value && formatDate(value, { calendarDate: true });
+const CALENDAR_FILTERS = formattedFilterOperators(calendarLabel);
+// A timestamp arrives written out in local time. Filters match that full time, or the short day the cell shows.
+// Blank stays blank for "is empty".
+const timestampFilters = () => {
+   const full = formattedFilterOperators(formatGridDate);
+   const short = formattedFilterOperators(value => value && formatDate(value));
+   return full.map((operator, index) => {
+      const either = key => operator[key] && {
+         [key]: (item, column) => {
+            const tests = [operator, short[index]].map(each => each[key](item, column)).filter(Boolean);
+            return tests.length ? (...args) => tests.some(test => test(...args)) : null;
+         }
+      };
+      return { ...operator, ...either('getApplyFilterFn'), ...either('getApplyFilterFnV7') };
+   });
+};
+const TIMESTAMP_FILTERS = timestampFilters();
+
+const formatColumns = columns =>
+   columns.map(column => {
+      const { field } = column;
+      if (MONEY_FIELDS.includes(field)) return amountColumn(column);
+      // Exports keep the full time.
+      if (field === 'created_at') return { ...dateColumn(column), valueFormatter: ({ value }) => value, filterOperators: TIMESTAMP_FILTERS };
+      if (!CALENDAR_FIELDS.includes(field)) return column;
+      return {
+         ...dateColumn({ ...column, calendarDate: true }),
+         valueGetter: ({ row }) => receivedRows.get(row)?.[field],
+         valueFormatter: ({ value }) => calendarLabel(value),
+         // No tooltip: a calendar date has no time of day.
+         renderCell: ({ value }) => calendarLabel(value) || '—',
+         filterOperators: CALENDAR_FILTERS
+      };
+   });
 
 // setCustomerData is intentionally NOT accepted here — page fetches are
 // grid-local only (see fetchPageData) and must never write into the shared
@@ -53,7 +102,6 @@ export default function InvoicesGrid({ customerData }) {
             onKeyPress={stopToolbarKeyEvent}
             placeholder='Search invoices'
             size='small'
-            variant='standard'
             inputRef={searchInputRef}
             InputProps={{
                startAdornment: (
@@ -62,7 +110,7 @@ export default function InvoicesGrid({ customerData }) {
                   </InputAdornment>
                )
             }}
-            sx={{ minWidth: 220, mr: 1 }}
+            sx={{ minWidth: 220 }}
             aria-label='Search invoices'
          />
       ),
@@ -98,10 +146,13 @@ export default function InvoicesGrid({ customerData }) {
    ];
 
    const applyFilteredGrid = (activeInvoiceData, syncQuery = false) => {
-      if (!activeInvoiceData?.grid) return;
-      const filteredGrid = filterGridByColumnName(activeInvoiceData.grid, arrayOfColumnNames);
+      // `grid` is rebuilt on every read, so it is read once.
+      const grid = activeInvoiceData?.grid;
+      if (!grid) return;
+      const filteredGrid = filterGridByColumnName(grid, arrayOfColumnNames);
+      filteredGrid.rows.forEach((row, index) => receivedRows.set(row, grid.rows[index]));
       const totalCount = activeInvoiceData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
-      setGridData({ rows: filteredGrid.rows, columns: filteredGrid.columns, totalCount });
+      setGridData({ rows: filteredGrid.rows, columns: formatColumns(filteredGrid.columns), totalCount });
 
       // Query controls only hydrate from the initial context-supplied page —
       // a later page response must not resync them out from under live input.
@@ -198,13 +249,16 @@ export default function InvoicesGrid({ customerData }) {
    }, [gridData.rows, searchInput]);
 
    return (
-      <>
+      <Box>
+         <PageHeader
+            title='Invoices'
+            businessPicker={<BusinessScopePicker label='Billing business' all value={entityId} onChange={v=>{setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} />}
+         />
          <Stack spacing={3}>
-            <EntityPicker all value={entityId} onChange={v=>{setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} />
             {loadFailed && <LoadError message='Invoices could not be loaded.' onRetry={() => fetchPageData()} />}
             <PaginationGrid
-               title='Invoices'
-               passedHeight={window.innerHeight - 140}
+               // Leaves room for the page header above the grid.
+               passedHeight={window.innerHeight - 200}
                tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
                emptyLabel={loadFailed ? 'Invoices could not be loaded.' : undefined}
                checkboxSelection={false}
@@ -216,9 +270,9 @@ export default function InvoicesGrid({ customerData }) {
                loading={loading}
                getRowId={getRowId}
                showQuickFilter={false}
-               renderToolbarContent={() => searchField}
+               renderToolbarContent={() => <FilterToolbar>{searchField}</FilterToolbar>}
             />
          </Stack>
-      </>
+      </Box>
    );
 }

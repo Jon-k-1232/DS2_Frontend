@@ -1,20 +1,84 @@
-import {Alert} from '@mui/material';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, InputAdornment } from '@mui/material';
 import {isAdjustmentAdmin} from '../../../Components/AdminAdjustment';
-import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
-import { Stack, TextField, InputAdornment } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
+import formattedFilterOperators from '../../../Components/DataGrids/formattedFilterOperators';
 import WriteOff from '../TransactionForms/AddTransaction/WriteOff';
 import PlaylistRemoveIcon from '@mui/icons-material/PlaylistRemove';
 import SearchIcon from '@mui/icons-material/Search';
-import palette from '../../../Theme/palette';
-import { filterGridByColumnName } from '../../../Services/SharedFunctions';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { filterGridByColumnName, formatGridDate } from '../../../Services/SharedFunctions';
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fetchWriteOffs } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
+import { BusinessScopePicker, dateColumn, FilterToolbar, formatDate, formatMoney, moneyColumn, PageHeader } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
+
+// Dollars on screen, right-aligned. The column stays a text column, so its filters, sorting and exports use the stored amount.
+const amountColumn = column => {
+   const { align, headerAlign, cellClassName } = moneyColumn(column);
+   return { ...column, align, headerAlign, cellClassName, renderCell: ({ value }) => formatMoney(value) };
+};
+
+// Shown rows hold dates already moved to local time, which puts a calendar date on the wrong day.
+// This keeps each shown row's values as received.
+const receivedRows = new WeakMap();
+const calendarLabel = value => value && formatDate(value, { calendarDate: true });
+const CALENDAR_FILTERS = formattedFilterOperators(calendarLabel);
+// A timestamp arrives written out in local time. Filters match that full time, or the short day the cell shows.
+// Blank stays blank for "is empty".
+const timestampFilters = () => {
+   const full = formattedFilterOperators(formatGridDate);
+   const short = formattedFilterOperators(value => value && formatDate(value));
+   return full.map((operator, index) => {
+      const either = key => operator[key] && {
+         [key]: (item, column) => {
+            const tests = [operator, short[index]].map(each => each[key](item, column)).filter(Boolean);
+            return tests.length ? (...args) => tests.some(test => test(...args)) : null;
+         }
+      };
+      return { ...operator, ...either('getApplyFilterFn'), ...either('getApplyFilterFnV7') };
+   });
+};
+const TIMESTAMP_FILTERS = timestampFilters();
+
+const formatColumns = columns =>
+   columns.map(column => {
+      const { field } = column;
+      if (field === 'writeoff_amount') return amountColumn(column);
+      // Exports keep the full time.
+      if (field === 'created_at') return { ...dateColumn(column), valueFormatter: ({ value }) => value, filterOperators: TIMESTAMP_FILTERS };
+      if (field !== 'writeoff_date') return column;
+      return {
+         ...dateColumn({ ...column, calendarDate: true }),
+         valueGetter: ({ row }) => receivedRows.get(row)?.[field],
+         valueFormatter: ({ value }) => calendarLabel(value),
+         // No tooltip: a calendar date has no time of day.
+         renderCell: ({ value }) => calendarLabel(value) || '—',
+         filterOperators: CALENDAR_FILTERS
+      };
+   });
+
+// The header's add action. The form opens in a dialog and stays open until it is closed.
+function NewWriteOffAction({ children }) {
+   const titleId = useId();
+   const [open, setOpen] = useState(false);
+   return (
+      <>
+         <Button size='small' variant='contained' startIcon={<PlaylistRemoveIcon />} onClick={() => setOpen(true)}>
+            New write-off
+         </Button>
+         <Dialog aria-labelledby={titleId} maxWidth='md' fullWidth open={open} onClose={() => setOpen(false)}>
+            <DialogTitle id={titleId}>New Write Off</DialogTitle>
+            <DialogContent>{children}</DialogContent>
+            <DialogActions>
+               <Button onClick={() => setOpen(false)}>Cancel</Button>
+            </DialogActions>
+         </Dialog>
+      </>
+   );
+}
 
 export default function WriteOffsGrid({ customerData, setCustomerData }) {
    const { accountID, userID, token, accessLevel } = useContext(context).loggedInUser;
@@ -55,7 +119,6 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
             onKeyPress={stopToolbarKeyEvent}
             placeholder='Search write-offs'
             size='small'
-            variant='standard'
             inputRef={searchInputRef}
             InputProps={{
                startAdornment: (
@@ -64,21 +127,12 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
                   </InputAdornment>
                )
             }}
-            sx={{ minWidth: 220, mr: 1 }}
+            sx={{ minWidth: 220 }}
             aria-label='Search write-offs'
          />
       ),
       [searchInput, stopToolbarKeyEvent]
    );
-
-   const gridButtons = [
-      {
-         dialogTitle: 'New Write Off',
-         tooltipText: 'New write-off',
-         icon: () => <PlaylistRemoveIcon style={{ color: palette.primary.main }} />,
-         component: () => <WriteOff customerData={customerData} setCustomerData={data => setCustomerData(data)} />
-      }
-   ];
 
    const arrayOfColumnNames = [
       'writeoff_id',
@@ -97,13 +151,22 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
    ];
    const getRowId = useCallback(row => row.writeoff_id || row.id, []);
 
+<<<<<<< ours
    // `scope` is the business the rows were read for; none means all businesses.
    const applyFilteredGrid = (activeWriteOffsData, syncQuery = false, scope = null) => {
       if (!activeWriteOffsData?.grid) return;
       const filteredGrid = filterGridByColumnName(activeWriteOffsData.grid, arrayOfColumnNames, { oneBusiness: Boolean(scope) });
+=======
+   const applyFilteredGrid = (activeWriteOffsData, syncQuery = false) => {
+      // `grid` is rebuilt on every read, so it is read once.
+      const grid = activeWriteOffsData?.grid;
+      if (!grid) return;
+      const filteredGrid = filterGridByColumnName(grid, arrayOfColumnNames);
+      filteredGrid.rows.forEach((row, index) => receivedRows.set(row, grid.rows[index]));
+>>>>>>> theirs
       const totalCount = activeWriteOffsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
-      setGridData({ rows: filteredGrid.rows, columns: filteredGrid.columns, totalCount });
+      setGridData({ rows: filteredGrid.rows, columns: formatColumns(filteredGrid.columns), totalCount });
 
       // Query controls only hydrate from the initial context-supplied page.
       if (!syncQuery) return;
@@ -192,28 +255,36 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
 
 
    return (
-      <>
+      <Box>
+         <PageHeader
+            title='Write-offs'
+            businessPicker={<BusinessScopePicker label='Billing business' all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} />}
+            actions={admin && (
+               <NewWriteOffAction>
+                  <WriteOff customerData={customerData} setCustomerData={data => setCustomerData(data)} />
+               </NewWriteOffAction>
+            )}
+         />
          <Stack spacing={3}>
             {!admin && <Alert severity='info'>Only admins may apply, edit or remove write-offs.</Alert>}
             {loadFailed && <LoadError message='Write-offs could not be loaded.' onRetry={() => fetchPageData()} />}
             <PaginationGrid
-               title='Write Offs'
-               passedHeight={window.innerHeight - 140}
+               // Leaves room for the page header above the grid.
+               passedHeight={window.innerHeight - 200}
                tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
                emptyLabel={loadFailed ? 'Write-offs could not be loaded.' : undefined}
                checkboxSelection={false}
                enableSingleRowClick={admin}
                rowSelectionOnly
-               arrayOfButtons={admin?gridButtons:[]}
                routeToPass={admin?'/receivables/write-offs/editWriteOff':undefined}
                paginationModel={paginationModel}
                onPaginationModelChange={setPaginationModel}
                loading={loading}
                getRowId={getRowId}
                showQuickFilter={false}
-               renderToolbarContent={() => <>{searchField}<EntityPicker all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} /></>}
+               renderToolbarContent={() => <FilterToolbar>{searchField}</FilterToolbar>}
             />
          </Stack>
-      </>
+      </Box>
    );
 }

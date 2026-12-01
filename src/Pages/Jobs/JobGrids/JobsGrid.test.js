@@ -18,8 +18,12 @@ jest.mock('@mui/x-data-grid', () => {
 
 const CREATED = '2026-05-22T17:30:00.000Z';
 const SHOWN_DATE = dayjs(CREATED).format('MMM D, YYYY');
+<<<<<<< ours
 // Files keep the time of day.
 const filed = value => dayjs(value).format('MMMM D, YYYY hh:mm A');
+=======
+const EXPORTED_DATE = dayjs(CREATED).format('MMMM D, YYYY hh:mm A');
+>>>>>>> theirs
 const job = (id, extra = {}) => ({
    customer_job_id: id, parent_job_id: null, customer_id: 3, customer_name: 'Family client', job_description: 'Bookkeeping',
    customer_job_category: 'Accounting', agreed_job_amount: 500, current_job_total: 250, book_rate: 100, is_job_complete: false,
@@ -137,6 +141,7 @@ test('versions on the page are listed while the history is still loading', async
    expect(await screen.findByRole('progressbar', { name: 'Loading job versions' })).toBeInTheDocument();
 });
 
+<<<<<<< ours
 test('dates are shown short, with the full timestamp in a tooltip', async () => {
    serve([job(10)]);
    mount();
@@ -154,6 +159,30 @@ test('the version expander points down when collapsed and up when expanded', asy
    expect(within(expander).getByTestId('ExpandMoreIcon')).toBeInTheDocument();
    fireEvent.click(expander);
    expect(within(await screen.findByRole('button', { name: 'Collapse row' })).getByTestId('ExpandLessIcon')).toBeInTheDocument();
+=======
+test('Created at shows the day, with the time in a tooltip', async () => {
+   serve([job(10)]);
+   mount();
+   const shown = await screen.findByText(SHOWN_DATE);
+   expect(screen.queryByText(CREATED)).not.toBeInTheDocument();
+   fireEvent.mouseOver(shown);
+   expect(await screen.findByRole('tooltip')).toHaveTextContent(dayjs(CREATED).format('MMM D, YYYY h:mm A'));
+});
+
+test('the page is headed Client jobs', async () => {
+   serve([job(10)]);
+   mount();
+   expect(screen.getByRole('heading', { level: 1, name: 'Client jobs' })).toBeInTheDocument();
+   await screen.findByText('Notes 10');
+});
+
+test.each(['agreed_job_amount', 'current_job_total', 'book_rate', 'job_quote_amount'])('%s is shown as right-aligned dollars', async field => {
+   serve([job(10, { [field]: '1234.56' })]);
+   mount();
+   const cell = await screen.findByRole('cell', { name: '$1,234.56' });
+   expect(cell).toHaveAttribute('data-field', field);
+   expect(cell).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');
+>>>>>>> theirs
 });
 
 // The sort keys the server accepts, in alphabetical order.
@@ -251,7 +280,13 @@ test('Export all matching fetches every page before saving the file', async () =
    expect(lines[0]).toContain('Client name');
    expect(lines[0]).not.toContain('Versions');
    expect(lines[150]).toContain('Client 150');
+<<<<<<< ours
    expect(lines[150]).toContain(filed(CREATED));
+=======
+   // The file keeps the full time and the stored amounts, whatever the cells show.
+   expect(lines[150]).toContain(EXPORTED_DATE);
+   expect(lines[150]).not.toContain('$');
+>>>>>>> theirs
 });
 
 test('Export all matching applies the active column filter to every page', async () => {
@@ -432,6 +467,27 @@ test('filtering Created at by the displayed month matches on every page and in t
    await waitFor(() => expect(rowIds()).toEqual(['23']));
    const csv = await exportCsv('Export all matching');
    expect(csv.split('\r\n').slice(1).map(line => line.split(',')[0])).toEqual(['Client 2', 'Client 23', 'Client 130']);
+});
+
+test.each([
+   ['07:30 PM', ['2'], [2, 130]],
+   ['Nov 15, 2026', ['2', '3'], [2, 3, 130, 140]]
+])('filtering Created at by "%s" matches on screen and in the export, with two times on one day', async (value, shown, exported) => {
+   // Local times, so each falls on the same day in every time zone.
+   const morning = dayjs('2026-11-15T09:15:00').toISOString();
+   const evening = dayjs('2026-11-15T19:30:00').toISOString();
+   const otherDay = dayjs('2026-01-15T12:00:00').toISOString();
+   const times = { 2: evening, 3: morning, 130: evening, 140: morning };
+   serve(manyJobs.map(row => ({ ...row, created_at: times[row.customer_job_id] || otherDay })));
+   captureDownloads();
+   mount();
+   await screen.findByText('Notes 1');
+   fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
+   fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: 'created_at' } });
+   fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value } });
+   await waitFor(() => expect(rowIds()).toEqual(shown));
+   const csv = await exportCsv('Export all matching');
+   expect(csv.split('\r\n').slice(1).map(line => line.split(',')[0])).toEqual(exported.map(id => `Client ${id}`));
 });
 
 const selectedBoxes = () => screen.queryAllByRole('checkbox', { name: 'Unselect row' });

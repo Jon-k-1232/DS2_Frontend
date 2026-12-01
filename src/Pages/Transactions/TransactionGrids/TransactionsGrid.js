@@ -1,20 +1,20 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
 import GeneralDialog from '../../../Components/Dialogs/GeneralDialog';
-import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Stack, TextField, InputAdornment } from '@mui/material';
+import { Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, InputAdornment } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import ServerExportMenu from '../../../Components/DataGrids/ServerExportMenu';
+import formattedFilterOperators from '../../../Components/DataGrids/formattedFilterOperators';
 import Charge from '../TransactionForms/AddTransaction/Charge';
 import Time from '../TransactionForms/AddTransaction/Time';
 import MoreTimeIcon from '@mui/icons-material/MoreTime';
 import LibraryAddIcon from '@mui/icons-material/LibraryAdd';
 import SearchIcon from '@mui/icons-material/Search';
-import palette from '../../../Theme/palette';
-import { filterGridByColumnName } from '../../../Services/SharedFunctions';
+import { filterGridByColumnName, formatGridDate } from '../../../Services/SharedFunctions';
 import { fetchTransactions, exportAllTransactions } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
+import { BusinessScopePicker, dateColumn, formatDate, formatMoney, hoursColumn, moneyColumn, PageHeader } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -38,6 +38,79 @@ const TRANSACTION_COLUMNS = [
    'general_work_description',
    'detailed_work_description'
 ];
+
+const MONEY_FIELDS = ['unit_cost', 'total_transaction'];
+// A billing increment can be a fraction of an hour such as 0.1667, so up to four decimals are kept.
+const quantityFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const formatQuantity = value => (String(value ?? '').trim() && Number.isFinite(Number(value)) ? quantityFormat.format(Number(value)) : '—');
+
+// Right-aligns a number and changes only what the cell shows. The column stays a text column, so its filters,
+// sorting and exports use the stored value.
+const shownNumber = (column, helper, format) => {
+   const { align, headerAlign, cellClassName } = helper(column);
+   return { ...column, align, headerAlign, cellClassName, renderCell: ({ value }) => format(value) };
+};
+
+// Shown rows hold dates already moved to local time, which puts a calendar date on the wrong day.
+// This keeps each shown row's values as received.
+const receivedRows = new WeakMap();
+const calendarLabel = value => value && formatDate(value, { calendarDate: true });
+const CALENDAR_FILTERS = formattedFilterOperators(calendarLabel);
+// A timestamp arrives written out in local time. Filters match that full time, or the short day the cell shows.
+// Blank stays blank for "is empty".
+const timestampFilters = () => {
+   const full = formattedFilterOperators(formatGridDate);
+   const short = formattedFilterOperators(value => value && formatDate(value));
+   return full.map((operator, index) => {
+      const either = key => operator[key] && {
+         [key]: (item, column) => {
+            const tests = [operator, short[index]].map(each => each[key](item, column)).filter(Boolean);
+            return tests.length ? (...args) => tests.some(test => test(...args)) : null;
+         }
+      };
+      return { ...operator, ...either('getApplyFilterFn'), ...either('getApplyFilterFnV7') };
+   });
+};
+const TIMESTAMP_FILTERS = timestampFilters();
+
+const formatColumns = columns =>
+   columns.map(column => {
+      const { field } = column;
+      if (MONEY_FIELDS.includes(field)) return shownNumber(column, moneyColumn, formatMoney);
+      if (field === 'quantity') return shownNumber(column, hoursColumn, formatQuantity);
+      // Exports keep the full time.
+      if (field === 'created_at') return { ...dateColumn(column), valueFormatter: ({ value }) => value, filterOperators: TIMESTAMP_FILTERS };
+      if (field !== 'transaction_date') return column;
+      return {
+         ...dateColumn({ ...column, calendarDate: true }),
+         valueGetter: ({ row }) => receivedRows.get(row)?.[field],
+         valueFormatter: ({ value }) => calendarLabel(value),
+         // No tooltip: a calendar date has no time of day.
+         renderCell: ({ value }) => calendarLabel(value) || '—',
+         filterOperators: CALENDAR_FILTERS
+      };
+   });
+
+// The header's add actions. Each form opens in a dialog and stays open until it is closed.
+function HeaderActions({ actions }) {
+   const titleId = useId();
+   const [openIndex, setOpenIndex] = useState(null);
+   const close = () => setOpenIndex(null);
+   return actions.map(({ label, dialogTitle, variant, Icon, form }, index) => (
+      <Fragment key={label}>
+         <Button size='small' variant={variant} startIcon={<Icon />} onClick={() => setOpenIndex(index)}>
+            {label}
+         </Button>
+         <Dialog aria-labelledby={`${titleId}-${index}`} maxWidth='md' fullWidth open={openIndex === index} onClose={close}>
+            <DialogTitle id={`${titleId}-${index}`}>{dialogTitle}</DialogTitle>
+            <DialogContent>{form}</DialogContent>
+            <DialogActions>
+               <Button onClick={close}>Cancel</Button>
+            </DialogActions>
+         </Dialog>
+      </Fragment>
+   ));
+}
 
 export default function TransactionsGrid({ customerData, setCustomerData }) {
    const [searchParams,setSearchParams]=useSearchParams();
@@ -86,7 +159,6 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
             onKeyPress={stopToolbarKeyEvent}
             placeholder='Search transactions'
             size='small'
-            variant='standard'
             inputRef={searchInputRef}
             InputProps={{
                startAdornment: (
@@ -95,41 +167,52 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
                   </InputAdornment>
                )
             }}
-            // The top margin centres the shorter search field on the picker's input.
-            sx={{ minWidth: 220, mt: 0.5 }}
+            sx={{ minWidth: 220 }}
             aria-label='Search transactions'
          />
       ),
       [searchInput, stopToolbarKeyEvent]
    );
 
-   const gridButtons = [
+   const headerActions = [
       {
+         label: 'New charge',
          dialogTitle: 'New Charge',
-         tooltipText: 'New charge',
-         icon: () => <LibraryAddIcon style={{ color: palette.primary.main }} />,
-         component: () => <Charge customerData={customerData} setCustomerData={data => setCustomerData(data)} />
+         variant: 'outlined',
+         Icon: LibraryAddIcon,
+         form: <Charge customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       },
       {
+         label: 'Add Time',
          dialogTitle: 'Add Time',
-         tooltipText: 'Add Time',
-         icon: () => <MoreTimeIcon style={{ color: palette.primary.main }} />,
-         component: () => <Time customerData={customerData} setCustomerData={data => setCustomerData(data)} />
+         variant: 'contained',
+         Icon: MoreTimeIcon,
+         form: <Time customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       }
    ];
 
    const getTransactionRowId = useCallback(row => row.transaction_id || row.id, []);
 
+<<<<<<< ours
    // `scope` is the business the rows were read for; none means all businesses.
    const applyFilteredGrid = (activeTransactionsData, syncQuery = false, scope = null) => {
       if (!activeTransactionsData?.grid) return;
 
       const filteredGrid = filterGridByColumnName(activeTransactionsData.grid, TRANSACTION_COLUMNS, { oneBusiness: Boolean(scope) });
+=======
+   const applyFilteredGrid = (activeTransactionsData, syncQuery = false) => {
+      // `grid` is rebuilt on every read, so it is read once.
+      const grid = activeTransactionsData?.grid;
+      if (!grid) return;
+
+      const filteredGrid = filterGridByColumnName(grid, TRANSACTION_COLUMNS);
+      filteredGrid.rows.forEach((row, index) => receivedRows.set(row, grid.rows[index]));
+>>>>>>> theirs
       const totalCount = activeTransactionsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
       setGridData({
          rows: filteredGrid.rows,
-         columns: filteredGrid.columns,
+         columns: formatColumns(filteredGrid.columns),
          totalCount
       });
 
@@ -275,28 +358,36 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
    }
 
    return (
-      <Stack spacing={3}>
-         {searchParams.get('entry')==='time' && <GeneralDialog dialogTitle='Add Time' openDialogWindow onClose={closeTime}><Time customerData={customerData} setCustomerData={setCustomerData}/></GeneralDialog>}
-         {loadFailed && <LoadError message='Charges and time could not be loaded.' onRetry={() => fetchPageData()} />}
-         <PaginationGrid
-            title='Charges and Time'
-            passedHeight={window.innerHeight - 140}
-            tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
-            emptyLabel={loadFailed ? 'Charges and time could not be loaded.' : undefined}
-            checkboxSelection={false}
-            enableSingleRowClick
-            rowSelectionOnly
-            arrayOfButtons={gridButtons}
-            routeToPass={'/work/entries/editTransaction'}
-            paginationModel={paginationModel}
-            onPaginationModelChange={setPaginationModel}
-            loading={loading}
-            getRowId={getTransactionRowId}
-            showQuickFilter={false}
-            // Side by side; the top padding leaves room for the picker's floating label.
-            renderToolbarContent={() => <Stack direction='row' spacing={2} alignItems='flex-start' sx={{ pt: 1.5 }}>{searchField}<EntityPicker all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} /></Stack>}
-            renderExport={renderExportComponent}
+      <Box>
+         <PageHeader
+            title='Work entries'
+            // Search shares the header row with the business picker, and wraps with it on a narrow screen.
+            businessPicker={<>
+               {searchField}
+               <BusinessScopePicker label='Billing business' all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} />
+            </>}
+            actions={<HeaderActions actions={headerActions} />}
          />
-      </Stack>
+         <Stack spacing={3}>
+            {searchParams.get('entry')==='time' && <GeneralDialog dialogTitle='Add Time' openDialogWindow onClose={closeTime}><Time customerData={customerData} setCustomerData={setCustomerData}/></GeneralDialog>}
+            {loadFailed && <LoadError message='Charges and time could not be loaded.' onRetry={() => fetchPageData()} />}
+            <PaginationGrid
+               // Leaves room for the page header above the grid.
+               passedHeight={window.innerHeight - 200}
+               tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
+               emptyLabel={loadFailed ? 'Charges and time could not be loaded.' : undefined}
+               checkboxSelection={false}
+               enableSingleRowClick
+               rowSelectionOnly
+               routeToPass={'/work/entries/editTransaction'}
+               paginationModel={paginationModel}
+               onPaginationModelChange={setPaginationModel}
+               loading={loading}
+               getRowId={getTransactionRowId}
+               showQuickFilter={false}
+               renderExport={renderExportComponent}
+            />
+         </Stack>
+      </Box>
    );
 }

@@ -1,17 +1,37 @@
-import { Stack, TextField, InputAdornment } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, InputAdornment } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import NewCustomer from '../CustomerForms/AddCustomer/NewCustomer';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
-import palette from '../../../Theme/palette';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fetchCustomers } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
+import { FilterToolbar, PageHeader } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
+
+// The header's add action. The form opens in a dialog and stays open until it is closed.
+function AddClientAction({ children }) {
+   const titleId = useId();
+   const [open, setOpen] = useState(false);
+   return (
+      <>
+         <Button size='small' variant='contained' startIcon={<AddIcon />} onClick={() => setOpen(true)}>
+            Add client
+         </Button>
+         <Dialog aria-labelledby={titleId} maxWidth='md' fullWidth open={open} onClose={() => setOpen(false)}>
+            <DialogTitle id={titleId}>New Client</DialogTitle>
+            <DialogContent>{children}</DialogContent>
+            <DialogActions>
+               <Button onClick={() => setOpen(false)}>Cancel</Button>
+            </DialogActions>
+         </Dialog>
+      </>
+   );
+}
 
 export default function Customers({ customerData, setCustomerData }) {
    const { accountID, userID, token } = useContext(context).loggedInUser;
@@ -53,7 +73,6 @@ export default function Customers({ customerData, setCustomerData }) {
             onKeyPress={stopToolbarKeyEvent}
             placeholder='Search clients'
             size='small'
-            variant='standard'
             inputRef={searchInputRef}
             InputProps={{
                startAdornment: (
@@ -62,21 +81,12 @@ export default function Customers({ customerData, setCustomerData }) {
                   </InputAdornment>
                )
             }}
-            sx={{ minWidth: 220, mr: 1 }}
+            sx={{ minWidth: 220 }}
             aria-label='Search clients'
          />
       ),
       [searchInput, stopToolbarKeyEvent]
    );
-
-   const gridButtons = [
-      {
-         dialogTitle: 'New Client',
-         tooltipText: 'Add client',
-         icon: () => <AddIcon style={{ color: palette.primary.main }} />,
-         component: () => <NewCustomer customerData={customerData} setCustomerData={data => setCustomerData(data)} />
-      }
-   ];
 
    const arrayOfColumnNames = [
       'customer_id',
@@ -100,7 +110,7 @@ export default function Customers({ customerData, setCustomerData }) {
       const totalCount = activeCustomerData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
       // A page response never writes back to the search box or page controls.
-      setGridData({ rows: filteredGrid.rows, columns: filteredGrid.columns, totalCount });
+      setGridData({ rows: filteredGrid.rows, columns: filteredGrid.columns, totalCount, loaded: true });
    };
 
    // First mount: always fetch a clean page 1 with no search.
@@ -184,16 +194,26 @@ export default function Customers({ customerData, setCustomerData }) {
       }
    }, [gridData.rows, searchInput]);
 
+   // No count until a page has loaded, so a pending or failed read never shows as zero clients.
+   const clientCount = gridData.loaded && !loadFailed ? `${Number(gridData.totalCount).toLocaleString('en-US')} ${Number(gridData.totalCount) === 1 ? 'client' : 'clients'}` : undefined;
+
    return (
-      <>
+      <Box>
+         <PageHeader
+            title='Clients'
+            subtitle={clientCount}
+            actions={
+               <AddClientAction>
+                  <NewCustomer customerData={customerData} setCustomerData={data => setCustomerData(data)} />
+               </AddClientAction>
+            }
+         />
          <Stack spacing={3}>
             {loadFailed && <LoadError message='Clients could not be loaded.' onRetry={() => fetchPageData()} />}
             <PaginationGrid
-               title='Clients'
                tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
                emptyLabel={loadFailed ? 'Clients could not be loaded.' : undefined}
                checkboxSelection={false}
-               arrayOfButtons={gridButtons}
                enableSingleRowClick
                rowSelectionOnly
                routeToPass={row => `/clients/${row.customer_id}/statements`}
@@ -202,10 +222,11 @@ export default function Customers({ customerData, setCustomerData }) {
                loading={loading}
                getRowId={getRowId}
                showQuickFilter={false}
-               renderToolbarContent={() => searchField}
-               passedHeight={window.innerHeight - 140}
+               renderToolbarContent={() => <FilterToolbar>{searchField}</FilterToolbar>}
+               // Leaves room for the page header above the grid.
+               passedHeight={window.innerHeight - 200}
             />
          </Stack>
-      </>
+      </Box>
    );
 }

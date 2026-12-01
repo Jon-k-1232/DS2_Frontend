@@ -42,6 +42,25 @@ it.each([
  expect(fetchCustomers).toHaveBeenCalledTimes(requested);
  jest.useRealTimers();
 });
+const mountClients = () => render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,token:'synthetic'}}}><Customers customerData={{}} setCustomerData={()=>{}}/></context.Provider>);
+it('heads the page with the client count and the Add client action',async()=>{
+ fetchCustomers.mockResolvedValue({customersList:{activeCustomerData:{grid:{rows:[],columns:[]},pagination:{totalItems:1234}}}});
+ mountClients();
+ const heading=screen.getByRole('heading',{level:1,name:'Clients'});
+ expect(await screen.findByText('1,234 clients')).toBeInTheDocument();
+ const add=screen.getByRole('button',{name:'Add client'});
+ expect(heading.parentElement.parentElement).toContainElement(add);
+ fireEvent.click(add);
+ expect(screen.getByRole('dialog',{name:'New Client'})).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Cancel'}));
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+it('shows no client count when the clients cannot be loaded',async()=>{
+ fetchCustomers.mockResolvedValue({status:500});
+ mountClients();
+ expect(await screen.findByRole('alert')).toHaveTextContent('Clients could not be loaded.');
+ expect(screen.queryByText(/^[\d,]+ clients?$/)).not.toBeInTheDocument();
+});
 it('keeps focus and entered text in an open form when a delayed customer page arrives', async () => {
  const pending=[];fetchCustomers.mockImplementation(()=>new Promise(resolve=>pending.push(resolve)));
  render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,token:'synthetic'}}}><Customers customerData={{}} setCustomerData={()=>{}} /><div role='dialog'><input aria-label='First name' /></div></context.Provider>);

@@ -26,7 +26,7 @@ jest.mock('./Transactions/TransactionForms/AddTransaction/Charge', () => () => n
 jest.mock('../Components/BillingEntities/EntityPicker', () => () => null);
 jest.mock('../Components/DataGrids/PaginationGrid', () => props => (
    <div>
-      {props.renderToolbarContent()}
+      {props.renderToolbarContent?.()}
       <p data-testid='empty-label'>{props.emptyLabel || 'No records to show for this selection.'}</p>
       {props.tableData.rows.map((row, index) => (
          <div key={index}>{row.customer_name}</div>

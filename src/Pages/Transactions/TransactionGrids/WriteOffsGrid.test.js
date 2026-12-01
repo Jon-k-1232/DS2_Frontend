@@ -1,0 +1,60 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import WriteOffsGrid from './WriteOffsGrid';
+import { context } from '../../../App';
+import { fetchWriteOffs } from '../../../Services/ApiCalls/FetchCalls';
+import { gridFor } from '../../../Services/listViews';
+
+jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
+jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({ fetchWriteOffs: jest.fn() }));
+jest.mock('../TransactionForms/AddTransaction/WriteOff', () => () => <div>Write-off form</div>);
+jest.mock('../../../Components/BillingEntities/EntityPicker', () => ({ label }) => <button>{label}</button>);
+// jsdom has no layout; render every row and column of the real grid.
+jest.mock('@mui/x-data-grid', () => {
+   const actual = jest.requireActual('@mui/x-data-grid');
+   return { ...actual, DataGrid: props => <actual.DataGrid {...props} disableVirtualization /> };
+});
+
+const row = { writeoff_id: 13, customer_id: 3, customer_name: 'Sample client', writeoff_amount: '-1234.56', writeoff_date: '2026-09-15', created_at: '2026-09-16T12:00:00.000Z' };
+const activeWriteOffsData = { grid: gridFor([row]), pagination: { page: 1, limit: 20, totalItems: 1 }, searchTerm: '' };
+const mount = async accessLevel => {
+   await act(async () => {
+      render(
+         <MemoryRouter>
+            <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local', accessLevel } }}>
+               <WriteOffsGrid customerData={{ writeOffsList: { activeWriteOffsData } }} setCustomerData={() => {}} />
+            </context.Provider>
+         </MemoryRouter>
+      );
+   });
+};
+const cell = field => document.querySelector(`[role="row"][data-id="13"] [data-field="${field}"]`);
+const header = () => screen.getByRole('heading', { level: 1, name: 'Write-offs' }).parentElement.parentElement;
+
+beforeEach(() => {
+   jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) });
+   fetchWriteOffs.mockResolvedValue(undefined);
+});
+afterEach(() => jest.restoreAllMocks());
+
+test('an admin gets the business picker and New write-off in the page header', async () => {
+   await mount('admin');
+   expect(within(header()).getByRole('button', { name: 'Billing business' })).toBeInTheDocument();
+   fireEvent.click(within(header()).getByRole('button', { name: 'New write-off' }));
+   expect(screen.getByRole('dialog', { name: 'New Write Off' })).toHaveTextContent('Write-off form');
+});
+
+test('anyone else gets the picker and the notice, but no New write-off action', async () => {
+   await mount('manager');
+   expect(within(header()).getByRole('button', { name: 'Billing business' })).toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'New write-off' })).not.toBeInTheDocument();
+   expect(screen.getByRole('alert')).toHaveTextContent('Only admins may apply, edit or remove write-offs.');
+});
+
+test('the amount is right-aligned dollars and the dates are short', async () => {
+   await mount('admin');
+   expect(cell('writeoff_amount')).toHaveTextContent('-$1,234.56');
+   expect(cell('writeoff_amount')).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');
+   expect(cell('writeoff_date')).toHaveTextContent(/^Sep 15, 2026$/);
+   expect(cell('created_at')).toHaveTextContent(/^Sep 16, 2026$/);
+});

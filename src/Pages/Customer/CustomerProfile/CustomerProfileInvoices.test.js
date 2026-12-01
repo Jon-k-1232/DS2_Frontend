@@ -98,6 +98,36 @@ test('a failed statement download says why', async () => {
    expect(screen.getByRole('button', { name: 'Download Statement (PDF)' })).toBeEnabled();
 });
 
+test('statement amounts are right-aligned dollars and dates are short', () => {
+   const treeGrid = {
+      columns: ['invoice_number', 'invoice_date', 'total_amount_due', 'customer_invoice_id'].map(field => ({ field, headerName: field })),
+      rows: [{ customer_invoice_id: 7, invoice_number: 'INV-7', invoice_date: '2026-09-15', total_amount_due: '1234.56' }]
+   };
+   render(<MemoryRouter><CustomerProfileInvoices profileData={{ customerInvoiceData: { treeGrid } }} /></MemoryRouter>);
+   expect(screen.getByRole('cell', { name: '$1,234.56' })).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');
+   expect(screen.getByRole('cell', { name: 'Sep 15, 2026' })).toBeInTheDocument();
+});
+
+test('the statement search still matches part of an amount', async () => {
+   const treeGrid = {
+      columns: ['invoice_number', 'total_amount_due', 'customer_invoice_id'].map(field => ({ field, headerName: field })),
+      rows: [
+         { customer_invoice_id: 7, invoice_number: 'INV-7', total_amount_due: '1234.56' },
+         { customer_invoice_id: 8, invoice_number: 'INV-8', total_amount_due: '25.00' }
+      ]
+   };
+   render(<MemoryRouter><CustomerProfileInvoices profileData={{ customerInvoiceData: { treeGrid } }} /></MemoryRouter>);
+   fireEvent.change(screen.getByPlaceholderText('Search…'), { target: { value: '1234' } });
+   await waitFor(() => expect(screen.queryByText('INV-8')).not.toBeInTheDocument());
+   expect(screen.getByText('INV-7')).toBeInTheDocument();
+});
+
+test('a profile that is still loading holds its place with a skeleton', () => {
+   render(<CustomerProfileInvoices />);
+   expect(screen.getByRole('status', { name: 'Loading statements' })).toBeInTheDocument();
+   expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+});
+
 test.each(['INV-7', 'Snapshot'])('opening statement row %s shows the original invoice', name => {
    mount();
    if (name === 'Snapshot') fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));

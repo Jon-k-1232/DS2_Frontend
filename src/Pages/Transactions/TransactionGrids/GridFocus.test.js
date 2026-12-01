@@ -10,7 +10,7 @@ jest.mock('../TransactionForms/AddTransaction/Payment', () => () => null);
 jest.mock('../TransactionForms/AddTransaction/WriteOff', () => () => null);
 jest.mock('../TransactionForms/AddTransaction/Time', () => () => null);
 jest.mock('../TransactionForms/AddTransaction/Charge', () => () => null);
-jest.mock('../../../Components/DataGrids/PaginationGrid', () => props => <div>{props.renderToolbarContent()}</div>);
+jest.mock('../../../Components/DataGrids/PaginationGrid', () => props => <div>{props.renderToolbarContent?.()}</div>);
 jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({ fetchTransactions: jest.fn(), fetchPayments: jest.fn(), fetchWriteOffs: jest.fn() }));
 
 test.each([
