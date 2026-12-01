@@ -1,11 +1,12 @@
 import ReceiptApplicationNotice from '../../../../Components/ReceiptApplicationNotice';
-import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
+import DeletePayment from '../DeleteTransaction/DeletePayment';
 import React, { useState, useContext } from 'react';
 import { Box, Stack, Typography, TextField, Button, Alert, Paper } from '@mui/material';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import { context } from '../../../../App';
 import { postReversePayment } from '../../../../Services/ApiCalls/PostCalls';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 
 const fmtMoney = v => `$${Math.abs(Number(v || 0)).toFixed(2)}`;
 
@@ -14,7 +15,7 @@ const fmtMoney = v => `$${Math.abs(Number(v || 0)).toFixed(2)}`;
  * NEW positive payment event that restores the debt on the customer's current
  * invoice — the original and the reversal stay cross-annotated in the ledger.
  */
-export default function ReversePayment({ paymentData, customerData, setCustomerData }) {
+export default function ReversePayment({ paymentData, customerData, setCustomerData, customerProfileData }) {
    const navigate = useNavigate();
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser;
@@ -63,10 +64,11 @@ export default function ReversePayment({ paymentData, customerData, setCustomerD
    }
 
    if (paymentData?.receipt_id) return <ReceiptApplicationNotice receiptId={paymentData.receipt_id}/>;
-   if (paymentData?.sent_locked) return <SentInvoiceNotice row={paymentData} />;
+   // The read-only payment screen shows the one lock notice above the saved details, with no controls.
+   if (paymentData?.sent_locked) return <DeletePayment readOnly {...{ paymentData, customerData, customerProfileData }} />;
 
    return (
-      <Box sx={{ maxWidth: 480 }}>
+      <SummaryCard label='Reverse payment' sx={{ maxWidth: 720 }}>
          <Stack spacing={2}>
             <Typography variant='h6'>Reverse Payment (NSF / bounced check)</Typography>
 
@@ -86,6 +88,7 @@ export default function ReversePayment({ paymentData, customerData, setCustomerD
             {isReversalRow && <Alert severity='warning'>This entry is itself a reversal and cannot be reversed.</Alert>}
 
             <TextField
+               size='small'
                label='Reason'
                placeholder='NSF — check #1234 returned'
                value={reason}
@@ -103,6 +106,6 @@ export default function ReversePayment({ paymentData, customerData, setCustomerD
 
             {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
          </Stack>
-      </Box>
+      </SummaryCard>
    );
 }

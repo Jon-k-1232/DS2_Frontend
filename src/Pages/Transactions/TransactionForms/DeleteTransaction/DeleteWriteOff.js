@@ -30,7 +30,7 @@ function DeleteWriteOffForm({ customerData, setCustomerData, writeOffData }) {
    const { submitting, submit } = useFinancialSubmit(setPostStatus);
    const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
 
-   const { writeoffID, writeoffDate, writeoffAmount, customerID, customerTransactionID, customerInvoiceID, customerJobID } = selectedItems || {};
+   const { writeoffID, writeoffAmount, customerID, customerTransactionID, customerInvoiceID, customerJobID } = selectedItems || {};
 
    const activeCustomers = customerData?.customersList?.activeCustomerData?.activeCustomers || [];
    const activeJobs = customerData?.accountJobsList?.activeJobData?.activeJobs || [];
@@ -81,11 +81,11 @@ function DeleteWriteOffForm({ customerData, setCustomerData, writeOffData }) {
 
    return (
       <>
-         <Box style={{ width: 'fit-content' }}>
+         <Box sx={{ maxWidth: 720 }}>
             {sentLocked && <SentInvoiceNotice row={writeOffData} />}
             <WriteOffDetails
                writeoffID={writeoffID}
-               writeoffDate={writeoffDate}
+               writeoffDate={writeoff_date}
                customerName={customerID?.display_name}
                transactionID={customerTransactionID}
                invoiceID={customerInvoiceID}

@@ -6,7 +6,7 @@ import RecurringCharges from './RecurringCharges';
 import { recurringCall } from '../../Services/ApiCalls/RecurringCalls';
 import { hasRecurringCoverage } from '../Transactions/TransactionForms/AddTransaction/FormSubComponents/SharedTransactionsFunctions';
 jest.mock('../../App',()=>({context:require('react').createContext({})}));
-jest.mock('../../Components/DataGrids/PaginationGrid',()=>props=><div>{props.tableData.rows.map(r=><div key={r.recurring_customer_id}>{props.tableData.columns.filter(c => c.renderCell).map(c => <span key={c.field}>{c.renderCell({ row: r, tabIndex: 0 })}</span>)}</div>)}</div>);
+jest.mock('../../Components/DataGrids/PaginationGrid',()=>props=><div>{props.tableData.rows.map(r=><div key={r.recurring_customer_id}>{props.tableData.columns.filter(c => c.renderCell || c.valueFormatter).map(c => <span key={c.field}>{c.renderCell ? c.renderCell({ row: r, tabIndex: 0 }) : c.valueFormatter({ value: r[c.field] })}</span>)}</div>)}</div>);
 const clients={customersList:{activeCustomerData:{activeCustomers:[{customer_id:7,display_name:'Test Client'},{customer_id:8,display_name:'Second Client'}]}}};
 const row={occurrence_id:9,plan_id:1,period_start:'2026-01-01',period_end:'2026-01-31',due_date:'2026-01-01',state:'generated',snapshot_amount:'125.00',snapshot_description:'Monthly service',amount:'125.00',version:1,billing_entity_id:900101};
 const plan={recurring_customer_id:1,customer_id:7,billing_entity_id:900101,description:'Monthly service',business:'Fixture Tax',display_name:'Test Client',subscription_frequency:'monthly',bill_on_date:1,recurring_bill_amount:'125.00',start_date:'2026-01-01',end_date:null,is_recurring_customer_active:true,version:1,review_status:'ready',occurrences:[row],pending:[],excludedPeriods:[],remaining:0};
@@ -29,6 +29,56 @@ test('skip leaves a reasoned tombstone and finalized rows expose no action',asyn
 test('catch-up shows outstanding periods and explicit review of earlier cutover periods',async()=>{render(<RecurringCharges plans={[{...plan,remaining:1,catchUpRequired:true,pending:[{periodStart:'2026-02-01',dueDate:'2026-02-01'}],excludedPeriods:[{periodStart:'2025-12-01',dueDate:'2025-12-01'}]}]} onChanged={jest.fn()}/>);expect(screen.getByText(/earlier periods excluded at cutover/)).toBeVisible();fireEvent.click(screen.getByRole('button',{name:'Review catch-up'}));change('Period action','skip');change(/Reason/,'Manually billed already');fireEvent.click(screen.getByRole('button',{name:'Save recurring change'}));await waitFor(()=>expect(recurringCall).toHaveBeenCalledWith('/1/catch-up','post',expect.objectContaining({action:'skip',periods:['2026-02-01']}),expect.any(String)));});
 test('charge failure retains the edited amount and reason for a retry',async()=>{recurringCall.mockRejectedValueOnce(new Error('Charge changed. Refresh.'));render(<RecurringCharges plans={[plan]} onChanged={jest.fn()}/>);fireEvent.click(screen.getByRole('button',{name:'Edit recurring charge 9'}));change('Charge amount','110');change(/Reason/,'Reduced scope');fireEvent.click(screen.getByRole('button',{name:'Save recurring change'}));expect(await screen.findByText('Charge changed. Refresh.')).toBeVisible();expect(screen.getByLabelText('Charge amount')).toHaveValue('110');});
 test('coverage comes from the selected business and service dates, not the customer global flag',()=>{const data={recurringCustomersList:{activeRecurringCustomersData:{activeRecurringCustomers:[plan]}}},selection={selectedCustomer:{customer_id:7,is_recurring:true},entityId:900101,selectedDate:'2026-02-01'};expect(hasRecurringCoverage(data,selection)).toBe(true);expect(hasRecurringCoverage(data,{...selection,entityId:900102})).toBe(false);expect(hasRecurringCoverage(data,{...selection,selectedDate:'2025-12-01'})).toBe(false);expect(hasRecurringCoverage({},selection)).toBe(false);});
+
+const listing = plans => recurringCall.mockImplementation(() => Promise.resolve({ plans }));
+const tile = name => screen.getByRole('group', { name });
+
+test('the list has its title and New action, without a link back to itself', async () => {
+ mount();
+ await screen.findByRole('link', { name: 'Test Client' });
+ expect(screen.getByRole('heading', { level: 1, name: 'Recurring plans' })).toBeVisible();
+ expect(screen.getByRole('link', { name: 'New recurring plan' })).toHaveAttribute('href', '/billing/recurring/new');
+ expect(screen.queryByRole('link', { name: 'All recurring plans' })).not.toBeInTheDocument();
+});
+
+test('a single plan keeps the link back to the list and shows no list totals', async () => {
+ mount('/billing/recurring/1');
+ await screen.findByDisplayValue('125.00');
+ expect(screen.getByRole('link', { name: 'All recurring plans' })).toHaveAttribute('href', '/billing/recurring');
+ expect(screen.queryByRole('group', { name: 'Active plans' })).not.toBeInTheDocument();
+});
+
+test('the tiles total the loaded plans whatever the filters show, and fees are formatted', async () => {
+ listing([
+  { ...plan, catchUpRequired: false },
+  { ...plan, recurring_customer_id: 2, recurring_bill_amount: '1100.5', catchUpRequired: true, occurrences: [] },
+  { ...plan, recurring_customer_id: 3, recurring_bill_amount: '999', is_recurring_customer_active: false, catchUpRequired: false, occurrences: [] }
+ ]);
+ mount();
+ expect(await screen.findByText('$1,100.50')).toBeVisible();
+ const expectTotals = () => {
+  expect(within(tile('Active plans')).getByText('2')).toBeVisible();
+  // The inactive plan's fee is included.
+  expect(within(tile('Scheduled fees')).getByText('$2,224.50')).toBeVisible();
+  expect(within(tile('Plans with catch-up')).getByText('1')).toBeVisible();
+ };
+ expectTotals();
+ change('Find recurring plan', 'missing');
+ expectTotals();
+});
+
+test('the catch-up tile is left out when the plans do not report catch-up, and an unreadable fee is a dash', async () => {
+ listing([{ ...plan, recurring_bill_amount: null }]);
+ mount();
+ await screen.findByRole('link', { name: 'Test Client' });
+ expect(within(tile('Scheduled fees')).getByText('—')).toBeVisible();
+ expect(screen.queryByRole('group', { name: 'Plans with catch-up' })).not.toBeInTheDocument();
+});
+
+test('a prepared charge shows its fee as money', () => {
+ render(<RecurringCharges plans={[{ ...plan, occurrences: [{ ...row, amount: '1500' }] }]} onChanged={jest.fn()} />);
+ expect(screen.getByRole('cell', { name: '$1,500.00' })).toBeVisible();
+});
 
 test('the embedded customer form offers all supported recurring frequencies',()=>{
  const Form=require('../Customer/CustomerForms/AddCustomer/FormSubComponents/RecurringCustomerForm').default;

@@ -1,6 +1,6 @@
 import ActorName from '../../../../Components/Workspace/ActorName';
 import {gridFor} from '../../../../Services/listViews';
-import React, { useState, useContext, useEffect, useRef } from 'react';
+import React, { useState, useContext, useEffect, useRef, useId } from 'react';
 import {
   Box,
   Button,
@@ -9,15 +9,13 @@ import {
   DialogContent,
   DialogActions,
   Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableRow,
   Alert,
   Typography,
   Divider
 } from '@mui/material';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { DetailRows } from '../../../../Components/Design/DetailSection';
+import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
 import { deleteJob } from '../../../../Services/ApiCalls/DeleteCalls';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
@@ -45,6 +43,7 @@ const initialState = {
 
 export default function DeleteJob({ customerData, setCustomerData, jobData }) {
   const navigate = useNavigate();
+  const linkedHeadingId = useId();
   const { loggedInUser } = useContext(context);
   const { accountID, userID, token } = loggedInUser;
 
@@ -216,48 +215,33 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
 
   return (
     <>
-      <Box style={{ width: 'fit-content' }}>
-        <NonBillableChip isBillable={jobData?.is_billable} sx={{ mb: 1 }} />
-        <TableContainer component={Paper}>
-          <Table>
-            <TableBody>
-              <TableRow>
-                <TableCell>Created on:</TableCell>
-                <TableCell>{selectedJob.createdAt ? dayjs(selectedJob.createdAt).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Created by:</TableCell>
-                <TableCell><ActorName id={created_by_user_id} name={jobData?.created_by_user_name || selectedJob.createdByUserID}/></TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Completed:</TableCell>
-                <TableCell>{selectedJob.isJobComplete !== null ? String(selectedJob.isJobComplete) : 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Quoted amount:</TableCell>
-                <TableCell>{selectedJob.jobQuoteAmount || 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Service:</TableCell>
-                <TableCell>{selectedJob.jobTypeID || 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Notes:</TableCell>
-                <TableCell>{selectedJob.notes || 'N/A'}</TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </TableContainer>
+      <Box>
+        <Box sx={{ maxWidth: 720 }}>
+          <NonBillableChip isBillable={jobData?.is_billable} sx={{ mb: 1 }} />
+          <SummaryCard label='Job details'>
+            <DetailRows rows={[
+              ['Created on:', selectedJob.createdAt ? formatDate(selectedJob.createdAt) : 'N/A'],
+              ['Created by:', <ActorName id={created_by_user_id} name={jobData?.created_by_user_name || selectedJob.createdByUserID}/>],
+              ['Completed:', selectedJob.isJobComplete !== null ? String(selectedJob.isJobComplete) : 'N/A'],
+              ['Quoted amount:', String(selectedJob.jobQuoteAmount ?? '').trim() ? formatMoney(selectedJob.jobQuoteAmount) : 'N/A'],
+              ['Service:', selectedJob.jobTypeID || 'N/A'],
+              ['Notes:', selectedJob.notes || 'N/A']
+            ]} />
+          </SummaryCard>
 
-        <Box style={{ margin: '10px', textAlign: 'center' }}>
-          <Button disabled={hasLinks || busy} onClick={handleSubmit}>
-            Delete Job
-          </Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+          <Box style={{ margin: '10px', textAlign: 'center' }}>
+            <Button disabled={hasLinks || busy} onClick={handleSubmit}>
+              Delete Job
+            </Button>
+            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+          </Box>
         </Box>
 
         {hasLinks && (
-            <Box style={{ width: '100vh' }}>
+            <Paper variant='outlined' component='section' aria-labelledby={linkedHeadingId} sx={{ width: '100%', boxSizing: 'border-box', p: 2.5, borderRadius: 2, mb: 2 }}>
+              <Typography id={linkedHeadingId} component='h2' variant='h6' gutterBottom>
+                Linked records
+              </Typography>
               <Typography variant='h6' style={{ color: 'red' }}>
                 Before deleting this job, move the linked records to the correct job:
               </Typography>
@@ -294,7 +278,7 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
                   />
                 )}
               </Box>
-            </Box>
+            </Paper>
           )}
 
         <Dialog open={isConfirmationOpen} onClose={handleCancel}>

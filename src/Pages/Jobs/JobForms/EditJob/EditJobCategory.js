@@ -5,6 +5,8 @@ import { postEditJobCategory } from '../../../../Services/ApiCalls/PutCalls';
 import { useContext } from 'react';
 import { context } from '../../../../App';
 import NewJobCategorySelections from '../AddJob/FormSubComponents/NewJobCategory';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 const initialState = {
   selectedNewJobCategory: '',
@@ -56,29 +58,31 @@ export default function EditJobCategory({ customerData, setCustomerData, jobCate
 
   return (
     <>
-      <Stack spacing={3} sx={{ marginTop: '25px' }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
-          <NewJobCategorySelections
-            customerData={customerData}
-            selectedItems={selectedItems}
-            setSelectedItems={data => setSelectedItems(data)}
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={selectedItems.isJobCategoryActive}
-                onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isJobCategoryActive: e.target.checked }))}
-              />
-            }
-            label='Active'
-          />
-        </Stack>
+      <SummaryCard label='Edit job category' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
+        <Stack spacing={3}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
+            <NewJobCategorySelections
+              customerData={customerData}
+              selectedItems={selectedItems}
+              setSelectedItems={data => setSelectedItems(data)}
+            />
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={selectedItems.isJobCategoryActive}
+                  onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isJobCategoryActive: e.target.checked }))}
+                />
+              }
+              label='Active'
+            />
+          </Stack>
 
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
-          <Button onClick={handleSubmit}>Submit</Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-        </Box>
-      </Stack>
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
+            <Button onClick={handleSubmit}>Submit</Button>
+            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+          </Box>
+        </Stack>
+      </SummaryCard>
     </>
   );
 }

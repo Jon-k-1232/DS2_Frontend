@@ -9,6 +9,8 @@ import { validId } from './routePaths';
 import { canOpenPage } from './SidebarRoutes';
 import SelectionRecovery from '../Components/Workspace/SelectionRecovery';
 import PageNavigationHeader from '../Components/PageNavigationHeader/PageNavigationHeader';
+import PageHeader from '../Components/Design/PageHeader';
+import { SectionSkeleton } from '../Components/Design/AsyncState';
 
 
 
@@ -46,15 +48,15 @@ const EditUser=lazy(()=>import('../Pages/Account/AccountForms/EditAccount/EditUs
 const DeleteUser=lazy(()=>import('../Pages/Account/AccountForms/DeleteUser/DeleteUser'));
 
 const types = {
- transaction: {base:'/work/entries', label:'Transaction', prop:'transactionData', key:'transaction_id', url:(a,u,id,c)=>`/transactions/getSingleTransaction/${c}/${id}/${a}/${u}`, pick:d=>d.activeTransactionsData?.transactionData?.[0], edit:EditTransaction, delete:DeleteTimeOrCharge},
- payment: {base:'/payments/receipts/legacy', label:'Payment', prop:'paymentData', key:'payment_id', url:(a,u,id)=>`/payments/getSinglePayment/${id}/${a}/${u}`, pick:d=>d.activePaymentData?.activePayments?.[0], view:DeletePayment, delete:DeletePayment, reverse:ReversePayment},
- retainer: {base:'/payments/retainers', label:'Retainer', prop:'retainerData', key:'retainer_id', url:(a,u,id)=>`/retainers/getSingleRetainer/${id}/${a}/${u}`, pick:d=>d.activeRetainerData?.activeRetainer?.[0], view:DeleteRetainer, delete:DeleteRetainer},
- writeoff: {base:'/receivables/write-offs', label:'Write Off', prop:'writeOffData', key:'writeoff_id', url:(a,u,id)=>`/writeOffs/getSingleWriteOff/${id}/${a}/${u}`, pick:d=>d.activeWriteOffsData?.activeWriteOffs?.[0], edit:EditWriteOff, delete:DeleteWriteOff},
- job: {base:'/work/jobs', label:'Job', prop:'jobData', key:'customer_job_id', url:(a,u,id)=>`/jobs/getSingleJob/${id}/${a}/${u}`, pick:d=>d.activeJobData?.activeJobs?.[0], edit:EditJob, delete:DeleteJob},
- jobType: {base:'/settings/job-types', label:'Job Type', prop:'jobTypeData', key:'job_type_id', url:(a,u,id)=>`/jobTypes/getSingleJobType/${id}/${a}/${u}`, pick:d=>d.activeJobData?.activeJobs?.[0], edit:EditJobTypes, delete:DeleteJobTypes},
- jobCategory: {base:'/settings/job-categories', label:'Job Category', prop:'jobCategoryData', key:'customer_job_category_id', url:(a,u,id)=>`/jobCategories/getSingleJobCategory/${id}/${a}/${u}`, pick:d=>d.activeJobCategoriesData?.activeJobCategory?.[0], edit:EditJobCategory, delete:DeleteJobCategory},
- workDescription: {base:'/settings/work-descriptions', label:'Work Description', prop:'workDescriptionData', key:'general_work_description_id', url:(a,u,id)=>`/workDescriptions/getSingleWorkDescription/${id}/${a}/${u}`, pick:d=>d.activeWorkDescriptionData?.workDescriptionData?.[0], edit:EditWorkDescription, delete:DeleteWorkDescription},
- user: {base:'/settings/users', label:'User', prop:'userData', key:'user_id', url:(a,u,id)=>`/user/fetchSingleUser/${a}/${id}`, pick:d=>d.activeUserData?.activeUser, edit:EditUser, delete:DeleteUser}
+ transaction: {base:'/work/entries', label:'Transaction', title:'Work entry', prop:'transactionData', key:'transaction_id', url:(a,u,id,c)=>`/transactions/getSingleTransaction/${c}/${id}/${a}/${u}`, pick:d=>d.activeTransactionsData?.transactionData?.[0], edit:EditTransaction, delete:DeleteTimeOrCharge},
+ payment: {base:'/payments/receipts/legacy', label:'Payment', title:'Payment', prop:'paymentData', key:'payment_id', url:(a,u,id)=>`/payments/getSinglePayment/${id}/${a}/${u}`, pick:d=>d.activePaymentData?.activePayments?.[0], view:DeletePayment, delete:DeletePayment, reverse:ReversePayment},
+ retainer: {base:'/payments/retainers', label:'Retainer', title:'Retainer', prop:'retainerData', key:'retainer_id', url:(a,u,id)=>`/retainers/getSingleRetainer/${id}/${a}/${u}`, pick:d=>d.activeRetainerData?.activeRetainer?.[0], view:DeleteRetainer, delete:DeleteRetainer},
+ writeoff: {base:'/receivables/write-offs', label:'Write Off', title:'Write-off', prop:'writeOffData', key:'writeoff_id', url:(a,u,id)=>`/writeOffs/getSingleWriteOff/${id}/${a}/${u}`, pick:d=>d.activeWriteOffsData?.activeWriteOffs?.[0], edit:EditWriteOff, delete:DeleteWriteOff},
+ job: {base:'/work/jobs', label:'Job', title:'Job', prop:'jobData', key:'customer_job_id', url:(a,u,id)=>`/jobs/getSingleJob/${id}/${a}/${u}`, pick:d=>d.activeJobData?.activeJobs?.[0], edit:EditJob, delete:DeleteJob},
+ jobType: {base:'/settings/job-types', label:'Job Type', title:'Job type', prop:'jobTypeData', key:'job_type_id', url:(a,u,id)=>`/jobTypes/getSingleJobType/${id}/${a}/${u}`, pick:d=>d.activeJobData?.activeJobs?.[0], edit:EditJobTypes, delete:DeleteJobTypes},
+ jobCategory: {base:'/settings/job-categories', label:'Job Category', title:'Job category', prop:'jobCategoryData', key:'customer_job_category_id', url:(a,u,id)=>`/jobCategories/getSingleJobCategory/${id}/${a}/${u}`, pick:d=>d.activeJobCategoriesData?.activeJobCategory?.[0], edit:EditJobCategory, delete:DeleteJobCategory},
+ workDescription: {base:'/settings/work-descriptions', label:'Work Description', title:'Work description', prop:'workDescriptionData', key:'general_work_description_id', url:(a,u,id)=>`/workDescriptions/getSingleWorkDescription/${id}/${a}/${u}`, pick:d=>d.activeWorkDescriptionData?.workDescriptionData?.[0], edit:EditWorkDescription, delete:DeleteWorkDescription},
+ user: {base:'/settings/users', label:'User', title:'User', prop:'userData', key:'user_id', url:(a,u,id)=>`/user/fetchSingleUser/${a}/${id}`, pick:d=>d.activeUserData?.activeUser, edit:EditUser, delete:DeleteUser}
 };
 
 const actionLabels = {
@@ -110,12 +112,14 @@ export default function RecordPage({ kind, customerData, setCustomerData }) {
  if(!permitted && kind==='payment' && action==='reverse')return <Alert severity='info'>{reversalNotice}</Alert>;
  if(!permitted)return <Alert severity='info'>Only admins may apply write-offs and adjustments. You can view the records from the list.</Alert>;
  if(!valid)return <SelectionRecovery/>;
- if(!result || result.key!==requestKey)return <Stack role='status' sx={{p:3}}>Loading record…</Stack>;
+ const header = <PageHeader title={`${spec.title} #${recordId}`}/>;
+ if(!result || result.key!==requestKey)return <Stack spacing={2} sx={{p:3}}>{header}<SectionSkeleton label='Loading record'/></Stack>;
  if(result.error)return <Stack spacing={2} sx={{p:3}}><Alert severity='error'>{result.error}</Alert><Button onClick={()=>setRetry(x=>x+1)}>Try again</Button><Button component={Link} to={spec.base}>Back to list</Button></Stack>;
  if(kind==='payment' && result.row.receipt_id && !historicalView)return <Navigate replace to={`/payments/receipts/${result.row.receipt_id}`}/>;
  const base=`${spec.base}/${kind==='transaction'?customerId+'/':''}${recordId}`;
  const locked = kind==='transaction' && (result.row.sent_locked || result.row.recurring_plan_id);
- const menuOptions=Object.keys(actionLabels).filter(a=>spec[a] && (a!=='reverse' || canOpenPage(loggedInUser,'admin'))).map(a=>({value:a,display:a==='reverse'?'Reverse Payment (NSF)':`${actionLabels[a]} ${spec.label}`,route:`${base}/${a}`}));
+ // A sent record keeps only its View tab; the tabs that would change it are hidden.
+ const menuOptions=Object.keys(actionLabels).filter(a=>spec[a] && (a!=='reverse' || canOpenPage(loggedInUser,'admin')) && (a==='view' || !result.row.sent_locked)).map(a=>({value:a,display:a==='reverse'?'Reverse Payment (NSF)':`${actionLabels[a]} ${spec.label}`,route:`${base}/${a}`}));
  const Form=locked ? DeleteTimeOrCharge : spec[action];
  const references=result.references||{};
  const recordData=deriveViews({...customerData,
@@ -124,6 +128,7 @@ export default function RecordPage({ kind, customerData, setCustomerData }) {
    accountRetainersList:{activeRetainerData:{activeRetainers:[...(references.retainers||[]),...(customerData?.accountRetainersList?.activeRetainerData?.activeRetainers||[]).filter(r=>!references.retainers?.some(t=>t.retainer_id===r.retainer_id))]}}
  });
  return <Stack spacing={2}>
+  {header}
   {historicalView && result.row.receipt_id
     ? <Link to={`/payments/receipts/${result.row.receipt_id}`}>Back to receipt #{result.row.receipt_id}</Link>
     : !locked && <PageNavigationHeader menuOptions={menuOptions}/>}

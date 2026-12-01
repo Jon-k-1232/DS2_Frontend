@@ -1,6 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { recurringCall, recurringError, retryKey } from '../../Services/ApiCalls/RecurringCalls';
+import { SummaryCard } from '../../Components/Design/SummaryCard';
+import { EmptyState } from '../../Components/Design/AsyncState';
+import { formatMoney } from '../../Components/Design/gridFormatters';
 
 export default function RecurringCharges({ plans = [], onChanged, disabled = false }) {
   const [edit, setEdit] = useState(null), [amount, setAmount] = useState(''), [description, setDescription] = useState('');
@@ -22,7 +25,7 @@ export default function RecurringCharges({ plans = [], onChanged, disabled = fal
     finally { inFlight.current = false; setBusy(false); }
   };
   const rows = plans.flatMap(p => p.occurrences.map(o => ({ ...o, client: p.display_name, business: p.business })));
-  return <Stack spacing={2}>
+  return <SummaryCard label='Recurring charges' sx={{ mb: 0 }}>
     <Typography variant='h6'>Recurring charges</Typography>
     <Typography variant='body2'>Fees are prepared by period. Edit or skip a charge with a reason before finalizing. Finalized charges are locked.</Typography>
     {plans.filter(p => p.remaining > 0 || p.review_status !== 'ready' || p.blockedReason || p.excludedPeriods?.length).map(p => <Alert key={p.recurring_customer_id} severity={p.catchUpRequired ? 'warning' : 'info'}>
@@ -30,8 +33,8 @@ export default function RecurringCharges({ plans = [], onChanged, disabled = fal
       {!!p.excludedPeriods?.length && ` ${p.excludedPeriods.length} earlier periods excluded at cutover to prevent duplicate billing.`}
       {(p.remaining > 0 || p.excludedPeriods?.length > 0) && <Button disabled={disabled || busy || !p.is_recurring_customer_active || p.review_status !== 'ready'} onClick={() => open('catchup', p)}>Review catch-up</Button>}
     </Alert>)}
-    {!rows.length ? <Typography>No recurring charges prepared for this selection.</Typography> : <Box sx={{ overflowX: 'auto' }}><Table size='small' aria-label='Recurring charges ready for billing'><TableHead><TableRow>{['Client / business', 'Period', 'Due', 'Fee', 'Status', 'Actions'].map(x => <TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>
-      {rows.map(o => <TableRow key={o.occurrence_id}><TableCell>{o.client}<br />{o.business}</TableCell><TableCell>{o.period_start.slice(0, 10)} to {o.period_end.slice(0, 10)}</TableCell><TableCell>{o.due_date.slice(0, 10)}</TableCell><TableCell>${Number(o.amount || o.snapshot_amount).toFixed(2)}</TableCell><TableCell>{o.state === 'generated' ? 'Ready' : o.state === 'issued' ? 'Finalized — locked' : 'Skipped'}</TableCell><TableCell>
+    {!rows.length ? <EmptyState title='No recurring charges prepared for this selection.' /> : <Box sx={{ overflowX: 'auto' }}><Table size='small' aria-label='Recurring charges ready for billing'><TableHead><TableRow>{['Client / business', 'Period', 'Due', 'Fee', 'Status', 'Actions'].map(x => <TableCell key={x} align={x === 'Fee' ? 'right' : 'left'}>{x}</TableCell>)}</TableRow></TableHead><TableBody>
+      {rows.map(o => <TableRow key={o.occurrence_id}><TableCell>{o.client}<br />{o.business}</TableCell><TableCell>{o.period_start.slice(0, 10)} to {o.period_end.slice(0, 10)}</TableCell><TableCell>{o.due_date.slice(0, 10)}</TableCell><TableCell align='right'>{formatMoney(o.amount || o.snapshot_amount)}</TableCell><TableCell>{o.state === 'generated' ? 'Ready' : o.state === 'issued' ? 'Finalized — locked' : 'Skipped'}</TableCell><TableCell>
         {o.state === 'generated' && <><Button disabled={disabled || busy} onClick={() => open('edit', o)} aria-label={`Edit recurring charge ${o.occurrence_id}`}>Edit</Button><Button disabled={disabled || busy} onClick={() => open('skip', o)} aria-label={`Skip recurring charge ${o.occurrence_id}`}>Skip</Button></>}
       </TableCell></TableRow>)}
     </TableBody></Table></Box>}
@@ -45,5 +48,5 @@ export default function RecurringCharges({ plans = [], onChanged, disabled = fal
         <FormControlLabel label='I reviewed earlier periods and confirmed they will not be billed twice' control={<Checkbox checked={historical} onChange={e => setHistorical(e.target.checked)} />} /></>}
       <TextField required multiline label='Reason' value={reason} onChange={e => setReason(e.target.value)} />
     </Stack></DialogContent><DialogActions><Button disabled={busy} onClick={() => setEdit(null)}>Cancel</Button><Button disabled={busy} onClick={save}>Save recurring change</Button></DialogActions></Dialog>
-  </Stack>;
+  </SummaryCard>;
 }

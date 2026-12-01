@@ -23,7 +23,7 @@ async function detail(page,c,type,id,search){
 }
 for(const [type,id,label,search,endpoint] of cases)test(`${type}: cancel and failed delete preserve money; explicit retry removes only the eligible entry`,async({page,prefix})=>{
  const c=await setup(page,prefix,type);await detail(page,c,type,id,search);
- if(type==='retainer'){await expect(page.getByRole('row').filter({hasText:'Created by:'})).toContainText('Admin Person');}
+ if(type==='retainer'){await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');}
  const before=financial(c);const button=page.getByRole('button',{name:label,exact:true});
  await expect(button).toBeEnabled();await button.click();await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
  expect(financial(c)).toEqual(before);

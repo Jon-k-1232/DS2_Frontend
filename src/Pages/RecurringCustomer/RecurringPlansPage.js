@@ -3,7 +3,8 @@ import useJobChoices from '../../Components/Lookups/useJobChoices';
 import CustomerPicker from '../../Components/Lookups/CustomerPicker';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, FormControlLabel, Checkbox, LinearProgress, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, FormControlLabel, Checkbox, LinearProgress, Paper, Stack, TextField, Typography } from '@mui/material';
+import { BusinessScopePicker, FilterToolbar, PageHeader, SectionSkeleton, StatTile, StatTileGroup, formatMoney, moneyColumn } from '../../Components/Design';
 import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import DataGridTable from '../../Components/DataGrids/PaginationGrid';
 import { recurringCall, recurringError, retryKey } from '../../Services/ApiCalls/RecurringCalls';
@@ -46,12 +47,23 @@ export default function RecurringPlansPage({ customerData }) {
   const columns = [{
     field: 'display_name', headerName: 'Client', flex: 1,
     renderCell: ({ row, tabIndex }) => <Link to={`/clients/${row.customer_id}/statements`} tabIndex={tabIndex}>{row.display_name}</Link>
-  }, { field: 'business', headerName: 'Business', flex: 1 }, { field: 'description', headerName: 'Services', flex: 1 }, { field: 'recurring_bill_amount', headerName: 'Fee', width: 100 }, { field: 'subscription_frequency', headerName: 'Frequency', width: 115 }, { field: 'bill_on_date', headerName: 'Bill day', width: 80 }, { field: 'is_recurring_customer_active', headerName: 'Active', type: 'boolean', width: 80 }, { field: 'edit', headerName: 'Plan', width: 90, renderCell: p => <Button component={Link} to={`/billing/recurring/${p.row.recurring_customer_id}`}>Open</Button> }];
+  }, { field: 'business', headerName: 'Business', flex: 1 }, { field: 'description', headerName: 'Services', flex: 1 }, moneyColumn({ field: 'recurring_bill_amount', headerName: 'Fee', width: 100 }), { field: 'subscription_frequency', headerName: 'Frequency', width: 115 }, { field: 'bill_on_date', headerName: 'Bill day', width: 80 }, { field: 'is_recurring_customer_active', headerName: 'Active', type: 'boolean', width: 80 }, { field: 'edit', headerName: 'Plan', width: 90, renderCell: p => <Button component={Link} to={`/billing/recurring/${p.row.recurring_customer_id}`}>Open</Button> }];
+  // Totals of every loaded plan; the list filters do not change them. An unreadable fee shows as a dash.
+  const activePlans = data.plans.filter(p => p.is_recurring_customer_active);
+  const fees = data.plans.map(p => (String(p.recurring_bill_amount ?? '').trim() ? Number(p.recurring_bill_amount) : NaN));
+  const scheduledFees = fees.every(Number.isFinite) ? fees.reduce((sum, fee) => sum + Math.round(fee * 100), 0) / 100 : null;
+  const reportsCatchUp = data.plans.some(p => p.catchUpRequired !== undefined);
   return <Stack spacing={2} sx={{ p: 2, maxWidth: 1400 }}>
-    <Typography variant='h5'>{editor ? planId === 'new' ? 'New recurring plan' : 'Recurring plan' : 'Recurring plans'}</Typography>
-    <Typography>Prepare recurring fees before billing. Charges use the full agreed fee; month-end dates clamp to the last day.</Typography>
+    <PageHeader title={editor ? planId === 'new' ? 'New recurring plan' : 'Recurring plan' : 'Recurring plans'}
+      actions={<Stack direction='row' spacing={1} useFlexGap flexWrap='wrap' sx={{'& .MuiButton-root':{whiteSpace:'nowrap'}}}>{editor && <Button component={Link} to='/billing/recurring'>All recurring plans</Button>}{!editor && <Button variant='contained' component={Link} to='/billing/recurring/new'>New recurring plan</Button>}<Button onClick={reload} disabled={busy}>Reload</Button>{planId !== 'new' && <Button variant='outlined' onClick={generate} disabled={busy || loading}>Generate due charges</Button>}</Stack>} />
+    <Typography variant='body2' color='text.secondary'>Prepare recurring fees before billing. Charges use the full agreed fee; month-end dates clamp to the last day.</Typography>
     {error && <Alert severity='error'>{error}</Alert>}{loadError && <LoadError message={loadError} onRetry={reload} />}{message && <Alert severity='success'>{message}</Alert>}{loading && <LinearProgress />}
-    <Stack direction='row' spacing={1} useFlexGap flexWrap='wrap' sx={{'& .MuiButton-root':{whiteSpace:'nowrap'}}}><Button component={Link} to='/billing/recurring'>All recurring plans</Button>{!editor && <Button component={Link} to='/billing/recurring/new'>New recurring plan</Button>}<Button onClick={reload} disabled={busy}>Reload</Button>{planId !== 'new' && <Button onClick={generate} disabled={busy || loading}>Generate due charges</Button>}</Stack>
+    {!editor && loading && <SectionSkeleton tiles={3} rows={0} label='Loading plan totals' />}
+    {!editor && !loading && ready && <StatTileGroup>
+      <StatTile title='Active plans' value={activePlans.length} note={`Of ${data.plans.length} loaded`} explanation='Loaded plans marked active; the list filters do not change this.' />
+      <StatTile title='Scheduled fees' value={formatMoney(scheduledFees)} note='All loaded plans' explanation='Sum of one fee per loaded plan, inactive plans included, regardless of billing frequency.' />
+      {reportsCatchUp && <StatTile title='Plans with catch-up' value={data.plans.filter(p => p.catchUpRequired).length} note='Review required' explanation='Loaded plans that need their recurring catch-up reviewed.' />}
+    </StatTileGroup>}
     {editor ? (!loading && (planId === 'new' || (ready && data.plans.length > 0)) &&<Stack spacing={2} sx={{ maxWidth: 700 }}>
       <CustomerPicker native customerData={customerData} required   label='Client' value={form.customerId} disabled={busy || planId !== 'new'} InputLabelProps={{ shrink: true }} onChange={value=> set('customerId', value)} />
       <EntityPicker value={form.entityId} customerId={form.customerId} onChange={value => set('entityId', value)} disabled={busy || !!data.plans[0]?.occurrences?.length} />
@@ -63,7 +75,7 @@ export default function RecurringPlansPage({ customerData }) {
       <FormControlLabel label='Active plan' control={<Checkbox checked={form.active} onChange={e => set('active', e.target.checked)} />} />
       <Typography variant='body2'>Deactivating stops new fees. Already prepared charges remain available to edit or skip. Rate changes affect only periods that have not been generated.</Typography>
       <TextField label='Reason for plan change' required multiline value={form.reason} onChange={e => set('reason', e.target.value)} /><Button onClick={save} disabled={busy}>Save plan</Button>
-    </Stack>) : <><Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}><TextField label='Find recurring plan' value={filter} onChange={e => setFilter(e.target.value)} /><EntityPicker all value={entity} onChange={setEntity} /><CustomerPicker native customerData={customerData} label='Client filter' InputLabelProps={{shrink:true}}   value={client} onChange={value=> setClient(value)} /><TextField label='Plan status' select SelectProps={{ native: true }} value={status} onChange={e => setStatus(e.target.value)}>{['all', 'active', 'inactive'].map(x => <option key={x} value={x}>{x}</option>)}</TextField><Button onClick={() => { setEntity(null); setFilter(''); setClient(''); setStatus('all'); }}>Clear filters</Button></Stack>
+    </Stack>) : <><Paper variant='outlined' sx={{ borderRadius: 2 }}><FilterToolbar activeCount={[entity, filter, client, status !== 'all'].filter(Boolean).length}><TextField size='small' label='Find recurring plan' value={filter} onChange={e => setFilter(e.target.value)} /><BusinessScopePicker all label='Billing business' value={entity} onChange={setEntity} /><Box sx={{ width: 240, maxWidth: '100%' }}><CustomerPicker native size='small' fullWidth customerData={customerData} label='Client filter' InputLabelProps={{shrink:true}}   value={client} onChange={value=> setClient(value)} /></Box><TextField size='small' label='Plan status' sx={{ minWidth: 130 }} select SelectProps={{ native: true }} value={status} onChange={e => setStatus(e.target.value)}>{['all', 'active', 'inactive'].map(x => <option key={x} value={x}>{x}</option>)}</TextField><Button onClick={() => { setEntity(null); setFilter(''); setClient(''); setStatus('all'); }}>Clear filters</Button></FilterToolbar></Paper>
       {!loadError && <DataGridTable tableData={{ rows: selected, columns, totalCount: selected.length }} getRowId={p => p.recurring_customer_id} useClientPagination paginationModel={page} onPaginationModelChange={setPage} passedHeight={420} loading={loading} />}
     </>}
     {planId !== 'new' && ready && <RecurringCharges plans={editor ? data.plans : selected} disabled={busy} onChanged={reload} />}

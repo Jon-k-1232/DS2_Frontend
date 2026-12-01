@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { context } from '../App';
@@ -95,13 +95,19 @@ function mountRecord(kind, base, action, role = 'manager') {
    </MemoryRouter>);
 }
 
+// A detail value, found by its label once the record has filled it in.
+async function expectDetail(name, value) {
+   await waitFor(() => expect(screen.getByRole('definition', { name })).toHaveTextContent(value));
+   expect(screen.getByRole('definition', { name })).toBeVisible();
+}
+
 test.each([
    ['payment', '/payments/receipts/legacy', 'Payment Amount:', { activePaymentData: { activePayments: [{ payment_id: 7, payment_amount: '-25.00' }] } }],
    ['retainer', '/payments/retainers', 'Starting Amount:', { activeRetainerData: { activeRetainer: [{ retainer_id: 7, starting_amount: '-25.00' }] } }]
 ])('the %s summary shows the saved amount and requires selecting Delete to see the action', async (kind, base, label, record) => {
    axios.get.mockResolvedValue({ data: { ...record, customerInvoiceData: { customerInvoices: [] } } });
    mountRecord(kind, base, 'view');
-   expect(await screen.findByRole('row', { name: `${label} -25.00` })).toBeVisible();
+   await expectDetail(label, /^-\$25\.00$/);
    expect(screen.queryByRole('textbox')).toBeNull();
    expect(screen.queryByRole('tab', { name: /^Edit / })).toBeNull();
    expect(screen.queryByRole('button', { name: /delete|submit/i })).toBeNull();
@@ -143,9 +149,9 @@ function mountHistoricalReceipt() {
 }
 
 test.each([
-   ['payment', 'legacy_derived', 'legacy-payment/7', '/payments/receipts/legacy/7/view?historical=1', 'Payment Amount: 47.50', { activePaymentData: { activePayments: [{ payment_id: 7, receipt_id: 91, payment_amount: '47.50' }] } }],
-   ['retainer', 'legacy_retainer', 'legacy-retainer/7', '/payments/retainers/7/view', 'Starting Amount: 47.50', { activeRetainerData: { activeRetainer: [{ retainer_id: 7, sent_locked: true, locked_invoice_id: 3, starting_amount: '47.50' }] } }]
-])('following a historical receipt opens its read-only legacy %s details', async (kind, source_kind, source_key, href, detail, record) => {
+   ['payment', 'legacy_derived', 'legacy-payment/7', '/payments/receipts/legacy/7/view?historical=1', 'Payment Amount:', { activePaymentData: { activePayments: [{ payment_id: 7, receipt_id: 91, payment_amount: '47.50' }] } }],
+   ['retainer', 'legacy_retainer', 'legacy-retainer/7', '/payments/retainers/7/view', 'Starting Amount:', { activeRetainerData: { activeRetainer: [{ retainer_id: 7, sent_locked: true, locked_invoice_id: 3, starting_amount: '47.50' }] } }]
+])('following a historical receipt opens its read-only legacy %s details', async (kind, source_kind, source_key, href, label, record) => {
    receiptCall.mockResolvedValueOnce({
       receipt: { receipt_id: 91, source_kind, source_key, amount: '47.50', customer_id: 3, billing_entity_id: 1 },
       applications: [], events: []
@@ -155,7 +161,7 @@ test.each([
    const link = await screen.findByRole('link', { name: 'View legacy ' + kind });
    expect(link).toHaveAttribute('href', href);
    fireEvent.click(link);
-   expect(await screen.findByRole('row', { name: detail })).toBeVisible();
+   await expectDetail(label, /^\$47\.50$/);
    expect(screen.queryByRole('button', { name: /delete|reverse/i })).not.toBeInTheDocument();
    expect(receiptCall).toHaveBeenCalledTimes(2);
 });

@@ -54,8 +54,8 @@ test.describe('Job Categories', () => {
     await row.first().click();
     await page.getByRole('tab', { name: 'Delete Job Category', exact: true }).click();
     await expect(page).toHaveURL(/settings\/job-categories\/\d+\/delete$/);
-    await expect(page.getByRole('table')).toContainText(name);
-    await expect(page.getByRole('row').filter({hasText:'Created by:'})).toContainText('Admin Person');
+    await expect(page.getByRole('region', { name: 'Job category details', exact: true })).toContainText(name);
+    await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');
     const deleteButton = page.getByRole('button', { name: 'Delete Job Category', exact: true });
     await expect(deleteButton).toBeVisible();
     await deleteButton.click();
@@ -119,8 +119,8 @@ test.describe('Job Types', () => {
     await row.click();
     await page.getByRole('tab', { name: 'Delete Job Type', exact: true }).click();
     await expect(page).toHaveURL(/settings\/job-types\/\d+\/delete$/);
-    await expect(page.getByRole('table')).toContainText(typeName);
-    await expect(page.getByRole('row').filter({hasText:'Created by:'})).toContainText('Admin Person');
+    await expect(page.getByRole('region', { name: 'Job type details', exact: true })).toContainText(typeName);
+    await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');
     await page.getByRole('button', { name: 'Delete Job Type', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('Are you sure you want to delete this job type?');
     await submit(page, page.getByRole('dialog'), '/jobTypes/deleteJobType/', 'Delete');
@@ -174,8 +174,8 @@ test.describe('Work Descriptions', () => {
     await row.click();
     await page.getByRole('tab', { name: 'Delete Work Description', exact: true }).click();
     await expect(page).toHaveURL(/settings\/work-descriptions\/\d+\/delete$/);
-    await expect(page.getByRole('table')).toContainText(name);
-    await expect(page.getByRole('row').filter({hasText:'Created by:'})).toContainText('Admin Person');
+    await expect(page.getByRole('region', { name: 'Work description details', exact: true })).toContainText(name);
+    await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');
     await page.getByRole('button', { name: 'Delete Work Description', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('Are you sure you want to delete this work description?');
     await submit(page, page.getByRole('dialog'), '/workDescriptions/deleteWorkDescription/', 'Delete');

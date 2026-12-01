@@ -8,7 +8,7 @@ test.afterAll(() => {
   fs.writeFileSync(path.join(BACKEND_DIR, 'docs/decisions/evidence/run-H9', process.env.H9_BASELINE ? 'browser-before.json' : 'browser-after.json'), JSON.stringify(measurements, null, 2));
 });
 for (const [name, route, ready] of [
- ['Create invoices','/billing/create', 'Create New Invoices'],
+ ['Create invoices','/billing/create', 'Create invoices'],
  ['Enter time','/work/entries?entry=time', 'Select Transaction Date'],
  ['Receive payment','/payments/receive', 'Receive payment'],
  ['Jobs','/work/jobs','Jobs']
@@ -19,6 +19,8 @@ for (const [name, route, ready] of [
   const start=Date.now();
   await page.goto(route);
   if(name==='Enter time') await expect(page.getByRole('dialog')).toBeVisible();
+  // The workspace title repeats this text, so wait for the page's own heading.
+  else if(route==='/billing/create') await expect(page.locator('#main-content').getByRole('heading',{level:1,name:ready,exact:true})).toBeVisible();
   else await expect(page.getByText(ready,{exact:true}).first()).toBeVisible();
   // Comparable to the original measurement: shell plus network-idle. The
   // readonly identity blocks automatic recurring preparation, so this is

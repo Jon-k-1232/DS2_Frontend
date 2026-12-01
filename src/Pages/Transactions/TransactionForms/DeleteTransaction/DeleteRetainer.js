@@ -1,8 +1,11 @@
 import ActorName from '../../../../Components/Workspace/ActorName';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
-import React, { useState, useContext, useEffect } from 'react';
-import { Box, Alert, Button, CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions, Paper, Table, TableBody, TableCell, TableContainer, TableRow, Typography, Divider } from '@mui/material';
+import React, { useState, useContext, useEffect, useId } from 'react';
+import { Box, Alert, Button, CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions, Paper, Typography, Divider } from '@mui/material';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { DetailRows } from '../../../../Components/Design/DetailSection';
+import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import { deleteRetainer } from '../../../../Services/ApiCalls/DeleteCalls';
 import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import { gridFor } from '../../../../Services/listViews';
@@ -23,6 +26,7 @@ const initialState = {
 
 export default function DeleteRetainer({ customerData, setCustomerData, retainerData, readOnly = false }) {
    const navigate = useNavigate();
+   const linkedHeadingId = useId();
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser;
 
@@ -126,72 +130,51 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
    const canDelete = !readOnly && !sentLocked;
 
    const details = (
-      <TableContainer component={Paper}>
-         <Table>
-            <TableBody>
-               <TableRow>
-                  <TableCell>Client:</TableCell>
-                  <TableCell>{selectedCustomer ? selectedCustomer.display_name : 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Type of Hold:</TableCell>
-                  <TableCell>{typeOfHold || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Starting Amount:</TableCell>
-                  <TableCell>{startingAmount ?? 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Current Amount:</TableCell>
-                  <TableCell>{currentAmount ?? 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Form of Payment:</TableCell>
-                  <TableCell>{formOfPayment || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Payment Reference Number:</TableCell>
-                  <TableCell>{paymentReferenceNumber || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Is Retainer Active:</TableCell>
-                  <TableCell>{isRetainerActive !== null ? String(isRetainerActive) : 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Created by:</TableCell>
-                  <TableCell><ActorName id={createdByUserID} name={retainerData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserID)?.display_name}/></TableCell>
-               </TableRow>
-            </TableBody>
-         </Table>
-      </TableContainer>
+      <SummaryCard label='Retainer details'>
+         <DetailRows rows={[
+            ['Client:', selectedCustomer ? selectedCustomer.display_name : 'N/A'],
+            ['Type of Hold:', typeOfHold || 'N/A'],
+            ['Starting Amount:', startingAmount != null ? formatMoney(startingAmount) : 'N/A'],
+            ['Current Amount:', currentAmount != null ? formatMoney(currentAmount) : 'N/A'],
+            ['Form of Payment:', formOfPayment || 'N/A'],
+            ['Payment Reference Number:', paymentReferenceNumber || 'N/A'],
+            ['Is Retainer Active:', isRetainerActive !== null ? String(isRetainerActive) : 'N/A'],
+            ['Created by:', <ActorName id={createdByUserID} name={retainerData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserID)?.display_name}/>]
+         ]} />
+      </SummaryCard>
    );
 
    return (
       <>
-         <Box style={{ width: 'fit-content' }}>
-            {sentLocked && <SentInvoiceNotice row={retainerData} />}
-            {details}
+         <Box>
+            <Box sx={{ maxWidth: 720 }}>
+               {sentLocked && <SentInvoiceNotice row={retainerData} />}
+               {details}
 
-            <Box style={{ margin: '10px', textAlign: 'center' }}>
-               {canDelete && (
-                  <Button disabled={!retainerID || submitting || loadingLinkedPayments || !!linkedPaymentsError || paymentsWithMatchingRetainer.rows.length > 0} onClick={handleSubmit}>
-                     Delete Retainer
-                  </Button>
-               )}
-               {loadingLinkedPayments && (
-                  <Box style={{ marginTop: '10px' }}>
-                     <CircularProgress size={20} />
-                     <Typography variant='caption' style={{ marginLeft: '8px' }}>
-                        Checking this client's payments for links to this retainer…
-                     </Typography>
-                  </Box>
-               )}
-               {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-               {linkedPaymentsError && <Alert severity='error'>{linkedPaymentsError}</Alert>}
+               <Box style={{ margin: '10px', textAlign: 'center' }}>
+                  {canDelete && (
+                     <Button disabled={!retainerID || submitting || loadingLinkedPayments || !!linkedPaymentsError || paymentsWithMatchingRetainer.rows.length > 0} onClick={handleSubmit}>
+                        Delete Retainer
+                     </Button>
+                  )}
+                  {loadingLinkedPayments && (
+                     <Box style={{ marginTop: '10px' }}>
+                        <CircularProgress size={20} />
+                        <Typography variant='caption' style={{ marginLeft: '8px' }}>
+                           Checking this client's payments for links to this retainer…
+                        </Typography>
+                     </Box>
+                  )}
+                  {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+                  {linkedPaymentsError && <Alert severity='error'>{linkedPaymentsError}</Alert>}
+               </Box>
             </Box>
 
             {paymentsWithMatchingRetainer.rows.length > 0 && (
-               <Box style={{ width: '100vh' }}>
+               <Paper variant='outlined' component='section' aria-labelledby={linkedHeadingId} sx={{ width: '100%', boxSizing: 'border-box', p: 2.5, borderRadius: 2, mb: 2 }}>
+                  <Typography id={linkedHeadingId} component='h2' variant='h6' gutterBottom>
+                     Linked records
+                  </Typography>
                   {canDelete && (
                      <>
                         <Typography variant='h6' style={{ color: 'red' }}>
@@ -212,7 +195,7 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
                         routeToPass={'/payments/receipts/viewPayment'}
                      />
                   </Box>
-               </Box>
+               </Paper>
             )}
 
             <Dialog open={isConfirmationOpen} onClose={handleCancel}>

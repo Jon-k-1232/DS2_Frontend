@@ -1,7 +1,9 @@
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, Alert, Paper, Table, TableBody, TableCell, TableContainer, TableRow } from '@mui/material';
-import dayjs from 'dayjs';
+import { Box, Button, Alert } from '@mui/material';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { DetailRows } from '../../../../Components/Design/DetailSection';
+import { formatDate } from '../../../../Components/Design/gridFormatters';
 import ActorName from '../../../../Components/Workspace/ActorName';
 import WorkDescriptionOptions from '../WorkDescriptionSubComponents/WorkDescriptionOptions';
 import { postEditWorkDescriptions } from '../../../../Services/ApiCalls/PutCalls';
@@ -11,6 +13,44 @@ const initialState = {
   estimatedTime: '',
   generalWorkDescription: '',
   isGeneralWorkDescriptionActive: true
+};
+
+const input = '& .MuiInput-root.MuiInputBase-root';
+const label = '& .MuiInputLabel-standard.MuiInputLabel-root';
+const datePicker = '& .myDatePicker.myDatePicker';
+const ring = color => theme => `0 0 0 1px ${theme.palette[color].main}`;
+
+// `sx` for the edit cards. Their fields come from shared components that ask for underlined, full-size
+// inputs, so each card restyles them as small outlined ones.
+export const editCardFieldsSx = {
+  // The shared fields have a fixed 350px width, wider than a card on a narrow phone. Full-width fields
+  // already follow their container.
+  '& .MuiFormControl-root:not(.MuiFormControl-fullWidth), & .MuiAutocomplete-root': { maxWidth: 'min(100%, 350px)' },
+  // Lets a row or column nested in a flex row shrink below the width of its fields.
+  '& .MuiStack-root > .MuiBox-root, & .MuiStack-root > .MuiStack-root': { minWidth: 0 },
+  [input]: { minHeight: 40, boxSizing: 'border-box', paddingLeft: '12px', paddingRight: '12px', borderStyle: 'solid', borderWidth: '1px', borderColor: 'grey.400', borderRadius: 1 },
+  // Removes the underline.
+  [`${input}:before, ${input}:after`]: { content: 'none' },
+  [`${input}:hover`]: { borderColor: 'text.primary' },
+  [`${input}.Mui-focused`]: { borderColor: 'primary.main', boxShadow: ring('primary') },
+  [`${input}.Mui-error`]: { borderColor: 'error.main' },
+  [`${input}.Mui-error.Mui-focused`]: { boxShadow: ring('error') },
+  [`${input}.Mui-disabled`]: { borderColor: 'action.disabledBackground' },
+  '& label + .MuiInput-root.MuiInputBase-root': { marginTop: '8px' },
+  // Room for the clear and open buttons.
+  '& .MuiAutocomplete-root .MuiAutocomplete-inputRoot.MuiInput-root.MuiInputBase-root': { paddingRight: '64px' },
+  '& .MuiAutocomplete-root .MuiInput-root .MuiAutocomplete-endAdornment': { right: '8px' },
+  '& .MuiInput-root .MuiSelect-icon': { right: '8px' },
+  '& .MuiInput-root + .MuiFormHelperText-root': { marginLeft: '14px', marginRight: '14px' },
+  [label]: { transform: 'translate(12px, 17px) scale(1)', maxWidth: 'calc(100% - 24px)', zIndex: 1, pointerEvents: 'none' },
+  [`${label}.MuiInputLabel-shrink`]: { transform: 'translate(10px, -1px) scale(0.75)', maxWidth: 'calc(133% - 32px)', padding: '0 4px', backgroundColor: 'background.paper', pointerEvents: 'auto' },
+  // Fields that are already outlined but full size.
+  '& .MuiOutlinedInput-root:not(.MuiInputBase-sizeSmall):not(.MuiInputBase-multiline) > .MuiOutlinedInput-input': { paddingTop: '8.5px', paddingBottom: '8.5px' },
+  '& .MuiInputLabel-outlined.MuiInputLabel-root:not(.MuiInputLabel-shrink)': { transform: 'translate(14px, 9px) scale(1)' },
+  // The shared date picker's stylesheet leaves it underlined.
+  [`${datePicker} fieldset.MuiOutlinedInput-notchedOutline`]: { borderStyle: 'solid', borderWidth: '1px', borderColor: 'grey.400', borderRadius: 1 },
+  [`${datePicker} .Mui-focused fieldset.MuiOutlinedInput-notchedOutline`]: { borderWidth: '2px', borderColor: 'primary.main', borderRadius: 1 },
+  [`${datePicker} .Mui-error fieldset.MuiOutlinedInput-notchedOutline`]: { borderColor: 'error.main' }
 };
 
 export default function EditWorkDescription({ customerData, setCustomerData, workDescriptionData }) {
@@ -63,32 +103,26 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
 
   return (
     <>
-      <Box sx={{ display: 'grid', gap: 3 }}>
-        <TableContainer component={Paper} sx={{ width: 'fit-content' }}>
-          <Table size='small' aria-label='Work description record'>
-            <TableBody>
-              <TableRow>
-                <TableCell>Created on:</TableCell>
-                <TableCell>{created_at ? dayjs(created_at).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Created by:</TableCell>
-                <TableCell><ActorName id={created_by_user_id} name={creatorName} /></TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>General Work Description ID:</TableCell>
-                <TableCell>{general_work_description_id || 'N/A'}</TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </TableContainer>
+      <Box sx={{ maxWidth: 720 }}>
+        <SummaryCard label='Work description record'>
+          <DetailRows rows={[
+            ['Created on:', created_at ? formatDate(created_at) : 'N/A'],
+            ['Created by:', <ActorName id={created_by_user_id} name={creatorName} />],
+            ['General Work Description ID:', general_work_description_id || 'N/A']
+          ]} />
+        </SummaryCard>
 
-        <WorkDescriptionOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+        <SummaryCard label='Edit work description' sx={editCardFieldsSx}>
+          {/* The shared fields sit in a grid whose column must be able to shrink below their width. */}
+          <Box sx={{ '& > .MuiBox-root': { gridTemplateColumns: 'minmax(0, 1fr)' } }}>
+            <WorkDescriptionOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-        <Box style={{ textAlign: 'center', marginTop: '18px' }}>
-          <Button onClick={handleSubmit}>Submit</Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-        </Box>
+            <Box style={{ textAlign: 'center', marginTop: '18px' }}>
+              <Button onClick={handleSubmit}>Submit</Button>
+              {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+            </Box>
+          </Box>
+        </SummaryCard>
       </Box>
     </>
   );

@@ -1,42 +1,21 @@
-import { Paper, Table, TableBody, TableCell, TableContainer, TableRow } from '@mui/material';
-import dayjs from 'dayjs';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { DetailRows } from '../../../../Components/Design/DetailSection';
+import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
 
 // The read-only write-off record, shared by the delete screen and a locked edit screen.
+// `writeoffDate` is the saved value: a calendar date, even when stored as a UTC-midnight timestamp.
 export default function WriteOffDetails({ writeoffID, writeoffDate, customerName, transactionID, invoiceID, jobID, writeoffAmount }) {
    return (
-      <TableContainer component={Paper}>
-         <Table>
-            <TableBody>
-               <TableRow>
-                  <TableCell>Write-off ID:</TableCell>
-                  <TableCell>{writeoffID}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Date:</TableCell>
-                  <TableCell>{writeoffDate ? dayjs(writeoffDate).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Client ID:</TableCell>
-                  <TableCell>{customerName || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Transaction ID:</TableCell>
-                  <TableCell>{transactionID || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Invoice ID:</TableCell>
-                  <TableCell>{invoiceID || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Job ID:</TableCell>
-                  <TableCell>{jobID || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Write-off Amount:</TableCell>
-                  <TableCell>{writeoffAmount || 'N/A'}</TableCell>
-               </TableRow>
-            </TableBody>
-         </Table>
-      </TableContainer>
+      <SummaryCard label='Write-off details'>
+         <DetailRows rows={[
+            ['Write-off ID:', writeoffID],
+            ['Date:', writeoffDate ? formatDate(writeoffDate, { calendarDate: true }) : 'N/A'],
+            ['Client ID:', customerName || 'N/A'],
+            ['Transaction ID:', transactionID || 'N/A'],
+            ['Invoice ID:', invoiceID || 'N/A'],
+            ['Job ID:', jobID || 'N/A'],
+            ['Write-off Amount:', String(writeoffAmount ?? '').trim() ? formatMoney(writeoffAmount) : 'N/A']
+         ]} />
+      </SummaryCard>
    );
 }

@@ -41,7 +41,6 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
       quantity,
       unitCost,
       transactionType,
-      selectedDate,
       selectedCustomer,
       selectedJob,
       selectedTeamMember,
@@ -138,10 +137,10 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
 
    return (
       <>
-         <Box style={{ width: 'fit-content' }}>
+         <Box sx={{ maxWidth: 720 }}>
             {lockNotice}
             <WorkEntryDetails
-               selectedDate={selectedDate}
+               transactionDate={transaction_date}
                customerName={selectedCustomer?.display_name}
                jobDescription={selectedJob?.job_description}
                detailedJobDescription={detailedJobDescription}

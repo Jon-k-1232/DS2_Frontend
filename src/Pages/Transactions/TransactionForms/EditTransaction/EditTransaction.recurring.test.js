@@ -12,9 +12,11 @@ test.each([
 ])('a %s line shows its notice above the read-only work entry, with no edit controls',(_,lock)=>{
  render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><EditTransaction customerData={{}} transactionData={{transaction_id:42,customer_id:17,customer_name:'Local client',transaction_type:'Charge',total_transaction:75,...lock}} /></context.Provider></MemoryRouter>);
  expect(screen.getByRole('alert')).toBeVisible();
- expect(screen.getAllByRole('row')).toHaveLength(11);
- expect(screen.getByRole('row',{name:'Client Name: Local client'})).toBeVisible();
- expect(screen.getByRole('row',{name:'Total Transaction: 75'})).toBeVisible();
+ expect(screen.getAllByRole('definition')).toHaveLength(11);
+ expect(screen.getByRole('definition',{name:'Client Name:'})).toBeVisible();
+ expect(screen.getByRole('definition',{name:'Client Name:'})).toHaveTextContent(/^Local client$/);
+ expect(screen.getByRole('definition',{name:'Total Transaction:'})).toBeVisible();
+ expect(screen.getByRole('definition',{name:'Total Transaction:'})).toHaveTextContent(/^\$75\.00$/);
  expect(screen.queryByRole('button',{name:/submit|delete/i})).not.toBeInTheDocument();
  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();

@@ -6,6 +6,8 @@ import { postEditCustomerJob } from '../../../../Services/ApiCalls/PutCalls';
 import { context } from '../../../../App';
 import NewJobSelections from '../AddJob/FormSubComponents/NewJobSelections';
 import NonBillableChip from '../../NonBillableChip';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 import { REASON_MAX, SETTINGS_REASON_MIN, canEditBillingRules, reasonValid, trimmedReason } from '../../../../Components/BillingRules/ruleHelpers';
 
 const initialState = {
@@ -134,13 +136,15 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
 
    return (
       <>
-         <Box sx={{ display: 'flex', marginTop: '20px' }}>
-            <Box sx={{ flex: '1', marginRight: '20px' }}>
+         <SummaryCard label='Edit job' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
+            {/* Also caps the shared Billable block, a fixed-width box that is not a form control. */}
+            <Box sx={{ '& > div > div': { maxWidth: '100%' } }}>
                <NonBillableChip isBillable={savedBillable} sx={{ mb: 1 }} />
                <NewJobSelections customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} pageName='editJob' />
                {billableChanged && (
                   <TextField
                      sx={{ width: 350, mt: 1 }}
+                     size='small'
                      required
                      multiline
                      label='Reason for change'
@@ -151,7 +155,7 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
                   />
                )}
 
-               <Box style={{ textAlign: 'center', marginTop: '18px', width: '350px' }}>
+               <Box style={{ textAlign: 'center', marginTop: '18px', width: '100%', maxWidth: '350px' }}>
                   <Button disabled={busy} onClick={handleSubmit}>Submit</Button>
                   {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                   {postStatus?.warning && <Alert severity='warning'>{postStatus.warning}</Alert>}
@@ -172,7 +176,7 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
                   )}
                </Box>
             </Box>
-         </Box>
+         </SummaryCard>
       </>
    );
 }

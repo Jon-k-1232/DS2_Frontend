@@ -21,7 +21,7 @@ test.describe('Jobs list', () => {
     await page.getByRole('row').filter({ hasText: customer.name }).click();
     await page.getByRole('tab', { name: 'Delete Job', exact: true }).click();
     await expect(page).toHaveURL(/work\/jobs\/\d+\/delete$/);
-    await expect(page.getByRole('row').filter({hasText:'Created by:'})).toContainText('Admin Person');
+    await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');
     const deleteJobButton = page.getByRole('button', { name: 'Delete Job', exact: true });
     await expect(deleteJobButton).toBeDisabled();
     await expect(page.getByText('Before deleting this job, move the linked records to the correct job:', { exact: true })).toBeVisible();

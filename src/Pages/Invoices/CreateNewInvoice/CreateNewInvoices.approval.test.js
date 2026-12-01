@@ -65,7 +65,14 @@ const twoBusinesses = () => entitiesCall.mockResolvedValue({ entities: [
    { billing_entity_id: 900101, name: 'Fixture Tax', legal_name: 'Fixture Tax', invoice_prefix: 'INV', active: true, is_default: true },
    { billing_entity_id: 900102, name: 'Second Co', legal_name: 'Second Co', invoice_prefix: 'SEC', active: true, is_default: false }
 ] });
-const chooseBusiness = id => act(async () => fireEvent.change(screen.getByLabelText(/Billing business/), { target: { value: String(id) } }));
+// The page header's business picker.
+const businessSelect = () => screen.getByLabelText(/Billing business/);
+const chooseBusiness = id => act(async () => {
+   expect([...businessSelect().options].map(option => option.value)).toContain(String(id));
+   fireEvent.change(businessSelect(), { target: { value: String(id) } });
+});
+const expectBusinessLocked = () => expect(businessSelect()).toBeDisabled();
+const expectBusinessUnlocked = () => expect(businessSelect()).toBeEnabled();
 
 // The server's drafts: GET /invoices/drafts lists only a business's open ones.
 let serverDrafts;
@@ -372,7 +379,7 @@ describe('statement drafts (prepare for approval)', () => {
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Send selected drafts (1)' })));
       await waitFor(() => expect(listStatementDrafts).toHaveBeenCalledTimes(5));
       expect(await screen.findByRole('list', { name: 'Send results' })).toHaveTextContent('Fresh: sent (statement #905)');
-      await waitFor(() => expect(screen.getByLabelText(/Billing business/)).toBeEnabled());
+      await waitFor(expectBusinessUnlocked);
       await chooseBusiness(900102);
       expect(listStatementDrafts).toHaveBeenLastCalledWith(9001, 90013, 900102);
    });
@@ -510,7 +517,7 @@ describe('statement drafts (prepare for approval)', () => {
          await waitFor(() => expect(within(screen.getByRole('grid')).queryByRole('row', { name: /Fresh/ })).toBeNull());
 
          // The pending request belongs to its business and survives a switch.
-         await waitFor(() => expect(screen.getByLabelText(/Billing business/)).toBeEnabled());
+         await waitFor(expectBusinessUnlocked);
          await chooseBusiness(900102);
          expect(screen.queryByRole('button', { name: 'Retry send (1)' })).toBeNull();
          await chooseBusiness(900101);
@@ -864,14 +871,14 @@ describe('switching businesses', () => {
       await mount();
       selectRow(/Acme/);
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Prepare for approval' })));
-      expect(screen.getByLabelText(/Billing business/)).toBeDisabled();
+      expectBusinessLocked();
       await act(async () => {
          serverDrafts = [{ draftId: 7, customerId: 20, entityId: 900101, status: 'prepared', workThroughDate: '2026-10-31', total: 100 }];
          pending.resolve(serverDrafts);
       });
       expect(await screen.findByRole('table', { name: 'Open statement drafts' })).toBeInTheDocument();
       // Enabled once the post-prepare refresh of drafts and balances settles.
-      await waitFor(() => expect(screen.getByLabelText(/Billing business/)).toBeEnabled());
+      await waitFor(expectBusinessUnlocked);
 
       // Another business shows none of business 900101's drafts …
       await chooseBusiness(900102);
@@ -893,10 +900,10 @@ describe('switching businesses', () => {
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Prepare for approval' })));
       fireEvent.click(within(await screen.findByRole('table', { name: 'Open statement drafts' })).getByRole('checkbox', { name: 'Select draft for Fresh' }));
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Send selected drafts (1)' })));
-      expect(screen.getByLabelText(/Billing business/)).toBeDisabled();
+      expectBusinessLocked();
       await act(async () => pending.resolve([{ draftId: 8, customerId: 21, entityId: 900101, status: 'sent', workThroughDate: '2026-10-31', total: 50, invoiceId: 904 }]));
       expect(await screen.findByRole('list', { name: 'Send results' })).toHaveTextContent('Fresh: sent (statement #904)');
-      await waitFor(() => expect(screen.getByLabelText(/Billing business/)).toBeEnabled());
+      await waitFor(expectBusinessUnlocked);
    });
 });
 
@@ -931,7 +938,7 @@ describe('business scope, balance validation and fresh checks', () => {
       getOutstandingBalanceList.mockResolvedValue({ status: 200 });
       await renderPage();
       expect(await screen.findByText(/Unable to load balances for work through .*: the server returned an incomplete balance list\. Use Refresh billing\./)).toBeInTheDocument();
-      expect(screen.queryByText('Loading...')).toBeNull();
+      expect(screen.queryByRole('status', { name: 'Loading balances' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Prepare for approval' }));
       expect(createStatementDrafts).not.toHaveBeenCalled();
    });
@@ -944,7 +951,7 @@ describe('business scope, balance validation and fresh checks', () => {
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
       expect(await screen.findByText(/refresh the page to see updated balances: the server returned an incomplete balance list/)).toBeInTheDocument();
       expect(screen.getByText('CSV created.')).toBeInTheDocument();
-      expect(screen.queryByText('Loading...')).toBeNull();
+      expect(screen.queryByRole('status', { name: 'Loading balances' })).toBeNull();
       expect(screen.getByRole('row', { name: /Acme/ })).toBeInTheDocument();
    });
 
@@ -979,7 +986,7 @@ describe('business scope, balance validation and fresh checks', () => {
       serverCreates([draft({ draftId: 8, customerId: 21, total: 50 })]);
       await mount();
       const table = await prepare(/Fresh/);
-      await waitFor(() => expect(screen.getByLabelText(/Billing business/)).toBeEnabled());
+      await waitFor(expectBusinessUnlocked);
       getOutstandingBalanceList.mockResolvedValue([]);
       fireEvent.click(within(table).getByRole('checkbox', { name: 'Select draft for Fresh' }));
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Send selected drafts (1)' })));

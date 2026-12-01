@@ -6,6 +6,8 @@ import { postEditJobType } from '../../../../Services/ApiCalls/PutCalls';
 import { useContext } from 'react';
 import { context } from '../../../../App';
 import NewJobDescriptionSelections from '../AddJob/FormSubComponents/NewJobDescriptionSelections';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 const initialState = {
   jobDescription: '',
@@ -81,20 +83,22 @@ export default function EditJobTypes({ customerData, setCustomerData, jobTypeDat
 
   return (
     <>
-      <Box spacing={3} sx={{ marginTop: '25px' }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
-          <NewJobDescriptionSelections
-            customerData={customerData}
-            selectedItems={selectedItems}
-            setSelectedItems={data => setSelectedItems(data)}
-          />
-        </Stack>
+      <SummaryCard label='Edit job type' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
+        <Box>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
+            <NewJobDescriptionSelections
+              customerData={customerData}
+              selectedItems={selectedItems}
+              setSelectedItems={data => setSelectedItems(data)}
+            />
+          </Stack>
 
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
-          <Button onClick={handleSubmit}>Submit</Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
+            <Button onClick={handleSubmit}>Submit</Button>
+            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+          </Box>
         </Box>
-      </Box>
+      </SummaryCard>
     </>
   );
 }

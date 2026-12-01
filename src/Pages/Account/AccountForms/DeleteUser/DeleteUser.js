@@ -6,25 +6,22 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
-  Alert,
-  TableContainer
+  Alert
 } from '@mui/material';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { DetailRows } from '../../../../Components/Design/DetailSection';
+import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
 import { deleteUser } from '../../../../Services/ApiCalls/DeleteCalls';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
-import dayjs from 'dayjs';
 import useFinancialSubmit from '../../../Transactions/TransactionForms/AddTransaction/FormSubComponents/useFinancialSubmit';
 
 const initialState = {
   userDisplayName: '',
   userEmail: '',
-  costRate: 0,
-  billingRate: 0,
+  // Blank, not zero: a rate that is not loaded must not show as $0.00.
+  costRate: '',
+  billingRate: '',
   role: '',
   accessLevel: '',
   isUserActive: true
@@ -79,49 +76,20 @@ export default function DeleteUser({ customerData, setCustomerData, userData }) 
 
   return (
     <>
-      <Box style={{ width: 'fit-content' }}>
-        <TableContainer component={Paper}>
-          <Table>
-            <TableBody>
-              <TableRow>
-                <TableCell>Created At:</TableCell>
-                <TableCell>{selectedUser.createdAt ? dayjs(selectedUser.createdAt).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>User ID:</TableCell>
-                <TableCell>{selectedUser.userID || 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Is User Active:</TableCell>
-                <TableCell>{selectedUser.isUserActive !== null ? String(selectedUser.isUserActive) : 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>User Display Name:</TableCell>
-                <TableCell>{selectedUser.userDisplayName || 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>User Email:</TableCell>
-                <TableCell>{selectedUser.userEmail || 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Cost Rate:</TableCell>
-                <TableCell>{selectedUser.costRate || 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Billing Rate:</TableCell>
-                <TableCell>{selectedUser.billingRate || 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Role:</TableCell>
-                <TableCell>{selectedUser.role || 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Access Level:</TableCell>
-                <TableCell>{selectedUser.accessLevel || 'N/A'}</TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </TableContainer>
+      <Box sx={{ maxWidth: 720 }}>
+        <SummaryCard label='User details'>
+          <DetailRows rows={[
+            ['Created At:', selectedUser.createdAt ? formatDate(selectedUser.createdAt) : 'N/A'],
+            ['User ID:', selectedUser.userID || 'N/A'],
+            ['Is User Active:', selectedUser.isUserActive !== null ? String(selectedUser.isUserActive) : 'N/A'],
+            ['User Display Name:', selectedUser.userDisplayName || 'N/A'],
+            ['User Email:', selectedUser.userEmail || 'N/A'],
+            ['Cost Rate:', String(selectedUser.costRate ?? '').trim() ? formatMoney(selectedUser.costRate) : 'N/A'],
+            ['Billing Rate:', String(selectedUser.billingRate ?? '').trim() ? formatMoney(selectedUser.billingRate) : 'N/A'],
+            ['Role:', selectedUser.role || 'N/A'],
+            ['Access Level:', selectedUser.accessLevel || 'N/A']
+          ]} />
+        </SummaryCard>
         <Box style={{ margin: '10px', textAlign: 'center' }}>
           <Button disabled={submitting} onClick={handleSubmit}>Delete User</Button>
           {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}

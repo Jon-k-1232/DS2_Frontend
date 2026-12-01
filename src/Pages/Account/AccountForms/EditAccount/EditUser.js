@@ -6,6 +6,8 @@ import AccessSelections from '.././AddNewUser/FormSubComponents/AccessSelections
 import RateSelections from '../AddNewUser/FormSubComponents/RateSelections';
 import { putEditTeamMember } from '../../../../Services/ApiCalls/PutCalls';
 import { context } from '../../../../App';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 const initialState = {
   userDisplayName: '',
@@ -60,25 +62,27 @@ export default function EditUser({ customerData, setCustomerData, userData }) {
 
   return (
     <>
-      <Stack spacing={3} sx={{ marginTop: '25px' }}>
-        <TeamMemberName selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} page='editUser' />
-        <RateSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
-        <AccessSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={selectedItems.isUserActive}
-              onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isUserActive: e.target.checked }))}
-            />
-          }
-          label='Active'
-        />
+      <SummaryCard label='Edit user' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
+        <Stack spacing={3}>
+          <TeamMemberName selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} page='editUser' />
+          <RateSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
+          <AccessSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={selectedItems.isUserActive}
+                onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isUserActive: e.target.checked }))}
+              />
+            }
+            label='Active'
+          />
 
-        <Box style={{ textAlign: 'center' }}>
-          <Button onClick={handleSubmit}>Submit</Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-        </Box>
-      </Stack>
+          <Box style={{ textAlign: 'center' }}>
+            <Button onClick={handleSubmit}>Submit</Button>
+            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+          </Box>
+        </Stack>
+      </SummaryCard>
     </>
   );
 }

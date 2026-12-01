@@ -1,0 +1,60 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import CreateInvoiceGridTable, { invoiceTotalExplanation } from './CreateInvoiceGrid';
+
+// jsdom has no layout: render every column. The columns handed to the grid are kept for inspection.
+let mockColumns;
+jest.mock('@mui/x-data-grid', () => {
+   const actual = jest.requireActual('@mui/x-data-grid');
+   return { ...actual, DataGrid: props => { mockColumns = props.columns; return <actual.DataGrid {...props} disableVirtualization />; } };
+});
+beforeAll(() => {
+   HTMLCanvasElement.prototype.getContext = () => ({ measureText: text => ({ width: String(text).length * 7 }) });
+});
+
+const fields = ['display_name', 'outstanding_invoice_total', 'billable_transactions_total', 'held_credit_applied', 'invoice_total'];
+const columns = fields.map(field => ({ field, headerName: field }));
+const rows = [
+   { customer_id: 1, display_name: 'Debit client', outstanding_invoice_total: 1000, billable_transactions_total: '284.56', held_credit_applied: 50, invoice_total: 1234.56 },
+   { customer_id: 2, display_name: 'Credit client', outstanding_invoice_total: -25, billable_transactions_total: 0, held_credit_applied: null, invoice_total: -25 }
+];
+const mount = () => render(<CreateInvoiceGridTable gridData={{ columns, rows }} setSelectedRowsToInvoice={jest.fn()} />);
+const row = name => within(screen.getByRole('row', { name }));
+
+test('money columns are formatted and right-aligned; a missing amount shows a dash', () => {
+   mount();
+   for (const text of ['$1,000.00', '$284.56', '$50.00', '$1,234.56']) {
+      expect(row(/Debit client/).getByText(text).closest('.MuiDataGrid-cell')).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');
+   }
+   expect(row(/Credit client/).getAllByText('-$25.00')).toHaveLength(2);
+   expect(row(/Credit client/).getByText('—')).toBeInTheDocument();
+});
+
+test('money columns keep the type they were supplied with', () => {
+   const typed = columns.map(column => (column.field === 'invoice_total' ? { ...column, type: 'number' } : column));
+   render(<CreateInvoiceGridTable gridData={{ columns: typed, rows }} setSelectedRowsToInvoice={jest.fn()} />);
+   const column = field => mockColumns.find(c => c.field === field);
+   expect(column('invoice_total').type).toBe('number');
+   for (const field of ['outstanding_invoice_total', 'billable_transactions_total', 'held_credit_applied']) {
+      expect(column(field)).not.toHaveProperty('type');
+   }
+});
+
+test('hovering Invoice Total explains it from the row\'s own amounts', async () => {
+   mount();
+   fireEvent.mouseOver(row(/Debit client/).getByText('$1,234.56'));
+   expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Outstanding Balance $1,000.00 + New Work Total $284.56 − Receipt credit applied $50.00 = Invoice Total $1,234.56'
+   );
+});
+
+test('amounts that do not add up to the total are listed without claiming a sum', () => {
+   const text = invoiceTotalExplanation({ outstanding_invoice_total: 100, billable_transactions_total: 50, invoice_total: 120 });
+   expect(text).toBe('Calculated by the server and can include amounts not listed here. This row has: Outstanding Balance $100.00; New Work Total $50.00.');
+   expect(text).not.toContain('=');
+   expect(invoiceTotalExplanation({ invoice_total: 120 })).toBe('Invoice Total as calculated by the server for this statement.');
+});
+
+test.each([undefined, null, '', '  ', 'n/a'])('a total of %p is never stated as a sum, even over zero amounts', invoice_total => {
+   const text = invoiceTotalExplanation({ outstanding_invoice_total: 0, billable_transactions_total: '0.00', held_credit_applied: 0, invoice_total });
+   expect(text).toBe('Calculated by the server and can include amounts not listed here. This row has: Outstanding Balance $0.00; New Work Total $0.00; Receipt credit applied $0.00.');
+});

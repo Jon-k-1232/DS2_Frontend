@@ -17,6 +17,8 @@ import { putEditTransaction } from '../../../../Services/ApiCalls/PutCalls';
 import { formObjectForTransactionPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { formatTotal } from '../../../../Services/SharedFunctions';
 import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromRejection, blockedFromResponse, responseListsUpdate } from '../../../../Components/BillingRules/BillableBlockedNotice';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 import dayjs from 'dayjs';
 
@@ -368,10 +370,10 @@ export default function EditTransaction({ customerData, setCustomerData, transac
    else if (transactionData?.recurring_plan_id) lockNotice = <RecurringWorkNotice planId={transactionData.recurring_plan_id} />;
    if (lockNotice) {
       return (
-         <Box sx={{ width: 'fit-content' }}>
+         <Box sx={{ maxWidth: 720 }}>
             {lockNotice}
             <WorkEntryDetails
-               selectedDate={dayjs(transaction_date)}
+               transactionDate={transaction_date}
                customerName={(activeCustomers || []).find(customer => customer.customer_id === customer_id)?.display_name || transactionData.customer_name}
                jobDescription={(activeJobs || []).find(job => job.customer_job_id === customer_job_id)?.job_description}
                detailedJobDescription={detailed_work_description}
@@ -391,63 +393,65 @@ export default function EditTransaction({ customerData, setCustomerData, transac
 
    return (
       <>
-         <Box style={{ width: 'fit-content' }}>
-            <ReclassifyWork transactionId={transaction_id} jobs={activeJobs} onChanged={()=>navigate('/work/entries')} />
-            {employeeChanged && selectedEmployeeId !== null && <TextField fullWidth required label='Reason for employee change' value={costChangeReason} onChange={e => setReasonDraft({ employeeId: selectedEmployeeId, text: e.target.value })} helperText='Captures the selected employee’s cost rate for this unissued work.' />}
-            <InitialSelectionOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+         <SummaryCard label='Edit work entry' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
+            <Box>
+               <ReclassifyWork transactionId={transaction_id} jobs={activeJobs} onChanged={()=>navigate('/work/entries')} />
+               {employeeChanged && selectedEmployeeId !== null && <TextField fullWidth required size='small' sx={{ my: 1 }} label='Reason for employee change' value={costChangeReason} onChange={e => setReasonDraft({ employeeId: selectedEmployeeId, text: e.target.value })} helperText='Captures the selected employee’s cost rate for this unissued work.' />}
+               <InitialSelectionOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-            <Autocomplete
-               size='small'
-               sx={{ width: '100%', maxWidth: 350, marginTop: '10px' }}
-               options={['Time', 'Charge']}
-               getOptionLabel={option => option || ''}
-               value={transactionType}
-               isOptionEqualToValue={(option, value) => option === value || value === ''}
-               onChange={(e, value) => setSelectedItems({ ...selectedItems, transactionType: value })}
-               renderInput={params => <TextField {...params} label='Transaction Type' variant='standard' />}
-            />
-
-            <RetainerSelection selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
-
-            {transactionType.toUpperCase() === 'CHARGE' && <ChargeOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />}
-
-            {transactionType.toUpperCase() === 'TIME' && <TimeOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} billing={billing} savedActualMinutes={hasValue(transactionData?.actual_duration_minutes) ? Number(transactionData.actual_duration_minutes) : undefined} />}
-
-            <Typography style={{ marginTop: '10px', fontSize: '18px' }} variant='body1'>
-               Total: {formatTotal(keepsSavedTotal(effectiveItems, savedPricing) ? Number(savedPricing.total) : priceTransaction(transactionType, effectiveItems.quantity, effectiveItems.unitCost))}
-            </Typography>
-
-            <Box style={{ margin: '10px', textAlign: 'center' }}>
-               <Button onClick={handleSubmit} disabled={submitting || overriding}>{submitting ? 'Submitting…' : 'Submit'}</Button>
-               {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-               {postStatus?.warning && (
-                  <Alert severity='info' sx={{ mt: 1 }}>
-                     {postStatus.warning}
-                  </Alert>
-               )}
-               <BillableBlockedNotice blocked={rejected} />
-               <BillableBlockedNotice
-                  key={blocked ? `${blocked.saved.transaction_id}:${blocked.seq}` : 'none'}
-                  blocked={blocked}
-                  guard={overrideGuard}
-                  disabledReason={
-                     !blocked ? null
-                        : submitting ? 'Saving this line… Bill anyway is available once the save finishes.'
-                        : savedKey !== null && formKey(selectedItems, currentReason, savedPricing) !== savedKey ? 'You have unsaved changes. Submit or undo them first: Bill anyway acts on the saved version of this line.'
-                        : null
-                  }
-                  onBilled={response => {
-                     setBlocked(null);
-                     setRejected(null);
-                     setSavedKey(null);
-                     setSelectedItems(s => ({ ...s, isTransactionBillable: true }));
-                     setPostStatus({ status: 200, message: 'Billed anyway. This line is now billable.' });
-                     setCustomerData(responseListsUpdate(response));
-                     announceTransactionsUpdated();
-                  }}
+               <Autocomplete
+                  size='small'
+                  sx={{ width: '100%', maxWidth: 350, marginTop: '10px' }}
+                  options={['Time', 'Charge']}
+                  getOptionLabel={option => option || ''}
+                  value={transactionType}
+                  isOptionEqualToValue={(option, value) => option === value || value === ''}
+                  onChange={(e, value) => setSelectedItems({ ...selectedItems, transactionType: value })}
+                  renderInput={params => <TextField {...params} label='Transaction Type' variant='outlined' />}
                />
+
+               <RetainerSelection selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+
+               {transactionType.toUpperCase() === 'CHARGE' && <ChargeOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />}
+
+               {transactionType.toUpperCase() === 'TIME' && <TimeOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} billing={billing} savedActualMinutes={hasValue(transactionData?.actual_duration_minutes) ? Number(transactionData.actual_duration_minutes) : undefined} />}
+
+               <Typography style={{ marginTop: '10px', fontSize: '18px' }} variant='body1'>
+                  Total: {formatTotal(keepsSavedTotal(effectiveItems, savedPricing) ? Number(savedPricing.total) : priceTransaction(transactionType, effectiveItems.quantity, effectiveItems.unitCost))}
+               </Typography>
+
+               <Box style={{ margin: '10px', textAlign: 'center' }}>
+                  <Button onClick={handleSubmit} disabled={submitting || overriding}>{submitting ? 'Submitting…' : 'Submit'}</Button>
+                  {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+                  {postStatus?.warning && (
+                     <Alert severity='info' sx={{ mt: 1 }}>
+                        {postStatus.warning}
+                     </Alert>
+                  )}
+                  <BillableBlockedNotice blocked={rejected} />
+                  <BillableBlockedNotice
+                     key={blocked ? `${blocked.saved.transaction_id}:${blocked.seq}` : 'none'}
+                     blocked={blocked}
+                     guard={overrideGuard}
+                     disabledReason={
+                        !blocked ? null
+                           : submitting ? 'Saving this line… Bill anyway is available once the save finishes.'
+                           : savedKey !== null && formKey(selectedItems, currentReason, savedPricing) !== savedKey ? 'You have unsaved changes. Submit or undo them first: Bill anyway acts on the saved version of this line.'
+                           : null
+                     }
+                     onBilled={response => {
+                        setBlocked(null);
+                        setRejected(null);
+                        setSavedKey(null);
+                        setSelectedItems(s => ({ ...s, isTransactionBillable: true }));
+                        setPostStatus({ status: 200, message: 'Billed anyway. This line is now billable.' });
+                        setCustomerData(responseListsUpdate(response));
+                        announceTransactionsUpdated();
+                     }}
+                  />
+               </Box>
             </Box>
-         </Box>
+         </SummaryCard>
       </>
    );
 }

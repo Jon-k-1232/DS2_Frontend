@@ -118,10 +118,10 @@ describe('CreateNewInvoices — finalize confirmation path against the real grid
       expect(screen.getByText('Finalized 1 invoice(s).')).toBeVisible();
       // The bug: getOutstandingBalanceList swallows the HTTP failure and
       // resolves [] (see FetchCalls.js); the unfixed caller accepted that as
-      // valid data and the grid fell back to its permanent "Loading..." with
+      // valid data and the grid fell back to its permanent loading state with
       // no warning at all. Fixed: the grid keeps showing the last-known-good
       // data and a warning appears instead.
-      expect(screen.queryByText('Loading...')).toBeNull();
+      expect(screen.queryByRole('status', { name: 'Loading balances', hidden: true })).toBeNull();
       expect(screen.getByText(/refresh the page/)).toBeVisible();
       // findByRole (not getByRole): the Confirm dialog's real exit transition
       // is still in flight (jsdom, real timers) and marks the rest of the

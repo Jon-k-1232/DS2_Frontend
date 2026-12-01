@@ -8,7 +8,7 @@ const markers={
  '/reports/tax-capacity':['heading','Tax Season Capacity'],
  '/clients':['placeholder','Search clients'], '/work/entries':['placeholder','Search transactions'],
  '/work/review':['heading','Work review'], '/work/review/entities':['heading','Business assignments'],
- '/billing/create':['heading','Create New Invoices'], '/payments/receive':['heading','Receive payment'],
+ '/billing/create':['heading','Create invoices'], '/payments/receive':['heading','Receive payment'],
  '/payments/receipts':['heading','Payment receipts'], '/payments/credits':['heading','Client credits and refunds'],
  '/payments/refunds':['heading','Refunds'], '/payments/transfers':['heading','Credit transfers between businesses'],
  '/billing/credit-memos':['heading','Credit memos'], '/receivables/aging':['heading','Accounts receivable'],

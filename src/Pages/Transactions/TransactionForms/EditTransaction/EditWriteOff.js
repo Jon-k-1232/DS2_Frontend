@@ -14,6 +14,8 @@ import { context } from '../../../../App';
 import { formatTotal } from '../../../../Services/SharedFunctions';
 import InvoiceDropWithInvoiceAmounts from '../../../../Components/InitialSelectionOptions/InitialSelectionForms/InvoiceDropWithInvoiceAmounts';
 import JobDropWithCurrentCycleJobAmount from '../../../../Components/InitialSelectionOptions/InitialSelectionForms/JobDropWithCurrentCycleJobAmount';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 const initialState = {
    selectedCustomer: null,
@@ -86,7 +88,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
    // A sent write-off cannot be edited, but its record stays readable below the notice.
    if (writeOffData?.sent_locked) {
       return (
-         <Box sx={{ width: 'fit-content' }}>
+         <Box sx={{ maxWidth: 720 }}>
             <SentInvoiceNotice row={writeOffData} />
             <WriteOffDetails
                writeoffID={writeoff_id}
@@ -103,40 +105,42 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
 
    return (
       <>
-         <Box sx={{ display: 'grid', gap: 3 }}>
-            <InitialSelectionOptions
-               customerData={customerData}
-               setCustomerData={data => setCustomerData(data)}
-               selectedItems={selectedItems}
-               setSelectedItems={data => setSelectedItems(data)}
-               initialState={initialState}
-               page='WriteOff'
-            >
-               <InvoiceDropWithInvoiceAmounts
+         <SummaryCard label='Edit write-off' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 3 }}>
+               <InitialSelectionOptions
                   customerData={customerData}
+                  setCustomerData={data => setCustomerData(data)}
                   selectedItems={selectedItems}
                   setSelectedItems={data => setSelectedItems(data)}
-                  dropDownPlaceholderText={'Select Prior Invoice'}
-                  helperText={'For previously invoiced amounts, select an invoice with an outstanding invoice.'}
-               />
-               <JobDropWithCurrentCycleJobAmount
-                  customerData={customerData}
-                  selectedItems={selectedItems}
-                  setSelectedItems={data => setSelectedItems(data)}
-                  dropDownPlaceholderText={'Select Current Cycle Job'}
-                  helperText={'For not yet invoiced amounts, select a job with an outstanding invoice.'}
-               />
-            </InitialSelectionOptions>
+                  initialState={initialState}
+                  page='WriteOff'
+               >
+                  <InvoiceDropWithInvoiceAmounts
+                     customerData={customerData}
+                     selectedItems={selectedItems}
+                     setSelectedItems={data => setSelectedItems(data)}
+                     dropDownPlaceholderText={'Select Prior Invoice'}
+                     helperText={'For previously invoiced amounts, select an invoice with an outstanding invoice.'}
+                  />
+                  <JobDropWithCurrentCycleJobAmount
+                     customerData={customerData}
+                     selectedItems={selectedItems}
+                     setSelectedItems={data => setSelectedItems(data)}
+                     dropDownPlaceholderText={'Select Current Cycle Job'}
+                     helperText={'For not yet invoiced amounts, select a job with an outstanding invoice.'}
+                  />
+               </InitialSelectionOptions>
 
-            <WriteOffOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+               <WriteOffOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-            <Typography>Total: {formatTotal(quantity * unitCost)}</Typography>
+               <Typography>Total: {formatTotal(quantity * unitCost)}</Typography>
 
-            <Box style={{ textAlign: 'center' }}>
-               <Button onClick={handleSubmit} disabled={submitting}>Submit</Button>
-               {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+               <Box style={{ textAlign: 'center' }}>
+                  <Button onClick={handleSubmit} disabled={submitting}>Submit</Button>
+                  {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+               </Box>
             </Box>
-         </Box>
+         </SummaryCard>
       </>
    );
 }

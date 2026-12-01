@@ -15,7 +15,7 @@ async function setup(page,context){
 }
 async function leave(page){await page.locator('a[href="/work/jobs"]').first().click();await expect(page.getByText('Jobs',{exact:true}).first()).toBeVisible();await page.waitForLoadState('networkidle');}
 const ready={
- create:async page=>{await expect(page.getByText('Create New Invoices',{exact:true})).toBeVisible();await expect(page.getByRole('grid').locator('[role="row"][data-id]').first()).toBeVisible();},
+ create:async page=>{await expect(page.getByRole('heading',{name:'Create invoices',exact:true})).toBeVisible();await expect(page.getByRole('grid').locator('[role="row"][data-id]').first()).toBeVisible();},
  ar:async page=>{await expect(page.getByRole('heading',{name:'Accounts receivable',exact:true})).toBeVisible();await expect(page.locator('tbody tr').first()).toContainText(/\$[\d,]+\.\d{2}/);},
  audit:async page=>{await expect(page.getByRole('heading',{name:'Account Audit',exact:true})).toBeVisible();await expect(page.locator('tbody tr').first()).toContainText(/\$[\d,]+\.\d{2}/);},
  billingPerformance:page=>expect(page.getByText(/^Cost basis:/)).toBeVisible(),

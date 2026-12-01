@@ -6,8 +6,7 @@ import getDynamicColumnWidths from './DynamicColumnSizing';
 import CheckIcon from '@mui/icons-material/Check';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { checkText, checksCountLabel, checksLabel, checksStatusText, lateWorkLabel, longDate } from '../../Pages/Invoices/CreateNewInvoice/billingPeriod';
-
-const fmtCurrency = v => (v == null ? '' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+import { formatMoney } from '../Design/gridFormatters';
 
 // Fields present in row data for logic purposes but not rendered as visible columns.
 // Late-work and checks fields are shown as chips instead (see below). The row's
@@ -57,6 +56,29 @@ const CURRENCY_FIELDS = {
    held_credit_applied: 'Receipt credit applied',
    invoice_total: 'Invoice Total'
 };
+
+// The amounts a row carries towards its Invoice Total, with the sign each takes.
+const TOTAL_PARTS = [['outstanding_invoice_total', 1], ['billable_transactions_total', 1], ['held_credit_applied', -1]];
+const cents = value => Math.round(Number(value) * 100);
+const hasAmount = value => String(value ?? '').trim() !== '' && Number.isFinite(Number(value));
+
+// Explains one row's Invoice Total from that row's own amounts. They are shown as
+// a sum only when they add up to the total; the server calculates the total.
+export const invoiceTotalExplanation = row => {
+   const parts = TOTAL_PARTS.filter(([field]) => hasAmount(row[field]));
+   if (!parts.length) return 'Invoice Total as calculated by the server for this statement.';
+   const amount = ([field]) => `${CURRENCY_FIELDS[field]} ${formatMoney(row[field])}`;
+   const addsUp = hasAmount(row.invoice_total) && parts.reduce((sum, [field, sign]) => sum + sign * cents(row[field]), 0) === cents(row.invoice_total);
+   if (!addsUp) return `Calculated by the server and can include amounts not listed here. This row has: ${parts.map(amount).join('; ')}.`;
+   const sum = parts.map((part, index) => `${part[1] < 0 ? '− ' : index ? '+ ' : ''}${amount(part)}`).join(' ');
+   return `${sum} = Invoice Total ${formatMoney(row.invoice_total)}`;
+};
+
+const InvoiceTotalCell = ({ row, tabIndex }) => (
+   <Tooltip arrow describeChild title={invoiceTotalExplanation(row)}>
+      <Box component='span' tabIndex={tabIndex} sx={{ cursor: 'help' }}>{formatMoney(row.invoice_total)}</Box>
+   </Tooltip>
+);
 
 export default function CreateInvoiceGridTable({ gridData, passedHeight, selectedRowsToInvoice, setSelectedRowsToInvoice, batchRevision = 0, completedCustomerIds = [], internalExcludedCount = 0, waitingCustomerIds = [] }) {
    const [checkboxes, setCheckboxes] = useState({});
@@ -388,7 +410,8 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
    const insertAt = displayNameIndex >= 0 ? displayNameIndex + 1 : allColumns.length;
    allColumns.splice(insertAt, 0, creditColumn, checksColumn, lateColumn, showWriteOffsColumn, writeOffsPresentColumn, auditColumn, invoiceNoteColumn);
 
-   // Apply currency formatters and friendly header names
+   // Apply currency formatters and friendly header names. Presentation only: a
+   // column keeps its own type, which decides its filter operators and sorting.
    const formattedColumns = allColumns.map(col => {
       if (CURRENCY_FIELDS[col.field]) {
          return {
@@ -397,7 +420,9 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
             width: 150,
             align: 'right',
             headerAlign: 'right',
-            valueFormatter: params => fmtCurrency(params.value)
+            valueFormatter: ({ value }) => formatMoney(value),
+            cellClassName: [col.cellClassName, 'ds2-tabular-nums'].filter(Boolean).join(' '),
+            ...(col.field === 'invoice_total' ? { renderCell: InvoiceTotalCell } : {})
          };
       }
       return col;

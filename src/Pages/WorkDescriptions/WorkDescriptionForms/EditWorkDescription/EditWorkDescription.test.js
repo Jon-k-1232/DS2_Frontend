@@ -19,10 +19,11 @@ test('the Edit page shows Created on, Created by and the description ID read-onl
          </context.Provider>
       </MemoryRouter>
    );
-   const record = screen.getByRole('table', { name: 'Work description record' });
-   expect(screen.getByRole('row', { name: 'Created on: June 04, 2026' })).toBeVisible();
-   expect(screen.getByRole('row', { name: /Created by:/ })).toHaveTextContent('Admin Person (ID 90013)');
-   expect(screen.getByRole('row', { name: 'General Work Description ID: 18' })).toBeVisible();
+   const record = screen.getByRole('region', { name: 'Work description record' });
+   expect(screen.getByRole('definition', { name: 'Created on:' })).toBeVisible();
+   expect(screen.getByRole('definition', { name: 'Created on:' })).toHaveTextContent(/^Jun 4, 2026$/);
+   expect(screen.getByRole('definition', { name: 'Created by:' })).toHaveTextContent('Admin Person (ID 90013)');
+   expect(screen.getByRole('definition', { name: 'General Work Description ID:' })).toHaveTextContent(/^18$/);
    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
    // eslint-disable-next-line no-bitwise
    expect(record.compareDocumentPosition(screen.getByText('Editable fields')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

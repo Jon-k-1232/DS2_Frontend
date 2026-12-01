@@ -1,7 +1,7 @@
 import ActorName from '../../../../Components/Workspace/ActorName';
 import useJobDependencies from '../../../../Components/Lookups/useJobDependencies';
 import LinkedRecordCount from '../../../../Components/Lookups/LinkedRecordCount';
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useId } from 'react';
 import {
   Box,
   Button,
@@ -10,15 +10,13 @@ import {
   DialogContent,
   DialogActions,
   Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
   Alert,
   Divider,
-  Typography,
-  TableContainer
+  Typography
 } from '@mui/material';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { DetailRows } from '../../../../Components/Design/DetailSection';
+import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
 import { deleteJobType } from '../../../../Services/ApiCalls/DeleteCalls';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
@@ -49,15 +47,9 @@ const selectJobType = jobTypeData => ({
   jobTypeID: jobTypeData.job_type_id
 });
 
-const JobTypeRow = ({ label, value }) => (
-  <TableRow>
-    <TableCell>{label}</TableCell>
-    <TableCell>{value || 'N/A'}</TableCell>
-  </TableRow>
-);
-
 export default function DeleteJobTypes({ customerData, setCustomerData, jobTypeData }) {
   const navigate = useNavigate();
+  const linkedHeadingId = useId();
   const { loggedInUser } = useContext(context);
   const { accountID, userID } = loggedInUser;
 
@@ -106,30 +98,33 @@ export default function DeleteJobTypes({ customerData, setCustomerData, jobTypeD
       {dependencies.error && <Alert severity='error'>{dependencies.error}</Alert>}
       {dependencies.loading && <Typography role='status'>Loading linked jobs…</Typography>}
       {(dependencies.total>100 || dependencies.hasMore) && <LinkedRecordCount noun='jobs' shown={mappedJobs.rows.length} total={dependencies.total} hasMore={dependencies.hasMore} busy={dependencies.loadingMore} onLoadMore={dependencies.loadMore} loadLabel={dependencies.stalled?'Retry':undefined}/>}
-      <Box style={{ width: 'fit-content' }}>
-        <TableContainer component={Paper}>
-          <Table>
-            <TableBody>
-              <JobTypeRow label='Job Type ID:' value={jobTypeID} />
-              <JobTypeRow label='Created At:' value={createdAt ? dayjs(createdAt).format('MMMM DD, YYYY') : null} />
-              <JobTypeRow label='Created by:' value={<ActorName id={createdByUserId} name={jobTypeData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserId)?.display_name}/>} />
-              <JobTypeRow label='Book Rate:' value={bookRate} />
-              <JobTypeRow label='Estimated Straight Time:' value={estimatedStraightTime} />
-              <JobTypeRow label='Is Job Type Active:' value={isJobTypeActive !== null ? String(isJobTypeActive) : null} />
-              <JobTypeRow label='Job Description:' value={jobDescription} />
-            </TableBody>
-          </Table>
-        </TableContainer>
+      <Box>
+        <Box sx={{ maxWidth: 720 }}>
+          <SummaryCard label='Job type details'>
+            <DetailRows rows={[
+              ['Job Type ID:', jobTypeID || 'N/A'],
+              ['Created At:', createdAt ? formatDate(createdAt) : 'N/A'],
+              ['Created by:', <ActorName id={createdByUserId} name={jobTypeData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserId)?.display_name}/>],
+              ['Book Rate:', String(bookRate ?? '').trim() ? formatMoney(bookRate) : 'N/A'],
+              ['Estimated Straight Time:', estimatedStraightTime || 'N/A'],
+              ['Is Job Type Active:', isJobTypeActive !== null ? String(isJobTypeActive) : 'N/A'],
+              ['Job Description:', jobDescription || 'N/A']
+            ]} />
+          </SummaryCard>
 
-        <Box style={{ margin: '10px', textAlign: 'center' }}>
-          <Button disabled={hasLinkedJobs} onClick={handleSubmit}>
-            Delete Job Type
-          </Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+          <Box style={{ margin: '10px', textAlign: 'center' }}>
+            <Button disabled={hasLinkedJobs} onClick={handleSubmit}>
+              Delete Job Type
+            </Button>
+            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+          </Box>
         </Box>
 
         {mappedJobs.rows.length > 0 && (
-          <Box style={{ width: '100vh' }}>
+          <Paper variant='outlined' component='section' aria-labelledby={linkedHeadingId} sx={{ width: '100%', boxSizing: 'border-box', p: 2.5, borderRadius: 2, mb: 2 }}>
+            <Typography id={linkedHeadingId} component='h2' variant='h6' gutterBottom>
+              Linked records
+            </Typography>
             <Typography variant='h6' style={{ color: 'red' }}>
               Before deletion, please re-parent the following items:
             </Typography>
@@ -145,7 +140,7 @@ export default function DeleteJobTypes({ customerData, setCustomerData, jobTypeD
                 routeToPass={'/work/jobs/editJob'}
               />
             </Box>
-          </Box>
+          </Paper>
         )}
 
         <Dialog open={isConfirmationOpen} onClose={handleCancel}>

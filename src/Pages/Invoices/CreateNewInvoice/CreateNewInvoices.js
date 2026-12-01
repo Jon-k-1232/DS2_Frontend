@@ -1,8 +1,9 @@
+import { FilterToolbar, PageHeader, StatTile, StatTileGroup, SummaryCard, formatMoney } from '../../../Components/Design';
 import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
 import RecurringCharges from '../../RecurringCustomer/RecurringCharges';
 import { recurringCall, recurringError } from '../../../Services/ApiCalls/RecurringCalls';
 import React, { useState, useEffect, useContext, useRef, useMemo } from 'react';
-import { Divider, Stack, Typography, TextField, Box, Button, Alert, FormControl, FormHelperText, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
+import { Divider, Paper, Stack, Typography, TextField, Box, Button, Alert, FormControl, FormHelperText, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import LinearProgress from '@mui/material/LinearProgress';
 import CreateInvoiceGrid from '../InvoiceGrids/CreateInvoiceGrid';
 import { checksByClient, isBalanceEnvelope, pendingCheckRows, scopedGrid, withChecks } from '../InvoiceGrids/balanceRows';
@@ -557,31 +558,80 @@ export default function CreateNewInvoices({ setCustomerData }) {
 
    const handleCloseDialog = () => setOpenDialog(false);
 
+   // Summary tiles: read-only figures from state already on this page. A figure
+   // that is not known shows as a dash, never as zero.
+   const gridShown = !inactive && !balanceError && Boolean(outstandingBalanceData);
+   const selectedAmounts = invoicesToCreate.map(row => (String(row.invoice_total ?? '').trim() ? Number(row.invoice_total) : NaN));
+   // Added in cents, so decimal amounts do not drift.
+   const selectedTotal = selectedAmounts.every(Number.isFinite) ? selectedAmounts.reduce((sum, amount) => sum + Math.round(amount * 100), 0) / 100 : null;
+   // Individual checks; the confirmation dialogs count flagged clients.
+   const selectedChecks = flaggedSelected.reduce((sum, row) => sum + checksCount(row), 0);
+   const checksPending = invoicesToCreate.some(row => row.checks?.status === 'pending');
+   const checksUnavailable = invoicesToCreate.some(row => row.checks?.status === 'unavailable');
+   // '' once this business's drafts list has loaded, undefined before that.
+   const draftFailure = draftErrors[entityId];
+   const openDraftsKnown = Boolean(entityId) && (draftFailure === '' || waitingCustomerIds.length > 0);
+
    return (
       <>
-         <Stack spacing={3}>
-            <Typography variant='h6'>Create New Invoices</Typography>
-            <EntityPicker allowInactive value={entityId} disabled={isLoading || preparingDrafts || draftsBusy} onChange={(value,entity)=>{entityRef.current=value;setEntityId(value);setInactive(entity?.active===false);setSelectedRowsToInvoice(initialState);setDraftNotice(null);setSubmitError(null);setBatchRevision(n=>n+1);}} />
-            {inactive && <Alert severity='info'>This business is inactive, so new billing is off. Its open statement drafts can still be reviewed and discarded.</Alert>}
-            <TextField
-               type='date'
-               size='small'
-               label='Work through'
-               id='work-through-date'
-               sx={{ maxWidth: 260 }}
-               value={workThroughInput}
-               onChange={e => handleWorkThroughChange(e.target.value)}
-               disabled={isLoading || preparingDrafts || inactive}
-               error={!workThroughValid}
-               InputLabelProps={{ shrink: true }}
-               inputProps={{ max: today }}
-               helperText={workThroughValid
-                  ? 'Statements include unbilled work dated on or before this date. Later work waits for the next statement.'
-                  : `Choose a date on or before today (${longDate(today)}).`}
+         <Stack spacing={3} sx={{ p: { xs: 2, md: 3 } }}>
+            <PageHeader
+               title='Create invoices'
+               businessPicker={<EntityPicker allowInactive value={entityId} disabled={isLoading || preparingDrafts || draftsBusy} onChange={(value,entity)=>{entityRef.current=value;setEntityId(value);setInactive(entity?.active===false);setSelectedRowsToInvoice(initialState);setDraftNotice(null);setSubmitError(null);setBatchRevision(n=>n+1);}} />}
             />
-            <Button disabled={isLoading || preparing || !entityId} onClick={()=>{setSelectedRowsToInvoice(initialState);setBatchRevision(n=>n+1);setReloadRevision(n=>n+1);}}>Refresh billing</Button>
+            {inactive && <Alert severity='info'>This business is inactive, so new billing is off. Its open statement drafts can still be reviewed and discarded.</Alert>}
+            <Paper variant='outlined' sx={{ borderRadius: 2 }}>
+               <FilterToolbar>
+                  <TextField
+                     type='date'
+                     size='small'
+                     label='Work through'
+                     id='work-through-date'
+                     sx={{ width: 200 }}
+                     value={workThroughInput}
+                     onChange={e => handleWorkThroughChange(e.target.value)}
+                     disabled={isLoading || preparingDrafts || inactive}
+                     error={!workThroughValid}
+                     InputLabelProps={{ shrink: true }}
+                     inputProps={{ max: today, 'aria-describedby': 'work-through-help' }}
+                  />
+                  <Button disabled={isLoading || preparing || !entityId} onClick={()=>{setSelectedRowsToInvoice(initialState);setBatchRevision(n=>n+1);setReloadRevision(n=>n+1);}}>Refresh billing</Button>
+                  <Typography id='work-through-help' variant='caption' color={workThroughValid ? 'text.secondary' : 'error'} sx={{ flex: '1 1 260px' }}>
+                     {workThroughValid
+                        ? 'Statements include unbilled work dated on or before this date. Later work waits for the next statement.'
+                        : `Choose a date on or before today (${longDate(today)}).`}
+                  </Typography>
+               </FilterToolbar>
+            </Paper>
 
-            <Divider />
+            <StatTileGroup>
+               <StatTile
+                  hero
+                  title='Selected total'
+                  value={formatMoney(gridShown ? selectedTotal : null)}
+                  note='Across selected clients'
+                  explanation='Sum of Invoice Total over the selected rows; a selected credit balance reduces it.'
+               />
+               <StatTile
+                  title='Clients selected'
+                  value={gridShown ? invoicesToCreate.length : '—'}
+                  note='In the balance list'
+                  explanation='Rows selected in the balance list for this business and work-through date.'
+               />
+               <StatTile
+                  title='Flagged checks'
+                  value={gridShown ? selectedChecks : '—'}
+                  note={checksPending ? 'Checks still loading' : checksUnavailable ? 'Some checks unavailable' : 'On selected clients'}
+                  explanation='Pre-bill checks added up across the selected clients; one client can have several.'
+               />
+               <StatTile
+                  title='Open drafts'
+                  value={openDraftsKnown ? waitingCustomerIds.length : '—'}
+                  note={draftFailure ? 'May be out of date' : 'Not yet sent'}
+                  explanation='Statement drafts for this business that are prepared or approved, and neither sent nor discarded.'
+               />
+            </StatTileGroup>
+
             {preparing && <LinearProgress aria-label='Preparing recurring charges' />}
             {recurring?.skippedPlans?.length > 0 && (
                <Alert severity='warning'>
@@ -594,36 +644,31 @@ export default function CreateNewInvoices({ setCustomerData }) {
                </Alert>
             )}
             {recurring && <RecurringCharges plans={recurring.plans || []} disabled={isLoading || preparing} onChanged={()=>{setSelectedRowsToInvoice(initialState);setBatchRevision(n=>n+1);setReloadRevision(n=>n+1);}} />}
-            <Box style={{ maxWidth: '820px', display: 'flex', flexDirection: 'column', alignSelf: 'center' }}>
-               <Box display='flex' alignItems='end' gap={4}>
-                  <CreateInvoiceCheckBoxes
-                     invoiceCreationSettings={invoiceCreationSettings}
-                     setInvoiceCreationSettings={handleCreationSettings}
-                     hasBilledTodaySelected={hasBilledTodaySelected}
-                  />
-               </Box>
+            <SummaryCard label='Invoice actions' sx={{ mb: 0 }}>
+               <CreateInvoiceCheckBoxes
+                  invoiceCreationSettings={invoiceCreationSettings}
+                  setInvoiceCreationSettings={handleCreationSettings}
+                  hasBilledTodaySelected={hasBilledTodaySelected}
+               />
 
-               <Box>
-                  <TextField
-                     size='small'
-                     variant='standard'
-                     sx={{ width: 715 }}
-                     label='(Optional) Add Note To Appear On All Invoices'
-                     value={globalInvoiceNote}
-                     onChange={e => handleCreationSettings('globalInvoiceNote', e.target.value)}
-                  />
-               </Box>
+               <TextField
+                  size='small'
+                  fullWidth
+                  label='(Optional) Add Note To Appear On All Invoices'
+                  value={globalInvoiceNote}
+                  onChange={e => handleCreationSettings('globalInvoiceNote', e.target.value)}
+               />
 
-               <Box display='flex' justifyContent='flex-end' gap={2}>
-                  <Button onClick={prepareDrafts} disabled={isLoading || preparing || preparingDrafts || inactive}>
+               <Box display='flex' justifyContent='flex-end' flexWrap='wrap' gap={2}>
+                  <Button variant='outlined' onClick={prepareDrafts} disabled={isLoading || preparing || preparingDrafts || inactive}>
                      Prepare for approval
                   </Button>
-                  <Button onClick={handleSubmit} disabled={isLoading || preparing || preparingDrafts || inactive || loadingList}>
+                  <Button variant='contained' onClick={handleSubmit} disabled={isLoading || preparing || preparingDrafts || inactive || loadingList}>
                      Submit
                   </Button>
                </Box>
                {draftNotice && (
-                  <Alert severity={draftNotice.severity} onClose={() => setDraftNotice(null)} sx={{ mt: 1 }}>
+                  <Alert severity={draftNotice.severity} onClose={() => setDraftNotice(null)}>
                      {draftNotice.message}
                   </Alert>
                )}
@@ -666,7 +711,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
                   )}
                </Box>
                {isLoading && <LinearProgress />}
-            </Box>
+            </SummaryCard>
 
             {/* Keyed by account, user and business: switching resets the panel's selection and results, and it reads that scope's unconfirmed send. */}
             <DraftsPanel

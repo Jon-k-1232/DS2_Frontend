@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Stack } from '@mui/material';
 import CreateInvoiceGridTable from '../../../Components/DataGrids/CreateInvoiceGrid';
+import { SectionSkeleton } from '../../../Components/Design/AsyncState';
 import { scopedGrid } from './balanceRows';
 
 // The page passes its own business-scoped grid (gridData) so the drafts panel
@@ -11,7 +12,7 @@ export default function CreateInvoiceGrid({ outstandingBalanceData, setSelectedR
    const computedGrid = useMemo(() => (suppliedGrid ? null : scopedGrid(activeData, entityId)), [activeData, suppliedGrid, entityId]);
    const gridData = suppliedGrid || computedGrid;
    if (!activeData || !Array.isArray(gridData?.rows) || !Array.isArray(gridData?.columns)) {
-      return <div>Loading...</div>;
+      return <SectionSkeleton label='Loading balances' />;
    }
 
    return (

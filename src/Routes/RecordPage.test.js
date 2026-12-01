@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,act,within} from '@testing-library/react';
+import {render,screen,fireEvent,act,waitFor,within} from '@testing-library/react';
 import {MemoryRouter,Routes,Route,Link,useLocation} from 'react-router-dom';
 import axios from 'axios';
 import {context} from '../App';
@@ -63,27 +63,64 @@ test('a linked write-off opens its populated admin editor without cached invoice
 });
 test.each(configs)('%s editor loads the URL record without browser state',async(...c)=>{
  axios.get.mockResolvedValue({data:{status:200,...c[3]}});mount(c);
- expect(screen.getByRole('status')).toHaveTextContent('Loading record');
+ expect(screen.getByRole('status')).toHaveAccessibleName('Loading record');
  expect(await screen.findByTestId('editor')).toHaveTextContent(':7');expect(screen.getByTestId('editor')).not.toHaveTextContent(':88');
+});
+const headings=['Work entry','Payment','Retainer','Write-off','Job','Job type','Job category','Work description','User'];
+test.each(configs.map((c,i)=>[headings[i],c]))('the %s page is headed by its label and record ID, above the tabs',async(label,c)=>{
+ axios.get.mockResolvedValue({data:{status:200,...c[3]}});mount(c);
+ const name=`${label} #7`;
+ expect(screen.getByRole('heading',{level:1,name})).toBeVisible();
+ await screen.findByTestId('editor');
+ const heading=screen.getByRole('heading',{level:1,name});
+ // eslint-disable-next-line no-bitwise
+ expect(heading.compareDocumentPosition(screen.getByRole('tablist'))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 test.each(configs)('%s editor refuses a missing or foreign record without rendering a write form',async(...c)=>{
  axios.get.mockResolvedValue({data:{status:404,message:'Record not found.'}});mount(c);expect(await screen.findByRole('alert')).toHaveTextContent('Record not found.');expect(screen.queryByTestId('editor')).not.toBeInTheDocument();
 });
 test.each([
- [{sent_locked:true,locked_invoice_number:'INV-7'},'Sent — locked · INV-7'],
- [{recurring_plan_id:21},'This charge belongs to a recurring period']
-])('a locked work entry at its edit URL shows its details with the notice %s',async(lock,notice)=>{
+ [{sent_locked:true,locked_invoice_number:'INV-7'},'Sent — locked · INV-7',['Open invoice history']],
+ [{recurring_plan_id:21},'This charge belongs to a recurring period',[]]
+])('a locked work entry at its edit URL shows its details with the notice %s',async(lock,notice,buttons)=>{
  const row={transaction_id:7,customer_id:3,total_transaction:75,...lock};
  axios.get.mockResolvedValueOnce({data:{activeTransactionsData:{transactionData:[row]}}})
   .mockResolvedValueOnce({data:{customers:[{customer_id:3,display_name:'Ledger client'}]}});
  mount(configs[0]);
- const details=within(await screen.findByRole('table'));
+ const details=within(await screen.findByRole('region',{name:'Work entry details'}));
+ expect(screen.getByRole('heading',{level:1,name:'Work entry #7'})).toBeVisible();
  expect(screen.getByRole('alert')).toHaveTextContent(notice);
- expect(details.getAllByRole('row')).toHaveLength(11);
- expect(await details.findByRole('row',{name:'Client Name: Ledger client'})).toBeVisible();
- expect(details.getByRole('row',{name:'Total Transaction: 75'})).toBeVisible();
- expect(screen.queryByRole('button',{name:/save|delete|submit/i})).not.toBeInTheDocument();
- expect(screen.queryByRole('tab',{name:/edit|delete/i})).not.toBeInTheDocument();
+ expect(details.getAllByRole('definition')).toHaveLength(11);
+ await waitFor(()=>expect(details.getByRole('definition',{name:'Client Name:'})).toHaveTextContent('Ledger client'));
+ expect(details.getByRole('definition',{name:'Total Transaction:'})).toHaveTextContent(/^\$75\.00$/);
+ expect(screen.queryAllByRole('button').map(button=>button.textContent)).toEqual(buttons);
+ for(const role of ['textbox','combobox','checkbox','tab'])expect(screen.queryByRole(role)).not.toBeInTheDocument();
+});
+// The write-off edit form is not mocked here, so its own lock notice stands in for the editor.
+test.each([
+ ['payment',configs[1],'view','DeletePayment',['View Payment']],
+ ['payment',configs[1],'delete','DeletePayment',['View Payment']],
+ ['payment',configs[1],'reverse','ReversePayment',['View Payment']],
+ ['retainer',configs[2],'view','DeleteRetainer',['View Retainer']],
+ ['retainer',configs[2],'delete','DeleteRetainer',['View Retainer']],
+ ['write-off',configs[3],'edit',null,[]],
+ ['write-off',configs[3],'delete','DeleteWriteOff',[]]
+])('sent %s record, case %#, offers no tab that changes it',async(_,c,action,form,tabs)=>{
+ const data=JSON.parse(JSON.stringify(c[3]));
+ Object.assign(Object.values(Object.values(data)[0])[0][0],{sent_locked:true,locked_invoice_number:'INV-7'});
+ axios.get.mockResolvedValue({data:{status:200,...data}});mount(c,'SUPER ADMIN',c[1].replace('/delete','/'+action));
+ if(form)expect(await screen.findByTestId('editor')).toHaveTextContent(`${form}:`);
+ else expect(await screen.findByRole('alert')).toHaveTextContent('Sent — locked · INV-7');
+ expect(screen.queryAllByRole('tab').map(tab=>tab.textContent)).toEqual(tabs);
+ expect(screen.getByRole('heading',{level:1})).toHaveTextContent('#7');
+});
+test.each([
+ [configs[1],['View Payment','Delete Payment','Reverse Payment (NSF)']],
+ [configs[2],['View Retainer','Delete Retainer']],
+ [configs[3],['Edit Write Off','Delete Write Off']]
+])('an unsent record keeps its tabs (%#)',async(c,tabs)=>{
+ axios.get.mockResolvedValue({data:{status:200,...c[3]}});mount(c);await screen.findByTestId('editor');
+ expect(screen.getAllByRole('tab').map(tab=>tab.textContent)).toEqual(tabs);
 });
 test.each(configs)('%s editor can retry a failed request at the same URL',async(...c)=>{
  axios.get.mockRejectedValueOnce({response:{data:{message:'Unavailable'}}}).mockResolvedValue({data:{status:200,...c[3]}});mount(c);

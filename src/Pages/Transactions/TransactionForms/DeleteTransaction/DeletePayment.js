@@ -2,7 +2,10 @@ import ReceiptApplicationNotice from '../../../../Components/ReceiptApplicationN
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext, useEffect } from 'react';
-import { Box, Alert, Button, Dialog, DialogTitle, DialogContent, DialogActions, Paper, Table, TableBody, TableCell, TableContainer, TableRow } from '@mui/material';
+import { Box, Alert, Button, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { DetailRows } from '../../../../Components/Design/DetailSection';
+import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
 import { deletePayment } from '../../../../Services/ApiCalls/DeleteCalls';
 import { formObjectForPaymentPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { context } from '../../../../App';
@@ -33,7 +36,7 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
 
    const activeCustomers = customerData?.customersList?.activeCustomerData?.activeCustomers || [];
 
-   const { paymentAmount, formOfPayment, isTransactionBillable, paymentDate, selectedCustomer, paymentReferenceNumber, invoiceNumber } = selectedItems || {};
+   const { paymentAmount, formOfPayment, isTransactionBillable, selectedCustomer, paymentReferenceNumber, invoiceNumber } = selectedItems || {};
 
    const { customer_id, form_of_payment, is_transaction_billable, payment_amount, payment_date, payment_id, payment_reference_number, retainer_id, customer_invoice_id } = paymentData || {};
 
@@ -93,47 +96,25 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
    if (paymentData?.receipt_id && !readOnly) return <ReceiptApplicationNotice receiptId={paymentData.receipt_id}/>;
 
    const details = (
-      <TableContainer component={Paper}>
-         <Table>
-            <TableBody>
-               <TableRow>
-                  <TableCell>Payment Date:</TableCell>
-                  <TableCell>{paymentDate ? dayjs(paymentDate).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Client Name:</TableCell>
-                  <TableCell>{selectedCustomer?.display_name || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Is Transaction Billable:</TableCell>
-                  <TableCell>{isTransactionBillable != null ? String(isTransactionBillable) : 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Payment on Invoice:</TableCell>
-                  <TableCell>{invoiceNumber ?? 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Form of Payment:</TableCell>
-                  <TableCell>{formOfPayment || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Payment Reference Number:</TableCell>
-                  <TableCell>{paymentReferenceNumber || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Payment Amount:</TableCell>
-                  <TableCell>{paymentAmount ?? 'N/A'}</TableCell>
-               </TableRow>
-            </TableBody>
-         </Table>
-      </TableContainer>
+      <SummaryCard label='Payment details'>
+         <DetailRows rows={[
+            // The saved value is a calendar date, even when stored as a UTC-midnight timestamp.
+            ['Payment Date:', payment_date ? formatDate(payment_date, { calendarDate: true }) : 'N/A'],
+            ['Client Name:', selectedCustomer?.display_name || 'N/A'],
+            ['Is Transaction Billable:', isTransactionBillable != null ? String(isTransactionBillable) : 'N/A'],
+            ['Payment on Invoice:', invoiceNumber ?? 'N/A'],
+            ['Form of Payment:', formOfPayment || 'N/A'],
+            ['Payment Reference Number:', paymentReferenceNumber || 'N/A'],
+            ['Payment Amount:', paymentAmount != null ? formatMoney(paymentAmount) : 'N/A']
+         ]} />
+      </SummaryCard>
    );
-   if (paymentData?.sent_locked) return <Box sx={{ width: 'fit-content' }}><SentInvoiceNotice row={paymentData} />{details}</Box>;
-   if (readOnly) return <Box sx={{ width: 'fit-content' }}>{details}</Box>;
+   if (paymentData?.sent_locked) return <Box sx={{ maxWidth: 720 }}><SentInvoiceNotice row={paymentData} />{details}</Box>;
+   if (readOnly) return <Box sx={{ maxWidth: 720 }}>{details}</Box>;
 
    return (
       <>
-         <Box style={{ width: 'fit-content' }}>
+         <Box sx={{ maxWidth: 720 }}>
             {details}
 
             <Box style={{ margin: '10px', textAlign: 'center' }}>

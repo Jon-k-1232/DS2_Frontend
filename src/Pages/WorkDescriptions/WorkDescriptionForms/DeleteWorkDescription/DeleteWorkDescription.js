@@ -7,18 +7,14 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableRow,
   Alert
 } from '@mui/material';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { DetailRows } from '../../../../Components/Design/DetailSection';
+import { formatDate } from '../../../../Components/Design/gridFormatters';
 import { deleteWorkDescription } from '../../../../Services/ApiCalls/DeleteCalls';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
-import dayjs from 'dayjs';
 
 const initialState = {
   generalWorkDescriptionID: '',
@@ -87,39 +83,17 @@ export default function DeleteWorkDescription({ customerData, setCustomerData, w
 
   return (
     <>
-      <Box style={{ width: 'fit-content' }}>
-        <TableContainer component={Paper}>
-          <Table>
-            <TableBody>
-              <TableRow>
-                <TableCell>Created on:</TableCell>
-                <TableCell>{selectedItems.createdAt ? dayjs(selectedItems.createdAt).format('MMMM DD, YYYY') : 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Created by:</TableCell>
-                <TableCell><ActorName id={selectedItems.createdByUserID} name={workDescriptionData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===selectedItems.createdByUserID)?.display_name}/></TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Active:</TableCell>
-                <TableCell>
-                  {selectedItems.isGeneralWorkDescriptionActive !== null ? String(selectedItems.isGeneralWorkDescriptionActive) : 'N/A'}
-                </TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Estimated time:</TableCell>
-                <TableCell>{selectedItems.estimatedTime || 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>General Work Description ID:</TableCell>
-                <TableCell>{selectedItems.generalWorkDescriptionID || 'N/A'}</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>General Work Description:</TableCell>
-                <TableCell>{selectedItems.generalWorkDescription || 'N/A'}</TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </TableContainer>
+      <Box sx={{ maxWidth: 720 }}>
+        <SummaryCard label='Work description details'>
+          <DetailRows rows={[
+            ['Created on:', selectedItems.createdAt ? formatDate(selectedItems.createdAt) : 'N/A'],
+            ['Created by:', <ActorName id={selectedItems.createdByUserID} name={workDescriptionData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===selectedItems.createdByUserID)?.display_name}/>],
+            ['Active:', selectedItems.isGeneralWorkDescriptionActive !== null ? String(selectedItems.isGeneralWorkDescriptionActive) : 'N/A'],
+            ['Estimated time:', selectedItems.estimatedTime || 'N/A'],
+            ['General Work Description ID:', selectedItems.generalWorkDescriptionID || 'N/A'],
+            ['General Work Description:', selectedItems.generalWorkDescription || 'N/A']
+          ]} />
+        </SummaryCard>
 
         <Box style={{ margin: '10px', textAlign: 'center' }}>
           <Button onClick={handleSubmit}>Delete Work Description</Button>

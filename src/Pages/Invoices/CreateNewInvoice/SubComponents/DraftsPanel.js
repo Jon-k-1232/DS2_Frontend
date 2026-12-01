@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import { approveStatementDraft, discardStatementDraft, openStatementDraftPdf, sendStatementDrafts } from '../../../../Services/ApiCalls/StatementDraftCalls';
 import ChecksConfirmDialog from './ChecksConfirmDialog';
 import { checksCount, clientName, longDate } from '../billingPeriod';
@@ -7,7 +9,6 @@ import { clearPendingSend, isPendingSendEvent, isPendingSendStillSaved, readPend
 
 const STATUS = { prepared: 'Prepared', approved: 'Approved', sent: 'Sent', discarded: 'Discarded' };
 export const isOpenDraft = d => ['prepared', 'approved'].includes(d.status);
-const fmtTotal = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
 
 // A refusal lists what changed since the draft was prepared (per line or per category).
 export const changedText = item => {
@@ -199,15 +200,18 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
    const pdf = draft => run(() => openStatementDraftPdf(accountID, userID, draft.draftId));
 
    return (
-      <Paper variant='outlined' sx={{ p: 2 }} component='section' aria-labelledby='drafts-heading'>
-         <Typography id='drafts-heading' variant='subtitle1'>Statements waiting for approval</Typography>
-         <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
-            A draft freezes the lines and totals for approval. Work entered later stays for the next statement. Sending finalizes the frozen statement; if anything in it changed, the server refuses and you prepare it again.
-         </Typography>
-         {loadError && <Alert severity='warning' sx={{ mb: 1 }}>{`Open drafts could not be loaded (${loadError}). Any drafts listed here may be out of date. Use Refresh billing.`}</Alert>}
-         {error && <Alert severity='error' onClose={() => setError('')} sx={{ mb: 1 }}>{error}</Alert>}
+      <SummaryCard label='Statements waiting for approval' sx={{ mb: 0 }} header={(
+         <Box>
+            <Typography id='drafts-heading' component='h2' variant='subtitle1'>Statements waiting for approval</Typography>
+            <Typography variant='body2' color='text.secondary'>
+               A draft freezes the lines and totals for approval. Work entered later stays for the next statement. Sending finalizes the frozen statement; if anything in it changed, the server refuses and you prepare it again.
+            </Typography>
+         </Box>
+      )}>
+         {loadError && <Alert severity='warning'>{`Open drafts could not be loaded (${loadError}). Any drafts listed here may be out of date. Use Refresh billing.`}</Alert>}
+         {error && <Alert severity='error' onClose={() => setError('')}>{error}</Alert>}
          {pendingSends.map(request => (
-            <Alert key={request.key} severity='warning' sx={{ mb: 1 }}>
+            <Alert key={request.key} severity='warning'>
                <Typography variant='body2' sx={{ mb: 1 }}>
                   {`The server did not confirm the send for ${request.customerIds.map(name).join(', ')} (${sendMessages[request.key] || request.message || 'no answer arrived before the page closed'}). It may have been sent. Retry send repeats exactly this request, so nothing is issued twice. Other drafts can be sent once the server answers for every draft in it.`}
                </Typography>
@@ -215,7 +219,7 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
             </Alert>
          ))}
          {open.length > 0 && (
-            <Table size='small' aria-label='Open statement drafts'>
+            <Box sx={{ overflowX: 'auto' }}><Table size='small' aria-label='Open statement drafts'>
                <TableHead>
                   <TableRow>
                      <TableCell padding='checkbox' />
@@ -239,7 +243,7 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
                         </TableCell>
                         <TableCell>{name(draft.customerId)}</TableCell>
                         <TableCell>{draft.workThroughDate ? longDate(draft.workThroughDate) : '—'}</TableCell>
-                        <TableCell align='right'>{fmtTotal(draft.total)}</TableCell>
+                        <TableCell align='right'>{formatMoney(draft.total)}</TableCell>
                         <TableCell><Chip size='small' color={draft.status === 'approved' ? 'success' : 'default'} label={STATUS[draft.status] || draft.status} /></TableCell>
                         <TableCell>
                            <Stack direction='row' spacing={1}>
@@ -253,17 +257,17 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
                      </TableRow>
                   ))}
                </TableBody>
-            </Table>
+            </Table></Box>
          )}
          {open.length > 0 && (
-            <Box display='flex' justifyContent='flex-end' sx={{ mt: 1 }}>
+            <Box display='flex' justifyContent='flex-end'>
                <Button variant='contained' disabled={busy || disabled || billingDisabled || pendingSends.length > 0 || !selectedOpen.length} onClick={startSend}>
                   {`Send selected drafts (${selectedOpen.length})`}
                </Button>
             </Box>
          )}
          {results && (
-            <Alert severity={results.every(r => r.status === 'sent') ? 'success' : 'warning'} onClose={() => setResults(null)} sx={{ mt: 1 }}>
+            <Alert severity={results.every(r => r.status === 'sent') ? 'success' : 'warning'} onClose={() => setResults(null)}>
                <Typography variant='body2'>Send results</Typography>
                <Box component='ul' sx={{ m: 0, pl: 2.5 }} aria-label='Send results'>
                   {results.map(r => (
@@ -309,6 +313,6 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
                <Button onClick={() => setDiscarding(null)} disabled={busy}>Cancel</Button>
             </DialogActions>
          </Dialog>
-      </Paper>
+      </SummaryCard>
    );
 }

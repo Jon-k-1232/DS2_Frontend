@@ -1,11 +1,13 @@
-import { Paper, Table, TableBody, TableCell, TableContainer, TableRow } from '@mui/material';
-import dayjs from 'dayjs';
+import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import { DetailRows } from '../../../../Components/Design/DetailSection';
+import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
 
 const flag = value => (value === null || value === undefined ? 'N/A' : String(value));
 
 // The read-only work entry record, shared by the delete screen and a locked edit screen.
+// `transactionDate` is the saved value: a calendar date, even when stored as a UTC-midnight timestamp.
 export default function WorkEntryDetails({
-   selectedDate,
+   transactionDate,
    customerName,
    jobDescription,
    detailedJobDescription,
@@ -18,55 +20,20 @@ export default function WorkEntryDetails({
    totalTransaction
 }) {
    return (
-      <TableContainer component={Paper}>
-         <Table>
-            <TableBody>
-               <TableRow>
-                  <TableCell>Selected Date:</TableCell>
-                  <TableCell>{dayjs(selectedDate).format('MMMM DD, YYYY')}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Client Name:</TableCell>
-                  <TableCell>{customerName || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Job Description:</TableCell>
-                  <TableCell>{jobDescription || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Detailed Job Description:</TableCell>
-                  <TableCell>{detailedJobDescription}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Team Member:</TableCell>
-                  <TableCell>{teamMemberName || 'N/A'}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Is In Addition to Monthly Charge:</TableCell>
-                  <TableCell>{flag(isInAdditionToMonthlyCharge)}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Is Transaction Billable:</TableCell>
-                  <TableCell>{flag(isTransactionBillable)}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Transaction Type:</TableCell>
-                  <TableCell>{transactionType}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Quantity:</TableCell>
-                  <TableCell>{quantity}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Unit Cost:</TableCell>
-                  <TableCell>{unitCost}</TableCell>
-               </TableRow>
-               <TableRow>
-                  <TableCell>Total Transaction:</TableCell>
-                  <TableCell>{totalTransaction}</TableCell>
-               </TableRow>
-            </TableBody>
-         </Table>
-      </TableContainer>
+      <SummaryCard label='Work entry details'>
+         <DetailRows rows={[
+            ['Selected Date:', formatDate(transactionDate, { calendarDate: true })],
+            ['Client Name:', customerName || 'N/A'],
+            ['Job Description:', jobDescription || 'N/A'],
+            ['Detailed Job Description:', detailedJobDescription],
+            ['Team Member:', teamMemberName || 'N/A'],
+            ['Is In Addition to Monthly Charge:', flag(isInAdditionToMonthlyCharge)],
+            ['Is Transaction Billable:', flag(isTransactionBillable)],
+            ['Transaction Type:', transactionType],
+            ['Quantity:', quantity],
+            ['Unit Cost:', formatMoney(unitCost)],
+            ['Total Transaction:', formatMoney(totalTransaction)]
+         ]} />
+      </SummaryCard>
    );
 }
