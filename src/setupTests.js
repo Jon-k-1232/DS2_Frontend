@@ -9,14 +9,17 @@ import { configure } from '@testing-library/react';
 // times out keeps running and can disturb the tests after it.
 configure({ asyncUtilTimeout: 10000 });
 jest.setTimeout(30000);
-if (!window.crypto) Object.defineProperty(window, 'crypto', { configurable: true, value: {} });
-if (!window.crypto.randomUUID) Object.defineProperty(window.crypto, 'randomUUID', { configurable: true, value: () => 'a2eb6f85-4909-4c06-b817-c6fbb527fc42' });
+// Suites that opt into the Node environment (@jest-environment node) have no window.
+if (typeof window !== 'undefined') {
+   if (!window.crypto) Object.defineProperty(window, 'crypto', { configurable: true, value: {} });
+   if (!window.crypto.randomUUID) Object.defineProperty(window.crypto, 'randomUUID', { configurable: true, value: () => 'a2eb6f85-4909-4c06-b817-c6fbb527fc42' });
+}
 // Existing screen tests have no recurring fixtures. H4 suites override this
 // boundary to verify preparation, failures, periods and charge changes.
 jest.mock('./Services/ApiCalls/RecurringCalls', () => ({ ...jest.requireActual('./Services/ApiCalls/RecurringValues'), recurringCall: jest.fn() }));
 beforeEach(() => require('./Services/ApiCalls/RecurringCalls').recurringCall.mockResolvedValue({ status: 200, plans: [], generated: 0, remaining: 0, catchUpRequired: false }));
 
-if (typeof window.matchMedia !== 'function') {
+if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
    Object.defineProperty(window, 'matchMedia', {
       writable: true,
       // Keep the browser shim across Jest's automatic mock resets.

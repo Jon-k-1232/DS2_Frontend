@@ -1,5 +1,7 @@
 #!/bin/bash
 set -e
+# a failing `git archive | docker build` must stop the deploy, not just a failing docker
+set -o pipefail
 
 AWS_REGION="us-west-2"
 AWS_PROFILE="JKA_JonKimmel_Admin"
@@ -8,6 +10,17 @@ SERVICE="ds2-prod-frontend-service"
 ECR_REPO="ds2-prod-frontend"
 
 echo "=== DS2 Frontend Deploy ==="
+
+# Work from this checkout's root, whatever directory the script was started from, and pin the commit once.
+# The gate verifies exactly this SHA and the image is built from an archive of exactly this SHA, so an edit,
+# checkout or new commit after this point cannot change what ships.
+cd "$(dirname "$0")"
+# Ignore local replace refs (refs/replace/*) for every git call below: the gate, the tag and git archive must all
+# see the original objects of $SHA, not substitutes that a replace ref can swap in.
+export GIT_NO_REPLACE_OBJECTS=1
+SHA=$(git rev-parse HEAD)
+
+bash scripts/release/require-deploy-gate.sh --sha "$SHA" || { echo "Refusing to deploy: CI must pass for this exact commit."; exit 1; }
 
 # Get account ID
 ACCOUNT_ID=$(/usr/local/aws-cli/aws sts get-caller-identity --query Account --output text --profile $AWS_PROFILE)
@@ -27,19 +40,21 @@ echo "[1/4] Logging into ECR..."
 # Determine version tag — git SHA + UTC timestamp so we can revert by retargeting
 # the ECS task def to a prior tag. Both `:<version>` and `:latest` get pushed; ECS
 # tracks `:latest` but the immutable version tag stays in ECR for rollback.
-GIT_SHA=$(git rev-parse --short HEAD 2>/dev/null || echo "nogit")
+GIT_SHA=$(git rev-parse --short "$SHA")
 TIMESTAMP=$(date -u +%Y%m%d-%H%M%S)
 VERSION_TAG="${TIMESTAMP}-${GIT_SHA}"
 echo "  Version:  $VERSION_TAG"
 echo ""
 
-# Build
+# Build from an immutable snapshot of the gated commit, not from the working tree: git archive contains
+# only tracked files of $SHA (no git-ignored files such as public/env, no later edits). docker reads the
+# tar from stdin as the build context; the Dockerfile at the repo root is used.
 echo "[2/4] Building image..."
-docker build --platform linux/amd64 --no-cache \
+git archive --format=tar "$SHA" | docker build --platform linux/amd64 --no-cache \
   --build-arg REACT_APP_ENV=production \
   --build-arg REACT_APP_API_PROD_ENDPOINT=https://ds2.kimmeloffice.com/ds2_backend \
   --build-arg REACT_APP_GOOGLE_CLIENT_ID=416134646597-hbvabo1pq1e2g92c4edm22altec6pmt3.apps.googleusercontent.com \
-  -t ${ECR_REPO}:${VERSION_TAG} .
+  -t "${ECR_REPO}:${VERSION_TAG}" -
 docker tag ${ECR_REPO}:${VERSION_TAG} ${ECR_REPO}:latest
 
 # Push (both tags so ECR keeps a versioned history for rollback)
