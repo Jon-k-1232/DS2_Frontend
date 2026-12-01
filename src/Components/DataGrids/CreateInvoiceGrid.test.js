@@ -1,6 +1,15 @@
 import { render, screen, fireEvent, within, createEvent } from '@testing-library/react';
 import CreateInvoiceGridTable from './CreateInvoiceGrid';
 
+// Only the column-widths test turns this on: jsdom has no layout, so its last
+// column (the note input) is otherwise not mounted. Every other test keeps the
+// real, virtualized grid.
+let mockRenderEveryColumn = false;
+jest.mock('@mui/x-data-grid', () => {
+   const actual = jest.requireActual('@mui/x-data-grid');
+   return { ...actual, DataGrid: props => <actual.DataGrid {...props} {...(mockRenderEveryColumn ? { disableVirtualization: true } : {})} /> };
+});
+
 // getDynamicColumnWidths measures text on a canvas 2D context, which jsdom
 // doesn't implement — stub it the same way across every test in this file.
 beforeAll(() => {
@@ -231,6 +240,29 @@ it('a selected debit becoming credit after refresh does not silently gain credit
  expect(onSelect.mock.calls.at(-1)[0][0].includeCreditStatement).toBe(false);
  const row=screen.getByRole('row',{name:/Changing balance/});fireEvent.click(within(row).getByRole('checkbox',{name:'Unselect row'}));fireEvent.click(within(row).getByRole('checkbox',{name:'Select row'}));
  expect(onSelect.mock.calls.at(-1)[0][0].includeCreditStatement).toBe(true);
+});
+
+describe('CreateInvoiceGrid — column widths', () => {
+   const sizing = require('./DynamicColumnSizing');
+   beforeEach(() => { mockRenderEveryColumn = true; });
+   afterEach(() => {
+      mockRenderEveryColumn = false;
+      jest.restoreAllMocks();
+   });
+
+   it('measures the rows once, not again for a selection or a typed note, and again when the rows change', () => {
+      const measure = jest.spyOn(sizing, 'default');
+      const { rerender } = render(<CreateInvoiceGridTable gridData={gridData} setSelectedRowsToInvoice={jest.fn()} />);
+      const first = measure.mock.calls.length;
+      expect(first).toBeGreaterThan(0);
+
+      fireEvent.click(within(screen.getByRole('row', { name: /Fresh customer/ })).getByRole('checkbox', { name: 'Select row' }));
+      fireEvent.change(within(screen.getByRole('row', { name: /Fresh customer/ })).getByLabelText('(Optional) Note To Appear On Invoice'), { target: { value: 'Keep me' } });
+      expect(measure).toHaveBeenCalledTimes(first);
+
+      rerender(<CreateInvoiceGridTable gridData={{ ...gridData, rows: [{ ...gridData.rows[0], display_name: 'A much longer customer name' }] }} setSelectedRowsToInvoice={jest.fn()} />);
+      expect(measure.mock.calls.length).toBeGreaterThan(first);
+   });
 });
 
 describe('CreateInvoiceGrid — internal clients note', () => {

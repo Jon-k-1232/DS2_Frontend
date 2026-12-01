@@ -137,9 +137,12 @@ export default function CreateNewInvoices({ setCustomerData }) {
    // name when the cutoff on screen no longer lists that client. Names only:
    // checks always come from a current list.
    const knownClients = useRef(new Map());
-   for (const row of gridRows || []) {
-      knownClients.current.set(`${scopedEntity}|${row.customer_id}`, { customer_id: row.customer_id, display_name: row.display_name, business_name: row.business_name, customer_name: row.customer_name });
-   }
+   // Only when the rows change, not on every render of the page.
+   useMemo(() => {
+      for (const row of gridRows || []) {
+         knownClients.current.set(`${scopedEntity}|${row.customer_id}`, { customer_id: row.customer_id, display_name: row.display_name, business_name: row.business_name, customer_name: row.customer_name });
+      }
+   }, [gridRows, scopedEntity]);
    const clientFor = customerId => (gridRows || []).find(row => String(row.customer_id) === String(customerId))
       || knownClients.current.get(`${entityId}|${customerId}`);
    const shownDrafts = Object.values(drafts).filter(d => entityId && Number(d.entityId) === Number(entityId));
@@ -248,24 +251,34 @@ export default function CreateNewInvoices({ setCustomerData }) {
       let live = true;
       setPreparing(true);setRecurring(null);setSubmitError(null);
       recurringCall('/prepare','post',{entityId},crypto.randomUUID())
-         .then(prepared => { if (live) { prepareCount.current += 1; setRecurring({ ...prepared, entityId, prepareId: prepareCount.current }); } })
+         .then(prepared => {
+            if (!live) return;
+            prepareCount.current += 1;
+            setRecurring({ ...prepared, entityId, prepareId: prepareCount.current });
+            // The grid includes the charges just generated, so it is asked for as
+            // soon as preparation succeeds, not after the panel has rendered. The
+            // date-change effect below covers later dates.
+            loadBalances(entityId, workThroughRef.current);
+         })
          // A failed preparation loads no new grid, so the old one stops "checking".
          .catch(error => { if (live) { setSubmitError(recurringError(error)); setBalances(abandonPendingChecks); } })
          .finally(() => { if (live) setPreparing(false); });
       return () => { live = false; };
    }, [entityId,inactive,accountID,userID,token,reloadRevision]);
 
-   // Balances load after recurring preparation for this business, and again
-   // whenever the work-through date changes (also while a load is pending).
+   // Balances load right after recurring preparation succeeds (in its callback
+   // above, once per preparation), and again here whenever the work-through date
+   // changes for a business that is already prepared (also while a load is
+   // pending). While a business is still preparing, the callback uses the date
+   // current at that moment.
    const preparedFor = recurring?.entityId ?? null;
    const preparedRef = useRef(preparedFor);
    preparedRef.current = preparedFor;
-   const prepareId = recurring?.prepareId ?? null;
    useEffect(() => {
-      if (!entityId || preparedFor !== entityId) return;
+      if (!entityId || preparedRef.current !== entityId) return;
       loadBalances(entityId, workThroughDate);
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [entityId, workThroughDate, preparedFor, prepareId]);
+   }, [workThroughDate]);
 
    // A different business or date means different eligibility and totals:
    // drop the selection (and the grid's checked rows).
@@ -544,7 +557,9 @@ export default function CreateNewInvoices({ setCustomerData }) {
    };
 
    const handleSelectedRowsChange = selectedRows => {
-      setSelectedRowsToInvoice({ ...selectedRowsToInvoice, invoicesToCreate: selectedRows });
+      // The grid reports its selection after every render of its rows, usually still empty: that
+      // must not render the whole page again when the balances have just arrived.
+      setSelectedRowsToInvoice(prev => (!prev.invoicesToCreate.length && !selectedRows.length ? prev : { ...prev, invoicesToCreate: selectedRows }));
       if (submitError === 'Selection Error: Select Invoices') setSubmitError(null);
    };
 

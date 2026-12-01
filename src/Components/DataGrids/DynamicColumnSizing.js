@@ -14,6 +14,19 @@ const getDynamicColumnWidths = (rows, columns) => {
 
    const basePadding = 20;
 
+   // Grids repeat the same displayed values down a column (statuses, zero amounts, dates); each
+   // distinct text is measured once per pass. Keyed by the text the canvas would draw.
+   const widths = new Map();
+   const textWidth = text => {
+      const key = String(text);
+      let width = widths.get(key);
+      if (width === undefined) {
+         width = ctx.measureText(text).width;
+         widths.set(key, width);
+      }
+      return width;
+   };
+
    return columns.map(column => {
       // Respect hidden columns: keep their provided width or default to a tiny width
       if (column.hide) {
@@ -32,14 +45,14 @@ const getDynamicColumnWidths = (rows, columns) => {
          return { ...column, width: 110 };
       }
 
-      const headerWidth = ctx.measureText(column.headerName).width;
+      const headerWidth = textWidth(column.headerName);
       // Raw values are measured. A column's valueFormatter is never called here: some, such as the
       // selection checkbox's, need the grid API. A column whose text differs from its raw value says
       // how to measure it, with `widthSample` or a `measureValue` that needs only the value.
       const shown = row => (column.measureValue ? column.measureValue(row[column.field]) : row[column.field]);
       const maxWidth = column.widthSample
-         ? Math.max(headerWidth, ctx.measureText(column.widthSample).width)
-         : rows.reduce((maxWidth, row) => Math.max(maxWidth, ctx.measureText(shown(row)).width), headerWidth);
+         ? Math.max(headerWidth, textWidth(column.widthSample))
+         : rows.reduce((maxWidth, row) => Math.max(maxWidth, textWidth(shown(row))), headerWidth);
       return { ...column, width: maxWidth + 60 + basePadding };
    });
 };

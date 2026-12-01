@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Checkbox, Chip, CircularProgress, Box, TextField, FormControlLabel, Stack, Tooltip, Typography } from '@mui/material';
 import { DataGrid, GRID_CHECKBOX_SELECTION_COL_DEF } from '@mui/x-data-grid';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
@@ -81,6 +81,9 @@ const InvoiceTotalCell = ({ row, tabIndex }) => (
    </Tooltip>
 );
 
+// One function for the life of the module: a new one every render makes the grid read all rows again.
+const getRowId = row => row.customer_id;
+
 export default function CreateInvoiceGridTable({ gridData, passedHeight, selectedRowsToInvoice, setSelectedRowsToInvoice, batchRevision = 0, completedCustomerIds = [], internalExcludedCount = 0, waitingCustomerIds = [] }) {
    const [checkboxes, setCheckboxes] = useState({});
    const [textValues, setTextValues] = useState({});
@@ -107,7 +110,10 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
    }, [batchRevision]);
 
    useEffect(() => {
-      setSelectedCreditIds(prev => prev.filter(id => selectedRowIds.includes(id)));
+      setSelectedCreditIds(prev => {
+         const kept = prev.filter(id => selectedRowIds.includes(id));
+         return kept.length === prev.length ? prev : kept;
+      });
    }, [selectedRowIds]);
 
    // Filter controls — hide-zero ON by default
@@ -119,7 +125,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
       // checkboxes/notes/write-off toggles below are keyed off whatever id
       // DataGrid resolves here, so this makes that key stable across filter
       // changes and re-fetches instead of a position that can shift under it.
-      getRowId: row => row.customer_id,
+      getRowId,
       // Controlled selection: selectedRowIds is the single source of truth, so
       // the DataGrid's own visible checked state can never drift from what
       // actually gets submitted (it used to be uncontrolled — DataGrid tracked
@@ -279,7 +285,12 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
    // every filter keystroke/toggle, which — combined with the old positional
    // (not customer_id) row key — could also silently reselect the wrong row.
    useEffect(() => {
-      setSelectedRowIds(prevSelected => prevSelected.filter(id => filteredRows.some(row => row.customer_id === id)));
+      const shown = new Set(filteredRows.map(row => row.customer_id));
+      // Nothing dropped keeps the same array: a new one would render the grid again for nothing.
+      setSelectedRowIds(prevSelected => {
+         const kept = prevSelected.filter(id => shown.has(id));
+         return kept.length === prevSelected.length ? prevSelected : kept;
+      });
       // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [filteredRows]);
 
@@ -429,7 +440,17 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
       return col;
    });
 
-   const columns = getDynamicColumnWidths(filteredRows, formattedColumns);
+   // Measuring every cell of every column is the costliest step of a render. The widths depend only
+   // on the rows shown and on each column's field, header and fixed width, so they are measured again
+   // only when those change, not for a selection, a typed note or a re-render of the page.
+   const measured = useRef({ rows: null, signature: '', widths: [] });
+   const signature = JSON.stringify(formattedColumns.map(col => [col.field, col.headerName, col.hide, col.width, col.widthSample]));
+   // A column that measures through a function cannot be compared by its signature.
+   const cacheable = !formattedColumns.some(col => col.measureValue);
+   if (!cacheable || measured.current.rows !== filteredRows || measured.current.signature !== signature) {
+      measured.current = { rows: filteredRows, signature, widths: getDynamicColumnWidths(filteredRows, formattedColumns).map(col => col.width) };
+   }
+   const columns = formattedColumns.map((col, index) => ({ ...col, width: measured.current.widths[index] }));
 
    useEffect(() => {
       const selectedData = filteredRows
