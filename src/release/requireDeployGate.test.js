@@ -752,12 +752,14 @@ describe('deploy.sh', () => {
       expect(statements.match(/git archive[^\n|]*/g)).toEqual(['git archive --format=tar "$SHA" ']);
     });
 
-    test('the three --build-arg lines are unchanged', () => {
-      expect(lines).toContain('  --build-arg REACT_APP_ENV=production \\');
-      expect(lines).toContain('  --build-arg REACT_APP_API_PROD_ENDPOINT=https://ds2.kimmeloffice.com/ds2_backend \\');
-      expect(lines).toContain(
-        '  --build-arg REACT_APP_GOOGLE_CLIENT_ID=416134646597-hbvabo1pq1e2g92c4edm22altec6pmt3.apps.googleusercontent.com \\'
-      );
+    // The production endpoint and client ID are checked by shape: their literal values must not be written anywhere
+    // in src/ (hardcodedProductionConfig.guard.test.js), and the Dockerfile refuses a build without a client ID.
+    test('the three --build-arg lines are present with production-shaped values', () => {
+      const args = lines.filter(line => /--build-arg/.test(line));
+      expect(args).toHaveLength(3);
+      expect(args[0]).toBe('  --build-arg REACT_APP_ENV=production \\');
+      expect(args[1]).toMatch(/^ {2}--build-arg REACT_APP_API_PROD_ENDPOINT=https:\/\/[a-z0-9.-]+\.[a-z]+\/ds2_backend \\$/);
+      expect(args[2]).toMatch(/^ {2}--build-arg REACT_APP_GOOGLE_CLIENT_ID=\d+-[a-z0-9]+\.apps\.[a-z]+\.com \\$/);
       expect(source.match(/--build-arg/g)).toHaveLength(3);
     });
 
