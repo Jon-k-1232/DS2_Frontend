@@ -37,7 +37,9 @@ test('repo-root env files have no hard-coded production API host or Google clien
   const envFiles = fs
     .readdirSync(rootDir, { withFileTypes: true })
     .filter(entry => entry.isFile() && (entry.name === '.env' || entry.name.startsWith('.env.')) && !entry.name.endsWith('.local'))
-    .map(entry => path.join(rootDir, entry.name));
+    .map(entry => path.join(rootDir, entry.name))
+    // Only files that can be committed matter: a gitignored .env is a developer's local config, never in the bundle CI builds.
+    .filter(file => require('child_process').spawnSync('git', ['check-ignore', '-q', file], { cwd: rootDir }).status !== 0);
   const hits = envFiles.flatMap(file => {
     const text = fs.readFileSync(file, 'utf8');
     return forbidden.filter(({ pattern }) => pattern.test(text)).map(({ name }) => `${path.basename(file)}: ${name}`);
