@@ -4,11 +4,15 @@ import LibraryAddIcon from '@mui/icons-material/LibraryAdd';
 import palette from '../../../Theme/palette';
 import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
 
-// Shown as the tooltip on both amount column headers.
+// Each amount column header explains its figure in a tooltip.
 const heldFunds = description => ({ description: `${description} These are funds held for the client; held money is recorded as a credit, so it shows as a negative amount.` });
 const columnOverrides = {
    starting_amount: heldFunds('Amount first received.'),
-   current_amount: heldFunds('Amount still held.')
+   // Each row, parent or history, carries the balance at the time of that record.
+   current_amount: {
+      headerName: 'Balance as of this record',
+      description: 'The balance as of this record (negative means funds held); after draws or refunds, the latest history row shows what is still held.'
+   }
 };
 const pageHeader = ({ entityId, onEntityChange }) => (
    <PageHeader title='Retainers and deposits' businessPicker={<BusinessScopePicker label='Billing business' all value={entityId} onChange={onEntityChange} />} />

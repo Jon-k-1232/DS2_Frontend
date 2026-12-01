@@ -118,11 +118,17 @@ export default function ClientRatesPage() {
          width: 110,
          type: 'number',
          valueFormatter: params => fmtRate(params.value),
-         renderCell: params => (
-            <Tooltip title={`Billed ${fmtMoney(params.row[`billed_${y}`])} · ${params.row.years[y]?.hours ?? 0} hrs`}>
-               <span>{fmtRate(params.value)}</span>
-            </Tooltip>
-         )
+         renderCell: params => {
+            const hours = params.row.years[y]?.hours ?? 0;
+            const rateText = hours > 0
+               ? `, while the rate is the time portion of that year's issued statements divided by their ${hours} supporting hours.`
+               : ". The rate is unavailable because that year's issued statements have no supporting hours.";
+            return (
+               <Tooltip title={`Billed ${fmtMoney(params.row[`billed_${y}`])} is all net billing dated in the year${rateText}`}>
+                  <span>{fmtRate(params.value)}</span>
+               </Tooltip>
+            );
+         }
       }));
       return [
          { field: 'display_name', headerName: 'Client', flex: 1, minWidth: 220 },
@@ -238,7 +244,7 @@ export default function ClientRatesPage() {
                <StatTile title={`Firm median rate ${firm.last_full_year}`} value={fmtRate(firm.years?.[firm.last_full_year]?.median_rate)}
                   explanation='Median effective hourly rate across clients for the last full year.' />
                <StatTile title='Median YoY rate growth' value={fmtPct(firm.median_yoy_pct)}
-                  explanation={suggestionFormula ? `Suggested rate = ${suggestionFormula}` : 'Median year-over-year change in client rates.'}
+                  explanation={['The median percentage change in effective rate for clients with a nonzero rate in both of the last two full years; 0% is shown when no client qualifies.', suggestionFormula && `Suggested rate = ${suggestionFormula}`].filter(Boolean).join(' ')}
                   note={suggestionFormula && `Suggested rate = ${suggestionFormula}`} />
             </StatTileGroup>
          )}

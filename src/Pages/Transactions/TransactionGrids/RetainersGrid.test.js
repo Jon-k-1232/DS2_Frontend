@@ -51,7 +51,15 @@ test('the page is headed, and both amounts are right-aligned dollars explained a
    for (const cell of [current, starting]) expect(cell).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');
 
    const heading = document.querySelector('[role="columnheader"][data-field="current_amount"]');
-   fireEvent.mouseOver(within(heading).getByText('Current amount'));
+   fireEvent.mouseOver(within(heading).getByText('Balance as of this record'));
+   expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'The balance as of this record (negative means funds held); after draws or refunds, the latest history row shows what is still held.'
+   );
+   fireEvent.mouseLeave(within(heading).getByText('Balance as of this record'));
+   await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+
+   const first = document.querySelector('[role="columnheader"][data-field="starting_amount"]');
+   fireEvent.mouseOver(within(first).getByText('Starting amount'));
    expect(await screen.findByRole('tooltip')).toHaveTextContent('funds held for the client');
 });
 

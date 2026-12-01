@@ -67,7 +67,7 @@ test('the header names the page and carries the business picker with its blank c
    expect(picker()).toHaveValue('900101');
    expect(choices()).toEqual([['', 'Choose a business'], ['900101', 'Fixture Tax']]);
    expect(picker()).toHaveAccessibleDescription('Choose the business receiving this work or payment.');
-   expect(screen.getByLabelText('Work through')).toHaveAccessibleDescription(/Later work waits for the next statement/);
+   expect(screen.getByLabelText('Work through')).toHaveAccessibleDescription('Only unbilled work dated on or before the Work through date is billed, except generated recurring charges, which are included if dated on or before today. Other later work waits for the next statement.');
 });
 
 test('with no default business the picker stays blank and nothing loads until one is chosen', async () => {

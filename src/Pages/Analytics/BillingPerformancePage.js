@@ -26,7 +26,7 @@ export default function BillingPerformancePage(){
  const download=async format=>{setExporting(true);setError('');try{await downloadBillingPerformance(accountID,userID,{...data.period,exclude:excludedIds,format});}catch(e){setError(e.response?.data?.message || e.message || 'Export failed. Please retry.');}finally{setExporting(false);}};
  const t=data?.totals;
  const cards=t?[
-  ['Work entered',money(t.work_entered_value),'work_entered'],['Unbilled WIP',money(t.wip),'wip'],['Net billed',money(t.net_billed),'billed'],['Applied receipts',money(t.collected),'collected'],['Held receipt credit',money(t.held_receipt_credit),'collected'],['Cohort margin',money(t.margin),'margin'],['Billing realization',pct(t.billing_realization_pct),'cohort'],['Collection realization',pct(t.collection_realization_pct),'cohort']
+  ['Work entered',money(t.work_entered_value),'work_entered'],['Unbilled WIP',money(t.wip),'wip'],['Net billed',money(t.net_billed),'billed'],['Applied receipts',money(t.collected),'collected'],['Held receipt credit',money(t.held_receipt_credit),'collected','Unused receipt money still held as client credit as of the As of date, regardless of the start date.'],['Cohort margin',money(t.margin),'margin'],['Billing realization',pct(t.billing_realization_pct),'cohort'],['Collection realization',pct(t.collection_realization_pct),'cohort']
  ]:[];
  return <Stack spacing={2}>
   <PageHeader title='Billing performance'
@@ -51,7 +51,7 @@ export default function BillingPerformancePage(){
    {t.unknown_cost_count>0 && <Alert severity='warning'>Some supporting work has unknown labor cost. Margin is unavailable until reliable cost evidence exists.</Alert>}
    {!t.entries && !t.issued_statements && !t.held_work_hours && !t.held_work_value && !(data.events || []).length && !t.gross_cash_received && !t.collected && !t.net_billed && !t.cash_returned && !t.writeoffs && <Alert severity='info'>No activity in this period.</Alert>}
    <StatTileGroup columns={4}>
-    {cards.map(([title,value,basis]) => <StatTile key={title} title={title} value={value} explanation={data.definitions[basis]} />)}
+    {cards.map(([title,value,basis,explanation]) => <StatTile key={title} title={title} value={value} explanation={explanation || data.definitions[basis]} />)}
    </StatTileGroup>
    <SummaryCard label='Reconciliation' header={<Typography component='h2' variant='h6'>Reconciliation</Typography>}>
     <DetailRows rows={[

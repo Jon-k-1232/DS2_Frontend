@@ -20,6 +20,24 @@ it('keeps the result available when a download fails',async()=>{downloadBillingP
 
 it('does not label a period empty when its only activity is held work',async()=>{const r=data();r.totals={...r.totals,entries:0,issued_statements:0,gross_cash_received:0,collected:0,net_billed:0,held_work_hours:1,held_work_value:100};fetchBillingPerformance.mockResolvedValue({billingPerformance:r});mount();await screen.findByText('Cost basis: estimated');expect(screen.queryByText('No activity in this period.')).not.toBeInTheDocument();});
 
+it('explains held receipt credit as of the As of date, not as applied receipts', async () => {
+ const report = data();
+ report.definitions.collected = 'Receipt-backed applications by effective date.';
+ report.totals.held_receipt_credit = 75;
+ fetchBillingPerformance.mockResolvedValue({billingPerformance: report});
+ mount();
+ const tile = await screen.findByRole('group', {name: 'Held receipt credit'});
+ expect(tile).toHaveTextContent('$75.00');
+ fireEvent.mouseOver(tile);
+ const tip = await screen.findByRole('tooltip');
+ expect(tip).toHaveTextContent('Unused receipt money still held as client credit as of the As of date, regardless of the start date.');
+ expect(tip).not.toHaveTextContent(report.definitions.collected);
+ fireEvent.mouseLeave(tile);
+ await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+ fireEvent.mouseOver(screen.getByRole('group', {name: 'Applied receipts'}));
+ expect(await screen.findByRole('tooltip')).toHaveTextContent(report.definitions.collected);
+});
+
 it('shows the billing definition on the formatted tile and itemizes reconciliation', async () => {
  const report = data();
  report.definitions.billed = 'Net issued for the statement cohort.';

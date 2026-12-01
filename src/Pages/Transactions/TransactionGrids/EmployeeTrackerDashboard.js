@@ -324,8 +324,8 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
          {!loadingEmployees && !employeesFailed && (
             <StatTileGroup>
                <StatTile title='Staff' value={employees.length} explanation='Everyone in the employee list. Search and date filters do not change this.' />
-               <StatTile title='Trackers this month' value={totalOf('trackers_by_month')} explanation="This month's tracker counts, added across all staff." />
-               <StatTile title='Trackers to date' value={totalOf('trackers_to_date')} explanation='Tracker counts to date, added across all staff.' />
+               <StatTile title='Trackers this month' value={totalOf('trackers_by_month')} explanation="Tracker files whose period overlaps this month, from active staff (the developer's own account is not counted)." />
+               <StatTile title='Trackers to date' value={totalOf('trackers_to_date')} explanation="Tracker files to date, from active staff (the developer's own account is not counted)." />
             </StatTileGroup>
          )}
 

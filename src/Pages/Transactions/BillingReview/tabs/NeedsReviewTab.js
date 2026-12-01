@@ -399,7 +399,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                   explanation='Held entries that need review and match the current filters, across all pages.' />
                <StatTile title='AI-eligible' value={countKnown ? reprocessCount : '—'}
                   note={knownIneligible ? 'Automated matching is off' : 'Pending, ignoring filters'}
-                  explanation='Held entries counted for a "Run AI on pending" run. The filters do not change this number.' />
+                  explanation='All unprocessed held entries regardless of filters (counted up to 2,000), of which one "Run AI on pending" click queues at most the oldest 500.' />
                <StatTile title='Selected' value={selectedIds.size} note='Ticked for a selected run'
                   explanation='Entries ticked in the table. "Run AI on selected" sends only these.' />
             </StatTileGroup>

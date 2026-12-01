@@ -598,7 +598,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
                   <Button disabled={isLoading || preparing || !entityId} onClick={()=>{setSelectedRowsToInvoice(initialState);setBatchRevision(n=>n+1);setReloadRevision(n=>n+1);}}>Refresh billing</Button>
                   <Typography id='work-through-help' variant='caption' color={workThroughValid ? 'text.secondary' : 'error'} sx={{ flex: '1 1 260px' }}>
                      {workThroughValid
-                        ? 'Statements include unbilled work dated on or before this date. Later work waits for the next statement.'
+                        ? 'Only unbilled work dated on or before the Work through date is billed, except generated recurring charges, which are included if dated on or before today. Other later work waits for the next statement.'
                         : `Choose a date on or before today (${longDate(today)}).`}
                   </Typography>
                </FilterToolbar>

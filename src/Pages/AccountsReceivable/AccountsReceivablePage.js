@@ -273,7 +273,7 @@ export default function AccountsReceivablePage() {
                         </Box>
                      } />
                   <StatTile title='Clients with balance' value={pagination.totalItems ?? '—'} note='All pages'
-                     explanation='Clients with an outstanding balance that match the current filters, counted across all pages.' />
+                     explanation='Client-and-business rows matching the filters across all pages, including credit balances and rows that only hold receipt credit.' />
                </StatTileGroup>
             ))}
 
@@ -444,7 +444,7 @@ export default function AccountsReceivablePage() {
                               </TableCell>
                               <TableCell align='center'>
                                  {r.has_work_since_last_payment ? (
-                                    <Tooltip title='Billable work has been recorded since the last payment'>
+                                    <Tooltip title="Billable work is dated after the client's last payment date, or billable work exists and no payment is on file.">
                                        <CheckIcon sx={{ color: '#02ab55' }} fontSize='small' />
                                     </Tooltip>
                                  ) : (

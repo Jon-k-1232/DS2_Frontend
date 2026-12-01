@@ -174,11 +174,12 @@ describe('without an outstanding invoice', () => {
       expectBilling('Oct 31, 2026', 'Nov 15, 2026', '$999.00');
    });
 
-   it('keeps the outstanding invoice ahead of a newer statement', async () => {
-      postInvoiceCreation.mockResolvedValue(preview([{ invoice_date: '2026-08-31', due_date: '2026-09-15', total_amount_due: 80 }]));
+   it('takes the outstanding statement over a newer one paid to zero', async () => {
+      postInvoiceCreation.mockResolvedValue(preview([statement(1, '2026-08-31', '2026-09-15', 80, { billing_entity_id: 2 })]));
       renderProfile(2, client, { customerInvoices: rows });
       await screen.findByText('$290.00');
       expectBilling('Aug 31, 2026', 'Sep 15, 2026', '$80.00');
+      expect(screen.getByRole('group', { name: 'Charges This Cycle' })).toHaveTextContent('Last billed Aug 31, 2026');
    });
 
    it.each([
@@ -328,7 +329,7 @@ it.each([
    ['an impossible date', '2026-02-30', '—'],
    ['an impossible midnight-UTC date', '2026-02-30T00:00:00.000Z', '—']
 ])('shows %s on the statement and the recurring plan as the shared calendar formatter does', async (_, value, shown) => {
-   postInvoiceCreation.mockResolvedValue(preview([{ invoice_date: value, due_date: value, total_amount_due: 80 }]));
+   postInvoiceCreation.mockResolvedValue(preview([{ invoice_date: value, due_date: value, total_amount_due: 80, billing_entity_id: 2 }]));
    recurringCall.mockResolvedValue({ plans: [{ recurring_customer_id: 1, billing_entity_id: 2, customer_id: client.customer_id,
       subscription_frequency: 'monthly', bill_on_date: 1, recurring_bill_amount: '125.00', start_date: value, end_date: value, is_recurring_customer_active: true }] });
    renderProfile(2);
@@ -341,22 +342,240 @@ it.each([
    expect(screen.getByRole('group', { name: 'Charges This Cycle' })).toHaveTextContent(`Last billed ${shown}`);
 });
 
+describe('the starting retainer', () => {
+   const onFile = 'Unused retainer and prepayment funds on file when the last statement was issued.';
+   const none = 'No statement yet for this business.';
+   // The current retainer is $40.00 throughout.
+   const held = (records = []) => ({ status: 200, invoicesWithDetail: [{
+      outstandingInvoices: { outstandingInvoiceRecords: records, outstandingInvoiceTotal: 0 },
+      retainers: { retainerTotal: -40 }, remainingRetainer: -40, invoiceTotal: 290
+   }] });
+   const retainerTile = () => screen.getByRole('group', { name: 'Current Retainer' });
+   const expectRetainers = async (starting, explanation) => {
+      await screen.findByText('$290.00');
+      expect(within(retainerTile()).getByText('$40.00')).toBeVisible();
+      expect(retainerTile()).toHaveTextContent(`Starting cycle: ${starting}`);
+      expect(detail('Starting retainers')).toBe(starting);
+      for (const [target, text] of [
+         [screen.getByRole('definition', { name: 'Starting retainers' }).firstChild, explanation],
+         [retainerTile(), `Starting cycle: ${explanation}`]
+      ]) {
+         fireEvent.mouseOver(target);
+         expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
+         fireEvent.mouseLeave(target);
+         await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+      }
+   };
+
+   it('is the funds on file on the outstanding statement, beside the different current retainer', async () => {
+      postInvoiceCreation.mockResolvedValue(held([statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 2, total_retainers: '-75.00' })]));
+      renderProfile(2);
+      await expectRetainers('$75.00', onFile);
+   });
+
+   it('comes from the newest statement of the selected business when none is outstanding', async () => {
+      postInvoiceCreation.mockResolvedValue(held());
+      renderProfile(2, client, { customerInvoices: [
+         statement(1, '2026-08-31', '2026-09-15', 80, { billing_entity_id: 2, total_retainers: '-500.00' }),
+         statement(2, '2026-09-30', '2026-10-15', 0, { billing_entity_id: 2, total_retainers: '-30.00' }),
+         statement(3, '2026-10-31', '2026-11-15', 999, { billing_entity_id: 3, total_retainers: '-999.00' })
+      ] });
+      await expectRetainers('$30.00', onFile);
+   });
+
+   it('shows a recorded zero as an amount', async () => {
+      postInvoiceCreation.mockResolvedValue(held([statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 2, total_retainers: '0.00' })]));
+      renderProfile(2);
+      await expectRetainers('$0.00', onFile);
+   });
+
+   it.each([
+      ['there is no statement', []],
+      ['the statement does not record it', [statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 2 })]],
+      ['the statement belongs to another business', [statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 3, total_retainers: '-75.00' })]]
+   ])('is a dash when %s', async (_, records) => {
+      postInvoiceCreation.mockResolvedValue(held(records));
+      renderProfile(2);
+      await expectRetainers('—', none);
+   });
+
+   it.each([
+      ['a preview row carrying -75', undefined, '-75.00', '$75.00'],
+      ['a preview row carrying a recorded zero', undefined, '0.00', '$0.00'],
+      ['a recorded zero, ahead of a preview row carrying -75', 0, '-75.00', '$0.00']
+   ])('reads the starting retainer of one statement from another copy of it: a history row without the figure and %s', async (_, history, open, starting) => {
+      postInvoiceCreation.mockResolvedValue(held([statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 2, total_retainers: open })]));
+      renderProfile(2, client, { customerInvoices: [statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 2, total_retainers: history })] });
+      await expectRetainers(starting, onFile);
+   });
+
+   it('does not take the figure of another statement or business when the statement itself lacks it', async () => {
+      postInvoiceCreation.mockResolvedValue(held([statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 2 })]));
+      renderProfile(2, client, { customerInvoices: [statement(1, '2026-08-31', '2026-09-15', 80, { billing_entity_id: 2, total_retainers: '-30.00' })] });
+      await expectRetainers('—', none);
+   });
+
+   const untagged = statement(2, '2026-09-30', '2026-10-15', 125, { total_retainers: '-75.00' });
+
+   it('takes an outstanding statement that names no business for the default business', async () => {
+      postInvoiceCreation.mockResolvedValue(held([untagged]));
+      renderProfile(2, client, { customerInvoices: [] }, { isDefault: true });
+      await expectRetainers('$75.00', onFile);
+   });
+
+   it.each([
+      ['a dash without a statement of its own', [], '—', none],
+      ['its own newest statement', [statement(1, '2026-08-31', '2026-09-15', 80, { billing_entity_id: 2, total_retainers: '-30.00' })], '$30.00', onFile]
+   ])('passes over an outstanding statement that names no business for another business, showing %s', async (_, customerInvoices, starting, explanation) => {
+      postInvoiceCreation.mockResolvedValue(held([untagged]));
+      renderProfile(2, client, { customerInvoices });
+      await expectRetainers(starting, explanation);
+   });
+
+   // The outstanding record is a later snapshot: its own row ID is high, its original's is 2.
+   const snapshot = statement(99, '2026-09-30', '2026-10-15', 125, { parent_invoice_id: 2, billing_entity_id: 2, total_retainers: '-75.00' });
+   const paidOff = (id, invoice_date) => statement(id, invoice_date, '2026-10-15', 0, { billing_entity_id: 2, total_retainers: '-30.00' });
+
+   it.each([
+      ['a later original of the same day, paid to zero', paidOff(3, '2026-09-30'), '$30.00'],
+      ['a statement of a newer day, paid to zero', paidOff(1, '2026-10-31'), '$30.00'],
+      ['an earlier original of the same day', paidOff(1, '2026-09-30'), '$75.00'],
+      ['an older statement with a higher ID', paidOff(50, '2026-08-31'), '$75.00']
+   ])('compares the outstanding statement by issue date and original ID with %s', async (_, other, starting) => {
+      postInvoiceCreation.mockResolvedValue(held([snapshot]));
+      renderProfile(2, client, { customerInvoices: [other] });
+      await expectRetainers(starting, onFile);
+   });
+
+   it.each([
+      ['whose parent is itself', 4],
+      ['whose parent is itself, with the ID as text', '4']
+   ])('counts a statement paid to zero %s as an original', async (_, parent_invoice_id) => {
+      postInvoiceCreation.mockResolvedValue(held());
+      renderProfile(2, client, { customerInvoices: [
+         statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 2, total_retainers: '-30.00' }),
+         statement(4, '2026-10-31', '2026-11-15', 160, { parent_invoice_id, billing_entity_id: 2, total_retainers: '-45.00', remaining_balance_on_invoice: 0 })
+      ] });
+      await expectRetainers('$45.00', onFile);
+      expectBilling('Oct 31, 2026', 'Nov 15, 2026', '$160.00');
+   });
+
+   // Two originals of one day: ID 2 and ID 3.
+   const sameDay = (id, created_at, total_amount_due, total_retainers) =>
+      statement(id, '2026-09-30', '2026-10-15', total_amount_due, { billing_entity_id: 2, created_at, total_retainers });
+   const second = created_at => sameDay(2, created_at, 125, '-75.00');
+   const third = created_at => sameDay(3, created_at, 80, '-30.00');
+   const morning = '2026-09-30T09:00:00.000Z';
+   const noon = '2026-09-30T12:00:00.000Z';
+   // A snapshot of statement 2, written days after both originals.
+   const laterSnapshot = { ...second('2026-10-05T08:00:00.000Z'), customer_invoice_id: 99, parent_invoice_id: 2 };
+
+   it.each([
+      ['the lower ID was created later', [second(noon), third(morning)], [], '$75.00', '$125.00'],
+      ['the higher ID was created later', [second(morning), third(noon)], [], '$30.00', '$80.00'],
+      ['the creation times tie', [second(noon), third(noon)], [], '$30.00', '$80.00'],
+      ['one has no creation time', [second(null), third(noon)], [], '$75.00', '$125.00'],
+      // The last bill is the outstanding snapshot itself, whichever original the starting retainer is read from.
+      ['an open snapshot belongs to the original created later', [second(noon), third(morning)], [laterSnapshot], '$75.00', '$125.00'],
+      ['an open snapshot belongs to the original created earlier', [second(morning), third(noon)], [laterSnapshot], '$30.00', '$125.00']
+   ])('orders same-day originals by their creation time, then ID, when %s', async (_, customerInvoices, open, starting, balance) => {
+      postInvoiceCreation.mockResolvedValue(held(open));
+      renderProfile(2, client, { customerInvoices });
+      await expectRetainers(starting, onFile);
+      expectBilling('Sep 30, 2026', 'Oct 15, 2026', balance);
+   });
+
+   const failed = { status: 500, message: 'Preview failed.' };
+   const startingHover = async () => {
+      fireEvent.mouseOver(screen.getByRole('definition', { name: 'Starting retainers' }).firstChild);
+      return screen.findByRole('tooltip');
+   };
+
+   it('comes from the statement history when the balances cannot be read', async () => {
+      postInvoiceCreation.mockResolvedValue(failed);
+      renderProfile(2, client, { customerInvoices: [
+         statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 2, total_retainers: '-75.00' }),
+         statement(3, '2026-10-31', '2026-11-15', 999, { billing_entity_id: 3, total_retainers: '-999.00' })
+      ] });
+      await screen.findByText('Preview failed.');
+      expect(detail('Starting retainers')).toBe('$75.00');
+      expect(retainerTile()).toHaveTextContent('Starting cycle: $75.00');
+      expect(within(retainerTile()).getByText('—')).toBeVisible();
+      expect(within(screen.getByRole('group', { name: 'Current Balance' })).getByText('—')).toBeVisible();
+      expect(await startingHover()).toHaveTextContent(onFile);
+   });
+
+   it('says there is no statement when the history holds none and the balances cannot be read', async () => {
+      postInvoiceCreation.mockResolvedValue(failed);
+      renderProfile(2, client, { customerInvoices: [] });
+      await screen.findByText('Preview failed.');
+      expect(detail('Starting retainers')).toBe('—');
+      expect(await startingHover()).toHaveTextContent(none);
+   });
+
+   it('does not claim there is no statement when neither the balances nor the history can be read', async () => {
+      postInvoiceCreation.mockResolvedValue(failed);
+      renderProfile(2, client, {});
+      await screen.findByText('Preview failed.');
+      expect(detail('Starting retainers')).toBe('—');
+      const tip = await startingHover();
+      expect(tip).toHaveTextContent(onFile);
+      expect(tip).not.toHaveTextContent(none);
+   });
+});
+
+describe('the current balance breakdown', () => {
+   const breakdown = async (balance, shown) => {
+      postInvoiceCreation.mockResolvedValue({ status: 200, invoicesWithDetail: [balance] });
+      renderProfile(2);
+      await screen.findByText(shown);
+      fireEvent.mouseOver(screen.getByRole('group', { name: 'Current Balance' }));
+      const tip = await screen.findByRole('tooltip');
+      return Array.from(tip.querySelectorAll('dt'), term => [term.textContent, term.nextElementSibling.textContent]);
+   };
+   const cents = text => Math.round(Number(text.replace(/[$,]/g, '')) * 100);
+   const parts = { outstandingInvoices: { outstandingInvoiceRecords: [], outstandingInvoiceTotal: 1000.45 }, transactions: { transactionsTotal: 320.3 } };
+
+   it('adds up to the current balance with retainer draws, a write-off and held credit, listing each once', async () => {
+      const rows = await breakdown({ ...parts,
+         payments: { paymentTotal: -180.1, paymentsReceivedTotal: -200, retainerPaymentTotal: -75.05 }, retainerAppliedToInvoice: -75.05,
+         writeOffs: { writeOffTotal: -25.15 }, heldCreditApplied: 50.25, invoiceTotal: 1065.25
+      }, '$1,065.25');
+      expect(rows).toEqual([
+         ['Outstanding statements', '$1,000.45'], ['Unbilled work', '$320.30'],
+         ['Payments not yet on a statement (includes $75.05 retainer)', '-$180.10'],
+         ['Separately counted write-offs', '-$25.15'], ['Held receipt credit applied', '-$50.25'],
+         ['Current balance', '$1,065.25']
+      ]);
+      expect(rows.slice(0, -1).reduce((sum, [, amount]) => sum + cents(amount), 0)).toBe(cents(rows[rows.length - 1][1]));
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Current balance is the outstanding statement balance plus unbilled billable work through today (net of job write-offs), plus payments not yet on a statement (which already include retainer draws) and separately counted write-offs, minus held receipt credit applied.');
+   });
+
+   it('leaves out the write-off, retainer and held credit parts a balance does not have', async () => {
+      const rows = await breakdown({ ...parts, payments: { paymentTotal: -20 }, writeOffs: { writeOffTotal: 0 }, retainerAppliedToInvoice: 0, invoiceTotal: 1300.75 }, '$1,300.75');
+      expect(rows).toEqual([
+         ['Outstanding statements', '$1,000.45'], ['Unbilled work', '$320.30'],
+         ['Payments not yet on a statement', '-$20.00'], ['Current balance', '$1,300.75']
+      ]);
+   });
+});
+
 it('formats each balance tile and explains it on hover', async () => {
    postInvoiceCreation.mockResolvedValue({ status: 200, invoicesWithDetail: [{
-      outstandingInvoices: { outstandingInvoiceRecords: [{ invoice_date: '2026-08-31', due_date: '2026-09-15', total_amount_due: 210 }, {}], outstandingInvoiceTotal: 1200 },
-      retainers: { retainerTotal: -60 }, remainingRetainer: -40, payments: { paymentsReceivedTotal: -80, paymentTotal: -50 },
-      transactions: { transactionsTotal: 140 }, retainerAppliedToInvoice: -20, invoiceTotal: 1270
+      outstandingInvoices: { outstandingInvoiceRecords: [{ invoice_date: '2026-08-31', due_date: '2026-09-15', total_amount_due: 210, total_retainers: '-60.00', billing_entity_id: 2 }, {}], outstandingInvoiceTotal: 1200 },
+      retainers: { retainerTotal: -40 }, remainingRetainer: -40, payments: { paymentsReceivedTotal: -80, paymentTotal: -50 },
+      transactions: { transactionsTotal: 140 }, writeOffs: { writeOffTotal: -20 }, retainerAppliedToInvoice: -20, invoiceTotal: 1270
    }] });
    renderProfile(2);
    await screen.findByText('$1,270.00');
    expectBilling('Aug 31, 2026', 'Sep 15, 2026', '$210.00');
    expect(detail('Starting retainers')).toBe('$60.00');
    const tiles = [
-      ['Current Balance', '$1,270.00', 'Due Sep 15, 2026', /Payments this cycle-\$50.00Retainers applied this cycle-\$20.00/],
-      ['Outstanding Total', '$1,200.00', 'Multiple open: Yes (2)', /all outstanding invoices/],
-      ['Charges This Cycle', '$140.00', 'Last billed Aug 31, 2026', 'All charges, and time transactions are reflected.'],
-      ['Payments Since Last Bill', '$80.00', 'Includes $20.00 retainer', /Receipts total\$80.00Retainer payment total\$20.00/],
-      ['Current Retainer', '$40.00', 'Starting cycle: $60.00', /retainers held for this client/]
+      ['Current Balance', '$1,270.00', 'Due Sep 15, 2026', /Payments not yet on a statement \(includes \$20.00 retainer\)-\$50.00Separately counted write-offs-\$20.00/],
+      ['Outstanding Total', '$1,200.00', 'Multiple open: Yes (2)', "The net balance on the client's latest statement(s) for this business, including carried-forward debt; credit balances reduce it and can make it negative."],
+      ['Charges This Cycle', '$140.00', 'Last billed Aug 31, 2026', 'Billable work and charges not yet on a statement and dated through today, net of pending job write-offs; non-billable and future-dated entries are excluded.'],
+      ['Payments Since Last Bill', '$80.00', 'Includes $20.00 retainer draws not linked to an invoice', /Net payments posted since the last statement, including invoice-applied payments, applied receipt credit, retainer draws and reversals, but not unapplied receipt money or new retainer deposits\..*Receipts total\$80.00Retainer draws not linked to an invoice\$20.00/],
+      ['Current Retainer', '$40.00', 'Starting cycle: $60.00', 'Current: Unused retainer and prepayment funds now held for this client in the selected business. Starting cycle: Unused retainer and prepayment funds on file when the last statement was issued.']
    ];
    for (const [name, amount, note, explanation] of tiles) {
       const tile = screen.getByRole('group', { name });

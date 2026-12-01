@@ -176,9 +176,9 @@ export default function TaxSeasonCapacityPage() {
             <>
                <StatTileGroup>
                   <StatTile title={`Total Hours ${year}`} value={formatQuantity(totalCurrent)}
-                     explanation='Total staff hours from January 1 through April 15 in the selected year.' />
+                     explanation='Posted time-entry hours dated January 1 through April 15 of the selected year for clients not filtered out, excluding unposted tracker time.' />
                   <StatTile title={`Total Hours ${year - 1}`} value={formatQuantity(totalPrior)}
-                     explanation='Total staff hours in the same period of the prior year.' />
+                     explanation='Posted time-entry hours dated January 1 through April 15 of the prior year for clients not filtered out, excluding unposted tracker time.' />
                   <StatTile
                      title='Change %'
                      explanation='Change in total hours divided by prior-year hours, expressed as a percentage.'
@@ -186,7 +186,7 @@ export default function TaxSeasonCapacityPage() {
                      note={`vs ${year - 1}`}
                   />
                   <StatTile title='Peak Week' value={peakWeek == null ? '—' : `Week ${peakWeek}`} note={`highest total hours in ${year}`}
-                     explanation='The week with the most staff hours in the selected season.' />
+                     explanation='The week with the most posted time-entry hours in the season, excluding unposted tracker time and filtered-out clients.' />
                </StatTileGroup>
 
                <Paper variant='outlined' sx={{ p: 2 }}>

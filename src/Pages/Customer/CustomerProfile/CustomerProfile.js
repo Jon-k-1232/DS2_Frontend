@@ -1,10 +1,10 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, Chip, Collapse, Skeleton, Stack, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import dayjs from 'dayjs';
 import { context } from '../../../App';
 import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
 import LoadError from '../../../Components/LoadError';
+import { sameEntity } from '../../../Components/BillingEntities/EntityPicker';
 import { DetailRows, DetailSection } from '../../../Components/Design/DetailSection';
 import { StatTile, StatTileGroup, SummaryCard } from '../../../Components/Design/SummaryCard';
 import { formatDate } from '../../../Components/Design/gridFormatters';
@@ -14,6 +14,25 @@ const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'U
 const money = (value, sign = 1) => String(value ?? '').trim() && Number.isFinite(Number(value)) ? dollars.format(Number(value) * sign || 0) : '—';
 // Statement and plan dates are DATE columns: their calendar day, or a dash for a day that does not exist.
 const date = value => formatDate(value, { calendarDate: true });
+// An original statement has no parent or is its own. A later snapshot keeps the issue date and names the original.
+const originalId = row => Number(row.parent_invoice_id || row.customer_invoice_id);
+const isOriginal = row => row.parent_invoice_id == null || Number(row.parent_invoice_id) === Number(row.customer_invoice_id);
+const issueDay = row => String(row.invoice_date ?? '').slice(0, 10);
+// The database puts an original without a creation time first among those of its day.
+const issuedAt = row => row.created_at ? Date.parse(row.created_at) : Infinity;
+// The backend's order, newest first: issue date, creation time of the original, then row ID.
+const newerIssueFirst = (a, b) => issueDay(b).localeCompare(issueDay(a))
+   || (!a.issueTimeUnknown && !b.issueTimeUnknown && issuedAt(b) - issuedAt(a))
+   || originalId(b) - originalId(a);
+// The last statement among the profile's rows and the preview's open ones, which may be later snapshots.
+function findLastStatement(history, open) {
+   const originals = new Map();
+   const add = row => { if (!originals.has(originalId(row))) originals.set(originalId(row), row); };
+   history.filter(isOriginal).forEach(add);
+   // A snapshot stands in for an original the profile lacks. Its own creation time is not the issue time.
+   open.forEach(row => add(isOriginal(row) ? row : { ...row, issueTimeUnknown: true }));
+   return [...originals.values()].sort(newerIssueFirst)[0];
+}
 const detailsKey = 'ds2.clientProfile.detailsOpen';
 // Tighter than the shared card on phones.
 const cardSx = { p: { xs: 1.5, sm: 2.5 } };
@@ -67,40 +86,67 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
 
    const current = preview?.customerData === customerData && preview?.entityId === entityId ? preview : null;
    const balance = current?.balance;
-   const { outstandingInvoices, transactions, payments, retainers, invoiceTotal, remainingRetainer, retainerAppliedToInvoice } = balance || {};
+   const { outstandingInvoices, transactions, payments, invoiceTotal, remainingRetainer, retainerAppliedToInvoice } = balance || {};
    const outstanding = outstandingInvoices?.outstandingInvoiceRecords || [];
    const { plans, error: recurringFailure, retry: retryRecurring } = useRecurringPlans(contact?.customer_id, entityId, isDefaultBusiness);
    const invoiceData = profileData?.customerInvoiceData;
-   const newestStatement = useMemo(() => {
+   const statementRows = useMemo(() => {
       const rows = [...(invoiceData?.customerInvoices || []), ...(invoiceData?.treeGrid?.rows || [])];
       for (let i = 0; i < rows.length; i++) {
          for (const child of rows[i].children || []) rows.push(child);
       }
-      return rows
-         .filter(row => row.parent_invoice_id == null && row.invoice_date)
-         .sort((a, b) => dayjs(b.invoice_date).valueOf() - dayjs(a.invoice_date).valueOf()
-            || b.customer_invoice_id - a.customer_invoice_id)[0];
+      return rows;
    }, [invoiceData]);
-   const lastBill = outstanding[0] || (balance && newestStatement);
+   // A statement naming no business counts only for the default business.
+   const ofThisBusiness = row => row.invoice_date && sameEntity(row, entityId, isDefaultBusiness);
+   const historyHere = statementRows.filter(ofThisBusiness);
+   const openHere = outstanding.filter(ofThisBusiness);
+   // The last bill is the first outstanding statement, else the newest one of the profile.
+   const lastBill = outstanding[0] || (balance && findLastStatement(historyHere, []));
+   // The starting retainer is read from the last statement, even one paid to zero that the preview no longer lists.
+   const startingStatement = findLastStatement(historyHere, openHere);
+   // Any copy of that statement may carry the figure the first one lacks. A recorded zero is a value.
+   const recorded = value => String(value ?? '').trim() !== '';
+   const startingCopies = startingStatement
+      ? [startingStatement, ...[...historyHere, ...openHere].filter(row => String(row.customer_invoice_id) === String(startingStatement.customer_invoice_id))]
+      : [];
+   const startingRetainers = startingCopies.find(row => recorded(row.total_retainers))?.total_retainers;
    const multipleOpen = balance ? (outstanding.length > 1 ? `Yes (${outstanding.length})` : 'No') : '—';
    const loadingBalances = !current && (!profileData || customerData);
    // The plans are their own read: they neither wait for the invoice preview nor show before they arrive.
    const loadingRecurring = !profileData || (!plans && !recurringFailure);
    // Ledger payments reduce the balance. Reverse that sign for the amount received.
    const received = -(payments?.paymentsReceivedTotal ?? 0) || 0;
-   // Retainer credits also reduce the ledger balance. Display them as funds held.
-   const startingRetainer = money(retainers?.retainerTotal, -1);
-   const balanceTooltip = <DetailRows rows={[
-      ['Outstanding invoices', money(outstandingInvoices?.outstandingInvoiceTotal)],
-      ['Transactions this cycle', money(transactions?.transactionsTotal)],
-      ['Payments this cycle', money(payments?.paymentTotal)],
-      ['Retainers applied this cycle', money(retainerAppliedToInvoice)],
-      ['Current balance', money(invoiceTotal)]
-   ]} />;
+   // The retainer on file when the last statement was issued, stored negative. Show it as funds held.
+   // It is history, so a failed preview still shows it from the profile's statements.
+   const startingRetainer = money(current && startingRetainers, -1);
+   // "No statement" is only known once the balances or the profile's statements have been read.
+   const statementsRead = balance || (current && (invoiceData?.customerInvoices || invoiceData?.treeGrid?.rows));
+   const startingExplanation = statementsRead && startingRetainer === '—'
+      ? 'No statement yet for this business.'
+      : 'Unused retainer and prepayment funds on file when the last statement was issued.';
+   // The parts of the backend's total, so the rows add up to the current balance.
+   // Retainer draws are payments, so they are noted on that row and not listed again.
+   const retainerDraws = Number(retainerAppliedToInvoice) ? ` (includes ${money(Math.abs(retainerAppliedToInvoice))} retainer)` : '';
+   const separateWriteOffs = balance?.writeOffs?.writeOffTotal;
+   const heldCreditApplied = balance?.heldCreditApplied;
+   const balanceTooltip = (
+      <Stack spacing={1}>
+         <Typography variant='caption'>Current balance is the outstanding statement balance plus unbilled billable work through today (net of job write-offs), plus payments not yet on a statement (which already include retainer draws) and separately counted write-offs, minus held receipt credit applied.</Typography>
+         <DetailRows rows={[
+            ['Outstanding statements', money(outstandingInvoices?.outstandingInvoiceTotal)],
+            ['Unbilled work', money(transactions?.transactionsTotal)],
+            [`Payments not yet on a statement${retainerDraws}`, money(payments?.paymentTotal)],
+            ...(Number(separateWriteOffs) ? [['Separately counted write-offs', money(separateWriteOffs)]] : []),
+            ...(heldCreditApplied != null ? [['Held receipt credit applied', money(heldCreditApplied, -1)]] : []),
+            ['Current balance', money(invoiceTotal)]
+         ]} />
+      </Stack>
+   );
    const paymentsTooltip = (
       <Stack spacing={1}>
-         <Typography variant='caption'>All receipts since the last statement, including invoice-linked payments and retainer applications, counted once. Retainer payments below are included in the receipts total.</Typography>
-         <DetailRows rows={[['Receipts total', money(received)], ['Retainer payment total', money(Math.abs(retainerAppliedToInvoice || 0))]]} />
+         <Typography variant='caption'>Net payments posted since the last statement, including invoice-applied payments, applied receipt credit, retainer draws and reversals, but not unapplied receipt money or new retainer deposits. A retainer draw linked to unbilled work is instead counted when that work enters the billing period, whether the draw was posted before or after the last statement. The receipts total includes the retainer draws shown below, which count only draws not linked to an invoice.</Typography>
+         <DetailRows rows={[['Receipts total', money(received)], ['Retainer draws not linked to an invoice', money(Math.abs(retainerAppliedToInvoice || 0))]]} />
       </Stack>
    );
 
@@ -120,7 +166,7 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
       ['Last statement balance', money(lastBill?.total_amount_due)],
       ['Multiple outstanding', multipleOpen],
       ['Outstanding total', money(outstandingInvoices?.outstandingInvoiceTotal)],
-      ['Starting retainers', startingRetainer]
+      ['Starting retainers', startingRetainer, startingExplanation]
    ];
 
    const header = (
@@ -150,14 +196,14 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
             <StatTileGroup>
                <StatTile hero title='Current Balance' value={money(invoiceTotal)} note={outstanding[0]?.due_date && `Due ${date(outstanding[0].due_date)}`} explanation={balanceTooltip} />
                <StatTile title='Outstanding Total' value={money(outstandingInvoices?.outstandingInvoiceTotal)} note={`Multiple open: ${multipleOpen}`}
-                  explanation='The total amount of all outstanding invoices unpaid to date.' />
+                  explanation="The net balance on the client's latest statement(s) for this business, including carried-forward debt; credit balances reduce it and can make it negative." />
                <StatTile title='Charges This Cycle' value={money(transactions?.transactionsTotal)} note={`Last billed ${date(lastBill?.invoice_date)}`}
-                  explanation='All charges, and time transactions are reflected.' />
+                  explanation='Billable work and charges not yet on a statement and dated through today, net of pending job write-offs; non-billable and future-dated entries are excluded.' />
                <StatTile title='Payments Since Last Bill' value={balance ? money(received) : '—'}
-                  note={Number(retainerAppliedToInvoice) ? `Received · Includes ${money(Math.abs(retainerAppliedToInvoice))} retainer` : 'Received'}
+                  note={Number(retainerAppliedToInvoice) ? `Received · Includes ${money(Math.abs(retainerAppliedToInvoice))} retainer draws not linked to an invoice` : 'Received'}
                   explanation={paymentsTooltip} />
                <StatTile title='Current Retainer' value={money(remainingRetainer, -1)} note={`Starting cycle: ${startingRetainer}`}
-                  explanation='The current total of all retainers held for this client. If a transaction in this cycle used a retainer, the amount is reflected. Starting cycle is the amount of the retainer at the start of the cycle.' />
+                  explanation={`Current: Unused retainer and prepayment funds now held for this client in the selected business. Starting cycle: ${startingExplanation}`} />
             </StatTileGroup>
          )}
 

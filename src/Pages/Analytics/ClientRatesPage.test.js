@@ -88,6 +88,43 @@ test('a failed rates load shows an error instead of an empty list, and Retry loa
    expect(fetchClientRates).toHaveBeenCalledTimes(2);
 });
 
+test('a rate cell says what its billed amount and its hours each cover', async () => {
+   fetchClientRates.mockResolvedValue({ clientRates: {
+      years: [year - 1],
+      firm: { years: {}, last_full_year: year - 1 },
+      clients: [{ customer_id: 3, display_name: 'Acme', is_active: true, years: { [year - 1]: { effective_rate: 100, total_billed: 1500, hours: 12 } } }]
+   } });
+   mount();
+   fireEvent.mouseOver(await screen.findByText('$100.00'));
+   expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      "Billed $1,500.00 is all net billing dated in the year, while the rate is the time portion of that year's issued statements divided by their 12 supporting hours."
+   );
+});
+
+test('a charge-only year says its rate is unavailable instead of dividing by no hours', async () => {
+   fetchClientRates.mockResolvedValue({ clientRates: {
+      years: [year - 1],
+      firm: { years: {}, last_full_year: year - 1 },
+      clients: [{ customer_id: 3, display_name: 'Acme', is_active: true, years: { [year - 1]: { effective_rate: null, total_billed: 750, hours: 0 } } }]
+   } });
+   mount();
+   const cell = (await screen.findByRole('button', { name: 'Acme' })).nextElementSibling.firstElementChild;
+   expect(cell).toHaveTextContent('—');
+   fireEvent.mouseOver(cell);
+   const tip = await screen.findByRole('tooltip');
+   expect(tip).toHaveTextContent("Billed $750.00 is all net billing dated in the year. The rate is unavailable because that year's issued statements have no supporting hours.");
+   expect(tip).not.toHaveTextContent('divided by');
+});
+
+test('the median growth tile says which pairs count and what it shows when none does', async () => {
+   fetchClientRates.mockResolvedValue({ clientRates: { years: [year - 1], clients: [], firm: { years: {}, last_full_year: year - 1, median_yoy_pct: 0 } } });
+   mount();
+   const growth = await screen.findByRole('group', { name: 'Median YoY rate growth' });
+   expect(growth).toHaveTextContent('0.0%');
+   fireEvent.mouseOver(growth);
+   expect(await screen.findByRole('tooltip')).toHaveTextContent('clients with a nonzero rate in both of the last two full years; 0% is shown when no client qualifies.');
+});
+
 test('shows firm rates and explains each derived client amount', async () => {
    const formula = 'Last effective rate adjusted by median growth.';
    fetchClientRates.mockResolvedValue({ clientRates: {
@@ -102,7 +139,7 @@ test('shows firm rates and explains each derived client amount', async () => {
    const growth = screen.getByRole('group', { name: 'Median YoY rate growth' });
    expect(growth).toHaveTextContent('+5.5%');
    for (const [target, definition] of [
-      [growth, formula],
+      [growth, `The median percentage change in effective rate for clients with a nonzero rate in both of the last two full years; 0% is shown when no client qualifies. Suggested rate = ${formula}`],
       [screen.getByText('$-15.00'), 'Effective hourly rate minus the agreed hourly rate'],
       [screen.getByText('$1,120.00'), 'Net issued for the cohort minus the cost of its labor'],
       [screen.getByText('$125.00'), formula]

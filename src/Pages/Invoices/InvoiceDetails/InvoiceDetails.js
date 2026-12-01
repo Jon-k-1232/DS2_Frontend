@@ -12,8 +12,20 @@ const detailsKey = 'ds2.invoiceDetails.detailsOpen';
 const present = value => String(value ?? '').trim() !== '';
 // Statement dates are calendar days, so the viewer's time zone must not move them.
 const statementDate = value => formatDate(value, { calendarDate: true });
-// Payments, write-offs and retainers are stored as negative amounts. Show them as amounts received or credited.
+// Payments, write-offs and retainers are stored as negative amounts. Show them as amounts received, credited or held.
 const credited = value => present(value) ? formatMoney(-Number(value)) : formatMoney(value);
+// total_retainers is the unused retainer balance on file at issue. It is never part of the amount due.
+const retainerOnFileLabel = 'Unused retainer on file at issue (not deducted)';
+const cents = value => Math.round(Number(value || 0) * 100);
+// The parts of the amount due as the issue record holds them, when it holds all four.
+const issuedParts = payload => {
+   const beginning_balance = payload?.outstandingInvoices?.outstandingInvoiceTotal;
+   const total_charges = payload?.transactions?.transactionsTotal;
+   const payments = payload?.payments?.paymentTotal;
+   const total_write_offs = payload?.writeOffs?.writeOffTotal;
+   if (![beginning_balance, total_charges, payments, total_write_offs].every(present)) return null;
+   return { beginning_balance, total_charges, total_payments: Number(payments) - Number(payload.heldCreditApplied || 0), total_write_offs };
+};
 
 export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus }) {
    const {
@@ -50,6 +62,7 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
       invoice_file_location,
       invoice_number,
       remaining_balance_on_invoice,
+      sent_locked,
       start_date,
       total_amount_due,
       total_charges,
@@ -63,7 +76,7 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
    const hasLatestBalance = latestBalance !== undefined;
    let balance = {
       note: 'Latest recorded balance',
-      explanation: 'The balance of this invoice including later payments and corrections. It can differ from the original statement.'
+      explanation: "The latest balance on this statement's own record, which shows $0.00 once the debt is carried to a newer statement, even if unpaid."
    };
    if (!hasLatestBalance) {
       balance = present(remaining_balance_on_invoice)
@@ -82,15 +95,31 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
    };
 
    const totalLabel = Number(total_amount_due) < 0 ? 'Issued credit balance' : 'Total amount due';
-   const totalBreakdown = [
-      ['Beginning balance', beginning_balance, formatMoney],
-      ['Plus charges', total_charges, formatMoney],
-      ['Less payments received', total_payments, credited],
-      ['Less write-offs credited', total_write_offs, credited],
-      ['Less retainers applied', total_retainers, credited]
-   ].filter(([, value]) => present(value)).map(([label, value, format]) => [label, format(value)]);
-   const paymentParts = [total_payments, total_retainers].filter(present);
-   const paymentsAndRetainers = paymentParts.length ? credited(paymentParts.reduce((sum, value) => sum + Number(value), 0)) : formatMoney(null);
+   // Later payments and write-offs change the invoice row of a statement that is not locked, but not its issued total.
+   const parts = issuedParts(invoiceData?.sentHistory?.issue?.payload) ?? invoiceDetails;
+   const breakdownParts = [
+      ['Beginning balance', 'Recorded beginning balance', parts.beginning_balance, formatMoney],
+      ['Plus charges', 'Recorded charges', parts.total_charges, formatMoney],
+      ['Less payments and held credit', 'Recorded payments and held credit', parts.total_payments, credited],
+      ['Less write-offs credited', 'Recorded write-offs', parts.total_write_offs, credited]
+   ].filter(([, , value]) => present(value));
+   // The stored signs add: beginning balance + charges + payments + write-offs.
+   const reconciles = present(total_amount_due)
+      && breakdownParts.reduce((sum, [, , value]) => sum + cents(value), 0) === cents(total_amount_due);
+   const totalBreakdown = breakdownParts.map(([label, recordedLabel, value, format]) => [reconciles ? label : recordedLabel, format(value)]);
+   // The payment and write-off tiles read the row, so on an unlocked statement they can move after issue.
+   const laterActivity = entries => sent_locked ? '' : ` This statement is not locked, so this recorded total can include ${entries} posted after issue.`;
+   // Listed after the total, for information.
+   const retainerOnFile = present(total_retainers) ? [[retainerOnFileLabel, credited(total_retainers)]] : [];
+   const totalExplanation = (
+      <Stack spacing={1}>
+         <Typography variant='caption'>Total amount due is the beginning balance plus charges, less payments and held credit counted on the statement and separately counted write-offs. The retainer figure is unused funds on file and is not subtracted.</Typography>
+         {!reconciles && totalBreakdown.length > 0 && (
+            <Typography variant='caption'>The recorded figures below do not add up to the issued total, so they cannot reconstruct it. They may include activity posted after issue.</Typography>
+         )}
+         <DetailRows rows={[...totalBreakdown, [totalLabel, formatMoney(total_amount_due)], ...retainerOnFile]} />
+      </Stack>
+   );
 
    const header = (
       <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='flex-start' justifyContent='space-between' gap={2}>
@@ -120,18 +149,18 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
          <SummaryCard label='Invoice summary' header={header}>
             <StatTileGroup columns={3}>
                <StatTile hero title={totalLabel} value={formatMoney(total_amount_due)} note='As recorded on this statement'
-                  explanation={<DetailRows rows={[...totalBreakdown, [totalLabel, formatMoney(total_amount_due)]]} />} />
+                  explanation={totalExplanation} />
                <StatTile title='Current balance' value={formatMoney(hasLatestBalance ? latestBalance : remaining_balance_on_invoice)}
                   note={balance.note}
                   explanation={balance.explanation} />
                <StatTile title='Amount remaining' value={formatMoney(remaining_balance_on_invoice)} note='This statement'
                   explanation="This statement's recorded remaining balance." />
                <StatTile title='Charges' value={formatMoney(total_charges)} note='On this statement'
-                  explanation='Total charges recorded on this statement.' />
-               <StatTile title='Payments & retainers' value={paymentsAndRetainers} note={`Payments ${credited(total_payments)} · Retainers ${credited(total_retainers)}`}
-                  explanation='Payments received plus retainers applied, as recorded on this statement.' />
+                  explanation='Billable charges recorded on this statement, net of any job write-offs folded into the job totals.' />
+               <StatTile title='Payments & credit' value={credited(total_payments)} note={`Unused retainer on file: ${credited(total_retainers)} (not deducted)`}
+                  explanation={`Payments and held credit counted on this statement. The unused retainer balance at issue is shown separately and was not applied to the amount due.${laterActivity('payments and reversals')}`} />
                <StatTile title='Write-offs' value={credited(total_write_offs)} note='Credited'
-                  explanation='Amounts written off, as recorded on this statement.' />
+                  explanation={`Write-offs counted separately on this statement, excluding job write-offs folded into charges and those already reflected in the beginning balance.${laterActivity('write-offs')}`} />
             </StatTileGroup>
 
             <Collapse in={detailsOpen} id='invoice-details' unmountOnExit>
@@ -160,8 +189,8 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
                   <DetailSection title='Statement totals'>
                      <DetailRows rows={[
                         ['Beginning balance', formatMoney(beginning_balance)],
-                        ['Payments received', credited(total_payments)],
-                        ['Retainers applied', credited(total_retainers)]
+                        ['Payments and held credit', credited(total_payments)],
+                        [retainerOnFileLabel, credited(total_retainers)]
                      ]} />
                   </DetailSection>
                </Box>

@@ -90,7 +90,7 @@ export default function ReceivePaymentPage({customerData}){
    <StatTileGroup>
     <StatTile hero title='Received' value={money(received)} explanation='The payment amount available to apply to this business’s oldest open invoices first.'/>
     <StatTile title='Applied' value={money(applied)} explanation='Total assigned to invoices. The suggestion starts with the oldest invoice and continues until the payment runs out.'/>
-    <StatTile title='Remaining credit' value={<Typography component='span' variant='inherit' color={remaining<0?'error':undefined}>{money(remaining)}</Typography>} explanation='After the oldest-first allocation, any unapplied amount stays as credit for this business.'/>
+    <StatTile title='Remaining credit' value={<Typography component='span' variant='inherit' color={remaining<0?'error':undefined}>{money(remaining)}</Typography>} explanation='The amount received minus the amounts entered on invoices, with any positive remainder saved as credit for this client and business.'/>
    </StatTileGroup>
   </SummaryCard>
   <TextField label='Allocation reason' helperText='Required when changing the oldest-first suggestion.' multiline value={form.reason} onChange={e=>change('reason',e.target.value)} disabled={busy}/>

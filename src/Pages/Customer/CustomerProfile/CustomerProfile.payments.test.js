@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import CustomerProfile from './CustomerProfile';
 import { context } from '../../../App';
 import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
@@ -18,6 +18,27 @@ it('F13 shows cash, retainer and invoice-tagged receipts once without changing a
    </context.Provider>);
    const tile = await screen.findByRole('group', { name: 'Payments Since Last Bill' });
    expect(within(tile).getByText('$80.00')).toBeVisible();
-   expect(tile).toHaveTextContent('Received · Includes $20.00 retainer');
+   expect(tile).toHaveTextContent('Received · Includes $20.00 retainer draws not linked to an invoice');
    expect(screen.getByText('$290.00')).toBeVisible();
+});
+
+it('counts an invoice-linked retainer draw in receipts but not among the draws not linked to an invoice', async () => {
+   postInvoiceCreation.mockResolvedValue({ status: 200, invoicesWithDetail: [{
+      payments: { paymentTotal: 0, paymentsReceivedTotal: -50, retainerPaymentTotal: 0 },
+      outstandingInvoices: { outstandingInvoiceRecords: [], outstandingInvoiceTotal: 200 },
+      retainerAppliedToInvoice: 0, invoiceTotal: 200
+   }] });
+   render(<context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+      <CustomerProfile entityId={900101} profileData={{ customerData: { customerData: { customer_id: 900101, customer_name: 'Fixture' } } }} />
+   </context.Provider>);
+   const tile = await screen.findByRole('group', { name: 'Payments Since Last Bill' });
+   expect(within(tile).getByText('$50.00')).toBeVisible();
+   expect(tile).toHaveTextContent('Received');
+   expect(tile).not.toHaveTextContent('Includes');
+   fireEvent.mouseOver(tile);
+   const tip = await screen.findByRole('tooltip');
+   expect(tip).toHaveTextContent('Receipts total$50.00Retainer draws not linked to an invoice$0.00');
+   expect(tip).toHaveTextContent('Net payments posted since the last statement, including invoice-applied payments, applied receipt credit, retainer draws and reversals, but not unapplied receipt money or new retainer deposits.');
+   // A draw for unbilled work follows the work date, not its posting date.
+   expect(tip).toHaveTextContent('A retainer draw linked to unbilled work is instead counted when that work enters the billing period, whether the draw was posted before or after the last statement.');
 });

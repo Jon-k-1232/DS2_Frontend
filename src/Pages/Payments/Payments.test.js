@@ -32,7 +32,7 @@ test('shows the oldest-first allocation and the $350 remainder in the receipt su
  for(const [name,value] of [['Received','$1,500.00'],['Applied','$1,150.00'],['Remaining credit','$350.00']]){
   const tile=screen.getByRole('group',{name});
   expect(tile).toHaveTextContent(value);
-  expect(tile).toHaveAccessibleDescription(/oldest/i);
+  expect(tile).toHaveAccessibleDescription(name==='Remaining credit'?'The amount received minus the amounts entered on invoices, with any positive remainder saved as credit for this client and business.':/oldest/i);
  }
  const allocation=within(screen.getByRole('table',{name:'Invoice allocation'}));
  expect(allocation.getAllByText('Jan 1, 2026')).toHaveLength(3);
