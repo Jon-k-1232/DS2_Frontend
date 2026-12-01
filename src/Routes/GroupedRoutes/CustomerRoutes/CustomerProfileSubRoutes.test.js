@@ -9,7 +9,7 @@ jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({ fetchCustomerProfile
 
 // Isolate CustomerProfileSubRoutes' own gating/race logic from the real tab
 // pages — each just echoes that it rendered, and with what profileData.
-jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfile', () => props => <div>CustomerProfileHeader:{props.profileData?.customerData?.customerData?.customer_name}</div>);
+jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfile', () => props => props.profileData ? <div>CustomerProfileHeader:{props.profileData.customerData.customerData.customer_name}</div> : <div role='status' aria-label='Loading client summary' />);
 jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileInvoices', () => () => <div>InvoicesTab</div>);
 jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileTransactions', () => () => <div>TransactionsTab</div>);
 jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileJobs', () => () => <div>JobsTab</div>);
@@ -23,10 +23,10 @@ const loggedInUser = { accountID: 9001, userID: 90013, token: 'session', accessL
 
 it('adds Audit Record next to AI Audit with separate admin visibility',()=>{
  const navigate=jest.fn();const both=fetchMenuOptions(navigate,true,'/client/7',true);
- expect(both.map(x=>x.display).slice(-3)).toEqual(['AI Audit','Audit Record','Edit client']);
+ expect(both.map(x=>x.display).slice(-3)).toEqual(['AI Audit','Audit record','Edit client']);
  both.find(x=>x.value==='auditRecord').onClick();expect(navigate).toHaveBeenCalledWith('/client/7/auditRecord');
- expect(fetchMenuOptions(navigate,false,'/client/7',true).map(x=>x.display)).toContain('Audit Record');
- expect(fetchMenuOptions(navigate,false,'/client/7',false).map(x=>x.display)).not.toContain('Audit Record');
+ expect(fetchMenuOptions(navigate,false,'/client/7',true).map(x=>x.display)).toContain('Audit record');
+ expect(fetchMenuOptions(navigate,false,'/client/7',false).map(x=>x.display)).not.toContain('Audit record');
 });
 
 const renderAt = customerId =>
@@ -65,7 +65,7 @@ describe('CustomerProfileSubRoutes — gates children on a successful load', () 
          </MemoryRouter>
       );
 
-      expect(screen.getByRole('status')).toHaveTextContent('Loading...');
+      expect(screen.getByRole('status', { name: 'Loading client summary' })).toBeVisible();
       expect(screen.queryByText('InvoicesTab')).not.toBeInTheDocument();
 
       await act(async () => resolveFetch(successResponse(123, 'Jane Doe')));
@@ -74,9 +74,9 @@ describe('CustomerProfileSubRoutes — gates children on a successful load', () 
    it('shows an Alert and no tab content on a real HTTP 404 (fetch helper\'s {status, message} shape)', async () => {
       fetchCustomerProfileInformation.mockResolvedValue({ status: 404, message: 'Customer not found.' });
 
-      await act(async () => renderAt(999999));
+      renderAt(999999);
 
-      expect(screen.getByText('Customer not found.')).toBeInTheDocument();
+      expect(await screen.findByText('Customer not found.')).toBeInTheDocument();
       expect(screen.queryByText('InvoicesTab')).not.toBeInTheDocument();
       expect(screen.queryByText(/CustomerProfileHeader/)).not.toBeInTheDocument();
    });
@@ -84,26 +84,26 @@ describe('CustomerProfileSubRoutes — gates children on a successful load', () 
    it('shows an Alert and no tab content on a body-status 404 (HTTP 200, {status: 404} payload)', async () => {
       fetchCustomerProfileInformation.mockResolvedValue({ status: 404, message: 'Customer not found.', customerData: null });
 
-      await act(async () => renderAt(999999));
+      renderAt(999999);
 
-      expect(screen.getByText('Customer not found.')).toBeInTheDocument();
+      expect(await screen.findByText('Customer not found.')).toBeInTheDocument();
       expect(screen.queryByText('InvoicesTab')).not.toBeInTheDocument();
    });
 
    it('falls back to a default message when the error response carries none', async () => {
       fetchCustomerProfileInformation.mockResolvedValue({ status: 500 });
 
-      await act(async () => renderAt(999999));
+      renderAt(999999);
 
-      expect(screen.getByText('Client not found.')).toBeInTheDocument();
+      expect(await screen.findByText('Client not found.')).toBeInTheDocument();
    });
 
    it('renders the tab content on a genuine successful load', async () => {
       fetchCustomerProfileInformation.mockResolvedValue(successResponse(123, 'Jane Doe'));
 
-      await act(async () => renderAt(123));
+      renderAt(123);
 
-      expect(screen.getByText('InvoicesTab')).toBeInTheDocument();
+      expect(await screen.findByText('InvoicesTab')).toBeInTheDocument();
       expect(screen.getByText('CustomerProfileHeader:Jane Doe')).toBeInTheDocument();
       expect(screen.queryByText('Client not found.')).not.toBeInTheDocument();
    });
@@ -133,7 +133,7 @@ describe('CustomerProfileSubRoutes — gates children on a successful load', () 
       await waitFor(() => expect(requests).toHaveLength(1));
 
       // Rapid navigation to a second customer profile before #1's request resolves.
-      await act(async () => fireEvent.click(screen.getByText('Go to customer 2')));
+      fireEvent.click(screen.getByText('Go to customer 2'));
 
       await waitFor(() => expect(requests.map(request => request.customerID)).toEqual([1, 2]));
 

@@ -109,6 +109,8 @@ export function BillableCell({ rules: passedRules, kind, subjectId, label, onReq
       <Stack direction='row' alignItems='center' spacing={0.5} onClick={stop} onKeyDown={stopKeys} sx={{ width: '100%' }}>
          <Checkbox
             size='small'
+            // 32px, so it also fits a 36px compact row (the default is 38px).
+            sx={{ p: 0.75 }}
             checked={shown}
             disabled={!rules.actionsEnabled}
             onChange={() => request(!shown)}
@@ -144,7 +146,9 @@ export function CategoryBusinessCell({ rules: passedRules, categoryId, label, on
          onKeyDown={stopKeys}
          onChange={e => rules.actionsEnabled && onRequest({ type: 'category', categoryId: Number(item.id), label, billingEntityId: e.target.value === '' ? null : Number(e.target.value), entityId: rules.data?.entity?.billing_entity_id })}
          inputProps={{ 'aria-label': `Business for ${label}` }}
-         sx={{ minWidth: 200 }}
+         // A small select is 40px tall; compact grid rows are 36px. Trim the
+         // padding so the controls in neighbouring rows do not overlap.
+         sx={{ minWidth: 200, '& .MuiInputBase-input': { py: 0.5 } }}
       >
          <option value=''>Any business</option>
          {rules.entities.map(e => (

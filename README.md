@@ -69,7 +69,7 @@ See the standalone repository at [github.com/Jon-k-1232/DS2_Frontend](https://gi
 
 ## Workspace navigation (H6)
 
-Clients, Time & Work, Billing, Payments & Credits, Receivables, Reports, Time Tracking and Settings group all H1–H5 screens. The shell supplies breadcrumbs, task shortcuts, a keyboard skip link and responsive navigation. Old links redirect with their IDs, query and fragment; editors load from the URL and recover explicitly when a link lacks its record. Permissions stay with the action: any admin can apply adjustments alone; catalog management still permits managers.
+Clients, Time & Work, Billing, Payments & Credits, Receivables, Reports, Time Tracking and Settings group all H1–H5 screens. The shell supplies breadcrumbs, a keyboard skip link and responsive navigation. Old links redirect with their IDs, query and fragment; editors load from the URL and recover explicitly when a link lacks its record. Permissions stay with the action: any admin can apply adjustments alone; catalog management still permits managers.
 
 See the [route and interaction contract](../DS2_Backend/docs/platform/workspace-navigation.md), [before/after maps and acceptance](../DS2_Backend/docs/decisions/2026-09-26-run-H6-results.md) and [browser suite](e2e/README.md). H6 has no backend API rename or migration.
 

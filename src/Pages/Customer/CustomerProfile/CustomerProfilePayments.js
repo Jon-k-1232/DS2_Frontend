@@ -3,7 +3,7 @@ import { Link, Stack, Typography } from '@mui/material';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 
-export default function CustomerProfilePayments({ profileData, entityId }) {
+export default function CustomerProfilePayments({ profileData, entityId, defaultEntityId }) {
    const customerPayments = profileData?.customerPaymentData?.grid ?? {};
 
    const arrayOfColumnNames = [
@@ -35,7 +35,7 @@ export default function CustomerProfilePayments({ profileData, entityId }) {
             <DataGridTable tableData={filteredGrid} />
          </section>
          <section id='receipts' aria-label='Receipts'>
-            <ReceiptsPage key={`${profileData?.customerData?.customerData?.customer_id}:${entityId || 'all'}`} customerId={profileData?.customerData?.customerData?.customer_id} billingEntityId={entityId}/>
+            <ReceiptsPage key={`${profileData?.customerData?.customerData?.customer_id}:${entityId || 'all'}`} customerId={profileData?.customerData?.customerData?.customer_id} billingEntityId={entityId} defaultEntityId={defaultEntityId}/>
          </section>
       </Stack>
    );

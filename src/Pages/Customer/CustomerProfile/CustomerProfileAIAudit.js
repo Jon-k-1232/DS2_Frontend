@@ -22,9 +22,10 @@ import { fetchAuditsForCustomer, openAuditPdf } from '../../../Services/ApiCalls
 import AuditDetailDialog from '../../AccountAudit/AuditDetailDialog';
 import { accountAuditRunHint, canAccessAccountAudit } from '../../../Routes/AuditorProtectedAccess';
 import { canOpenPage } from '../../../Routes/SidebarRoutes';
+import { sameEntity } from '../../../Components/BillingEntities/EntityPicker';
 import { fmtDateTime, formatCurrency } from '../../AccountAudit/auditFormatters';
 
-export default function CustomerProfileAIAudit({ profileData }) {
+export default function CustomerProfileAIAudit({ profileData, entityId, isDefaultBusiness = false }) {
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser;
    const customerId = profileData?.customerData?.customerData?.customer_id;
@@ -33,13 +34,16 @@ export default function CustomerProfileAIAudit({ profileData }) {
    const [loading, setLoading] = useState(false);
    const [error, setError] = useState(null); // PDF failures
    const [openAuditId, setOpenAuditId] = useState(null);
-   // The client whose history was read successfully; results and the empty message wait for it.
+   // The client and business whose history was read successfully; results and the empty message wait for it.
    const [loadedFor, setLoadedFor] = useState(null);
    const [loadError, setLoadError] = useState(null);
    const requestRef = useRef(0);
 
    const isAllowed = canAccessAccountAudit(loggedInUser);
-   const loaded = loadedFor !== null && loadedFor === customerId;
+   const selection = `${customerId}:${entityId || ''}`;
+   const loaded = loadedFor === selection;
+   // Only the selected business's audits are shown. One with no billing_entity_id belongs to the default business.
+   const businessAudits = audits.filter(audit => sameEntity(audit, entityId, isDefaultBusiness));
 
    const load = useCallback(async () => {
       if (!customerId || !isAllowed) return;
@@ -48,11 +52,11 @@ export default function CustomerProfileAIAudit({ profileData }) {
       setError(null);
       setLoadError(null);
       try {
-         const data = await fetchAuditsForCustomer(customerId, accountID, userID, token);
+         const data = await fetchAuditsForCustomer(customerId, accountID, userID, token, entityId);
          if (request !== requestRef.current) return;
          if (data?.status >= 400) throw new Error(data.message);
          setAudits(data.audits || []);
-         setLoadedFor(customerId);
+         setLoadedFor(selection);
       } catch (e) {
          if (request !== requestRef.current) return;
          setLoadedFor(null);
@@ -60,7 +64,7 @@ export default function CustomerProfileAIAudit({ profileData }) {
       } finally {
          if (request === requestRef.current) setLoading(false);
       }
-   }, [customerId, accountID, userID, token, isAllowed]);
+   }, [customerId, entityId, selection, accountID, userID, token, isAllowed]);
 
    useEffect(() => {
       load();
@@ -110,16 +114,16 @@ export default function CustomerProfileAIAudit({ profileData }) {
                            </TableCell>
                         </TableRow>
                      )}
-                     {!loading && loaded && audits.length === 0 && (
+                     {!loading && loaded && businessAudits.length === 0 && (
                         <TableRow>
                            <TableCell colSpan={6} align='center' sx={{ py: 4, color: 'text.secondary' }}>
-                              No audits yet for this client.
+                              No audits yet for this client{entityId ? ' at this business' : ''}.
                            </TableCell>
                         </TableRow>
                      )}
                      {!loading &&
                         loaded &&
-                        audits.map(a => (
+                        businessAudits.map(a => (
                            <TableRow key={a.audit_id} hover>
                               <TableCell>{fmtDateTime(a.created_at)}</TableCell>
                               <TableCell>{a.run_by_display_name}</TableCell>

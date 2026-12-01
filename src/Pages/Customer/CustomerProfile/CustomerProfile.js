@@ -1,427 +1,234 @@
-import EntityPicker, {sameEntity} from '../../../Components/BillingEntities/EntityPicker';
-import {entitiesCall,entityError} from '../../../Services/ApiCalls/BillingEntitiesCalls';
-import { useState, useEffect, useContext, useMemo } from 'react';
-import { context } from '../../../App';
-import { Divider, Stack, Typography, Alert, Box, Button, TextField } from '@mui/material';
-import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
-import { downloadCustomerStatement } from '../../../Services/ApiCalls/AnalyticsCalls';
-import FloatingTooltip from '../../../Components/FloatingTooltip';
+import { useContext, useEffect, useId, useMemo, useState } from 'react';
+import { Alert, Box, Button, Chip, Collapse, Paper, Skeleton, Stack, Tooltip, Typography } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import dayjs from 'dayjs';
+import { context } from '../../../App';
+import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
+import LoadError from '../../../Components/LoadError';
+import useRecurringPlans from './useRecurringPlans';
 
-// initialBalances: an All-businesses balances response the caller has just read, shown instead of reading it again.
-export default function CustomerProfile({ profileData, entityId:parentEntityId, initialBalances }) {
-   const [localEntityId,setEntityId]=useState(null);
-   const entityId=parentEntityId===undefined?localEntityId:parentEntityId;
-   const [entityBalances,setEntityBalances]=useState(null);
-   const [customerBalance, setCustomerBalance] = useState({});
-   const [previewLoaded, setPreviewLoaded] = useState(false);
-   const [postStatus, setPostStatus] = useState(null);
-   const [statementStart, setStatementStart] = useState(dayjs().startOf('year').format('YYYY-MM-DD'));
-   const [statementEnd, setStatementEnd] = useState(dayjs().format('YYYY-MM-DD'));
-   const [downloadingStatement, setDownloadingStatement] = useState(false);
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const money = (value, sign = 1) => String(value ?? '').trim() && Number.isFinite(Number(value)) ? dollars.format(Number(value) * sign || 0) : '—';
+const date = value => value ? dayjs(String(value).slice(0, 10)).format('MMM D, YYYY') : '—';
+const detailsKey = 'ds2.clientProfile.detailsOpen';
 
-   const {
-      loggedInUser: { accountID, userID, token }
-   } = useContext(context);
+const tileGrid = {
+   display: 'grid', gap: 1.5,
+   gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'minmax(0, 1.35fr) repeat(4, minmax(0, 1fr))' }
+};
 
-   const customerData = profileData?.customerData?.customerData ?? {};
+function StatTile({ title, value, note, explanation, hero }) {
+   return (
+      <Tooltip arrow describeChild placement='top' title={explanation}>
+         <Stack tabIndex={0} role='group' aria-label={title} spacing={0.5} sx={{
+            p: 1.5, borderRadius: 1, border: 1, overflowWrap: 'anywhere', cursor: 'help',
+            borderColor: hero ? theme => alpha(theme.palette.primary.main, 0.35) : 'divider',
+            bgcolor: hero ? theme => alpha(theme.palette.primary.main, 0.05) : 'grey.100',
+            '&:hover, &:focus-visible': { borderColor: 'primary.main' }
+         }}>
+            <Stack direction='row' alignItems='center' justifyContent='space-between' gap={0.5}>
+               <Typography variant='caption' color={hero ? 'primary.dark' : 'text.secondary'} fontWeight={600}>{title}</Typography>
+               <Box component='span' aria-hidden='true' sx={{ border: 1, borderColor: 'divider', borderRadius: '50%', px: 0.5, fontSize: 10 }}>?</Box>
+            </Stack>
+            <Typography fontSize={hero ? 25 : 19} fontWeight={700}>{value}</Typography>
+            <Typography variant='caption' color='text.secondary'>{note}</Typography>
+         </Stack>
+      </Tooltip>
+   );
+}
 
-   const {
-      business_name,
-      customer_city,
-      customer_email,
-      customer_id,
-      customer_name,
-      customer_phone,
-      customer_state,
-      customer_street,
-      customer_zip,
-      is_billable,
-      is_commercial_customer,
-      is_customer_active,
-      is_recurring,
-      is_this_address_active,
-      bill_on_date,
-      subscription_frequency,
-      start_date,
-      end_date,
-      recurring_bill_amount
-   } = customerData;
+function DetailRows({ rows }) {
+   const sectionId = useId();
+   return (
+      <Box component='dl' sx={{
+         m: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 0.9fr) minmax(0, 1fr)', gap: '5px 10px',
+         fontSize: 13, fontVariantNumeric: 'tabular-nums', '& dt': { opacity: 0.8 }, '& dd': { m: 0, overflowWrap: 'anywhere' }
+      }}>
+         {rows.map(([label, value], index) => (
+            <Box key={label} sx={{ display: 'contents' }}>
+               <dt id={`${sectionId}-${index}`}>{label}</dt>
+               <dd aria-labelledby={`${sectionId}-${index}`}>{value}</dd>
+            </Box>
+         ))}
+      </Box>
+   );
+}
 
-   const { outstandingInvoices = {}, transactions = {}, payments = {}, retainers = {}, invoiceTotal, remainingRetainer, retainerAppliedToInvoice } = customerBalance || {};
+function DetailSection({ title, children }) {
+   return (
+      <Stack component='section' spacing={1} sx={{ minWidth: 0 }}>
+         <Typography component='h3' variant='overline' color='text.secondary'>{title}</Typography>
+         {children}
+      </Stack>
+   );
+}
 
-   // dayjs(undefined) resolves to "now", not "invalid" — for a paid-up customer
-   // with no outstandingInvoiceRecords, that silently rendered today's date as
-   // the Last Billed / Invoice Due Date instead of showing there is none.
-   const newestOutstandingInvoice = outstandingInvoices?.outstandingInvoiceRecords?.[0] || null;
+function BalanceSkeletons() {
+   return (
+      <Box sx={tileGrid} role='status' aria-label='Loading balances'>
+         {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} variant='rounded' height={94} />)}
+      </Box>
+   );
+}
 
-   // The newest original statement in the loaded profile. When any loaded row names a business, only rows of the
-   // selected business count; wholly untagged (legacy) data counts for every business.
-   // Some profiles carry statements only in the tree that the Statements tab shows.
+export default function CustomerProfile({ profileData, heldContact, entityId, isDefaultBusiness, businessName, businessPicker, onEdit }) {
+   const { loggedInUser: { accountID, userID, token } } = useContext(context);
+   const customerData = profileData?.customerData?.customerData;
+   const contact = customerData || heldContact;
+   const [preview, setPreview] = useState(null);
+   const [detailsOpen, setDetailsOpen] = useState(() => sessionStorage.getItem(detailsKey) !== 'false');
+   const toggleDetails = () => {
+      sessionStorage.setItem(detailsKey, String(!detailsOpen));
+      setDetailsOpen(!detailsOpen);
+   };
+
+   useEffect(() => {
+      if (!customerData || !entityId) return;
+      let live = true;
+      const configuration = {
+         invoicesToCreate: [{ ...customerData, invoiceNote: '', showWriteOffs: false }],
+         invoiceCreationSettings: { entityId, globalInvoiceNote: '', isCsvOnly: false, isFinalized: false, isRoughDraft: false }
+      };
+      const load = async () => {
+         try {
+            const result = await postInvoiceCreation(configuration, accountID, userID, token);
+            if (result.status !== 200) throw new Error(result.message);
+            if (live) setPreview({ customerData, entityId, balance: result.invoicesWithDetail?.[0] || {} });
+         } catch (error) {
+            if (live) setPreview({ customerData, entityId, error: error.response?.data?.message || error.message || 'Unable to load the invoice preview.' });
+         }
+      };
+      load();
+      return () => { live = false; };
+   }, [accountID, userID, token, customerData, entityId]);
+
+   const current = preview?.customerData === customerData && preview?.entityId === entityId ? preview : null;
+   const balance = current?.balance;
+   const { outstandingInvoices, transactions, payments, retainers, invoiceTotal, remainingRetainer, retainerAppliedToInvoice } = balance || {};
+   const outstanding = outstandingInvoices?.outstandingInvoiceRecords || [];
+   const { plans, error: recurringFailure, retry: retryRecurring } = useRecurringPlans(contact?.customer_id, entityId, isDefaultBusiness);
    const invoiceData = profileData?.customerInvoiceData;
    const newestStatement = useMemo(() => {
       const rows = [...(invoiceData?.customerInvoices || []), ...(invoiceData?.treeGrid?.rows || [])];
       for (let i = 0; i < rows.length; i++) {
          for (const child of rows[i].children || []) rows.push(child);
       }
-      const untagged = rows.every(row => row.billing_entity_id == null);
       return rows
-         .filter(row => row.parent_invoice_id == null && row.invoice_date && sameEntity(row, entityId, untagged))
+         .filter(row => row.parent_invoice_id == null && row.invoice_date)
          .sort((a, b) => dayjs(b.invoice_date).valueOf() - dayjs(a.invoice_date).valueOf()
             || b.customer_invoice_id - a.customer_invoice_id)[0];
-   }, [entityId, invoiceData]);
-   // All businesses has no invoice preview, so it uses that statement. One business uses its newest outstanding
-   // invoice, or that statement once the preview shows there is none.
-   const lastBill = entityId ? newestOutstandingInvoice || (previewLoaded ? newestStatement : null) : newestStatement;
-   // A blank amount is missing; zero is a real balance.
-   const lastBalance = String(lastBill?.total_amount_due ?? '').trim() ? lastBill.total_amount_due : '—';
-
-   const hasAddress = [customer_street, customer_city, customer_state, customer_zip].some(part => String(part ?? '').trim());
-   const address = hasAddress ? <>{customer_street} {customer_city}, {customer_state} {customer_zip}</> : '—';
-
-   useEffect(() => {
-      let live=true;
-      setCustomerBalance({});setEntityBalances(null);setPreviewLoaded(false);setPostStatus(null);
-      const fetchBalances = async () => {
-         if(!entityId){try{const result=initialBalances || await entitiesCall(`/balances?customerId=${customer_id}`);if(!Array.isArray(result?.balances))throw new Error('Unable to load balances. Please retry.');if(live)setEntityBalances(result);}catch(e){if(live)setPostStatus({status:500,message:entityError(e)});}return;}
-         const configuration = {
-            invoicesToCreate: [{ ...customerData, invoiceNote: '', showWriteOffs: false }],
-            invoiceCreationSettings: { entityId, globalInvoiceNote: '', isCsvOnly: false, isFinalized: false, isRoughDraft: false }
-         };
-
-         let customerTotals;
-         try {
-            customerTotals = await postInvoiceCreation(configuration, accountID, userID, token);
-         } catch (e) {
-            if (live) setPostStatus({ status: 500, message: e.response?.data?.message || e.message || 'Unable to load the invoice preview. Please retry.' });
-            return;
-         }
-         if(!live)return;
-         if (customerTotals.status !== 200) setPostStatus(customerTotals);
-         setCustomerBalance(customerTotals?.invoicesWithDetail?.[0] || {});
-         setPreviewLoaded(customerTotals.status === 200);
-      };
-
-      if (Object.keys(customerData).length) fetchBalances();
-      return()=>{live=false;};
-      // eslint-disable-next-line
-   }, [customerData,entityId]);
-
-   // Tool tip definitions
-   const transactionsDefinition = <Typography variant='caption'>All charges, and time transactions are reflected.</Typography>;
-   const outstandingInvoice = <Typography variant='caption'>The total amount of all outstanding invoices unpaid to date.</Typography>;
-   const startingRetainer = <Typography variant='caption'>This is the amount of the retainer at the start of the cycle.</Typography>;
-   const currentRetainer = <Typography variant='caption'>The current total of all retainers. If a transaction in this cycle used a retainer, the amount is reflected.</Typography>;
-   const paymentsSinceLastBill = (
-      <Box>
+   }, [invoiceData]);
+   const lastBill = outstanding[0] || (balance && newestStatement);
+   const multipleOpen = balance ? (outstanding.length > 1 ? `Yes (${outstanding.length})` : 'No') : '—';
+   const loadingBalances = !current && (!profileData || customerData);
+   // Ledger payments reduce the balance. Reverse that sign for the amount received.
+   const received = -(payments?.paymentsReceivedTotal ?? 0) || 0;
+   // Retainer credits also reduce the ledger balance. Display them as funds held.
+   const startingRetainer = money(retainers?.retainerTotal, -1);
+   const balanceTooltip = <DetailRows rows={[
+      ['Outstanding invoices', money(outstandingInvoices?.outstandingInvoiceTotal)],
+      ['Transactions this cycle', money(transactions?.transactionsTotal)],
+      ['Payments this cycle', money(payments?.paymentTotal)],
+      ['Retainers applied this cycle', money(retainerAppliedToInvoice)],
+      ['Current balance', money(invoiceTotal)]
+   ]} />;
+   const paymentsTooltip = (
+      <Stack spacing={1}>
          <Typography variant='caption'>All receipts since the last statement, including invoice-linked payments and retainer applications, counted once. Retainer payments below are included in the receipts total.</Typography>
-         <table style={styles.tableWrapper}>
-            <tbody>
-               <tr>
-                  <th style={styles.thStyle}>Receipts Total:</th>
-                  <td style={styles.tdStyle}>{payments?.paymentsReceivedTotal ?? 0}</td>
-               </tr>
-               <tr>
-                  <th style={styles.thStyle}>Retainer Payment Total:</th>
-                  <td style={styles.tdStyle}>{retainerAppliedToInvoice}</td>
-               </tr>
-            </tbody>
-         </table>
-      </Box>
-   );
-   const totalAmountDueTotal = (
-      <table style={styles.tableWrapper}>
-         <tbody>
-            <tr>
-               <th style={styles.thStyle}>Outstanding invoices:</th>
-               <td style={styles.tdStyleNumbers}>{outstandingInvoices?.outstandingInvoiceTotal}</td>
-            </tr>
-            <tr>
-               <th style={styles.thStyle}>Transactions this cycle:</th>
-               <td style={styles.tdStyleNumbers}>{transactions?.transactionsTotal}</td>
-            </tr>
-            <tr>
-               <th style={styles.thStyle}>Payments this cycle:</th>
-               <td style={styles.tdStyleNumbers}>{payments?.paymentTotal}</td>
-            </tr>
-            <tr>
-               <th style={styles.thStyle}>Retainers applied this cycle:</th>
-               <td style={styles.tdStyleNumbers}>{retainerAppliedToInvoice}</td>
-            </tr>
-            <tr>
-               <th style={styles.thStyle}>Current Balance:</th>
-               <td style={styles.tdStyleNumbers}>{invoiceTotal}</td>
-            </tr>
-         </tbody>
-      </table>
-   );
-
-   // All businesses balance table. A column without a server total is summed from the business rows.
-   const businessDefinition = <Typography variant='caption'>The billing business that each row of balances belongs to.</Typography>;
-   const businessColumns = [
-      {
-         label: 'Billed',
-         definition: <Typography variant='caption'>The balance on statements that have already been issued.</Typography>,
-         value: row => row.billed,
-         total: entityBalances?.totals?.billed
-      },
-      {
-         label: 'Next statement',
-         definition: <Typography variant='caption'>The balance calculated for the next statement, before receipt credit.</Typography>,
-         value: row => row.nextStatement,
-         total: entityBalances?.totals?.nextStatement
-      },
-      {
-         label: 'Retainers',
-         definition: <Typography variant='caption'>The retainer and prepayment funds currently held for the client.</Typography>,
-         value: row => row.heldFunds
-      },
-      {
-         label: 'Receipt credit',
-         definition: <Typography variant='caption'>The unused receipt money currently held as credit for the client.</Typography>,
-         value: row => row.heldReceiptCredit || 0
-      },
-      {
-         label: 'Proposed payable',
-         definition: <Typography variant='caption'>The amount proposed for payment on the next statement after receipt credit.</Typography>,
-         value: row => row.proposedStatement ?? row.nextStatement
-      }
-   ];
-   const money = value => `$${Number(value).toFixed(2)}`;
-   const columnTotal = column => column.total ?? entityBalances.balances.reduce((sum, row) => sum + Number(column.value(row)), 0);
-
-   return (
-      <Stack style={styles.component}>
-         {parentEntityId===undefined && <EntityPicker value={entityId} onChange={setEntityId} customerId={customer_id} />}
-         <Stack style={styles.header} direction='row' spacing={2} alignItems='center' justifyContent='space-between'>
-            <Typography variant='h3'>{business_name || customer_name}</Typography>
-            <Typography variant='h5'>{is_customer_active ? 'Active' : 'Inactive'}</Typography>
-            <Typography variant='h5'>Client Type: {is_commercial_customer ? 'Commercial' : 'Individual'}</Typography>
-            <Typography variant='h5'>Client: {customer_id}</Typography>
-         </Stack>
-
-         <Stack direction='row' spacing={1} alignItems='center' sx={{ mb: 1 }}>
-            <TextField size='small' label='Statement from' type='date' value={statementStart} onChange={e => setStatementStart(e.target.value)} InputLabelProps={{ shrink: true }} />
-            <TextField size='small' label='to' type='date' value={statementEnd} onChange={e => setStatementEnd(e.target.value)} InputLabelProps={{ shrink: true }} />
-            <Button
-               size='small'
-               variant='outlined'
-               disabled={downloadingStatement}
-               onClick={async () => {
-                  setDownloadingStatement(true);
-                  try {
-                     await downloadCustomerStatement(accountID, userID, customer_id, { start: statementStart, end: statementEnd, entityId });
-                  } catch (error) {
-                     setPostStatus({ status: 500, message: error.response?.data?.message || error.message || 'Statement download failed.' });
-                  } finally {
-                     setDownloadingStatement(false);
-                  }
-               }}
-            >
-               {downloadingStatement ? 'Building…' : 'Download Statement (PDF)'}
-            </Button>
-         </Stack>
-
-         <Stack style={styles.tableContainer}>
-            <table style={styles.tableWrapper}>
-               <tbody>
-                  <tr>
-                     <th style={styles.thStyle}>Company Name:</th>
-                     <td style={styles.tdStyle}>{business_name || customer_name}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Name:</th>
-                     <td style={styles.tdStyle}>{customer_name}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Billing Address:</th>
-                     <td style={styles.tdStyle}>{address}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Is Billing Address Active:</th>
-                     <td style={styles.tdStyle}>{is_this_address_active ? 'Yes' : 'No'}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Mailing Address:</th>
-                     <td style={styles.tdStyle}>{address}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Is Mailing Address Active:</th>
-                     <td style={styles.tdStyle}>{is_this_address_active ? 'Yes' : 'No'}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Cell:</th>
-                     <td style={styles.tdStyle}>{customer_phone}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Email:</th>
-                     <td style={styles.tdStyle}>{customer_email}</td>
-                  </tr>
-               </tbody>
-            </table>
-
-            <table style={styles.tableWrapper}>
-               <tbody>
-                  <tr>
-                     <th style={styles.thStyle}>Billable:</th>
-                     <td style={styles.tdStyle}>{is_billable ? 'Yes' : 'No'}</td>
-                  </tr>
-                  {Boolean(entityId || lastBill?.invoice_date) && <tr>
-                     <th style={styles.thStyle}>Last Billed:</th>
-                     <td style={styles.tdStyle}>{lastBill?.invoice_date ? dayjs(lastBill.invoice_date).format('MMMM DD, YYYY') : '—'}</td>
-                  </tr>}
-                  {Boolean(entityId || lastBill?.due_date) && <tr>
-                     <th style={styles.thStyle}>Invoice Due Date:</th>
-                     <td style={styles.tdStyle}>{lastBill?.due_date ? dayjs(lastBill.due_date).format('MMMM DD, YYYY') : '—'}</td>
-                  </tr>}
-                  {Boolean(entityId) && <>
-                     <tr>
-                        <th style={styles.thStyle}>Last Statement Balance:</th>
-                        <td style={styles.tdStyle}>{lastBalance}</td>
-                     </tr>
-                     <tr>
-                        <th style={styles.thStyle}>Multiple Outstanding Invoices:</th>
-                        <td style={styles.tdStyle}>{Object.keys(customerBalance).length && outstandingInvoices?.outstandingInvoiceRecords?.length > 1 ? 'Yes' : 'No'}</td>
-                     </tr>
-                     <FloatingTooltip tooltipContent={outstandingInvoice}>
-                        <tr>
-                           <th style={styles.thStyle}>Current Outstanding Invoices Total:</th>
-                           <td style={styles.tdStyle}>{outstandingInvoices?.outstandingInvoiceTotal}</td>
-                        </tr>
-                     </FloatingTooltip>
-                  </>}
-               </tbody>
-            </table>
-            {Boolean(entityId) && <table style={styles.tableWrapper}>
-               <tbody>
-                  <FloatingTooltip tooltipContent={startingRetainer}>
-                     <tr>
-                        <th style={styles.thStyle}>Starting Retainers/ Pre Payments:</th>
-                        <td style={styles.tdStyleNumbers}>{retainers?.retainerTotal}</td>
-                     </tr>
-                  </FloatingTooltip>
-
-                  <FloatingTooltip tooltipContent={currentRetainer}>
-                     <tr>
-                        <th style={styles.thStyle}>Current Retainer/ Pre Payment:</th>
-                        <td style={styles.tdStyleNumbers}>{remainingRetainer}</td>
-                     </tr>
-                  </FloatingTooltip>
-
-                  <FloatingTooltip tooltipContent={paymentsSinceLastBill}>
-                     <tr>
-                        <th style={styles.thStyle}>Payments Since Last Bill:</th>
-                        <td style={styles.tdStyleNumbers}>{payments?.paymentsReceivedTotal ?? 0}</td>
-                     </tr>
-                  </FloatingTooltip>
-
-                  <FloatingTooltip tooltipContent={transactionsDefinition}>
-                     <tr>
-                        <th style={styles.thStyle}>Total Charges This Cycle:</th>
-                        <td style={styles.tdStyleNumbers}>{transactions?.transactionsTotal}</td>
-                     </tr>
-                  </FloatingTooltip>
-
-                  <FloatingTooltip tooltipContent={totalAmountDueTotal}>
-                     <tr>
-                        <th style={styles.thStyle}>Current Balance:</th>
-                        <td style={styles.tdStyleNumbers}>{invoiceTotal}</td>
-                     </tr>
-                  </FloatingTooltip>
-               </tbody>
-            </table>}
-            {!entityId && entityBalances && <table style={styles.tableWrapper} aria-label='Balances by business'>
-               <thead>
-                  <tr>
-                     <FloatingTooltip tooltipContent={businessDefinition}>
-                        <th style={styles.thStyle}>Business</th>
-                     </FloatingTooltip>
-                     {businessColumns.map(column => <FloatingTooltip key={column.label} tooltipContent={column.definition}>
-                        <th style={styles.thStyleNumbers}>{column.label}</th>
-                     </FloatingTooltip>)}
-                  </tr>
-               </thead>
-               <tbody>
-                  {entityBalances.balances.map(row => <tr key={row.billing_entity_id}>
-                     <th style={styles.thStyle}>{row.name}</th>
-                     {businessColumns.map(column => <td key={column.label} style={styles.tdStyleNumbers}>{money(column.value(row))}</td>)}
-                  </tr>)}
-                  <tr>
-                     <th style={styles.thStyle}>Total</th>
-                     {businessColumns.map(column => <th key={column.label} style={styles.thStyleNumbers}>{money(columnTotal(column))}</th>)}
-                  </tr>
-               </tbody>
-            </table>}
-            <table style={styles.tableWrapper}>
-               <tbody>
-                  <tr>
-                     <th style={styles.thStyle}>Recurring Client:</th>
-                     <td style={styles.tdStyle}>{is_recurring ? 'Yes' : 'No'}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Frequency:</th>
-                     <td style={styles.tdStyle}>{is_recurring ? `${subscription_frequency}` : 'N/A'}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Billing Day:</th>
-                     <td style={styles.tdStyle}>{is_recurring ? `${bill_on_date}` : 'N/A'}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Recurring Bill Amount:</th>
-                     <td style={styles.tdStyle}>{is_recurring ? `${recurring_bill_amount}` : 'N/A'}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Recurring Start Date:</th>
-                     <td style={styles.tdStyle}>{start_date ? dayjs(start_date).format('MMMM DD, YYYY') : 'N/A'}</td>
-                  </tr>
-                  <tr>
-                     <th style={styles.thStyle}>Recurring End Date:</th>
-                     <td style={styles.tdStyle}>{end_date ? dayjs(end_date).format('MMMM DD, YYYY') : 'N/A'}</td>
-                  </tr>
-               </tbody>
-            </table>
-         </Stack>
-         {!entityId && entityBalances && <Typography variant='caption'>Choose a business for its invoice preview. All-business statements keep separate sections.</Typography>}
-         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-         <Divider style={styles.divider} />
+         <DetailRows rows={[['Receipts total', money(received)], ['Retainer payment total', money(Math.abs(retainerAppliedToInvoice || 0))]]} />
       </Stack>
    );
-}
+   const paperStyle = { p: { xs: 1.5, sm: 2.5 }, borderRadius: 2, mb: 2, fontVariantNumeric: 'tabular-nums' };
 
-const styles = {
-   component: {
-      paddingBottom: '20px'
-   },
-   header: {
-      padding: '6px 0px'
-   },
-   tableContainer: {
-      display: 'flex',
-      flexDirection: 'row',
-      justifyContent: 'spaceAround',
-      alignSelf: 'flexStart'
-   },
-   thStyle: {
-      textAlign: 'left'
-   },
-   thStyleNumbers: {
-      textAlign: 'right',
-      paddingLeft: '5px'
-   },
-   tdStyle: {
-      textAlign: 'left',
-      paddingLeft: '5px'
-   },
-   tdStyleNumbers: {
-      textAlign: 'right',
-      paddingLeft: '5px'
-   },
-   tableWrapper: {
-      fontSize: '0.875rem',
-      height: 'min-Content',
-      paddingRight: '10px'
-   },
-   divider: {
-      marginTop: '20px'
-   }
-};
+   if (!contact) return (
+      <Paper variant='outlined' component='section' aria-label='Loading client summary' aria-busy='true' sx={paperStyle}>
+         <Skeleton width='45%' height={42} sx={{ mb: 2 }} />
+         <BalanceSkeletons />
+      </Paper>
+   );
+
+   const { business_name, customer_name, customer_street, customer_city, customer_state, customer_zip } = contact;
+   const [street, city, state, zip] = [customer_street, customer_city, customer_state, customer_zip].map(part => String(part ?? '').trim());
+   const address = [street, [city, state].filter(Boolean).join(', '), zip].filter(Boolean).join(' ') || '—';
+   const activeAddress = contact.is_this_address_active ? 'Yes' : 'No';
+   const billingRows = [
+      ['Billable', contact.is_billable ? 'Yes' : 'No'],
+      ['Last billed / Due', `${date(lastBill?.invoice_date)} / ${date(lastBill?.due_date)}`],
+      ['Last statement balance', money(lastBill?.total_amount_due)],
+      ['Multiple outstanding', multipleOpen],
+      ['Outstanding total', money(outstandingInvoices?.outstandingInvoiceTotal)],
+      ['Starting retainers', startingRetainer]
+   ];
+
+   return (
+      <Paper component='section' aria-label='Client summary' variant='outlined' sx={paperStyle}>
+         <Stack spacing={2}>
+            <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' justifyContent='space-between' gap={1.5}>
+               <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={1}>
+                  <Typography component='h2' variant='h4' sx={{ overflowWrap: 'anywhere' }}>{business_name || customer_name}</Typography>
+                  <Chip size='small' label={contact.is_customer_active ? 'Active' : 'Inactive'} sx={contact.is_customer_active ? {
+                     color: 'primary.dark', bgcolor: theme => alpha(theme.palette.primary.main, 0.12)
+                  } : undefined} />
+                  <Chip size='small' label={contact.is_commercial_customer ? 'Commercial' : 'Individual'} />
+                  <Typography variant='caption' color='text.secondary'>Client #{contact.customer_id}</Typography>
+               </Stack>
+               <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={1} sx={{ maxWidth: '100%' }}>
+                  {businessPicker}
+                  <Button size='small' color='inherit' aria-controls='client-details' aria-expanded={detailsOpen} onClick={toggleDetails}>
+                     {detailsOpen ? 'Hide details' : 'Show details'}
+                  </Button>
+                  <Button size='small' variant='outlined' color='inherit' onClick={onEdit}>Edit client</Button>
+               </Stack>
+            </Stack>
+
+            {loadingBalances ? <BalanceSkeletons /> : (
+               <Box sx={tileGrid}>
+                  <StatTile hero title='Current Balance' value={money(invoiceTotal)} note={outstanding[0]?.due_date && `Due ${date(outstanding[0].due_date)}`} explanation={balanceTooltip} />
+                  <StatTile title='Outstanding Total' value={money(outstandingInvoices?.outstandingInvoiceTotal)} note={`Multiple open: ${multipleOpen}`}
+                     explanation='The total amount of all outstanding invoices unpaid to date.' />
+                  <StatTile title='Charges This Cycle' value={money(transactions?.transactionsTotal)} note={`Last billed ${date(lastBill?.invoice_date)}`}
+                     explanation='All charges, and time transactions are reflected.' />
+                  <StatTile title='Payments Since Last Bill' value={balance ? money(received) : '—'}
+                     note={Number(retainerAppliedToInvoice) ? `Received · Includes ${money(Math.abs(retainerAppliedToInvoice))} retainer` : 'Received'}
+                     explanation={paymentsTooltip} />
+                  <StatTile title='Current Retainer' value={money(remainingRetainer, -1)} note={`Starting cycle: ${startingRetainer}`}
+                     explanation='The current total of all retainers held for this client. If a transaction in this cycle used a retainer, the amount is reflected. Starting cycle is the amount of the retainer at the start of the cycle.' />
+               </Box>
+            )}
+
+            <Collapse in={detailsOpen} id='client-details' unmountOnExit>
+               <Box sx={{
+                  display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1.15fr 1fr 0.95fr' }, gap: 2.5,
+                  pt: 2, borderTop: 1, borderColor: 'divider',
+                  '& > section + section': { pl: { lg: 2.5 }, borderLeft: { lg: 1 }, borderColor: { lg: 'divider' } }
+               }}>
+                  <DetailSection title='Contact'>
+                     <DetailRows rows={[
+                        ['Company', business_name || customer_name], ['Contact name', customer_name || '—'],
+                        ['Cell / Email', [contact.customer_phone || '—', contact.customer_email || '—'].join(' · ')],
+                        ['Billing address', address], ['Billing address active', activeAddress],
+                        ['Mailing address', address], ['Mailing address active', activeAddress]
+                     ]} />
+                  </DetailSection>
+                  <DetailSection title={`Billing & balances${businessName ? ` (${businessName})` : ''}`}>
+                     <DetailRows rows={billingRows} />
+                  </DetailSection>
+                  <DetailSection title='Recurring plan'>
+                     <DetailRows rows={[['Recurring client', plans ? (plans.length ? 'Yes' : 'No') : '—']]} />
+                     {(plans?.length ? plans : [null]).map(plan => {
+                        const empty = plans ? 'N/A' : '—';
+                        return <DetailRows key={plan?.recurring_customer_id ?? 'empty'} rows={[
+                           ['Frequency', plan?.subscription_frequency ?? empty], ['Billing day', plan?.bill_on_date ?? empty],
+                           ['Amount', plan ? money(plan.recurring_bill_amount) : empty],
+                           ['Start', plan?.start_date ? date(plan.start_date) : empty], ['End', plan?.end_date ? date(plan.end_date) : empty]
+                        ]} />;
+                     })}
+                  </DetailSection>
+               </Box>
+            </Collapse>
+            {recurringFailure && <LoadError message={`Recurring plans could not be loaded. ${recurringFailure}`} onRetry={retryRecurring} />}
+            {current?.error && <Alert severity='error'>{current.error}</Alert>}
+         </Stack>
+      </Paper>
+   );
+}

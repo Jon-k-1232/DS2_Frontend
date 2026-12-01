@@ -201,9 +201,9 @@ async function expectGridValue(page, rowText, field, value) {
 }
 // Wait for the requested row before measuring its virtualized columns. A
 // search may still be loading when its input fill completes.
-async function expectGridValueInRow(page, row, field, value) {
+async function expectGridValueInRow(page, row, field, value, container = page) {
   await expect(row).toBeVisible();
-  const grid = page.getByRole('grid');
+  const grid = container.getByRole('grid');
   const scroller = grid.locator('.MuiDataGrid-virtualScroller');
   const cell = row.locator(`[data-field="${field}"]`);
   await expectCellValue(page, scroller, cell, value);

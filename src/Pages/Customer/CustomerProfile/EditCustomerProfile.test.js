@@ -21,7 +21,7 @@ const renderWith = profileData =>
    render(
       <MemoryRouter>
          <context.Provider value={{ loggedInUser }}>
-            <EditCustomerProfile profileData={profileData} customerData={{}} setCustomerData={() => {}} setCallProfileData={() => {}} />
+            <EditCustomerProfile entityId={3} profileData={profileData} customerData={{}} setCustomerData={() => {}} setCallProfileData={() => {}} />
          </context.Provider>
       </MemoryRouter>
    );
@@ -157,7 +157,7 @@ describe('EditCustomerProfile — stored flags and save handling', () => {
                <Routes>
                   <Route
                      path='/clients/:customerId/edit'
-                     element={<EditCustomerProfile profileData={profileData} customerData={{}} setCustomerData={() => {}} setCallProfileData={() => {}} />}
+                     element={<EditCustomerProfile entityId={3} profileData={profileData} customerData={{}} setCustomerData={() => {}} setCallProfileData={() => {}} />}
                   />
                </Routes>
             </context.Provider>

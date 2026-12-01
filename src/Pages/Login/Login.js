@@ -1,6 +1,5 @@
 import { styled } from '@mui/material/styles';
 import { Card, Stack, Container, Typography, Paper } from '@mui/material';
-import AuthLayout from '../../Layouts/AuthLayout';
 import Page from '../../Components/Page';
 import { MHidden } from '../../Components/@material-extend';
 import LoginForm from './LoginForm';
@@ -55,8 +54,6 @@ export default function Login({ appVersion }) {
 
    return (
       <RootStyle title='DS | 2'>
-         <AuthLayout />
-
          <MHidden width='mdDown'>
             <SectionStyle>
                <Typography variant='h3' sx={{ px: 5, mt: 10, mb: 5 }}>

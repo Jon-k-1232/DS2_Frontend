@@ -15,12 +15,13 @@ export const startDatePatch = newValue => {
   return { selectedStartDate: picked, startDate: picked && picked.isValid() ? picked.format('YYYY-MM-DD') : null };
 };
 
-export default function RecurringCustomerForm({ selectedItems, setSelectedItems }) {
+export default function RecurringCustomerForm({ selectedItems, setSelectedItems, showBusinessPicker = true }) {
   const { recurringAmount, billingCycle, subscriptionFrequency, selectedStartDate } = selectedItems;
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
-      <Stack spacing={2}><EntityPicker value={selectedItems.entityId} onChange={entityId=>setSelectedItems(v=>({...v,entityId}))} />
+      <Stack spacing={2}>
+        {showBusinessPicker && <EntityPicker value={selectedItems.entityId} onChange={entityId=>setSelectedItems(v=>({...v,entityId}))} />}
         <DateTimePicker
           sx={{ width: 350 }}
           className='recurringDate'

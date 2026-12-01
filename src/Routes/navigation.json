@@ -109,7 +109,7 @@
       {
         "title": "Credit transfers",
         "path": "/payments/transfers",
-        "permission": "staff"
+        "permission": "manager"
       }
     ]
   },

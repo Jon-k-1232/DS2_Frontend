@@ -11,8 +11,8 @@ const { rows } = require('../lib/db');
 // of the DOM at this viewport width; asserting on the one present data row
 // and reading specific fields through the scroll-aware expectGridValueInRow
 // (below) is robust to that the way a raw hasText filter isn't.
-async function onlyDataRow(page) {
-  const row = page.getByRole('grid').locator('[role="row"][data-id]');
+async function onlyDataRow(container) {
+  const row = container.getByRole('grid').locator('[role="row"][data-id]');
   await expect(row).toHaveCount(1);
   return row;
 }
@@ -21,7 +21,7 @@ test.describe('Customer profile', () => {
   test('every real sub-tab renders the right rows for a customer with invoices, payments and a retainer', async ({ page, prefix }) => {
     const customer = await billedCustomer(page, prefix);
     await finalize(page, customer);
-    const [invoice] = rows(`SELECT invoice_number FROM customer_invoices WHERE account_id=9001 AND customer_id=${customer.id} AND parent_invoice_id IS NULL`);
+    const [invoice] = rows(`SELECT invoice_number, billing_entity_id FROM customer_invoices WHERE account_id=9001 AND customer_id=${customer.id} AND parent_invoice_id IS NULL`);
 
     let d = await openForm(page, routes.payments, 'New Payment');
     await choose(page, d, 'Select Client', customer.name);
@@ -46,38 +46,41 @@ test.describe('Customer profile', () => {
     await closeForm(page);
 
     // Clicking a customer row (CustomerGrid's routeToPass) lands directly on
-    // the Invoices sub-tab.
+    // the Statements sub-tab.
     await page.goto(routes.customers);
     await page.getByPlaceholder('Search clients').fill(prefix);
     await page.getByRole('row').filter({ hasText: customer.name }).click();
-    await expect(page).toHaveURL(new RegExp(`clients/${customer.id}/statements`));
+    // Waiting for the business in the URL keeps the tab clicks below from racing its selection.
+    const tabUrl = tab => `/clients/${customer.id}/${tab}?entityId=${invoice.billing_entity_id}`;
+    await expect(page).toHaveURL(tabUrl('statements'));
     await expect(page.getByRole('heading', { name: customer.name, exact: true })).toBeVisible();
     let row = await onlyDataRow(page);
     await expectGridValueInRow(page, row, 'invoice_number', invoice.invoice_number);
 
     await page.getByRole('tab', { name: 'Work', exact: true }).click();
-    await expect(page).toHaveURL(/work$/);
+    await expect(page).toHaveURL(tabUrl('work'));
     row = await onlyDataRow(page);
     await expectGridValueInRow(page, row, 'transaction_type', 'Time');
     await expectGridValueInRow(page, row, 'total_transaction', '22.50');
 
     await page.getByRole('tab', { name: 'Jobs', exact: true }).click();
-    await expect(page).toHaveURL(/jobs$/);
+    await expect(page).toHaveURL(tabUrl('jobs'));
     row = await onlyDataRow(page);
     await expectGridValueInRow(page, row, 'job_description', '1040 Individual Return');
 
     await page.getByRole('tab', { name: 'Receipts', exact: true }).click();
-    await expect(page).toHaveURL(/receipts$/);
-    row = await onlyDataRow(page);
-    await expectGridValueInRow(page, row, 'payment_amount', '-5.00');
+    await expect(page).toHaveURL(tabUrl('receipts'));
+    const applications = page.getByRole('region', { name: 'Payment applications and legacy entries' });
+    row = await onlyDataRow(applications);
+    await expectGridValueInRow(page, row, 'payment_amount', '-5.00', applications);
 
     await page.getByRole('tab', { name: 'Credits & retainers', exact: true }).click();
-    await expect(page).toHaveURL(/credits$/);
+    await expect(page).toHaveURL(tabUrl('credits'));
     row = await onlyDataRow(page);
     await expectGridValueInRow(page, row, 'current_amount', '-15.00');
 
     await page.getByRole('tab', { name: 'Edit client', exact: true }).click();
-    await expect(page).toHaveURL(/edit$/);
+    await expect(page).toHaveURL(tabUrl('edit'));
     // Not First/Last Name here — see the dedicated DEFECT test below for why.
     await expect(page.getByLabel('Email', { exact: true })).toHaveValue(`${prefix.toLowerCase()}@example.com`);
     await expect(page.getByLabel('City', { exact: true })).toHaveValue('Phoenix');

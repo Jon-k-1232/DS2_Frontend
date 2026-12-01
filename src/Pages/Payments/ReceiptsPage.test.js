@@ -1,20 +1,36 @@
 import {act,render,screen,fireEvent,waitFor,within} from '@testing-library/react';
 import {MemoryRouter,useLocation} from 'react-router-dom';
 import ReceiptsPage from './ReceiptsPage';
+import {entitiesCall} from '../../Services/ApiCalls/BillingEntitiesCalls';
 import {receiptCall} from '../../Services/ApiCalls/ReceiptCalls';
 jest.mock('../../Services/ApiCalls/ReceiptCalls',()=>({receiptCall:jest.fn(),receiptError:e=>e.message}));
-jest.mock('../../Components/BillingEntities/EntityPicker',()=>({onChange})=><button onClick={()=>onChange(2)}>Business 2</button>);
+jest.mock('../../App',()=>({context:require('react').createContext({loggedInUser:{accountID:9001}})}));
 // jsdom has no layout: render every column.
 jest.mock('@mui/x-data-grid',()=>{const actual=jest.requireActual('@mui/x-data-grid');return {...actual,DataGrid:props=><actual.DataGrid {...props} disableVirtualization/>};});
 beforeAll(()=>{HTMLCanvasElement.prototype.getContext=()=>({measureText:text=>({width:String(text).length*7})});});
 const Where=()=><span data-testid='where'>{useLocation().pathname}</span>;
 const mount=()=>render(<MemoryRouter><ReceiptsPage/><Where/></MemoryRouter>);
-beforeEach(()=>jest.clearAllMocks());
+beforeEach(()=>{
+ jest.clearAllMocks();
+ entitiesCall.mockResolvedValue({entities:[
+  {billing_entity_id:2,name:'Tax',active:true},
+  {billing_entity_id:3,name:'Books',is_default:true,active:true}
+ ]});
+});
+const selectTax=async()=>{
+ await screen.findByRole('option',{name:'Tax'});
+ fireEvent.change(screen.getByRole('combobox',{name:'Billing business'}),{target:{value:'2'}});
+};
 test('loading, empty state and legacy application entry remain distinct',async()=>{
  let finish;receiptCall.mockReturnValue(new Promise(resolve=>finish=resolve));mount();expect(screen.getByText('Loading receipts…')).toHaveAttribute('role','status');await act(async()=>finish({receipts:[],totalCount:0}));expect(screen.getByRole('alert')).toHaveTextContent('No receipts match');expect(screen.getByRole('link',{name:'Legacy payments & applications'})).toHaveAttribute('href','/payments/receipts/legacy');
 });
+test('the Payments screen offers Receive payment',async()=>{
+ receiptCall.mockResolvedValue({receipts:[],totalCount:0});mount();
+ expect(screen.getByRole('link',{name:'Receive payment'})).toHaveAttribute('href','/payments/receive');
+ expect(await screen.findByText('No receipts match this business. Receive a payment to record one.')).toBeInTheDocument();
+});
 test('failure is retryable and late business results cannot replace the current list',async()=>{
- let finish;receiptCall.mockRejectedValueOnce(new Error('Offline')).mockImplementationOnce(()=>new Promise(resolve=>finish=resolve)).mockResolvedValue({receipts:[{receipt_id:2,customer_id:7,display_name:'Client Two',amount:20,receipt_date:'2026-09-01'}],totalCount:1});mount();expect(await screen.findByRole('alert')).toHaveTextContent('Offline');fireEvent.click(screen.getByRole('button',{name:'Try again'}));fireEvent.click(screen.getByRole('button',{name:'Business 2'}));await screen.findByRole('link',{name:'Receipt #2'});await act(async()=>finish({receipts:[],totalCount:0}));expect(screen.getByRole('link',{name:'Client Two'})).toHaveAttribute('href','/clients/7/receipts');expect(screen.queryByText(/No receipts match/)).not.toBeInTheDocument();
+ let finish;receiptCall.mockRejectedValueOnce(new Error('Offline')).mockImplementationOnce(()=>new Promise(resolve=>finish=resolve)).mockResolvedValue({receipts:[{receipt_id:2,customer_id:7,display_name:'Client Two',amount:20,receipt_date:'2026-09-01'}],totalCount:1});mount();expect(await screen.findByRole('alert')).toHaveTextContent('Offline');fireEvent.click(screen.getByRole('button',{name:'Try again'}));await selectTax();await screen.findByRole('link',{name:'Receipt #2'});await act(async()=>finish({receipts:[],totalCount:0}));expect(screen.getByRole('link',{name:'Client Two'})).toHaveAttribute('href','/clients/7/receipts?entityId=3');expect(screen.queryByText(/No receipts match/)).not.toBeInTheDocument();
  expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=2');
 });
 
@@ -90,7 +106,7 @@ test('a search covers the selected business, and a failed page can be retried',a
  });
  mount();
  await screen.findByRole('link',{name:'Receipt #1'});
- fireEvent.click(screen.getByRole('button',{name:'Business 2'}));
+ await selectTax();
  await screen.findByRole('link',{name:'Receipt #1'});
  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'zulu'}});
  expect(await screen.findByText(/Page two is offline.*The search is incomplete/,{},{timeout:5000})).toBeInTheDocument();
@@ -137,6 +153,26 @@ test('clicking a row opens its receipt',async()=>{
  await screen.findByRole('link',{name:'Receipt #2'});
  fireEvent.click(screen.getByRole('cell',{name:'WIRE-200'}));
  expect(screen.getByTestId('where')).toHaveTextContent(/^\/payments\/receipts\/2$/);
+});
+
+test.each([
+ ['in the default business on the unscoped list',{},null,null,'/clients/1/receipts?entityId=3'],
+ ['in the default business for an untagged search match on the unscoped list',{},null,'alpha','/clients/1/receipts?entityId=3'],
+ ['in the receipt’s business on the unscoped list',{},2,null,'/clients/1/receipts?entityId=2'],
+ ['in the receipt’s business for a tagged search match on the unscoped list',{},2,'alpha','/clients/1/receipts?entityId=2'],
+ ['in the receipt’s business ahead of the selected one',{customerId:1,billingEntityId:2,defaultEntityId:3},3,null,'/clients/1/receipts?entityId=3'],
+ ['in the default business for an untagged receipt on the client profile',{customerId:1,billingEntityId:2,defaultEntityId:3},null,null,'/clients/1/receipts?entityId=3'],
+ ['in the default business for an untagged search match on the client profile',{customerId:1,billingEntityId:2,defaultEntityId:3},null,'alpha','/clients/1/receipts?entityId=3']
+])('the client link opens the profile %s',async(_,props,billing_entity_id,term,href)=>{
+ receiptCall.mockResolvedValue({receipts:[{...receipt(1,'Alpha Client','CHK-100','check'),billing_entity_id}],totalCount:1});
+ render(<MemoryRouter><ReceiptsPage {...props}/></MemoryRouter>);
+ await screen.findByRole('link',{name:'Alpha Client'});
+ if(term){
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:term}});
+  // The search reads the receipts again before it shows its matches.
+  await waitFor(()=>expect(receiptCall).toHaveBeenCalledTimes(2));
+ }
+ expect(await screen.findByRole('link',{name:'Alpha Client'})).toHaveAttribute('href',href);
 });
 
 test('the client link opens the client, not the row receipt',async()=>{

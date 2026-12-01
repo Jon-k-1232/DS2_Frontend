@@ -13,11 +13,14 @@ for(const [old,target] of Object.entries(aliases)){
 }
 test('client bookmarks retain every tab, ID, query and fragment through refresh and back',async({page,prefix})=>{
  const c=await createCustomer(page,prefix);
+ // A client with no activity opens on the default business, which is written into the URL.
+ const entity=rows('SELECT billing_entity_id FROM billing_entities WHERE account_id=9001 AND is_default')[0].billing_entity_id;
  for(const [old,next] of Object.entries({customerInvoices:'statements',customerTransactions:'work',customerJobs:'jobs',customerPayments:'receipts',retainersAndPrePayments:'credits',editCustomerProfile:'edit',aiAudit:'aiAudit',auditRecord:'auditRecord'})){
   await page.goto(`/customers/customersList/customerProfile/${c.id}/${old}?keep=1#section`);
-  await expect(page).toHaveURL(`/clients/${c.id}/${next}?keep=1#section`);await expect(page.locator('[role="alert"].MuiAlert-standardError')).toHaveCount(0);
+  await expect(page).toHaveURL(`/clients/${c.id}/${next}?keep=1&entityId=${entity}#section`);await expect(page.locator('[role="alert"].MuiAlert-standardError')).toHaveCount(0);
  }
- await page.goto(`/clients/${c.id}/statements`);await page.getByRole('tab',{name:'Work',exact:true}).click();await page.reload();await expect(page).toHaveURL(`/clients/${c.id}/work`);await page.goBack();await expect(page).toHaveURL(`/clients/${c.id}/statements`);
+ const statements=`/clients/${c.id}/statements?entityId=${entity}`,work=`/clients/${c.id}/work?entityId=${entity}`;
+ await page.goto(`/clients/${c.id}/statements`);await expect(page).toHaveURL(statements);await page.getByRole('tab',{name:'Work',exact:true}).click();await expect(page).toHaveURL(work);await page.reload();await expect(page).toHaveURL(work);await page.goBack();await expect(page).toHaveURL(statements);
 });
 test('invoice bookmark selects the original by ID; a link without an ID offers recovery',async({page,prefix})=>{
  const c=await billedCustomer(page,prefix);await finalize(page,c);
@@ -41,10 +44,9 @@ test('work editor refresh, invalid IDs and injected load failure never change mo
  await page.goto(`/work/entries/${c.id}/bad/edit`);await expect(page.getByText(/does not identify a record/)).toBeVisible();
  expect(rows(`SELECT * FROM customer_transactions WHERE account_id=9001 AND customer_id=${c.id}`)).toEqual([work]);
 });
-test('keyboard category expansion stays put, skip link focuses content, and quick entry opens the form',async({page})=>{
+test('keyboard category expansion stays put, skip link focuses content, and account menu supports arrow keys',async({page})=>{
  await page.goto('/clients');await expect(page.getByPlaceholder('Search clients')).toBeVisible();const nav=page.getByRole('navigation',{name:'Primary navigation'});const billing=nav.getByRole('button',{name:'Billing',exact:true});const chevron=nav.getByRole('button',{name:'Expand Billing menu',exact:true});await chevron.focus();await expect(chevron).toBeFocused();await chevron.press('Enter');await expect(billing).toHaveAttribute('aria-expanded','true');await expect(page).toHaveURL('/clients');
  await page.getByRole('link',{name:'Skip to content'}).focus();await page.keyboard.press('Enter');await expect(page.locator('#main-content')).toBeFocused();
- await page.getByRole('navigation',{name:'Quick actions'}).getByRole('link',{name:'Enter time',exact:true}).click();await expect(page.getByRole('dialog',{name:'Add Time',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.getByRole('button',{name:'Account menu',exact:true}).focus();await page.keyboard.press('Enter');await expect(page.getByRole('menuitem',{name:'Home',exact:true})).toHaveAttribute('href','/clients');await expect(page.getByRole('menuitem',{name:'Home',exact:true})).toBeFocused();await page.keyboard.press('ArrowDown');await expect(page.getByRole('menuitem',{name:'Log out',exact:true})).toBeFocused();await page.keyboard.press('ArrowUp');await expect(page.getByRole('menuitem',{name:'Home',exact:true})).toBeFocused();await page.keyboard.press('Escape');await expect(page.getByRole('button',{name:'Account menu',exact:true})).toBeFocused();
 });
 test('expanded, collapsed and narrow navigation keep the header and content reachable',async({page},info)=>{
@@ -96,21 +98,25 @@ test('reference-list failure is visible and retry restores client choices withou
  await expect.poll(()=>page.getByRole('combobox',{name:'Client',exact:true}).locator('option').count()).toBeGreaterThan(1);await expect(page.getByRole('button',{name:'Reload reference lists'})).toHaveCount(0);expect(writes).toEqual([]);
 });
 
-test('client shortcuts carry the selected client and business into payment and credit workflows',async({page,prefix})=>{
+test('client credits carry the selected client and business, and payments are received from the Payments screens',async({page,prefix})=>{
  const c=await createCustomer(page,prefix);
  const entity=rows('SELECT billing_entity_id FROM billing_entities WHERE account_id=9001 AND active AND is_default')[0].billing_entity_id;
  await page.goto(`/clients/${c.id}/credits`);
- await page.getByRole('combobox',{name:'Billing business',exact:true}).selectOption(String(entity));
+ await expect(page).toHaveURL(`/clients/${c.id}/credits?entityId=${entity}`);
  const creditLink=page.getByRole('link',{name:'View client credits',exact:true});
  await expect(creditLink).toHaveAttribute('href',`/payments/credits?customerId=${c.id}&entityId=${entity}`);
  await creditLink.click();
  await expect(page.getByRole('combobox',{name:'Credit client',exact:true})).toHaveValue(String(c.id));
  await expect(page.getByRole('combobox',{name:'Credit business',exact:true})).toHaveValue(String(entity));
  await page.goto(`/clients/${c.id}/receipts`);
- await page.getByRole('combobox',{name:'Billing business',exact:true}).selectOption(String(entity));
- const paymentLink=page.getByRole('link',{name:'Receive payment for this client',exact:true});
- await expect(paymentLink).toHaveAttribute('href',`/payments/receive?customerId=${c.id}&entityId=${entity}`);
- await paymentLink.click();
+ await expect(page).toHaveURL(`/clients/${c.id}/receipts?entityId=${entity}`);
+ // The client's receipt list has no payment button; payments are received on the Payments screens.
+ const receipts=page.getByRole('region',{name:'Receipts',exact:true});
+ await expect(receipts.getByText('No receipts match this business.',{exact:true})).toBeVisible();
+ await expect(receipts.getByRole('link',{name:'Receive payment',exact:true})).toHaveCount(0);
+ await page.goto('/payments/receipts');
+ await expect(page.locator('#main-content').getByRole('link',{name:'Receive payment',exact:true}).last()).toHaveAttribute('href','/payments/receive');
+ await page.goto(`/payments/receive?customerId=${c.id}&entityId=${entity}`);
  await expect(page.getByRole('combobox',{name:'Client',exact:true})).toHaveValue(String(c.id));
  await expect(page.getByRole('combobox',{name:'Billing business',exact:true})).toHaveValue(String(entity));
  await expect(page.getByText('No open invoices. The payment will remain as credit.')).toBeVisible();

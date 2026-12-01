@@ -1,6 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import dayjs from 'dayjs';
 import CustomerProfileInvoices from './CustomerProfileInvoices';
+import { context } from '../../../App';
+import { downloadCustomerStatement } from '../../../Services/ApiCalls/AnalyticsCalls';
+
+jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
+jest.mock('../../../Services/ApiCalls/AnalyticsCalls', () => ({ downloadCustomerStatement: jest.fn() }));
 
 const profileData = { customerInvoiceData: { treeGrid: {
    columns: [
@@ -57,6 +63,39 @@ test('an unlisted ID column is offered in the Columns menu and starts hidden', a
    fireEvent.click(toggle);
    expect(await screen.findByRole('columnheader', { name: 'Billing entity id' })).toBeInTheDocument();
    expect(screen.getByRole('cell', { name: '900101' })).toBeInTheDocument();
+});
+
+const mountStatements = () => render(
+   <MemoryRouter>
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+         <CustomerProfileInvoices entityId={5} profileData={{ ...profileData, customerData: { customerData: { customer_id: 3 } } }} />
+      </context.Provider>
+   </MemoryRouter>
+);
+
+test('the statement date range sits above the statements and downloads the selected business as a PDF', async () => {
+   downloadCustomerStatement.mockResolvedValue();
+   mountStatements();
+   const from = screen.getByLabelText('Statement from');
+   const to = screen.getByLabelText('to');
+   expect(from).toHaveValue(dayjs().startOf('year').format('YYYY-MM-DD'));
+   expect(to).toHaveValue(dayjs().format('YYYY-MM-DD'));
+   expect(from.compareDocumentPosition(screen.getByRole('grid')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+   fireEvent.change(from, { target: { value: '2026-02-01' } });
+   fireEvent.change(to, { target: { value: '2026-03-31' } });
+   fireEvent.click(screen.getByRole('button', { name: 'Download Statement (PDF)' }));
+
+   expect(downloadCustomerStatement).toHaveBeenCalledWith(9001, 90013, 3, { start: '2026-02-01', end: '2026-03-31', entityId: 5 });
+   await waitFor(() => expect(screen.getByRole('button', { name: 'Download Statement (PDF)' })).toBeEnabled());
+});
+
+test('a failed statement download says why', async () => {
+   downloadCustomerStatement.mockRejectedValue(new Error('Statement service unavailable'));
+   mountStatements();
+   fireEvent.click(screen.getByRole('button', { name: 'Download Statement (PDF)' }));
+   expect(await screen.findByRole('alert')).toHaveTextContent('Statement service unavailable');
+   expect(screen.getByRole('button', { name: 'Download Statement (PDF)' })).toBeEnabled();
 });
 
 test.each(['INV-7', 'Snapshot'])('opening statement row %s shows the original invoice', name => {

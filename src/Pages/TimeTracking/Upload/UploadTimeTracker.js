@@ -3,6 +3,7 @@ import { Alert, Box, Button, CircularProgress, Divider, FormControl, InputLabel,
 import { Link as RouterLink } from 'react-router-dom';
 import DownloadIcon from '@mui/icons-material/Download';
 import { DataGrid } from '@mui/x-data-grid';
+import dayjs from 'dayjs';
 import { context } from '../../../App';
 import { uploadTimeTrackerFile, downloadLatestTimeTrackerTemplate, fetchTimeTrackingUsers } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import FileDropzone from '../../../Components/FileDropzone/FileDropzone';
@@ -25,6 +26,32 @@ const unknownOutcomeMessage = (
    </>
 );
 
+// POST /time-tracking/upload refuses a duplicate with a 409 in two shapes: the
+// whole file matches an earlier upload (duplicate_of), or every row in it was
+// already uploaded (duplicates_skipped with nothing left to insert).
+const isDuplicateRefusal = error =>
+   error?.response?.status === 409 &&
+   Boolean(error.response.data?.duplicate_of || Array.isArray(error.response.data?.duplicates_skipped));
+
+// The one thing the server's duplicate message leaves out: when the earlier
+// upload happened, shown in the user's local time.
+const earlierUploadDetail = data => {
+   const [earliest] = (data.duplicate_of ? [data.duplicate_of] : data.duplicates_skipped)
+      .map(item => item?.uploaded_at)
+      .filter(Boolean)
+      .map(value => dayjs(value))
+      .filter(when => when.isValid())
+      .sort((a, b) => a.valueOf() - b.valueOf());
+   if (!earliest) return null;
+   return `${data.duplicate_of ? 'Uploaded' : 'First uploaded'} on ${earliest.format('MMM D, YYYY h:mm A')}.`;
+};
+
+// Only entries with something to read belong in the Validation Errors table.
+const validationMessages = errors =>
+   (Array.isArray(errors) ? errors : [])
+      .map(item => (typeof item === 'string' ? item : item?.message))
+      .filter(text => typeof text === 'string' && text.trim());
+
 const UploadTimeTracker = ({ setPageTitle }) => {
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token, accessLevel, displayName } = loggedInUser;
@@ -35,13 +62,9 @@ const UploadTimeTracker = ({ setPageTitle }) => {
    const [feedback, setFeedback] = useState({ type: null, message: '' });
    const [validationErrors, setValidationErrors] = useState([]);
    const [validationMetadata, setValidationMetadata] = useState(null);
-   // Duplicate-upload detail. POST /time-tracking/upload can report this three
-   // ways: 409 "this exact tracker file was already uploaded" (duplicateOf —
-   // trackerDuplicates.js's identicalUpload), 409 "every row in it already
-   // exists" (duplicatesSkipped with nothing inserted), or 201 "uploaded, but
-   // some rows were already-seen duplicates and were skipped" (duplicatesSkipped
-   // alongside a real insertedCount). The response `message` already reads as a
-   // full sentence either way; this is the structured version shown alongside it.
+   // A 201 can say "uploaded, but some rows were already-seen duplicates and
+   // were skipped" (duplicates_skipped alongside a real inserted_count). A
+   // refused duplicate (409) is reported by the single error alert instead.
    const [duplicateInfo, setDuplicateInfo] = useState(null);
    // Row-level feedback (non-work time, vague descriptions) and warnings.
    // refused: the upload was rejected; otherwise a non-blocking notice (warn mode).
@@ -193,7 +216,6 @@ const UploadTimeTracker = ({ setPageTitle }) => {
          // the ones that were actually inserted.
          if (Array.isArray(response?.duplicates_skipped) && response.duplicates_skipped.length > 0) {
             setDuplicateInfo({
-               kind: 'partial',
                insertedCount: response?.inserted_count ?? null,
                duplicatesSkippedCount: response?.duplicates_skipped_count ?? response.duplicates_skipped.length,
                duplicatesSkipped: response.duplicates_skipped
@@ -205,29 +227,15 @@ const UploadTimeTracker = ({ setPageTitle }) => {
          const message = uploadOutcomeUnknown(error)
             ? unknownOutcomeMessage
             : responseData.message || 'Unable to upload the time tracker. Please try again.';
-         const errors = responseData.errors || [];
+         const duplicate = isDuplicateRefusal(error);
+         const errors = validationMessages(responseData.errors);
          const note = responseData.note || policyNote;
-         setValidationErrors(errors);
+         // A duplicate gets one message: nothing that repeats it, and no row panel.
+         setValidationErrors(duplicate ? errors.filter(text => text !== message) : errors);
          setValidationNote(note);
          setValidationMetadata(null);
-         setFeedback({ type: 'error', message });
-         setLineFeedback(feedbackFrom(responseData, true));
-
-         // Two distinct 409 duplicate shapes from POST /time-tracking/upload:
-         // the whole file exactly matches an earlier upload (duplicate_of), or
-         // every row in it was already uploaded individually (duplicates_skipped
-         // with nothing left to insert).
-         if (error?.response?.status === 409 && responseData.duplicate_of) {
-            setDuplicateInfo({ kind: 'identical', duplicateOf: responseData.duplicate_of });
-         } else if (error?.response?.status === 409 && Array.isArray(responseData.duplicates_skipped)) {
-            setDuplicateInfo({
-               kind: 'all_duplicates',
-               duplicatesSkippedCount: responseData.duplicates_skipped_count ?? responseData.duplicates_skipped.length,
-               duplicatesSkipped: responseData.duplicates_skipped
-            });
-         } else {
-            setDuplicateInfo(null);
-         }
+         setFeedback({ type: 'error', message, detail: duplicate ? earlierUploadDetail(responseData) : null });
+         setLineFeedback(duplicate ? null : feedbackFrom(responseData, true));
       } finally {
          setUploading(false);
       }
@@ -402,33 +410,13 @@ const UploadTimeTracker = ({ setPageTitle }) => {
             {feedback.message && (
                <Alert severity={feedback.type || 'info'} onClose={resetFeedback}>
                   {feedback.message}
+                  {feedback.detail && <Typography variant='body2' sx={{ mt: 0.5 }}>{feedback.detail}</Typography>}
                </Alert>
             )}
 
             {lineFeedback && <LineFeedback {...lineFeedback} />}
 
-            {duplicateInfo?.kind === 'identical' && (
-               <Alert severity='warning'>
-                  <Typography variant='body2'>
-                     Already uploaded as <strong>{duplicateInfo.duplicateOf?.timesheet_name || 'an earlier tracker'}</strong>
-                     {duplicateInfo.duplicateOf?.row_count != null
-                        ? ` (${duplicateInfo.duplicateOf.row_count} identical row${duplicateInfo.duplicateOf.row_count === 1 ? '' : 's'})`
-                        : ''}
-                     {duplicateInfo.duplicateOf?.uploaded_at ? ` on ${duplicateInfo.duplicateOf.uploaded_at}` : ''}. Nothing was saved.
-                  </Typography>
-               </Alert>
-            )}
-
-            {duplicateInfo?.kind === 'all_duplicates' && (
-               <Alert severity='warning'>
-                  <Typography variant='body2'>
-                     All {duplicateInfo.duplicatesSkippedCount} row{duplicateInfo.duplicatesSkippedCount === 1 ? '' : 's'} in this file
-                     {duplicateInfo.duplicatesSkippedCount === 1 ? ' was' : ' were'} already uploaded earlier. Nothing new was saved.
-                  </Typography>
-               </Alert>
-            )}
-
-            {duplicateInfo?.kind === 'partial' && (
+            {duplicateInfo && (
                <Alert severity='info'>
                   <Typography variant='body2'>
                      {duplicateInfo.insertedCount != null && `${duplicateInfo.insertedCount} new row${duplicateInfo.insertedCount === 1 ? '' : 's'} saved. `}

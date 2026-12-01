@@ -1,6 +1,9 @@
-import { useMemo } from 'react';
-import { Stack } from '@mui/material';
+import { useContext, useMemo, useState } from 'react';
+import { Alert, Button, Stack, TextField } from '@mui/material';
+import dayjs from 'dayjs';
+import { context } from '../../../App';
 import ExpandableGrid from '../../../Components/DataGrids/ExpandableGrid';
+import { downloadCustomerStatement } from '../../../Services/ApiCalls/AnalyticsCalls';
 
 // zeroOutAbsorbedInvoices stamps an absorbed parent's notes with
 // "[absorbed_by:INV-...@date]" once a newer chain has rolled its balance
@@ -18,7 +21,41 @@ const labelAbsorbedRow = row => {
    return { ...decorated, children: row.children.map(labelAbsorbedRow) };
 };
 
-export default function CustomerProfileInvoices({ profileData }) {
+// The statement PDF of one business over a date range.
+function StatementDownload({ customerID, entityId }) {
+   const { accountID, userID } = useContext(context).loggedInUser || {};
+   const [start, setStart] = useState(dayjs().startOf('year').format('YYYY-MM-DD'));
+   const [end, setEnd] = useState(dayjs().format('YYYY-MM-DD'));
+   const [downloading, setDownloading] = useState(false);
+   const [error, setError] = useState('');
+
+   const download = async () => {
+      setDownloading(true);
+      setError('');
+      try {
+         await downloadCustomerStatement(accountID, userID, customerID, { start, end, entityId });
+      } catch (e) {
+         setError(e.response?.data?.message || e.message || 'Statement download failed.');
+      } finally {
+         setDownloading(false);
+      }
+   };
+
+   return (
+      <Stack spacing={1}>
+         <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
+            <TextField size='small' label='Statement from' type='date' value={start} onChange={e => setStart(e.target.value)} InputLabelProps={{ shrink: true }} />
+            <TextField size='small' label='to' type='date' value={end} onChange={e => setEnd(e.target.value)} InputLabelProps={{ shrink: true }} />
+            <Button size='small' variant='outlined' disabled={downloading} onClick={download}>
+               {downloading ? 'Building…' : 'Download Statement (PDF)'}
+            </Button>
+         </Stack>
+         {error && <Alert severity='error'>{error}</Alert>}
+      </Stack>
+   );
+}
+
+export default function CustomerProfileInvoices({ profileData, entityId }) {
    const { customerInvoiceData = {} } = profileData || {};
 
    // Re-derived only when the underlying tree actually changes — label passes
@@ -66,6 +103,7 @@ export default function CustomerProfileInvoices({ profileData }) {
    return (
       <>
          <Stack spacing={3}>
+            <StatementDownload customerID={profileData.customerData?.customerData?.customer_id} entityId={entityId} />
             <ExpandableGrid
                idField='customer_invoice_id'
                expandColumn='invoice_number'

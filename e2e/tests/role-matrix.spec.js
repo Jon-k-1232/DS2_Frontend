@@ -1,19 +1,19 @@
 const { test, expect } = require('../lib/fixtures');
 
-// Ordinary financial pages keep their existing employee restrictions.
-// H1 transfer history remains readable; H3's correction suite independently
-// covers manager, employee and both admin action permissions.
+// Financial pages, including credit transfers, are closed to employees; H3's
+// correction suite independently covers manager, employee and both admin action
+// permissions.
 test.describe('Employee role gating', () => {
   test.use({ identity: 'employee' });
 
-  test('employee navigation retains transfer history while guarded financial pages stay protected', async ({ page }) => {
+  test('employee navigation holds only their trackers and guarded financial pages stay protected', async ({ page }) => {
     await page.goto('/time-tracking/upload');
     const nav=page.getByRole('navigation',{name:'Primary navigation'});
-    for(const group of ['Clients','Time & Work','Billing','Receivables','Reports','Settings'])await expect(nav.getByRole('button',{name:group,exact:true})).toHaveCount(0);
     await expect(nav.getByRole('link',{name:'Upload time tracker',exact:true})).toBeVisible();
     await expect(nav.getByRole('link',{name:'Your trackers',exact:true})).toBeVisible();
-    const payments=nav.getByRole('button',{name:'Payments & Credits',exact:true});await payments.click();await expect(nav.getByRole('link',{name:'Credit transfers',exact:true})).toBeVisible();await expect(nav.getByRole('link',{name:'Receive payment',exact:true})).toHaveCount(0);
-    for (const path of ['/clients','/work/entries','/billing/invoices','/work/jobs','/customers/customersList','/transactions/customerTransactions','/jobs/jobsList','/invoices/invoices']) {
+    for(const group of ['Clients','Time & Work','Billing','Payments & Credits','Receivables','Reports','Settings'])await expect(nav.getByRole('button',{name:group,exact:true})).toHaveCount(0);
+    await expect(nav.getByRole('link',{name:'Credit transfers',exact:true})).toHaveCount(0);
+    for (const path of ['/payments/transfers','/clients','/work/entries','/billing/invoices','/work/jobs','/customers/customersList','/transactions/customerTransactions','/jobs/jobsList','/invoices/invoices']) {
       await page.goto(path);
       await expect(page.getByRole('heading', { name: 'Unauthorized', exact: true })).toBeVisible();
       await expect(page.getByText('You are not authorized to access this page.', { exact: true })).toBeVisible();

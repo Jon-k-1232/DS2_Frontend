@@ -85,7 +85,7 @@ export default function workspaceRoutes(props) {
   <Route key='/payments/credits' path='/payments/credits' element={guard('manager', <CreditsPage {...props}/>)}/>,
   <Route key='/payments/retainers' path='/payments/retainers' element={guard('manager', <RetainersGrid {...props}/>)}/>,
   <Route key='/payments/refunds' path='/payments/refunds' element={guard('manager', <CorrectionRegister {...props} kind='refunds'/>)}/>,
-  <Route key='/payments/transfers' path='/payments/transfers' element={guard('staff', <CreditTransferPage {...props}/>)}/>,
+  <Route key='/payments/transfers' path='/payments/transfers' element={guard('manager', <CreditTransferPage {...props}/>)}/>,
   <Route key='/receivables/aging' path='/receivables/aging' element={guard('manager', <AccountsReceivablePage {...props}/>)}/>,
   <Route key='/receivables/write-offs' path='/receivables/write-offs' element={guard('manager', <WriteOffsGrid {...props}/>)}/>,
   <Route key='/reports/billing-performance' path='/reports/billing-performance' element={guard('super', <BillingPerformancePage {...props}/>)}/>,

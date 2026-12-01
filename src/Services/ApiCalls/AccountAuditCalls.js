@@ -51,8 +51,11 @@ export const fetchAccountAuditDetail = async (auditID, accountID, userID, token)
    return res.data;
 };
 
-export const fetchAuditsForCustomer = async (customerID, accountID, userID, token) => {
-   const res = await axios.get(`${config.API_ENDPOINT}/accountAudit/customer/${customerID}/${accountID}/${userID}`, headers(token));
+export const fetchAuditsForCustomer = async (customerID, accountID, userID, token, entityId = null) => {
+   const res = await axios.get(`${config.API_ENDPOINT}/accountAudit/customer/${customerID}/${accountID}/${userID}`, {
+      ...headers(token),
+      params: entityId ? { entityId } : {}
+   });
    return res.data;
 };
 

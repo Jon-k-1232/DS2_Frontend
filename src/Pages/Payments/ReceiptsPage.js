@@ -13,24 +13,34 @@ const NO_ROWS=[];
 const NOT_READ={key:null,rows:NO_ROWS,done:false,error:''};
 // A link goes to its own destination, not also to the row's receipt.
 const stop=event=>event.stopPropagation();
-const columns=[
+const receiptColumns=defaultId=>[
  {field:'receipt',headerName:'Receipt',type:'number',align:'left',headerAlign:'left',minWidth:150,valueFormatter:({value})=>`Receipt #${value}`,renderCell:({row})=><Link to={`/payments/receipts/${row.receipt_id}`} onClick={stop}>Receipt #{row.receipt_id}</Link>},
- {field:'client',headerName:'Client',minWidth:180,renderCell:({row})=><Link to={`/clients/${row.customer_id}/receipts`} onClick={stop}>{row.client}</Link>},
+ {field:'client',headerName:'Client',minWidth:180,renderCell:({row})=>{
+  const business=row.billing_entity_id ?? defaultId;
+  return business ? <Link to={`/clients/${row.customer_id}/receipts?entityId=${business}`} onClick={stop}>{row.client}</Link> : row.client;
+ }},
  {field:'business',headerName:'Business',minWidth:180},
  {field:'receipt_date',headerName:'Date',minWidth:130},
  {field:'reference',headerName:'Reference',minWidth:150},
  {field:'method',headerName:'Method',minWidth:130},
  {field:'amount',headerName:'Received',type:'number',minWidth:130,valueFormatter:({value})=>`$${Number(value).toFixed(2)}`}
 ];
-const toRow=r=>({id:r.receipt_id,receipt_id:r.receipt_id,customer_id:r.customer_id,receipt:Number(r.receipt_id),client:r.display_name,business:r.billing_entity_name,receipt_date:String(r.receipt_date).slice(0,10),reference:r.reference || '',method:r.method || '',amount:Number(r.amount)});
+const toRow=r=>({id:r.receipt_id,receipt_id:r.receipt_id,customer_id:r.customer_id,billing_entity_id:r.billing_entity_id,receipt:Number(r.receipt_id),client:r.display_name,business:r.billing_entity_name,receipt_date:String(r.receipt_date).slice(0,10),reference:r.reference || '',method:r.method || '',amount:Number(r.amount)});
 // Search covers client, reference and method only.
 const matches=(row,term)=>[row.client,row.reference,row.method].some(value=>String(value || '').toLowerCase().includes(term));
 const receiptsPath=(page,pageSize,scope)=>`/receipts?page=${page}&limit=${pageSize}${scope}`;
 
+<<<<<<< ours
 export default function ReceiptsPage({customerId=null,billingEntityId=null}){
  const navigate=useNavigate();
  const openReceipt=({row})=>navigate(`/payments/receipts/${row.receipt_id}`,{state:{rowData:row}});
+=======
+export default function ReceiptsPage({customerId=null,billingEntityId=null,defaultEntityId=null}){
+>>>>>>> theirs
  const [entityId,setEntityId]=useState(null),[retry,setRetry]=useState(0);
+ const [defaultId,setDefaultId]=useState(null);
+ const linkDefaultId=customerId?defaultEntityId:defaultId;
+ const columns=useMemo(()=>receiptColumns(linkDefaultId),[linkDefaultId]);
  const scopeEntity=customerId?billingEntityId:entityId;
  const scope=`${scopeEntity?`&entityId=${scopeEntity}`:''}${customerId?`&customerId=${customerId}`:''}`;
 
@@ -101,8 +111,13 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null}){
  const error=searching?current.error:browseLoading?'':result.error;
  const rows=searching?matched:browseLoading?NO_ROWS:result.rows;
  // Kept while a page loads or fails, so the pager can still reach the other pages.
+<<<<<<< ours
  const totalCount=total.scope===scope?total.count:0;
  const gridColumns=useMemo(()=>rows.length?getDynamicColumnWidths(rows,columns):columns,[rows]);
+=======
+ const totalCount=searching?matched.length:total.scope===scope?total.count:0;
+ const tableData=useMemo(()=>({rows,columns,totalCount}),[rows,columns,totalCount]);
+>>>>>>> theirs
  // The grid compares this model by identity, so it changes only with its values.
  const paginationModel=useMemo(()=>({page,pageSize}),[page,pageSize]);
  const changePage=next=>{
@@ -112,11 +127,13 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null}){
  };
  return <Stack spacing={2} sx={{p:3}}>
   <Typography variant='h4'>Payment receipts</Typography>
-  <Stack direction='row' useFlexGap flexWrap='wrap' gap={1}><Button component={Link} to={`/payments/receive${customerId?'?customerId='+customerId+(scopeEntity?'&entityId='+scopeEntity:''):''}`} variant='contained'>Receive payment</Button><Button component={Link} to='/payments/receipts/legacy'>Legacy payments & applications</Button></Stack>
-  {!customerId && <EntityPicker all value={entityId} onChange={value=>{setEntityId(value);setPaging(previous=>({...previous,page:0}));}}/>}
+  {/* A client profile embeds this list with its customerId; payments are received on the Payments screens. */}
+  <Stack direction='row' useFlexGap flexWrap='wrap' gap={1}>{!customerId && <Button component={Link} to='/payments/receive' variant='contained'>Receive payment</Button>}<Button component={Link} to='/payments/receipts/legacy'>Legacy payments & applications</Button></Stack>
+  {!customerId && <EntityPicker all onDefaultIdChange={setDefaultId} value={entityId} onChange={value=>{setEntityId(value);setPaging(previous=>({...previous,page:0}));}}/>}
   <TextField type='search' size='small' label='Search client, reference or method' value={searchInput} onChange={event=>setSearchInput(event.target.value)} sx={{maxWidth:360}}/>
   {error && <Alert severity='error'>{error}{searching && ' The search is incomplete.'}<Button onClick={()=>searching?setSearchRetry(n=>n+1):setRetry(n=>n+1)}>Try again</Button></Alert>}
   {busy && <Typography role='status'>{searching?'Searching all receipts…':'Loading receipts…'}</Typography>}
+<<<<<<< ours
   {!busy && !error && !rows.length && <Alert severity='info'>{searching?'No receipts match this search.':'No receipts match this business. Receive a payment to record one.'}</Alert>}
   <Typography variant='caption'>Search covers every receipt for the selected business and client. Sorting, filters and export cover {searching?'all loaded matches':'the receipts on the page shown'}.</Typography>
   <Box sx={{height:customerId?420:680,width:'100%'}}>
@@ -129,5 +146,10 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null}){
      if(event.key==='Enter' && event.target===event.currentTarget){event.preventDefault();openReceipt(params);}
     }}/>
   </Box>
+=======
+  {!busy && !error && !rows.length && <Alert severity='info'>{searching?'No receipts match this search.':customerId?'No receipts match this business.':'No receipts match this business. Receive a payment to record one.'}</Alert>}
+  <Typography variant='caption'>Search covers every receipt for the selected business and client. Sorting, filters and export cover the receipts on the page shown.</Typography>
+  <PaginationGrid tableData={tableData} passedHeight={customerId?420:undefined} enableSingleRowClick rowSelectionOnly showQuickFilter={false} routeToPass={row=>`/payments/receipts/${row.receipt_id}`} paginationModel={paginationModel} onPaginationModelChange={changePage} loading={busy && !rows.length} emptyLabel={error?'Receipts could not be loaded.':undefined}/>
+>>>>>>> theirs
  </Stack>;
 }

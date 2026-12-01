@@ -118,6 +118,61 @@ test.each([
    expect(screen.queryByRole('link', { name: 'Your trackers' })).toBeNull();
 });
 
+// Built from local time parts, so the expected text holds in any time zone.
+const uploadedAt = new Date(2026, 11, 1, 9, 45, 54, 394).toISOString();
+const later = new Date(2026, 11, 2, 15, 5).toISOString();
+
+test.each([
+   [
+      'an identical file (duplicate_of)',
+      'This tracker was already uploaded as "tracker.csv" (45 identical rows for 2026-11-16 to 2026-11-20). Nothing was saved. To replace that upload, ask an admin to delete its rows first.',
+      { duplicate_of: { timesheet_name: 'tracker.csv', row_count: 45, uploaded_at: uploadedAt }, errors: [] },
+      'Uploaded on Dec 1, 2026 9:45 AM.'
+   ],
+   [
+      'all rows duplicates (duplicates_skipped)',
+      'Every row in this file was already uploaded. Nothing was saved.',
+      {
+         duplicates_skipped: [{ row: 2, uploaded_at: later }, { row: 3, uploaded_at: uploadedAt }],
+         duplicates_skipped_count: 2,
+         errors: [''],
+         warnings: ['Row 3 was already uploaded.']
+      },
+      'First uploaded on Dec 1, 2026 9:45 AM.'
+   ]
+])('a 409 for %s shows exactly one alert with a local date and no Validation Errors', async (_, message, data, detail) => {
+   uploadTimeTrackerFile.mockRejectedValue({ response: { status: 409, data: { message, ...data } } });
+   await mountAndUpload();
+
+   const alerts = screen.getAllByRole('alert');
+   expect(alerts).toHaveLength(1);
+   expect(within(alerts[0]).getByText(message, { exact: false })).toBeInTheDocument();
+   expect(within(alerts[0]).getByText(detail)).toBeInTheDocument();
+   expect(document.body).not.toHaveTextContent(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
+   expect(screen.queryByRole('status')).toBeNull();
+   expect(screen.queryByText('Validation Errors')).toBeNull();
+   expect(screen.queryByRole('grid')).toBeNull();
+});
+
+test.each([
+   ['no upload time', { duplicates_skipped: [{ row: 2 }], duplicates_skipped_count: 1 }],
+   ['an unreadable upload time', { duplicate_of: { timesheet_name: 'tracker.csv', uploaded_at: 'not a date' } }]
+])('a duplicate with %s shows only the server message', async (_, data) => {
+   uploadTimeTrackerFile.mockRejectedValue({ response: { status: 409, data: { message: 'Already uploaded. Nothing was saved.', ...data } } });
+   await mountAndUpload();
+
+   expect(screen.getAllByRole('alert')).toHaveLength(1);
+   expect(screen.getByRole('alert')).toHaveTextContent(/^Already uploaded\. Nothing was saved\.$/);
+   expect(screen.queryByText('Validation Errors')).toBeNull();
+});
+
+test('a refusal with validation errors still shows the Validation Errors section', async () => {
+   uploadTimeTrackerFile.mockRejectedValue({ response: { status: 400, data: { message: 'Fix the file.', errors: ['Row 4: Duration is required.'] } } });
+   await mountAndUpload();
+
+   expect(screen.getByText('Validation Errors')).toBeInTheDocument();
+});
+
 test('no feedback panel when the response has none', async () => {
    uploadTimeTrackerFile.mockResolvedValue({ message: 'Uploaded.', metadata: {} });
    await mountAndUpload();

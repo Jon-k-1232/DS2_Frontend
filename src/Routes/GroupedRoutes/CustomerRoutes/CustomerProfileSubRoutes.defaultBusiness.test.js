@@ -9,9 +9,8 @@ import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({ fetchCustomerProfileInformation: jest.fn() }));
 jest.mock('../../../Services/ApiCalls/PostCalls', () => ({ postInvoiceCreation: jest.fn() }));
-jest.mock('../../../Services/ApiCalls/AnalyticsCalls', () => ({ downloadCustomerStatement: jest.fn() }));
 
-// The profile header and its balance tables are real; the tab pages are not under test.
+// The profile header is real; the tab pages are not under test.
 jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileInvoices', () => () => null);
 jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileTransactions', () => () => null);
 jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileJobs', () => () => null);
@@ -28,28 +27,20 @@ const entities = [
 ];
 const balanceRow = (id, activity = {}) => ({
    billing_entity_id: id,
-   name: entities.find(entity => entity.billing_entity_id === id).name,
    billed: 0,
    nextStatement: 0,
    heldFunds: 0,
    heldReceiptCredit: 0,
    ...activity
 });
-const mockBalances = rows => entitiesCall.mockImplementation(async path => (path ? { balances: rows, totals: { billed: 0, nextStatement: 0 } } : { entities }));
-const balanceLabels = [
-   'Starting Retainers/ Pre Payments:',
-   'Current Retainer/ Pre Payment:',
-   'Payments Since Last Bill:',
-   'Total Charges This Cycle:',
-   'Current Balance:'
-];
+const mockBalances = rows => entitiesCall.mockImplementation(async path => (path ? { balances: rows } : { entities }));
 
 function Where() {
    const location = useLocation();
    const navigate = useNavigate();
    return (
       <>
-         <div data-testid='where'>{location.pathname + location.search}</div>
+         <div data-testid='where'>{location.pathname + location.search + location.hash}</div>
          <button onClick={() => navigate(-1)}>Back</button>
          <Link to='/clients/8'>Next client</Link>
       </>
@@ -68,90 +59,50 @@ const renderProfile = url =>
       </MemoryRouter>
    );
 const url = () => screen.getByTestId('where').textContent;
-const picker = () => screen.getByRole('combobox');
+const picker = () => within(screen.getByRole('group', { name: 'Business' }));
+const pickerShows = value => waitFor(() => expect(picker().getByRole('button', { pressed: true })).toHaveValue(value));
 const profileLoads = () => fetchCustomerProfileInformation.mock.calls.map(call => [call[2], call[4]]);
-const balanceTable = () => screen.findByRole('table', { name: 'Balances by business' });
 // Reads of the balances; the calls without a path list the businesses.
 const balanceReads = () => entitiesCall.mock.calls.filter(([path]) => path);
+// The header's Current Balance is the selected business's invoice preview: 200 for Tax, 300 for Books.
+const currentBalance = () => screen.getByRole('group', { name: 'Current Balance' }).textContent;
 
 beforeEach(() => {
    fetchCustomerProfileInformation.mockImplementation(async (accountID, userID, customerID) => ({
       status: 200,
       customerData: { customerData: { customer_id: customerID, customer_name: `Client ${customerID}` } }
    }));
-   postInvoiceCreation.mockResolvedValue({
+   postInvoiceCreation.mockImplementation(async configuration => ({
       status: 200,
-      invoicesWithDetail: [{
-         retainers: { retainerTotal: -60 },
-         remainingRetainer: -40,
-         payments: { paymentsReceivedTotal: -80 },
-         transactions: { transactionsTotal: 140 },
-         invoiceTotal: 290
-      }]
-   });
+      invoicesWithDetail: [{ invoiceTotal: configuration.invoiceCreationSettings.entityId * 100 }]
+   }));
 });
 
-it.each(['billed', 'nextStatement', 'heldFunds', 'heldReceiptCredit'])('selects the only business with a non-zero %s and shows its balance rows', async field => {
+it.each(['billed', 'nextStatement', 'heldFunds', 'heldReceiptCredit'])('selects the only business with a non-zero %s', async field => {
    mockBalances([balanceRow(2, { [field]: -25 }), balanceRow(3, { billed: '0.00' })]);
    renderProfile('/clients/7');
 
-   expect(await screen.findByText('290')).toBeInTheDocument();
-   expect(url()).toBe('/clients/7?entityId=2');
-   await waitFor(() => expect(picker()).toHaveValue('2'));
-   balanceLabels.forEach(label => expect(screen.getByText(label)).toBeInTheDocument());
-   expect(screen.queryByRole('table', { name: 'Balances by business' })).not.toBeInTheDocument();
-   expect(entitiesCall).toHaveBeenCalledWith('/balances?customerId=7');
+   expect(await screen.findByText('$200.00')).toBeInTheDocument();
+   expect(url()).toBe('/clients/7/statements?entityId=2');
+   await pickerShows('2');
+   expect(balanceReads()).toEqual([['/balances?customerId=7']]);
    // One profile load, for the chosen business only.
    expect(profileLoads()).toEqual([[7, 2]]);
+   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
    // The choice replaced the history entry, so Back leaves the profile.
    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
    expect(url()).toBe('/clients');
 });
 
-it('stays on All businesses with a Total row when two businesses have activity', async () => {
+it('selects the account default when several businesses have activity', async () => {
    mockBalances([balanceRow(2, { billed: 100 }), balanceRow(3, { heldFunds: 5 })]);
    renderProfile('/clients/7');
 
-   const table = await balanceTable();
-   expect(within(table).getByText('Total')).toBeInTheDocument();
-   expect(within(table).getByText('Tax')).toBeInTheDocument();
-   expect(within(table).getByText('Books')).toBeInTheDocument();
-   expect(url()).toBe('/clients/7');
-   expect(picker()).toHaveValue('');
-   expect(profileLoads()).toEqual([[7, null]]);
-   expect(postInvoiceCreation).not.toHaveBeenCalled();
-   // The table shows the response of the default business lookup.
-   expect(balanceReads()).toEqual([['/balances?customerId=7']]);
-});
-
-it('reads the balances again when All businesses is picked later', async () => {
-   mockBalances([balanceRow(2, { billed: 100 }), balanceRow(3, { heldFunds: 5 })]);
-   renderProfile('/clients/7');
-   await balanceTable();
-   await screen.findByRole('option', { name: 'Tax' });
-
-   fireEvent.change(picker(), { target: { value: '2' } });
-   await screen.findByText('290');
-   await screen.findByRole('option', { name: 'Tax' });
-   mockBalances([balanceRow(2, { billed: 999 }), balanceRow(3, { heldFunds: 5 })]);
-   fireEvent.change(picker(), { target: { value: '' } });
-
-   expect(within(await balanceTable()).getAllByText('$999.00').length).toBeGreaterThan(0);
-   expect(balanceReads()).toEqual([['/balances?customerId=7'], ['/balances?customerId=7']]);
-});
-
-it('reads the balances again after another tab replaced the first table', async () => {
-   mockBalances([balanceRow(2, { billed: 100 }), balanceRow(3, { heldFunds: 5 })]);
-   renderProfile('/clients/7/edit');
-   await screen.findByRole('combobox');
-   expect(balanceReads()).toHaveLength(1);
-   mockBalances([balanceRow(2, { billed: 999 }), balanceRow(3, { heldFunds: 5 })]);
-
-   fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-
-   expect((await screen.findAllByText('$999.00')).length).toBeGreaterThan(0);
-   expect(balanceReads().length).toBeGreaterThan(1);
+   expect(await screen.findByText('$300.00')).toBeInTheDocument();
+   expect(url()).toBe('/clients/7/statements?entityId=3');
+   await pickerShows('3');
+   expect(profileLoads()).toEqual([[7, 3]]);
 });
 
 it.each([
@@ -163,82 +114,117 @@ it.each([
    entitiesCall.mockImplementation(async path => (path ? { balances: [balanceRow(2), balanceRow(3)] } : { entities: accountEntities }));
    renderProfile('/clients/7');
 
-   expect(await screen.findByText('290')).toBeInTheDocument();
-   expect(url()).toBe('/clients/7?entityId=3');
-   await waitFor(() => expect(picker()).toHaveValue('3'));
+   expect(await screen.findByText('$300.00')).toBeInTheDocument();
+   expect(url()).toBe('/clients/7/statements?entityId=3');
+   await pickerShows('3');
    expect(profileLoads()).toEqual([[7, 3]]);
 });
 
-it('keeps All businesses once the user picks it after the automatic choice', async () => {
-   mockBalances([balanceRow(2, { billed: 100 }), balanceRow(3)]);
+it('changing the Business selector replaces entityId and reloads the header, and tabs keep the choice', async () => {
+   mockBalances([balanceRow(2, { billed: 100 }), balanceRow(3, { heldFunds: 5 })]);
    renderProfile('/clients/7');
-   await screen.findByText('290');
-   await waitFor(() => expect(picker()).toHaveValue('2'));
+   await screen.findByText('$300.00');
+   await screen.findByRole('button', { name: 'Tax' });
+   expect(picker().getAllByRole('button').map(option => option.textContent)).toEqual(['Tax', 'Books']);
+   expect(screen.queryByRole('button', { name: 'All businesses' })).not.toBeInTheDocument();
 
-   fireEvent.change(picker(), { target: { value: '' } });
+   fireEvent.click(picker().getByRole('button', { name: 'Tax' }));
 
-   await balanceTable();
-   expect(url()).toBe('/clients/7');
-   expect(picker()).toHaveValue('');
-   expect(profileLoads()).toEqual([[7, 2], [7, null]]);
-   // The manual choice reads the balances afresh.
-   expect(balanceReads()).toHaveLength(2);
+   expect(await screen.findByText('$200.00')).toBeInTheDocument();
+   expect(screen.queryByText('$300.00')).not.toBeInTheDocument();
+   expect(currentBalance()).toContain('$200.00');
+   expect(url()).toBe('/clients/7/statements?entityId=2');
+   expect(profileLoads()).toEqual([[7, 3], [7, 2]]);
+
    fireEvent.click(screen.getByRole('tab', { name: 'Credits & retainers' }));
-   await balanceTable();
-   expect(url()).toBe('/clients/7/credits');
+   await screen.findByText('$200.00');
+   expect(url()).toBe('/clients/7/credits?entityId=2');
+   expect(balanceReads()).toHaveLength(1);
 });
 
 it('chooses again for another client', async () => {
    mockBalances([balanceRow(2, { billed: 100 }), balanceRow(3)]);
    renderProfile('/clients/7');
-   await screen.findByText('290');
-   await waitFor(() => expect(picker()).toHaveValue('2'));
-   fireEvent.change(picker(), { target: { value: '' } });
-   await balanceTable();
+   await screen.findByText('$200.00');
+   await screen.findByRole('button', { name: 'Books' });
+   fireEvent.click(picker().getByRole('button', { name: 'Books' }));
+   await screen.findByText('$300.00');
 
    fireEvent.click(screen.getByRole('link', { name: 'Next client' }));
 
-   await screen.findByText('290');
-   expect(url()).toBe('/clients/8?entityId=2');
+   await screen.findByText('$200.00');
+   expect(url()).toBe('/clients/8/statements?entityId=2');
    expect(entitiesCall).toHaveBeenCalledWith('/balances?customerId=8');
-   expect(profileLoads()).toEqual([[7, 2], [7, null], [8, 2]]);
+   expect(profileLoads()).toEqual([[7, 2], [7, 3], [8, 2]]);
+});
+
+it('keeps the bookmark fragment and the other parameters when it writes the business into the URL', async () => {
+   mockBalances([balanceRow(2, { billed: 100 }), balanceRow(3)]);
+   renderProfile('/clients/7/receipts?keep=1#receipts');
+
+   expect(await screen.findByText('$200.00')).toBeInTheDocument();
+   expect(url()).toBe('/clients/7/receipts?keep=1&entityId=2#receipts');
+
+   await screen.findByRole('button', { name: 'Books' });
+   fireEvent.click(picker().getByRole('button', { name: 'Books' }));
+   await screen.findByText('$300.00');
+   expect(url()).toBe('/clients/7/receipts?keep=1&entityId=3#receipts');
+
+   // Both writes replaced the history entry.
+   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+   expect(url()).toBe('/clients');
 });
 
 it('keeps an entityId that is already in the URL', async () => {
    mockBalances([balanceRow(2, { billed: 100 }), balanceRow(3)]);
    renderProfile('/clients/7?entityId=3');
 
-   expect(await screen.findByText('290')).toBeInTheDocument();
-   await waitFor(() => expect(picker()).toHaveValue('3'));
-   expect(url()).toBe('/clients/7?entityId=3');
+   expect(await screen.findByText('$300.00')).toBeInTheDocument();
+   await pickerShows('3');
+   expect(url()).toBe('/clients/7/statements?entityId=3');
    expect(profileLoads()).toEqual([[7, 3]]);
-   expect(entitiesCall.mock.calls.filter(([path]) => path)).toEqual([]);
+   expect(balanceReads()).toEqual([]);
 });
 
-it.each(['0', '', 'abc', '-1'])('keeps the explicit invalid entityId "%s" and chooses no business', async value => {
+it.each(['0', '', 'abc', '-1', '999'])('replaces the unusable entityId "%s" with the opening business', async value => {
    mockBalances([balanceRow(2, { billed: 100 }), balanceRow(3)]);
    renderProfile(`/clients/7?entityId=${value}`);
 
-   await balanceTable();
-   expect(url()).toBe(`/clients/7?entityId=${value}`);
-   expect(picker()).toHaveValue('');
-   expect(profileLoads()).toEqual([[7, null]]);
-   // Only the All businesses table reads the balances; there is no default business lookup.
-   expect(entitiesCall.mock.calls.filter(([path]) => path)).toHaveLength(1);
-   expect(postInvoiceCreation).not.toHaveBeenCalled();
+   expect(await screen.findByText('$200.00')).toBeInTheDocument();
+   expect(url()).toBe('/clients/7/statements?entityId=2');
+   expect(profileLoads()).toEqual([[7, 2]]);
 });
 
-it('shows a balance error when both balance responses have no balance list', async () => {
-   entitiesCall.mockImplementation(async path => (path ? {} : { entities }));
+it.each([
+   ['fails', () => Promise.reject(new Error('Balances unavailable.')), 'Balances unavailable.'],
+   ['returns no balance list', () => Promise.resolve({}), 'Unable to load balances.']
+])('opens the default business and says so when the activity lookup %s', async (_, lookup, message) => {
+   entitiesCall.mockImplementation(path => (path ? lookup() : Promise.resolve({ entities })));
    renderProfile('/clients/7');
 
-   expect(await screen.findByText('Unable to load balances. Please retry.')).toBeInTheDocument();
-   expect(screen.queryByRole('table', { name: 'Balances by business' })).not.toBeInTheDocument();
-   expect(screen.getByRole('heading', { name: 'Client 7' })).toBeInTheDocument();
-   expect(url()).toBe('/clients/7');
-   // The default business lookup, then the profile's own read.
-   expect(entitiesCall.mock.calls.filter(([path]) => path)).toEqual([['/balances?customerId=7'], ['/balances?customerId=7']]);
-   expect(profileLoads()).toEqual([[7, null]]);
+   expect(await screen.findByText('$300.00')).toBeInTheDocument();
+   expect(screen.getByRole('alert')).toHaveTextContent(`the default business is shown. ${message}`);
+   expect(url()).toBe('/clients/7/statements?entityId=3');
+   expect(profileLoads()).toEqual([[7, 3]]);
+
+   await screen.findByRole('button', { name: 'Tax' });
+   fireEvent.click(picker().getByRole('button', { name: 'Tax' }));
+   await screen.findByText('$200.00');
+   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('loads no profile without the business list, and Retry reads it again', async () => {
+   entitiesCall.mockRejectedValueOnce(new Error('Businesses unavailable.'));
+   renderProfile('/clients/7?entityId=3');
+
+   expect(await screen.findByRole('alert')).toHaveTextContent('Businesses unavailable.');
+   expect(fetchCustomerProfileInformation).not.toHaveBeenCalled();
+
+   mockBalances([balanceRow(3, { billed: 1 })]);
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+   expect(await screen.findByText('$300.00')).toBeInTheDocument();
+   expect(profileLoads()).toEqual([[7, 3]]);
 });
 
 it('loads no profile until the balances decide, and keeps a tab opened in the meantime', async () => {
@@ -246,14 +232,15 @@ it('loads no profile until the balances decide, and keeps a tab opened in the me
    entitiesCall.mockImplementation(path => (path ? new Promise(resolve => (finish = resolve)) : Promise.resolve({ entities })));
    renderProfile('/clients/7?workThroughDate=2026-10-15');
 
-   expect(screen.getByRole('status')).toHaveTextContent('Loading...');
+   expect(screen.getByRole('region', { name: 'Loading client summary', busy: true })).toBeVisible();
+   await waitFor(() => expect(finish).toBeDefined());
    expect(fetchCustomerProfileInformation).not.toHaveBeenCalled();
-   fireEvent.click(screen.getByRole('tab', { name: 'Statements' }));
+   fireEvent.click(screen.getByRole('tab', { name: 'Work' }));
 
    await act(async () => finish({ balances: [balanceRow(2, { billed: 100 })] }));
 
-   await screen.findByText('290');
-   expect(url()).toBe('/clients/7/statements?workThroughDate=2026-10-15&entityId=2');
+   await screen.findByText('$200.00');
+   expect(url()).toBe('/clients/7/work?workThroughDate=2026-10-15&entityId=2');
    expect(profileLoads()).toEqual([[7, 2]]);
 });
 
@@ -261,23 +248,41 @@ it('ignores the balances of a client the user has already left', async () => {
    const finish = {};
    entitiesCall.mockImplementation(path => (path ? new Promise(resolve => (finish[path.split('=')[1]] = resolve)) : Promise.resolve({ entities })));
    renderProfile('/clients/7');
+   await waitFor(() => expect(finish[7]).toBeDefined());
    fireEvent.click(screen.getByRole('link', { name: 'Next client' }));
+   await waitFor(() => expect(finish[8]).toBeDefined());
 
    await act(async () => finish[7]({ balances: [balanceRow(3, { billed: 100 })] }));
-   expect(url()).toBe('/clients/8');
+   expect(url()).toBe('/clients/8/statements');
    expect(fetchCustomerProfileInformation).not.toHaveBeenCalled();
 
    await act(async () => finish[8]({ balances: [balanceRow(2, { billed: 100 })] }));
-   await screen.findByText('290');
-   expect(url()).toBe('/clients/8?entityId=2');
+   await screen.findByText('$200.00');
+   expect(url()).toBe('/clients/8/statements?entityId=2');
    expect(profileLoads()).toEqual([[8, 2]]);
 });
 
-it('stays on All businesses when the balances call fails', async () => {
-   entitiesCall.mockImplementation(path => (path ? Promise.reject(new Error('Balances unavailable.')) : Promise.resolve({ entities })));
-   renderProfile('/clients/7');
+const renderPicker = async count => {
+   const businesses = [...entities, { billing_entity_id: 4, name: 'Closed', active: false },
+      { billing_entity_id: 5, name: 'Payroll', active: true }, { billing_entity_id: 6, name: 'Advisory', active: true },
+      { billing_entity_id: 7, name: 'Audit', active: true }].slice(0, count);
+   entitiesCall.mockResolvedValue({ entities: businesses });
+   renderProfile('/clients/7/statements?entityId=2');
+   await screen.findByText('$200.00');
+};
 
-   expect(await screen.findByText('Balances unavailable.')).toBeInTheDocument();
-   expect(url()).toBe('/clients/7');
-   expect(profileLoads()).toEqual([[7, null]]);
+it('offers only active businesses in the toggle and keeps the current selection when clicked again', async () => {
+   await renderPicker(5);
+   expect(picker().getAllByRole('button').map(button => button.textContent)).toEqual(['Tax', 'Books', 'Payroll', 'Advisory']);
+   fireEvent.click(picker().getByRole('button', { name: 'Tax' }));
+   expect(url()).toBe('/clients/7/statements?entityId=2');
+});
+
+it('uses a compact select above four businesses and switches the preview', async () => {
+   await renderPicker(6);
+   const select = screen.getByRole('combobox', { name: 'Business' });
+   expect(within(select).getAllByRole('option').map(option => option.textContent)).toEqual(['Tax', 'Books', 'Payroll', 'Advisory', 'Audit']);
+   fireEvent.change(select, { target: { value: '3' } });
+   await screen.findByText('$300.00');
+   expect(url()).toBe('/clients/7/statements?entityId=3');
 });

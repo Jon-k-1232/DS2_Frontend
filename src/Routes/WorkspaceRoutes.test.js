@@ -1,8 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import workspaceRoutes from './WorkspaceRoutes';
+import { context } from '../App';
 
 jest.mock('../App', () => ({ context: require('react').createContext({}) }));
+jest.mock('../Pages/BillingEntities/CreditTransferPage', () => () => <h1>Credit transfer page</h1>);
 jest.mock('../Pages/TimeTracking/Upload/UploadTimeTracker', () => () => <h1>Upload tracker</h1>);
 jest.mock('../Pages/TimeTracking/History/TimeTrackerHistory', () => () => <h1>Tracker history</h1>);
 
@@ -12,7 +14,24 @@ function Location() {
 }
 
 test.each([
-   ['/time-tracking', 'Upload tracker', 'REPLACE /time-tracking/upload'],
+   ['User', 'Unauthorized'],
+   ['employee', 'Unauthorized'],
+   ['manager', 'Credit transfer page'],
+   ['admin', 'Credit transfer page']
+])('credit transfers for %s shows %s', async (accessLevel, text) => {
+   render(
+      <context.Provider value={{ loggedInUser: { accessLevel } }}>
+         <MemoryRouter initialEntries={['/payments/transfers']}>
+            <Routes>{workspaceRoutes({})}</Routes>
+         </MemoryRouter>
+      </context.Provider>
+   );
+   expect(await screen.findByText(text)).toBeVisible();
+   if (text === 'Unauthorized') expect(screen.queryByText('Credit transfer page')).not.toBeInTheDocument();
+});
+
+test.each([
+   ['/time-tracking','Upload tracker', 'REPLACE /time-tracking/upload'],
    ['/time-tracking/unknown/nested', 'Upload tracker', 'REPLACE /time-tracking/upload'],
    ['/time-tracking/settings/unknown', 'Upload tracker', 'REPLACE /time-tracking/upload'],
    ['/time-tracking/trackingAdministration/unknown', 'Upload tracker', 'REPLACE /time-tracking/upload'],

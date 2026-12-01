@@ -121,10 +121,15 @@ test('uploading the same tracker twice names the earlier file and saves nothing 
   const second = await upload(page,prefix,buffer);
   await testInfo.attach('duplicate-result',{body:JSON.stringify(second.body,null,2),contentType:'application/json'});
   expect(second.response.status(),JSON.stringify(second.body)).toBe(409);
-  const duplicate = page.getByRole('alert').filter({hasText:'Already uploaded as'});
-  await expect(duplicate).toContainText(`Already uploaded as ${names[0]}`);
-  await expect(duplicate).toContainText('Nothing was saved.');
-  await expect(page.getByRole('alert').filter({hasText:/validated and uploaded successfully/i})).toHaveCount(0);
+  // Count every alert in the upload panel before looking at its text, so a
+  // second message fails the test however it is worded.
+  const panel = page.locator('.MuiPaper-root').filter({has:page.getByRole('heading',{name:'Submit Your Time Tracker',exact:true})});
+  const alerts = panel.getByRole('alert');
+  await expect(alerts).toHaveCount(1);
+  await expect(alerts).toContainText(/already uploaded as/i);
+  await expect(alerts).toContainText(names[0]);
+  await expect(alerts).toContainText('Nothing was saved');
+  await expect(page.getByText('Validation Errors',{exact:true})).toHaveCount(0);
   expect(entriesFor(prefix)).toEqual(saved);
   // No second stored file or ownership record: this test still owns exactly one.
   expect(storedUploads()).toEqual(stored);

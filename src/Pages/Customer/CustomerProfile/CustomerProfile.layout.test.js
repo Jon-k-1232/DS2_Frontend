@@ -1,128 +1,89 @@
 import React from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CustomerProfile from './CustomerProfile';
+import scopeProfile from './scopeProfile';
 import { context } from '../../../App';
 import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
-import { entitiesCall } from '../../../Services/ApiCalls/BillingEntitiesCalls';
+import { recurringCall } from '../../../Services/ApiCalls/RecurringCalls';
 
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/PostCalls', () => ({ postInvoiceCreation: jest.fn() }));
-jest.mock('../../../Services/ApiCalls/AnalyticsCalls', () => ({ downloadCustomerStatement: jest.fn() }));
 
-const client = { customer_id: 900101, customer_name: 'Fixture', is_billable: true };
-const balances = {
-   balances: [
-      { billing_entity_id: 2, name: 'Tax', billed: 100, nextStatement: 500, heldFunds: 80, heldReceiptCredit: 350, proposedStatement: 150 },
-      { billing_entity_id: 3, name: 'Books', billed: 25.5, nextStatement: 40, heldFunds: 5 }
-   ],
-   totals: { billed: 125.5, nextStatement: 540 }
-};
-const invoices = [
-   { customer_invoice_id: 1, parent_invoice_id: null, invoice_date: '2026-09-30', due_date: '2026-10-15' },
-   { customer_invoice_id: 2, parent_invoice_id: null, invoice_date: '2026-10-31', due_date: '2026-11-15' },
-   // A later balance snapshot of a statement is not a new statement.
-   { customer_invoice_id: 3, parent_invoice_id: 2, invoice_date: '2026-11-20', due_date: '2026-12-05' }
-];
-const recurringLabels = ['Recurring Client:', 'Frequency:', 'Billing Day:', 'Recurring Bill Amount:', 'Recurring Start Date:', 'Recurring End Date:'];
+const client = { customer_id: 900101, customer_name: 'Fixture', business_name: 'Fixture LLC', is_billable: true, is_customer_active: true, is_commercial_customer: true };
+const preview = (outstandingInvoiceRecords = []) => ({
+   status: 200,
+   invoicesWithDetail: [{ outstandingInvoices: { outstandingInvoiceRecords, outstandingInvoiceTotal: 0 }, invoiceTotal: 290 }]
+});
+const statement = (id, invoice_date, due_date, total_amount_due, more = {}) => ({ customer_invoice_id: id, parent_invoice_id: null, invoice_date, due_date, total_amount_due, ...more });
 
-const profile = (entityId, customerData = client, customerInvoiceData = { customerInvoices: invoices }) => (
+// The header gets its profile already limited to the selected business, as the profile route does it.
+const profile = (entityId, customerData = client, customerInvoiceData = { customerInvoices: [] }, { isDefault = false } = {}) => (
    <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
-      <CustomerProfile entityId={entityId} profileData={{ customerData: { customerData }, customerInvoiceData }} />
+      <CustomerProfile entityId={entityId} isDefaultBusiness={isDefault} businessName='Tax'
+         profileData={scopeProfile({ customerData: { customerData }, customerInvoiceData }, entityId, isDefault)} />
    </context.Provider>
 );
 const renderProfile = (...args) => render(profile(...args));
-const rowText = label => screen.getByText(label).closest('tr').textContent;
-const cells = row => Array.from(row.children, cell => cell.textContent);
+const detail = label => screen.getByRole('definition', { name: label }).textContent;
+const expectBilling = (billed, due, balance) => {
+   expect(detail('Last billed / Due')).toBe(`${billed} / ${due}`);
+   expect(detail('Last statement balance')).toBe(balance);
+};
 
-describe('All businesses', () => {
-   beforeEach(() => entitiesCall.mockResolvedValue(balances));
+beforeEach(() => {
+   sessionStorage.clear();
+   postInvoiceCreation.mockResolvedValue(preview());
+});
 
-   it('shows Billable, the statement dates, the recurring plan and a balance table with a Total row', async () => {
-      const { container } = renderProfile(null);
-      const table = await screen.findByRole('table', { name: 'Balances by business' });
-
-      expect(within(table).getAllByRole('row').map(cells)).toEqual([
-         ['Business', 'Billed', 'Next statement', 'Retainers', 'Receipt credit', 'Proposed payable'],
-         ['Tax', '$100.00', '$500.00', '$80.00', '$350.00', '$150.00'],
-         ['Books', '$25.50', '$40.00', '$5.00', '$0.00', '$40.00'],
-         ['Total', '$125.50', '$540.00', '$85.00', '$350.00', '$190.00']
-      ]);
-      expect(rowText('Billable:')).toBe('Billable:Yes');
-      expect(rowText('Last Billed:')).toBe('Last Billed:October 31, 2026');
-      expect(rowText('Invoice Due Date:')).toBe('Invoice Due Date:November 15, 2026');
-      recurringLabels.forEach(label => expect(screen.getByText(label)).toBeInTheDocument());
-      expect(screen.queryByText('Current Balance:')).not.toBeInTheDocument();
-      expect(screen.queryByText('Last Statement Balance:')).not.toBeInTheDocument();
-      expect(container).not.toHaveTextContent(/billed \$/i);
-      expect(container).not.toHaveTextContent('·');
-      // The table sits below the client name, not above it.
-      expect(screen.getByRole('heading', { name: 'Fixture' }).compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(entitiesCall).toHaveBeenCalledWith('/balances?customerId=900101');
-      expect(postInvoiceCreation).not.toHaveBeenCalled();
-   });
-
-   it('explains each column header on hover', async () => {
-      renderProfile(null);
-      const table = await screen.findByRole('table', { name: 'Balances by business' });
-      const explanations = {
-         Business: /billing business that each row/,
-         Billed: /statements that have already been issued/,
-         'Next statement': /calculated for the next statement/,
-         Retainers: /retainer and prepayment funds/,
-         'Receipt credit': /unused receipt money/,
-         'Proposed payable': /proposed for payment/
-      };
-      for (const [label, explanation] of Object.entries(explanations)) {
-         fireEvent.mouseOver(within(table).getByText(label));
-         expect(await screen.findByText(explanation)).toBeInTheDocument();
+describe('the summary card', () => {
+   it('identifies the client and keeps all detail fields available across hide, remount and show', async () => {
+      const view = renderProfile(2);
+      await screen.findByText('$290.00');
+      const card = within(screen.getByRole('region', { name: 'Client summary' }));
+      expect(card.getByRole('heading', { name: 'Fixture LLC' })).toBeVisible();
+      expect(card.getByText('Active')).toBeVisible();
+      expect(card.getByText('Commercial')).toBeVisible();
+      expect(card.getByText('Client #900101')).toBeVisible();
+      expect(card.getByRole('heading', { name: 'Billing & balances (Tax)' })).toBeVisible();
+      for (const label of ['Company', 'Contact name', 'Cell / Email', 'Billing address', 'Billing address active', 'Mailing address', 'Mailing address active',
+         'Billable', 'Last billed / Due', 'Last statement balance', 'Multiple outstanding', 'Outstanding total', 'Starting retainers',
+         'Recurring client', 'Frequency', 'Billing day', 'Amount', 'Start', 'End']) {
+         expect(card.getByText(label, { selector: 'dt' })).toBeVisible();
       }
-   });
+      expect(detail('Billing address')).toBe('—');
+      expect(detail('Mailing address')).toBe('—');
+      expect(card.queryByLabelText('Statement from')).not.toBeInTheDocument();
+      expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings.entityId).toBe(2);
 
-   it.each([
-      ['is missing', undefined],
-      ['is empty', []],
-      ['has no dated original', [{ customer_invoice_id: 9, parent_invoice_id: 7, invoice_date: '2026-11-25', due_date: '2026-12-10' }]]
-   ])('takes the statement dates from the newest parent in the tree when the flat list %s', async (_, customerInvoices) => {
-      const rows = [
-         { customer_invoice_id: 5, parent_invoice_id: null, invoice_date: '2026-08-31', due_date: '2026-09-15' },
-         { customer_invoice_id: 7, parent_invoice_id: null, invoice_date: '2026-09-30', due_date: '2026-10-15', children: [
-            { customer_invoice_id: 19, parent_invoice_id: 7, invoice_date: '2026-11-20', due_date: '2026-12-05' }
-         ] }
-      ];
-      renderProfile(null, client, { customerInvoices, treeGrid: { rows } });
-      await screen.findByRole('table', { name: 'Balances by business' });
-      expect(rowText('Last Billed:')).toBe('Last Billed:September 30, 2026');
-      expect(rowText('Invoice Due Date:')).toBe('Invoice Due Date:October 15, 2026');
-   });
-
-   it('leaves out the statement dates when the client has no statements', async () => {
-      renderProfile(null, client, { customerInvoices: [], treeGrid: { rows: [] } });
-      await screen.findByRole('table', { name: 'Balances by business' });
-      expect(screen.getByText('Billable:')).toBeInTheDocument();
-      expect(screen.queryByText('Last Billed:')).not.toBeInTheDocument();
-      expect(screen.queryByText('Invoice Due Date:')).not.toBeInTheDocument();
-   });
-
-   it('shows a dash for an empty address', async () => {
-      renderProfile(null);
-      await screen.findByRole('table', { name: 'Balances by business' });
-      expect(rowText('Billing Address:')).toBe('Billing Address:—');
-      expect(rowText('Mailing Address:')).toBe('Mailing Address:—');
+      fireEvent.click(card.getByRole('button', { name: 'Hide details' }));
+      await waitFor(() => expect(screen.queryByText('Contact name')).not.toBeInTheDocument());
+      expect(card.getByText('$290.00')).toBeVisible();
+      view.unmount();
+      renderProfile(2);
+      await screen.findByText('$290.00');
+      fireEvent.click(screen.getByRole('button', { name: 'Show details', expanded: false }));
+      expect(await screen.findByText('Contact name')).toBeVisible();
    });
 
    it('keeps a partly filled address', async () => {
-      renderProfile(null, { ...client, customer_city: 'Phoenix', customer_state: 'AZ' });
-      await screen.findByRole('table', { name: 'Balances by business' });
-      expect(rowText('Billing Address:')).toContain('Phoenix, AZ');
+      renderProfile(2, { ...client, customer_city: 'Phoenix', customer_state: 'AZ' });
+      await screen.findByText('$290.00');
+      expect(detail('Billing address')).toBe('Phoenix, AZ');
+   });
+
+   it('shows skeleton tiles until the preview resolves', async () => {
+      let finish;
+      postInvoiceCreation.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+      renderProfile(2);
+      expect(screen.getByRole('status', { name: 'Loading balances' })).toBeVisible();
+      expect(screen.queryByRole('group', { name: 'Current Balance' })).not.toBeInTheDocument();
+      await act(async () => finish(preview()));
+      expect(screen.queryByRole('status', { name: 'Loading balances' })).not.toBeInTheDocument();
+      expect(screen.getByText('$290.00')).toBeVisible();
    });
 });
 
-describe('one business without an outstanding invoice', () => {
-   const preview = (outstandingInvoiceRecords = []) => ({
-      status: 200,
-      invoicesWithDetail: [{ outstandingInvoices: { outstandingInvoiceRecords, outstandingInvoiceTotal: 0 }, invoiceTotal: 290 }]
-   });
-   const statement = (id, invoice_date, due_date, total_amount_due, more = {}) => ({ customer_invoice_id: id, parent_invoice_id: null, invoice_date, due_date, total_amount_due, ...more });
+describe('without an outstanding invoice', () => {
    const rows = [
       statement(1, '2026-08-31', '2026-09-15', 80, { billing_entity_id: 2 }),
       statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: '2' }),
@@ -130,54 +91,59 @@ describe('one business without an outstanding invoice', () => {
       statement(3, '2026-10-31', '2026-11-15', 999, { billing_entity_id: 3 }),
       statement(4, '2026-11-20', '2026-12-05', 0, { billing_entity_id: 2, parent_invoice_id: 2 })
    ];
-   const expectBilling = (billed, due, balance) => {
-      expect(rowText('Last Billed:')).toBe(`Last Billed:${billed}`);
-      expect(rowText('Invoice Due Date:')).toBe(`Invoice Due Date:${due}`);
-      expect(rowText('Last Statement Balance:')).toBe(`Last Statement Balance:${balance}`);
-   };
 
    it.each([
       ['flat list', { customerInvoices: rows }],
       ['statement tree', { customerInvoices: [], treeGrid: { rows } }]
    ])('uses the newest original statement of the selected business from the %s', async (_, customerInvoiceData) => {
-      postInvoiceCreation.mockResolvedValue(preview());
       renderProfile(2, client, customerInvoiceData);
-      await screen.findByText('290');
-      expectBilling('September 30, 2026', 'October 15, 2026', '125');
+      await screen.findByText('$290.00');
+      expectBilling('Sep 30, 2026', 'Oct 15, 2026', '$125.00');
+      expect(screen.getByRole('group', { name: 'Current Balance' })).not.toHaveTextContent('Due');
+   });
+
+   it.each([
+      ['is missing', undefined],
+      ['is empty', []],
+      ['has no dated original', [{ customer_invoice_id: 9, parent_invoice_id: 7, invoice_date: '2026-11-25', due_date: '2026-12-10' }]]
+   ])('takes the statement from the newest parent in the tree when the flat list %s', async (_, customerInvoices) => {
+      const tree = [
+         statement(5, '2026-08-31', '2026-09-15', 40),
+         statement(7, '2026-09-30', '2026-10-15', 60, { children: [statement(19, '2026-11-20', '2026-12-05', 0, { parent_invoice_id: 7 })] })
+      ];
+      renderProfile(2, client, { customerInvoices, treeGrid: { rows: tree } }, { isDefault: true });
+      await screen.findByText('$290.00');
+      expectBilling('Sep 30, 2026', 'Oct 15, 2026', '$60.00');
    });
 
    it('uses a newer original from the tree when the flat list has an older matching original', async () => {
       const october = statement(5, '2026-10-31', '2026-11-15', 160, { billing_entity_id: 2 });
-      postInvoiceCreation.mockResolvedValue(preview());
       renderProfile(2, client, { customerInvoices: [rows[1]], treeGrid: { rows: [{ children: [october] }] } });
-      await screen.findByText('290');
-      expectBilling('October 31, 2026', 'November 15, 2026', '160');
+      await screen.findByText('$290.00');
+      expectBilling('Oct 31, 2026', 'Nov 15, 2026', '$160.00');
    });
 
    it('shows dashes when only a nested snapshot names a business', async () => {
       const snapshot = statement(3, '2026-11-20', '2026-12-05', 50, { parent_invoice_id: 2, billing_entity_id: 3 });
       const original = statement(2, '2026-10-31', '2026-11-15', 125, { children: [snapshot] });
-      postInvoiceCreation.mockResolvedValue(preview());
       renderProfile(2, client, { treeGrid: { rows: [original] } });
-      await screen.findByText('290');
+      await screen.findByText('$290.00');
       expectBilling('—', '—', '—');
    });
 
-   it('uses the newest untagged original, breaking date ties by invoice ID', async () => {
-      postInvoiceCreation.mockResolvedValue(preview());
+   it('uses the newest untagged original for the default business, breaking date ties by invoice ID', async () => {
       renderProfile(2, client, { customerInvoices: [
          statement(11, '2026-09-30', '2026-10-15', 125),
          statement('9', '2026-10-31', '2026-11-12', 90),
          statement('10', '2026-10-31', '2026-11-15', 0)
-      ] });
-      await screen.findByText('290');
-      expectBilling('October 31, 2026', 'November 15, 2026', '0');
+      ] }, { isDefault: true });
+      await screen.findByText('$290.00');
+      expectBilling('Oct 31, 2026', 'Nov 15, 2026', '$0.00');
    });
 
    it('shows dashes when the selected business has no statement', async () => {
-      postInvoiceCreation.mockResolvedValue(preview());
       renderProfile(5, client, { customerInvoices: rows });
-      await screen.findByText('290');
+      await screen.findByText('$290.00');
       expectBilling('—', '—', '—');
    });
 
@@ -188,18 +154,22 @@ describe('one business without an outstanding invoice', () => {
       ['in the flat list', { customerInvoices: [matching, newerUntagged] }],
       ['in the statement tree', { customerInvoices: [], treeGrid: { rows: [matching, newerUntagged] } }],
       ['in the flat list, with the business statement only in the tree', { customerInvoices: [newerUntagged], treeGrid: { rows: [matching] } }]
-   ])('ignores a newer statement that names no business %s when other statements name one', async (_, customerInvoiceData) => {
-      postInvoiceCreation.mockResolvedValue(preview());
-      renderProfile(2, client, customerInvoiceData);
-      await screen.findByText('290');
-      expectBilling('September 30, 2026', 'October 15, 2026', '125');
+   ])('counts a statement that names no business %s only for the default business', async (_, customerInvoiceData) => {
+      const view = renderProfile(2, client, customerInvoiceData);
+      await screen.findByText('$290.00');
+      expectBilling('Sep 30, 2026', 'Oct 15, 2026', '$125.00');
+      view.unmount();
+
+      renderProfile(2, client, customerInvoiceData, { isDefault: true });
+      await screen.findByText('$290.00');
+      expectBilling('Oct 31, 2026', 'Nov 15, 2026', '$999.00');
    });
 
    it('keeps the outstanding invoice ahead of a newer statement', async () => {
       postInvoiceCreation.mockResolvedValue(preview([{ invoice_date: '2026-08-31', due_date: '2026-09-15', total_amount_due: 80 }]));
       renderProfile(2, client, { customerInvoices: rows });
-      await screen.findByText('290');
-      expectBilling('August 31, 2026', 'September 15, 2026', '80');
+      await screen.findByText('$290.00');
+      expectBilling('Aug 31, 2026', 'Sep 15, 2026', '$80.00');
    });
 
    it.each([
@@ -207,10 +177,9 @@ describe('one business without an outstanding invoice', () => {
       ['blank', '   '],
       ['null', null]
    ])('shows a dash for a statement balance that is %s', async (_, amount) => {
-      postInvoiceCreation.mockResolvedValue(preview());
-      renderProfile(2, client, { customerInvoices: [statement(2, '2026-10-31', '2026-11-15', amount)] });
-      await screen.findByText('290');
-      expectBilling('October 31, 2026', 'November 15, 2026', '—');
+      renderProfile(2, client, { customerInvoices: [statement(2, '2026-10-31', '2026-11-15', amount)] }, { isDefault: true });
+      await screen.findByText('$290.00');
+      expectBilling('Oct 31, 2026', 'Nov 15, 2026', '—');
    });
 
    it('does not fall back when the invoice preview fails', async () => {
@@ -224,66 +193,87 @@ describe('one business without an outstanding invoice', () => {
       ['a network failure', new Error('Network Error'), 'Network Error'],
       ['an HTTP failure', Object.assign(new Error('Request failed'), { response: { data: { message: 'Preview failed.' } } }), 'Preview failed.']
    ])('shows the error and dashes when the invoice preview rejects with %s, until another business is selected', async (_, error, message) => {
-      postInvoiceCreation.mockRejectedValueOnce(error).mockResolvedValue(preview());
+      postInvoiceCreation.mockRejectedValueOnce(error);
       const { rerender } = renderProfile(2, client, { customerInvoices: rows });
       expect(await screen.findByRole('alert')).toHaveTextContent(message);
       expectBilling('—', '—', '—');
 
       rerender(profile(3, client, { customerInvoices: rows }));
-      await screen.findByText('290');
+      await screen.findByText('$290.00');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
    });
 
    it('ignores a rejected preview of a business that is no longer selected', async () => {
       let rejectFirst;
-      postInvoiceCreation
-         .mockImplementationOnce(() => new Promise((_, reject) => { rejectFirst = reject; }))
-         .mockResolvedValue(preview());
+      postInvoiceCreation.mockImplementationOnce(() => new Promise((_, reject) => { rejectFirst = reject; }));
       const { rerender } = renderProfile(3, client, { customerInvoices: rows });
       rerender(profile(2, client, { customerInvoices: rows }));
-      await screen.findByText('290');
+      await screen.findByText('$290.00');
       await act(async () => rejectFirst(new Error('Network Error')));
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      expectBilling('September 30, 2026', 'October 15, 2026', '125');
+      expectBilling('Sep 30, 2026', 'Oct 15, 2026', '$125.00');
    });
 });
 
-describe('one business', () => {
-   it('shows the billing status and balance rows with their hover explanations', async () => {
-      postInvoiceCreation.mockResolvedValue({ status: 200, invoicesWithDetail: [{
-         outstandingInvoices: { outstandingInvoiceRecords: [{ invoice_date: '2026-08-31', due_date: '2026-09-15', total_amount_due: 210 }], outstandingInvoiceTotal: 200 },
-         retainers: { retainerTotal: -60 },
-         remainingRetainer: -40,
-         payments: { paymentsReceivedTotal: -80, paymentTotal: -50 },
-         transactions: { transactionsTotal: 140 },
-         retainerAppliedToInvoice: -20,
-         invoiceTotal: 290
-      }] });
-      renderProfile(2);
-      expect(await screen.findByText('290')).toBeInTheDocument();
-
-      expect(rowText('Billable:')).toBe('Billable:Yes');
-      // The dates come from the invoice preview, not the profile's statement list.
-      expect(rowText('Last Billed:')).toBe('Last Billed:August 31, 2026');
-      expect(rowText('Invoice Due Date:')).toBe('Invoice Due Date:September 15, 2026');
-      expect(rowText('Last Statement Balance:')).toBe('Last Statement Balance:210');
-      expect(rowText('Multiple Outstanding Invoices:')).toBe('Multiple Outstanding Invoices:No');
-      recurringLabels.forEach(label => expect(screen.getByText(label)).toBeInTheDocument());
-      expect(screen.queryByRole('table', { name: 'Balances by business' })).not.toBeInTheDocument();
-
-      const tooltipRows = [
-         ['Current Outstanding Invoices Total:', '200', /total amount of all outstanding invoices/],
-         ['Starting Retainers/ Pre Payments:', '-60', /retainer at the start of the cycle/],
-         ['Current Retainer/ Pre Payment:', '-40', /current total of all retainers/],
-         ['Payments Since Last Bill:', '-80', /All receipts since the last statement/],
-         ['Total Charges This Cycle:', '140', /All charges, and time transactions/],
-         ['Current Balance:', '290', 'Retainers applied this cycle:']
-      ];
-      for (const [label, value, explanation] of tooltipRows) {
-         const row = screen.getAllByText(label)[0].closest('tr');
-         expect(row.textContent).toBe(label + value);
-         fireEvent.mouseOver(row);
-         expect(await screen.findByText(explanation)).toBeInTheDocument();
-      }
+describe('the recurring plan section', () => {
+   const plan = (recurring_customer_id, billing_entity_id, recurring_bill_amount, more = {}) => ({
+      recurring_customer_id, billing_entity_id, recurring_bill_amount, customer_id: client.customer_id,
+      subscription_frequency: 'monthly', bill_on_date: 1, start_date: '2026-01-01', end_date: null, is_recurring_customer_active: true, ...more
    });
+
+   it('shows each active plan of the selected business, and plans naming no business only under the default', async () => {
+      recurringCall.mockResolvedValue({ plans: [plan(1, 2, '125.00'), plan(2, '2', '40.00', { end_date: '2026-12-31' }), plan(3, null, '75.00'), plan(4, 3, '999.00')] });
+      const view = renderProfile(2);
+      await screen.findByText('$125.00');
+      expect(detail('Recurring client')).toBe('Yes');
+      expect(screen.getByText('$40.00')).toBeVisible();
+      expect(screen.getAllByRole('definition', { name: 'End' }).map(end => end.textContent)).toEqual(['N/A', 'Dec 31, 2026']);
+      view.unmount();
+
+      renderProfile(5, client, undefined, { isDefault: true });
+      await screen.findByText('$75.00');
+      expect(detail('Amount')).toBe('$75.00');
+   });
+
+   it('shows dashes and a retry, not "No", when the plans cannot be read', async () => {
+      recurringCall.mockRejectedValueOnce(new Error('Plans unavailable.')).mockResolvedValue({ plans: [plan(1, 2, '125.00')] });
+      renderProfile(2, { ...client, is_recurring: true, recurring_bill_amount: 999 });
+      expect(await screen.findByRole('alert')).toHaveTextContent('Recurring plans could not be loaded. Plans unavailable.');
+      expect(detail('Recurring client')).toBe('—');
+      expect(detail('Amount')).toBe('—');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+      await screen.findByText('$125.00');
+      expect(detail('Recurring client')).toBe('Yes');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+   });
+});
+
+it('formats each balance tile and explains it on hover', async () => {
+   postInvoiceCreation.mockResolvedValue({ status: 200, invoicesWithDetail: [{
+      outstandingInvoices: { outstandingInvoiceRecords: [{ invoice_date: '2026-08-31', due_date: '2026-09-15', total_amount_due: 210 }, {}], outstandingInvoiceTotal: 1200 },
+      retainers: { retainerTotal: -60 }, remainingRetainer: -40, payments: { paymentsReceivedTotal: -80, paymentTotal: -50 },
+      transactions: { transactionsTotal: 140 }, retainerAppliedToInvoice: -20, invoiceTotal: 1270
+   }] });
+   renderProfile(2);
+   await screen.findByText('$1,270.00');
+   expectBilling('Aug 31, 2026', 'Sep 15, 2026', '$210.00');
+   expect(detail('Starting retainers')).toBe('$60.00');
+   const tiles = [
+      ['Current Balance', '$1,270.00', 'Due Sep 15, 2026', /Payments this cycle-\$50.00Retainers applied this cycle-\$20.00/],
+      ['Outstanding Total', '$1,200.00', 'Multiple open: Yes (2)', /all outstanding invoices/],
+      ['Charges This Cycle', '$140.00', 'Last billed Aug 31, 2026', 'All charges, and time transactions are reflected.'],
+      ['Payments Since Last Bill', '$80.00', 'Includes $20.00 retainer', /Receipts total\$80.00Retainer payment total\$20.00/],
+      ['Current Retainer', '$40.00', 'Starting cycle: $60.00', /retainers held for this client/]
+   ];
+   for (const [name, amount, note, explanation] of tiles) {
+      const tile = screen.getByRole('group', { name });
+      expect(within(tile).getByText(amount)).toBeVisible();
+      expect(tile).toHaveTextContent(note);
+      fireEvent.mouseOver(tile);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(explanation);
+      fireEvent.mouseLeave(tile);
+      await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+   }
 });

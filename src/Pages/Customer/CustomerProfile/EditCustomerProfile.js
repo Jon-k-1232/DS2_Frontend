@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useContext } from 'react';
 import { Stack, Button, Alert, Box } from '@mui/material';
 import NameForm from '../CustomerForms/AddCustomer/FormSubComponents/NameForm';
 import AddressForm from '../CustomerForms/AddCustomer/FormSubComponents/AddressForm';
@@ -12,6 +12,7 @@ import RecurringCustomerForm from '../CustomerForms/AddCustomer/FormSubComponent
 import { context } from '../../../App';
 import dayjs from 'dayjs';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import LoadError from '../../../Components/LoadError';
 import ConfirmDialog from '../../../Components/Dialogs/ConfirmDialog';
 
 const initialState = {
@@ -40,7 +41,64 @@ const initialState = {
    isCustomerRecurring: false
 };
 
-export default function EditCustomerProfile({ profileData, setCallProfileData, customerData, setCustomerData }) {
+const sharedContactFields = customerContactInformation => {
+   // Prefer separately-stored first/last name fields if the profile ever
+   // provides them directly (customers only stores a single combined
+   // customer_name today, so this branch is currently always skipped —
+   // but it's the correct, lossless source the moment it exists).
+   let firstName;
+   let lastName;
+   if (customerContactInformation.customer_first_name != null || customerContactInformation.customer_last_name != null) {
+      firstName = customerContactInformation.customer_first_name || '';
+      lastName = customerContactInformation.customer_last_name || '';
+   } else {
+      const customerName = customerContactInformation.customer_name || '';
+      // Split on the LAST space instead of the first — a multi-word FIRST
+      // name ("Mary Ann Smith" -> first "Mary Ann", last "Smith")
+      // round-trips intact instead of being truncated to its first word.
+      // This is the mirror image of a multi-word LAST name (single-word
+      // first, multi-word last), which splitting on the first space
+      // already handles correctly. A name that is multi-word on BOTH
+      // sides can't be split unambiguously either way without a stored
+      // first/last field (see the branch above).
+      const lastSpaceIndex = customerName.lastIndexOf(' ');
+      if (lastSpaceIndex === -1) {
+         firstName = customerName;
+         lastName = '';
+      } else {
+         firstName = customerName.slice(0, lastSpaceIndex);
+         lastName = customerName.slice(lastSpaceIndex + 1);
+      }
+   }
+
+   return {
+      ...initialState,
+      accountID: customerContactInformation.account_id,
+      customerBusinessName: customerContactInformation.business_name,
+      createdAt: customerContactInformation.created_at,
+      createdByUserID: customerContactInformation.created_by_user_id,
+      customerCity: customerContactInformation.customer_city,
+      customerEmail: customerContactInformation.customer_email,
+      customerID: customerContactInformation.customer_id,
+      customerInfoID: customerContactInformation.customer_info_id,
+      customerFirstName: firstName,
+      customerLastName: lastName,
+      customerPhone: customerContactInformation.customer_phone,
+      customerState: customerContactInformation.customer_state,
+      customerStreet: customerContactInformation.customer_street,
+      customerZip: customerContactInformation.customer_zip,
+      displayName: customerContactInformation.display_name,
+      isCustomerBillable: customerContactInformation.is_billable,
+      isCommercialCustomer: customerContactInformation.is_commercial_customer,
+      isCustomerActive: customerContactInformation.is_customer_active,
+      isCustomerBillingAddress: customerContactInformation.is_customer_billing_address,
+      isCustomerMailingAddress: customerContactInformation.is_customer_mailing_address,
+      isCustomerPhysicalAddress: customerContactInformation.is_customer_physical_address,
+      isCustomerAddressActive: customerContactInformation.is_this_address_active
+   };
+};
+
+export default function EditCustomerProfile({ profileData, initialContact, entityId, setCallProfileData, customerData, setCustomerData }) {
    const navigate = useNavigate();
    const { customerId } = useParams();
    const { search } = useLocation();
@@ -50,7 +108,9 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
    } = useContext(context);
 
    const [postStatus, setPostStatus] = useState(null);
-   const [selectedItems, setSelectedItems] = useState(initialState);
+   const record = profileData?.status === 200 ? profileData.customerData?.customerData : null;
+   const contact = initialContact || record;
+   const [selectedItems, setSelectedItems] = useState(() => contact ? sharedContactFields(contact) : initialState);
    const [confirmingDelete, setConfirmingDelete] = useState(false);
 
    const { isCustomerRecurring } = selectedItems;
@@ -58,100 +118,35 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
       selectedItems.displayName || selectedItems.customerBusinessName || [selectedItems.customerFirstName, selectedItems.customerLastName].filter(Boolean).join(' ') || 'this client';
 
    useEffect(() => {
-      // profileData is only ever a real customer to edit when it's a
-      // successful load carrying the actual contact record — a body-shaped
-      // error ({status: 404, message: '...'}, no customerData at all) is a
-      // non-empty object too, so the old `Object.keys(profileData).length`
-      // check let it through into setInitialState()'s unguarded
-      // `profileData.customerData.customerData` destructure, throwing a
-      // TypeError instead of just navigating away like the "no profile at
-      // all" case already did.
-      if (profileData?.status === 200 && profileData?.customerData?.customerData) {
-         setInitialState();
-      } else {
-         navigate('/clients');
-      }
-      // eslint-disable-next-line
-   }, [profileData]);
+      if (!contact) navigate('/clients');
+   }, [contact, navigate]);
 
-   const setInitialState = () => {
-      const {
-         customerData: { customerData: customerContactInformation }
-      } = profileData;
+   // Replace only business-specific fields before the new selection can be edited or submitted.
+   useLayoutEffect(() => {
+      if (!record) return;
+      setSelectedItems(previous => ({
+         ...previous,
+         billOnDate: record.bill_on_date,
+         endDate: record.end_date,
+         isCustomerRecurring: record.is_recurring || false,
+         recurringAmount: record.recurring_bill_amount ?? '',
+         startDate: record.start_date,
+         subscriptionFrequency: record.subscription_frequency || 'Monthly',
+         selectedStartDate: dayjs(record.start_date),
+         billingCycle: record.bill_on_date,
+         recurringCustomerID: record.recurring_customer_id
+      }));
+   }, [record, entityId]);
 
-      // Prefer separately-stored first/last name fields if the profile ever
-      // provides them directly (customers only stores a single combined
-      // customer_name today, so this branch is currently always skipped —
-      // but it's the correct, lossless source the moment it exists).
-      let firstName;
-      let lastName;
-      if (customerContactInformation.customer_first_name != null || customerContactInformation.customer_last_name != null) {
-         firstName = customerContactInformation.customer_first_name || '';
-         lastName = customerContactInformation.customer_last_name || '';
-      } else {
-         const customerName = customerContactInformation.customer_name || '';
-         // Split on the LAST space instead of the first — a multi-word FIRST
-         // name ("Mary Ann Smith" -> first "Mary Ann", last "Smith")
-         // round-trips intact instead of being truncated to its first word.
-         // This is the mirror image of a multi-word LAST name (single-word
-         // first, multi-word last), which splitting on the first space
-         // already handles correctly. A name that is multi-word on BOTH
-         // sides can't be split unambiguously either way without a stored
-         // first/last field (see the branch above).
-         const lastSpaceIndex = customerName.lastIndexOf(' ');
-         if (lastSpaceIndex === -1) {
-            firstName = customerName;
-            lastName = '';
-         } else {
-            firstName = customerName.slice(0, lastSpaceIndex);
-            lastName = customerName.slice(lastSpaceIndex + 1);
-         }
-      }
-
-      setSelectedItems({
-         ...selectedItems,
-         accountID: customerContactInformation.account_id,
-         billOnDate: customerContactInformation.bill_on_date,
-         customerBusinessName: customerContactInformation.business_name,
-         createdAt: customerContactInformation.created_at,
-         createdByUserID: customerContactInformation.created_by_user_id,
-         customerCity: customerContactInformation.customer_city,
-         customerEmail: customerContactInformation.customer_email,
-         customerID: customerContactInformation.customer_id,
-         customerInfoID: customerContactInformation.customer_info_id,
-         customerFirstName: firstName,
-         customerLastName: lastName,
-         customerPhone: customerContactInformation.customer_phone,
-         customerState: customerContactInformation.customer_state,
-         customerStreet: customerContactInformation.customer_street,
-         customerZip: customerContactInformation.customer_zip,
-         displayName: customerContactInformation.display_name,
-         endDate: customerContactInformation.end_date,
-         isCustomerBillable: customerContactInformation.is_billable,
-         isCommercialCustomer: customerContactInformation.is_commercial_customer,
-         isCustomerActive: customerContactInformation.is_customer_active,
-         isCustomerBillingAddress: customerContactInformation.is_customer_billing_address,
-         isCustomerMailingAddress: customerContactInformation.is_customer_mailing_address,
-         isCustomerPhysicalAddress: customerContactInformation.is_customer_physical_address,
-         isCustomerRecurring: customerContactInformation.is_recurring || false,
-         isCustomerAddressActive: customerContactInformation.is_this_address_active,
-         recurringAmount: customerContactInformation.recurring_bill_amount || '',
-         startDate: customerContactInformation.start_date,
-         subscriptionFrequency: customerContactInformation.subscription_frequency || 'Monthly',
-         selectedStartDate: dayjs(customerContactInformation.start_date),
-         billingCycle: customerContactInformation.bill_on_date,
-         recurringCustomerID: customerContactInformation.recurring_customer_id
-      });
-   };
-
-   const createForm = Component => (
+   const createForm = (Component, props) => (
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2 }}>
-         <Component selectedItems={selectedItems} setSelectedItems={setSelectedItems} />
+         <Component selectedItems={selectedItems} setSelectedItems={setSelectedItems} {...props} />
       </Stack>
    );
 
    const handleSubmit = async () => {
-      const dataToPost = formObjectForCustomerPost(selectedItems, loggedInUser);
+      if (!record || !entityId) return;
+      const dataToPost = formObjectForCustomerPost({ ...selectedItems, entityId }, loggedInUser);
       let postedItem;
       try {
          postedItem = await putEditCustomer(dataToPost, accountID, userID);
@@ -206,14 +201,16 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
             {createForm(NameForm)}
             {createForm(AddressTypeSelections)}
             {createForm(AddressForm)}
-            {createForm(CustomerSettings)}
-            {isCustomerRecurring && createForm(RecurringCustomerForm)}
+            {record ? createForm(CustomerSettings) : profileData ? (
+               <LoadError message={profileData.message || 'Unable to load client settings.'} onRetry={() => setCallProfileData(new Date())} />
+            ) : <div role='status'>Loading client settings…</div>}
+            {record && isCustomerRecurring && createForm(RecurringCustomerForm, { showBusinessPicker: false })}
             <Box style={{ display: 'flex', justifyContent: 'center' }}>
                <Box style={{ marginRight: '10px' }}>
                   <Button onClick={() => setConfirmingDelete(true)}>Delete Client</Button>
                </Box>
                <Box>
-                  <Button style={{ marginLeft: '10px' }} onClick={handleSubmit}>
+                  <Button disabled={!record || !entityId} style={{ marginLeft: '10px' }} onClick={handleSubmit}>
                      Submit Edit
                   </Button>
                </Box>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import CustomerProfilePayments from './CustomerProfilePayments';
 import CustomerRetainers from './CustomerRetainers';
@@ -34,6 +34,7 @@ test('jump links identify both headed grids and the receipt list follows the sel
    const receipts = screen.getByRole('region', { name: 'Receipts' });
    expect(within(nav).getByRole('link', { name: 'Receipts' }).hash).toBe('#' + receipts.id);
    expect(within(receipts).getByRole('heading', { name: 'Payment receipts' })).toBeVisible();
+<<<<<<< ours
    const receiptRows = () => within(within(receipts).getByRole('grid'));
    expect(await receiptRows().findByRole('link', { name: 'Receipt #31' })).toBeVisible();
    expect(receiptRows().queryByRole('link', { name: 'Receipt #42' })).not.toBeInTheDocument();
@@ -42,6 +43,18 @@ test('jump links identify both headed grids and the receipt list follows the sel
    expect(await receiptRows().findByRole('link', { name: 'Receipt #42' })).toBeVisible();
    expect(receiptRows().getByRole('link', { name: 'Receipt #31' })).toBeVisible();
    expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&customerId=7');
+=======
+   expect(await within(receipts).findByText('No receipts match this business.')).toBeVisible();
+   expect(within(receipts).getByRole('grid')).toBeVisible();
+   // Payments are received on the Payments screens, not from a client profile.
+   expect(within(receipts).queryByRole('link', { name: 'Receive payment' })).not.toBeInTheDocument();
+   expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=3&customerId=7');
+   rerender(page(4));
+   await waitFor(() => expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=4&customerId=7'));
+   expect(await within(receipts).findByText('No receipts match this business.')).toBeVisible();
+   expect(within(receipts).getByRole('grid')).toBeVisible();
+   expect(within(receipts).queryByRole('link', { name: 'Receive payment' })).not.toBeInTheDocument();
+>>>>>>> theirs
 });
 
 test('the retainer ledger expands before the credit notice and events', () => {

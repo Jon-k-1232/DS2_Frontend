@@ -1,17 +1,19 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { defaultWorkThrough } from '../../Invoices/CreateNewInvoice/billingPeriod';
 import { context } from '../../../App';
 import { entitiesCall } from '../../../Services/ApiCalls/BillingEntitiesCalls';
 import CustomerProfileSubRoutes from '../../../Routes/GroupedRoutes/CustomerRoutes/CustomerProfileSubRoutes';
 import { fetchAccountExplanation, fetchCustomerProfileInformation, fetchIntegrityFlags } from '../../../Services/ApiCalls/FetchCalls';
+import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
 
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({
    fetchCustomerProfileInformation: jest.fn(), fetchAccountExplanation: jest.fn(), fetchIntegrityFlags: jest.fn(), acknowledgeIntegrityFlag: jest.fn()
 }));
-jest.mock('./CustomerProfile', () => () => null);
+// The profile header is real: it holds the Business selector.
+jest.mock('../../../Services/ApiCalls/PostCalls', () => ({ postInvoiceCreation: jest.fn() }));
 jest.mock('./CustomerProfileInvoices', () => () => null);
 jest.mock('./CustomerProfileTransactions', () => () => null);
 jest.mock('./CustomerProfileJobs', () => () => null);
@@ -29,6 +31,9 @@ function Where() {
    const navigate = useNavigate();
    return <><div data-testid='where'>{location.pathname + location.search}</div><button onClick={() => navigate(-1)}>Back</button></>;
 }
+const firm = value => value === '3' ? 'Firm A' : 'Firm B';
+const pickerShows = value => screen.findByRole('button', { name: firm(value), pressed: true });
+const choose = async value => fireEvent.click(await screen.findByRole('button', { name: firm(value) }));
 const renderProfile = (url, accessLevel = 'Manager') => render(
    <MemoryRouter initialEntries={[url]}>
       <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local', accessLevel } }}>
@@ -42,16 +47,18 @@ const renderProfile = (url, accessLevel = 'Manager') => render(
 
 beforeEach(() => {
    jest.clearAllMocks();
-   entitiesCall.mockResolvedValue({ entities: [
-      { billing_entity_id: 3, name: 'Firm A', active: true },
+   const entities = [
+      { billing_entity_id: 3, name: 'Firm A', active: true, is_default: true },
       { billing_entity_id: 5, name: 'Firm B', active: true }
-   ] });
+   ];
+   entitiesCall.mockImplementation(async path => (path ? { balances: [] } : { entities }));
+   postInvoiceCreation.mockResolvedValue({ status: 200, invoicesWithDetail: [{}] });
    fetchCustomerProfileInformation.mockResolvedValue({ status: 200, customerData: { customerData: { customer_id: 7, customer_name: 'Dummy Client LLC' } } });
    fetchAccountExplanation.mockResolvedValue(explanation);
    fetchIntegrityFlags.mockResolvedValue({ status: 200, flags: [] });
 });
 
-test('an Account audit link selects its business; switching to another business or All through the profile picker sticks', async () => {
+test('an Account audit link selects its business; switching businesses through the profile selector sticks', async () => {
    renderProfile('/clients/7/explain?entityId=3');
    expect(await screen.findByText(/Nothing to fix/)).toBeVisible();
    expect(fetchCustomerProfileInformation).toHaveBeenCalledTimes(1);
@@ -60,11 +67,11 @@ test('an Account audit link selects its business; switching to another business 
    expect(fetchIntegrityFlags).toHaveBeenCalledTimes(1);
    expect(fetchAccountExplanation).toHaveBeenLastCalledWith(9001, 90013, 7, 'local', { entityId: 3, workThroughDate: defaultWorkThrough() });
 
-   fireEvent.change(screen.getByRole('combobox'), { target: { value: '5' } });
+   await choose('5');
    // The old profile is not shown for the new business: Explain waits for the profile of business 5.
-   expect(screen.getByRole('status')).toHaveTextContent('Loading...');
+   expect(screen.getByRole('region', { name: 'Loading client summary', busy: true })).toBeVisible();
    expect(await screen.findByText(/Nothing to fix/)).toBeVisible();
-   expect(screen.getByRole('combobox')).toHaveValue('5');
+   await pickerShows('5');
    expect(screen.getByTestId('where')).toHaveTextContent(/^\/clients\/7\/explain\?entityId=5$/);
    expect(fetchCustomerProfileInformation).toHaveBeenCalledTimes(2);
    expect(fetchCustomerProfileInformation).toHaveBeenLastCalledWith(9001, 90013, 7, 'local', 5);
@@ -74,50 +81,49 @@ test('an Account audit link selects its business; switching to another business 
    expect(fetchAccountExplanation).toHaveBeenLastCalledWith(9001, 90013, 7, 'local', { entityId: 5, workThroughDate: defaultWorkThrough() });
    expect(fetchIntegrityFlags).toHaveBeenLastCalledWith(9001, 90013, 7, 'local', { entityId: 5 });
 
-   fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
+   await choose('3');
    expect(await screen.findByText(/Nothing to fix/)).toBeVisible();
-   expect(screen.getByRole('combobox')).toHaveValue('');
-   expect(screen.getByTestId('where')).toHaveTextContent(/^\/clients\/7\/explain$/);
-   await waitFor(() => expect(fetchAccountExplanation).toHaveBeenLastCalledWith(9001, 90013, 7, 'local', { entityId: null, workThroughDate: defaultWorkThrough() }));
-   // Business 3 was never put back after the user left it, and each picker change read once.
+   await pickerShows('3');
+   expect(screen.getByTestId('where')).toHaveTextContent(/^\/clients\/7\/explain\?entityId=3$/);
+   // Each selector change read once, for the chosen business.
    const entityIds = fetchAccountExplanation.mock.calls.map(call => call[4].entityId);
-   expect(entityIds).toEqual([3, 5, null]);
-   expect(fetchIntegrityFlags.mock.calls.map(call => call[4].entityId)).toEqual([3, 5, null]);
+   expect(entityIds).toEqual([3, 5, 3]);
+   expect(fetchIntegrityFlags.mock.calls.map(call => call[4].entityId)).toEqual([3, 5, 3]);
 });
 
-test('choosing a business from All updates the URL and preserves it across reload and tab navigation', async () => {
+test('choosing another business updates the URL and preserves it across reload and tab navigation', async () => {
    const view = renderProfile('/clients/7/explain?workThroughDate=2026-10-15');
    await screen.findByText(/Nothing to fix/);
-   fireEvent.change(screen.getByRole('combobox'), { target: { value: '5' } });
+   await choose('5');
    await screen.findByText(/Nothing to fix/);
    const url = screen.getByTestId('where').textContent;
    expect(url).toBe('/clients/7/explain?workThroughDate=2026-10-15&entityId=5');
    view.unmount();
    renderProfile(url);
    await screen.findByText(/Nothing to fix/);
-   expect(screen.getByRole('combobox')).toHaveValue('5');
+   await pickerShows('5');
    expect(fetchAccountExplanation).toHaveBeenLastCalledWith(9001, 90013, 7, 'local', { entityId: 5, workThroughDate: '2026-10-15' });
    fireEvent.click(screen.getByRole('tab', { name: 'Statements' }));
-   await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('5'));
+   await pickerShows('5');
    expect(screen.getByRole('tab', { name: 'Statements' })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('Back from a business-specific fix restores All and the prior work-through date', async () => {
+test('Back from a business-specific fix restores the prior business and work-through date', async () => {
    fetchAccountExplanation.mockResolvedValue({ ...explanation, issues: [{
       code: 'unlinked_payments', severity: 'money', customerId: 7, entityId: 3, entityName: 'Firm A', title: 'Unlinked payments',
       explanation: 'A payment is unlinked.', amount: 20, refs: [{ kind: 'payment', id: 14 }], refCount: 1,
       suggestedFix: { action: 'link_payments', label: 'Apply these payments to a statement', route: '/payments?customerId=7&entityId=3' }
    }] });
-   const previous = '/clients/7/explain?workThroughDate=2026-10-15';
+   const previous = '/clients/7/explain?workThroughDate=2026-10-15&entityId=5';
    renderProfile(previous);
    fireEvent.click(await screen.findByRole('button', { name: 'Apply these payments to a statement' }));
-   await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('3'));
+   await pickerShows('3');
    expect(screen.getByTestId('where')).toHaveTextContent('/clients/7/receipts?entityId=3');
    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
    await screen.findByRole('article');
-   expect(screen.getByRole('combobox')).toHaveValue('');
+   await pickerShows('5');
    expect(screen.getByTestId('where').textContent).toBe(previous);
-   expect(fetchAccountExplanation).toHaveBeenLastCalledWith(9001, 90013, 7, 'local', { entityId: null, workThroughDate: '2026-10-15' });
+   expect(fetchAccountExplanation).toHaveBeenLastCalledWith(9001, 90013, 7, 'local', { entityId: 5, workThroughDate: '2026-10-15' });
 });
 
 test('Retry on the Explain URL repeats the failed profile request before loading the explanation', async () => {

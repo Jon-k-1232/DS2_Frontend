@@ -32,12 +32,13 @@ test('the chevron expands and collapses a group without changing the page',()=>{
  expect(screen.getByRole('button',{name:'Expand Billing menu'})).toHaveAttribute('aria-expanded','false');
  expect(screen.getByRole('status')).toHaveTextContent('/clients');
 });
-test('a group opens the first page this role may see',()=>{
- mount('/time-tracking/upload','employee');
- const payments=buildSidebarRoutes({accessLevel:'employee'}).find(g=>g.title==='Payments & Credits');
- fireEvent.click(group('Payments & Credits'));
- expect(screen.getByRole('status')).toHaveTextContent(payments.children[0].path);
- expect(screen.queryByRole('link',{name:'Receive payment',exact:true})).not.toBeInTheDocument();
+test('a group opens the first page this role may see, and a group with none is absent',()=>{
+ mount('/time-tracking/history','employee');
+ fireEvent.click(group('Time Tracking'));
+ expect(screen.getByRole('status')).toHaveTextContent('/time-tracking/upload');
+ expect(screen.queryByRole('link',{name:'Employee trackers',exact:true})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Payments & Credits'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('link',{name:'Credit transfers'})).not.toBeInTheDocument();
 });
 test('deep links open the correct category and employee menus contain only permitted links',()=>{
  mount('/time-tracking/history','employee');

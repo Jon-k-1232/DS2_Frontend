@@ -66,9 +66,14 @@ test('all categories are available to a super admin without duplicate leaves',()
  expect(groups.map(g=>g.title)).toEqual(['Clients','Time & Work','Billing','Payments & Credits','Receivables','Reports','Time Tracking','Settings']);
  const leaves=groups.flatMap(g=>g.children.map(x=>x.path));expect(new Set(leaves).size).toBe(leaves.length);expect(leaves).toHaveLength(40);
 });
-test('employee navigation retains transfer history and their trackers; manager sees catalogues but no admin settings',()=>{
- expect(buildSidebarRoutes({accessLevel:'employee'}).flatMap(g=>g.children.map(x=>x.path))).toEqual(['/payments/transfers','/time-tracking/upload','/time-tracking/history']);
+test('staff navigation holds only their trackers; manager sees transfers and catalogues but no admin settings',()=>{
+ for(const accessLevel of ['employee','User']){
+  const groups=buildSidebarRoutes({accessLevel});
+  expect(groups.map(g=>g.title)).toEqual(['Time Tracking']);
+  expect(groups.flatMap(g=>g.children.map(x=>x.path))).toEqual(['/time-tracking/upload','/time-tracking/history']);
+ }
  const paths=buildSidebarRoutes({accessLevel:'manager'}).flatMap(g=>g.children.map(x=>x.path));
+ expect(paths).toContain('/payments/transfers');
  expect(paths).toContain('/settings/job-types');expect(paths).toContain('/receivables/write-offs');
  // Read-only for managers: each business and its billing increment.
  expect(paths).toContain('/settings/entities');
