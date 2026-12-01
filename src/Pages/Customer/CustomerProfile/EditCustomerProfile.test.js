@@ -1,4 +1,3 @@
-jest.mock('axios', () => ({}));
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -6,6 +5,7 @@ import EditCustomerProfile from './EditCustomerProfile';
 import { context } from '../../../App';
 import { putEditCustomer } from '../../../Services/ApiCalls/PutCalls';
 
+jest.mock('axios', () => ({}));
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/PutCalls', () => ({ putEditCustomer: jest.fn() }));
 
@@ -152,7 +152,7 @@ describe('EditCustomerProfile — stored flags and save handling', () => {
 
    const renderAtEditRoute = profileData =>
       render(
-         <MemoryRouter initialEntries={['/clients/42/edit']}>
+         <MemoryRouter initialEntries={['/clients/42/edit?entityId=3&workThroughDate=2026-06-30']}>
             <context.Provider value={{ loggedInUser }}>
                <Routes>
                   <Route
@@ -166,14 +166,14 @@ describe('EditCustomerProfile — stored flags and save handling', () => {
 
    const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Submit Edit' }));
 
-   it('loads a non-billable client unchecked, keeps stored flags in the PUT body, and stays on the client', async () => {
+   it('loads a non-billable client unchecked, keeps stored flags in the PUT body, and opens the active client’s statements with the same search params', async () => {
       putEditCustomer.mockResolvedValue({ status: 200, message: 'Successfully updated customer.' });
       renderAtEditRoute(nonBillable());
       expect(screen.getByRole('checkbox', { name: 'Client Billable' })).not.toBeChecked();
 
       submit();
 
-      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/clients/42'));
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/clients/42/statements?entityId=3&workThroughDate=2026-06-30'));
       expect(putEditCustomer).toHaveBeenCalledWith(
          expect.objectContaining({ isCustomerBillable: false, isCustomerAddressActive: false }),
          loggedInUser.accountID,

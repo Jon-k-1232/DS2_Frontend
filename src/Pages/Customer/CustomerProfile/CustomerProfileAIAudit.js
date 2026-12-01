@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState, useContext, useCallback, useRef } from 'react';
 import LoadError from '../../../Components/LoadError';
 import {
@@ -19,7 +20,8 @@ import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import { context } from '../../../App';
 import { fetchAuditsForCustomer, openAuditPdf } from '../../../Services/ApiCalls/AccountAuditCalls';
 import AuditDetailDialog from '../../AccountAudit/AuditDetailDialog';
-import { canAccessAccountAudit } from '../../../Routes/AuditorProtectedAccess';
+import { accountAuditRunHint, canAccessAccountAudit } from '../../../Routes/AuditorProtectedAccess';
+import { canOpenPage } from '../../../Routes/SidebarRoutes';
 import { fmtDateTime, formatCurrency } from '../../AccountAudit/auditFormatters';
 
 export default function CustomerProfileAIAudit({ profileData }) {
@@ -68,7 +70,7 @@ export default function CustomerProfileAIAudit({ profileData }) {
       return (
          <Box sx={{ p: 2 }}>
             <Typography variant='body2' color='text.secondary'>
-               This tab is restricted.
+               {accountAuditRunHint}
             </Typography>
          </Box>
       );
@@ -80,7 +82,9 @@ export default function CustomerProfileAIAudit({ profileData }) {
             <Box>
                <Typography variant='h6'>AI Audit history</Typography>
                <Typography variant='caption' color='text.secondary'>
-                  Record of audits run for this client. Run new audits from <strong>Invoices → Account Audit</strong>.
+                  Record of audits run for this client. {canOpenPage(loggedInUser, 'super')
+                     ? <><Link to='/reports/account-audit'>Run an account audit</Link>.</>
+                     : accountAuditRunHint}
                </Typography>
             </Box>
 

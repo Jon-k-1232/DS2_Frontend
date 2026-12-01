@@ -1,15 +1,63 @@
-import {render,screen} from '@testing-library/react';
-import {MemoryRouter} from 'react-router-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import CustomerProfilePayments from './CustomerProfilePayments';
 import CustomerRetainers from './CustomerRetainers';
-jest.mock('../../Payments/ReceiptsPage',()=>props=><div>Receipt scope {props.customerId}/{props.billingEntityId || 'all'}</div>);
-jest.mock('../../../Components/DataGrids/DataGrid',()=>()=>null);
-jest.mock('../../../Components/DataGrids/ExpandableGrid',()=>()=>null);
-jest.mock('./RetainerEvents',()=>()=>null);
-const profile={customerData:{customerData:{customer_id:7}},customerPaymentData:{grid:{rows:[],columns:[]}},customerRetainerData:{customerRetainers:[]}};
-test('client receipts scope the receipt list to the URL client and selected business',()=>{
- const {rerender}=render(<MemoryRouter><CustomerProfilePayments profileData={profile} entityId={3}/></MemoryRouter>);expect(screen.getByText('Receipt scope 7/3')).toBeVisible();rerender(<MemoryRouter><CustomerProfilePayments profileData={profile} entityId={null}/></MemoryRouter>);expect(screen.getByText('Receipt scope 7/all')).toBeVisible();
+import { receiptCall } from '../../../Services/ApiCalls/ReceiptCalls';
+
+jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
+jest.mock('../../../Services/ApiCalls/ReceiptCalls', () => ({ receiptCall: jest.fn() }));
+jest.mock('../../../Components/DataGrids/DataGrid', () => () => <div role='grid' />);
+jest.mock('./RetainerEvents', () => () => <div>Retainer events</div>);
+
+const profile = {
+   customerData: { customerData: { customer_id: 7 } },
+   customerPaymentData: { grid: { rows: [], columns: [] } },
+   customerRetainerData: { customerRetainers: [], treeGrid: { rows: [], columns: [] } }
+};
+
+test('jump links identify both headed grids and the receipt list follows the selected business', async () => {
+   receiptCall.mockResolvedValue({ receipts: [], totalCount: 0 });
+   const page = entityId => <MemoryRouter><CustomerProfilePayments profileData={profile} entityId={entityId} /></MemoryRouter>;
+   const { rerender } = render(page(3));
+   const nav = screen.getByRole('navigation', { name: 'Client receipt sections' });
+   const applications = screen.getByRole('region', { name: /Payment applications/ });
+   expect(within(applications).getByRole('grid')).toBeVisible();
+   expect(within(nav).getByRole('link', { name: 'Payment applications' }).hash).toBe('#' + within(applications).getByRole('heading').id);
+   const receipts = screen.getByRole('region', { name: 'Receipts' });
+   expect(within(nav).getByRole('link', { name: 'Receipts' }).hash).toBe('#' + receipts.id);
+   expect(within(receipts).getByRole('heading', { name: 'Payment receipts' })).toBeVisible();
+   expect(await within(receipts).findByRole('table')).toBeVisible();
+   expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=25&entityId=3&customerId=7');
+   rerender(page(null));
+   expect(await within(receipts).findByRole('table')).toBeVisible();
+   expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=25&customerId=7');
 });
-test('retainer tab separates credit and links directly to that client and business',()=>{
- render(<MemoryRouter><CustomerRetainers profileData={profile} entityId={3}/></MemoryRouter>);expect(screen.getByRole('link',{name:'View client credits'})).toHaveAttribute('href','/payments/credits?customerId=7&entityId=3');
+
+test('the retainer ledger expands before the credit notice and events', () => {
+   const measure = jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) });
+   try {
+      const ledger = { treeGrid: {
+         columns: ['retainer_id', 'display_name'].map(field => ({ field, headerName: field })),
+         rows: [{ retainer_id: 1, display_name: 'Deposit', children: [{ retainer_id: 2, parent_retainer_id: 1, display_name: 'Applied deposit' }] }]
+      } };
+      render(<MemoryRouter><CustomerRetainers profileData={{ ...profile, customerRetainerData: ledger }} entityId={3} /></MemoryRouter>);
+      const grid = screen.getByRole('grid');
+      const credit = screen.getByRole('link', { name: 'View client credits' });
+      expect(credit).toHaveAttribute('href', '/payments/credits?customerId=7&entityId=3');
+      expect(grid.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(credit.compareDocumentPosition(screen.getByText('Retainer events')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fireEvent.click(within(grid).getByRole('button', { name: 'Expand row' }));
+      expect(within(grid).getByText('Applied deposit')).toBeVisible();
+   } finally {
+      measure.mockRestore();
+   }
+});
+
+test('empty retainers identify the client scope and selected business', async () => {
+   const page = entityId => <MemoryRouter><CustomerRetainers profileData={profile} entityId={entityId} /></MemoryRouter>;
+   const { rerender } = render(page(900101));
+   expect(await screen.findByText('No retainers or prepayments recorded for this client at Fixture Tax.')).toBeVisible();
+   rerender(page(null));
+   expect(screen.getByText('No retainers or prepayments recorded for this client.')).toBeVisible();
+   expect(screen.queryByText(/No records to show/)).not.toBeInTheDocument();
 });

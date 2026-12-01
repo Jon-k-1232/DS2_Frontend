@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import UploadTimeTracker from './UploadTimeTracker';
 import { context } from '../../../App';
 import { uploadTimeTrackerFile } from '../../../Services/ApiCalls/TimeTrackingCalls';
@@ -18,9 +19,11 @@ const lineFeedback = [
 
 const mountAndUpload = async () => {
    const { container } = render(
-      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session', accessLevel: 'employee', displayName: 'Pat' } }}>
-         <UploadTimeTracker setPageTitle={jest.fn()} />
-      </context.Provider>
+      <MemoryRouter>
+         <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session', accessLevel: 'employee', displayName: 'Pat' } }}>
+            <UploadTimeTracker setPageTitle={jest.fn()} />
+         </context.Provider>
+      </MemoryRouter>
    );
    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'tracker.csv', { type: 'text/csv' })] } });
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit tracker.csv' })));
@@ -85,6 +88,34 @@ test('the refusal heading counts distinct rows, and a warnings-only refusal says
    expect(within(panel).getByText('Review the warnings below and upload again')).toBeInTheDocument();
    expect(within(panel).queryByText(/Fix 0 rows/)).toBeNull();
    expect(within(panel).getByText('The file has no Date column.')).toBeInTheDocument();
+});
+
+test.each([
+   ['HTTP 502', { response: { status: 502, data: '<html>Bad Gateway</html>' } }],
+   ['HTTP 503', { response: { status: 503, data: { message: 'Service Unavailable' } } }],
+   ['HTTP 504', { response: { status: 504, data: {} } }],
+   ['a network error', { code: 'ERR_NETWORK', request: {} }],
+   ['a timeout', { code: 'ECONNABORTED', request: {} }]
+])('%s says the tracker may have been saved and links to the history', async (_, error) => {
+   uploadTimeTrackerFile.mockRejectedValue(error);
+   await mountAndUpload();
+
+   expect(screen.getByRole('alert')).toHaveTextContent(
+      'The server took too long to answer. Your tracker may still have been saved — check Your trackers before uploading it again.'
+   );
+   expect(screen.getByRole('link', { name: 'Your trackers' })).toHaveAttribute('href', '/time-tracking/history');
+   expect(screen.queryByText('Unable to upload the time tracker. Please try again.')).toBeNull();
+});
+
+test.each([
+   ['HTTP 500', { response: { status: 500, data: {} } }],
+   ['a file that cannot be read', new Error('The file could not be read.')]
+])('%s keeps the generic upload message', async (_, error) => {
+   uploadTimeTrackerFile.mockRejectedValue(error);
+   await mountAndUpload();
+
+   expect(screen.getByText('Unable to upload the time tracker. Please try again.')).toBeInTheDocument();
+   expect(screen.queryByRole('link', { name: 'Your trackers' })).toBeNull();
 });
 
 test('no feedback panel when the response has none', async () => {

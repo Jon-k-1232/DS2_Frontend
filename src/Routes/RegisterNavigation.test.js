@@ -5,6 +5,8 @@ import { context } from '../App';
 import { gridFor } from '../Services/listViews';
 import * as fetchCalls from '../Services/ApiCalls/FetchCalls';
 import RecordPage from './RecordPage';
+import ReceiptDetailPage from '../Pages/Payments/ReceiptDetailPage';
+import { receiptCall } from '../Services/ApiCalls/ReceiptCalls';
 import Customers from '../Pages/Customer/CustomerGrids/CustomerGrid';
 import Users from '../Pages/Account/AccountGrids/AccountUsersGrid';
 import Transactions from '../Pages/Transactions/TransactionGrids/TransactionsGrid';
@@ -18,6 +20,7 @@ import JobTypes from '../Pages/Jobs/JobGrids/JobTypesGrid';
 import Descriptions from '../Pages/WorkDescriptions/WorkDescriptionGrids/WorkDescriptionGrids';
 
 jest.mock('../App', () => ({ context: require('react').createContext({}) }));
+jest.mock('../Services/ApiCalls/ReceiptCalls', () => ({ receiptCall: jest.fn() }));
 jest.mock('axios', () => ({ get: jest.fn() }));
 
 const row = {
@@ -125,4 +128,44 @@ test.each([
    expect(within(button).getByTestId(/Icon$/)).toBeVisible();
    fireEvent.click(button);
    expect(await screen.findByRole('dialog', { name: dialogTitle })).toBeVisible();
+});
+
+function mountHistoricalReceipt() {
+   render(<MemoryRouter initialEntries={['/payments/receipts/91']}>
+      <context.Provider value={{ loggedInUser: { accessLevel: 'admin' } }}>
+         <Routes>
+            <Route path='/payments/receipts/:receiptId' element={<ReceiptDetailPage />} />
+            <Route path='/payments/receipts/legacy/:recordId/:action' element={<RecordPage kind='payment' customerData={{}} />} />
+            <Route path='/payments/retainers/:recordId/:action' element={<RecordPage kind='retainer' customerData={{}} />} />
+         </Routes>
+      </context.Provider>
+   </MemoryRouter>);
+}
+
+test.each([
+   ['payment', 'legacy_derived', 'legacy-payment/7', '/payments/receipts/legacy/7/view?historical=1', 'Payment Amount: 47.50', { activePaymentData: { activePayments: [{ payment_id: 7, receipt_id: 91, payment_amount: '47.50' }] } }],
+   ['retainer', 'legacy_retainer', 'legacy-retainer/7', '/payments/retainers/7/view', 'Starting Amount: 47.50', { activeRetainerData: { activeRetainer: [{ retainer_id: 7, sent_locked: true, locked_invoice_id: 3, starting_amount: '47.50' }] } }]
+])('following a historical receipt opens its read-only legacy %s details', async (kind, source_kind, source_key, href, detail, record) => {
+   receiptCall.mockResolvedValueOnce({
+      receipt: { receipt_id: 91, source_kind, source_key, amount: '47.50', customer_id: 3, billing_entity_id: 1 },
+      applications: [], events: []
+   }).mockResolvedValueOnce({ obligations: [] });
+   axios.get.mockResolvedValue({ data: record });
+   mountHistoricalReceipt();
+   const link = await screen.findByRole('link', { name: 'View legacy ' + kind });
+   expect(link).toHaveAttribute('href', href);
+   fireEvent.click(link);
+   expect(await screen.findByRole('row', { name: detail })).toBeVisible();
+   expect(screen.queryByRole('button', { name: /delete|reverse/i })).not.toBeInTheDocument();
+   expect(receiptCall).toHaveBeenCalledTimes(2);
+});
+
+test('a historical receipt with an unknown source key shows no legacy link', async () => {
+   receiptCall.mockResolvedValueOnce({
+      receipt: { receipt_id: 91, source_kind: 'legacy_derived', source_key: 'legacy-payment/7/extra', amount: '47.50', customer_id: 3, billing_entity_id: 1 },
+      applications: [], events: []
+   }).mockResolvedValueOnce({ obligations: [] });
+   mountHistoricalReceipt();
+   expect(await screen.findByRole('alert')).toHaveTextContent('No linked legacy record is available.');
+   expect(screen.queryByRole('link')).not.toBeInTheDocument();
 });

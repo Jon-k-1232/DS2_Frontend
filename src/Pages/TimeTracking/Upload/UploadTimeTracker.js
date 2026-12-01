@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Divider, FormControl, InputLabel, MenuItem, Paper, Select, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Divider, FormControl, InputLabel, Link, MenuItem, Paper, Select, Stack, Typography } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
 import DownloadIcon from '@mui/icons-material/Download';
 import { DataGrid } from '@mui/x-data-grid';
 import { context } from '../../../App';
@@ -10,6 +11,19 @@ import LoadError from '../../../Components/LoadError';
 
 const acceptedExtensions = ['.csv', '.xls', '.xlsx', '.xlsm'];
 const MAX_FILE_SIZE_BYTES = 1024 * 1024;
+
+// A gateway error, or a request that got no response: the server may still have saved the tracker.
+const uploadOutcomeUnknown = error =>
+   error?.response
+      ? [502, 503, 504].includes(error.response.status)
+      : Boolean(error?.request) || ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error?.code);
+
+const unknownOutcomeMessage = (
+   <>
+      The server took too long to answer. Your tracker may still have been saved — check{' '}
+      <Link component={RouterLink} to='/time-tracking/history'>Your trackers</Link> before uploading it again.
+   </>
+);
 
 const UploadTimeTracker = ({ setPageTitle }) => {
    const { loggedInUser } = useContext(context);
@@ -188,7 +202,9 @@ const UploadTimeTracker = ({ setPageTitle }) => {
          setSelectedFile(null);
       } catch (error) {
          const responseData = error?.response?.data || {};
-         const message = responseData.message || 'Unable to upload the time tracker. Please try again.';
+         const message = uploadOutcomeUnknown(error)
+            ? unknownOutcomeMessage
+            : responseData.message || 'Unable to upload the time tracker. Please try again.';
          const errors = responseData.errors || [];
          const note = responseData.note || policyNote;
          setValidationErrors(errors);

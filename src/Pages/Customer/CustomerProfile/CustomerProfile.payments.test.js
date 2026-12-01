@@ -28,5 +28,6 @@ it('shows held receipt credit and the proposed payable separately for each busin
  const {entitiesCall}=require('../../../Services/ApiCalls/BillingEntitiesCalls');
  entitiesCall.mockResolvedValue({balances:[{billing_entity_id:2,name:'Tax',billed:0,nextStatement:500,heldFunds:80,heldReceiptCredit:350,proposedStatement:150}],totals:{billed:0,nextStatement:500}});
  render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><CustomerProfile profileData={{customerData:{customerData:{customer_id:900101,customer_name:'Fixture'}}}}/></context.Provider>);
- expect(await screen.findByText(/Tax: billed/)).toHaveTextContent('next statement $500.00 · retainers $80.00 · receipt credit $350.00 · proposed payable $150.00');
+ const row=(await screen.findByText('Tax')).closest('tr');
+ expect(Array.from(row.children,cell=>cell.textContent)).toEqual(['Tax','$0.00','$500.00','$80.00','$350.00','$150.00']);
 });

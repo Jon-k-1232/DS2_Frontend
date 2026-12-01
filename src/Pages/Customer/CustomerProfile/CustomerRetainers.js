@@ -1,7 +1,23 @@
+import { useEffect, useState } from 'react';
+import { entitiesCall } from '../../../Services/ApiCalls/BillingEntitiesCalls';
 import RetainerEvents from './RetainerEvents';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Stack } from '@mui/material';
+import { Alert, Button, Stack, Typography } from '@mui/material';
 import ExpandableGrid from '../../../Components/DataGrids/ExpandableGrid';
+
+function EmptyLedger({ entityId }) {
+   const [business, setBusiness] = useState('');
+   useEffect(() => {
+      if (!entityId) return;
+      let current = true;
+      entitiesCall().then(({ entities }) => {
+         if (current) setBusiness(entities?.find(entity => Number(entity.billing_entity_id) === Number(entityId))?.name);
+      }).catch(() => {}); // The ledger can still identify the selected business by ID.
+      return () => { current = false; };
+   }, [entityId]);
+
+   return <Typography>No retainers or prepayments recorded for this client{entityId ? ` at ${business || `business #${entityId}`}` : ''}.</Typography>;
+}
 
 export default function CustomerRetainers({ profileData, onChanged, entityId }) {
    const { customerRetainerData = {} } = profileData || {};
@@ -28,19 +44,20 @@ export default function CustomerRetainers({ profileData, onChanged, entityId }) 
    ];
 
    return (
-      <>
-         <Stack spacing={3}>
-            <Alert severity='info'>Receipt credits and retainers are separate funds. Choose the business above to review its available credit.
-               <Button component={Link} to={`/payments/credits?customerId=${profileData?.customerData?.customerData?.customer_id}${entityId?'&entityId='+entityId:''}`}>View client credits</Button>
-            </Alert>
-            <RetainerEvents rows={customerRetainerData.customerRetainers || customerRetainerData.grid?.rows || []} onChanged={onChanged} />
+      <Stack spacing={3}>
+         {customerRetainerData.treeGrid?.rows?.length ? (
             <ExpandableGrid
                idField='retainer_id'
                parentColumnName='parent_retainer_id'
                tableData={customerRetainerData}
                displayColumnNames={displayColumnNames}
             />
-         </Stack>
-      </>
+         ) : <EmptyLedger key={entityId || 'all'} entityId={entityId} />}
+         <Alert severity='info'>
+            Receipt credits are separate from retainers.
+            <Button component={Link} to={`/payments/credits?customerId=${profileData.customerData?.customerData?.customer_id}${entityId?'&entityId='+entityId:''}`}>View client credits</Button>
+         </Alert>
+         <RetainerEvents rows={customerRetainerData.customerRetainers || customerRetainerData.grid?.rows || []} onChanged={onChanged} />
+      </Stack>
    );
 }

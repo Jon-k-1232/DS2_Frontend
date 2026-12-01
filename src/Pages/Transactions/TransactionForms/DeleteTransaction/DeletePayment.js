@@ -38,13 +38,13 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
    const { customer_id, form_of_payment, is_transaction_billable, payment_amount, payment_date, payment_id, payment_reference_number, retainer_id, customer_invoice_id } = paymentData || {};
 
    useEffect(() => {
-      if (payment_id && !paymentData.sent_locked) {
+      if (payment_id) {
          // This block of code finds matching invoices based on user input to confirm and invoice exists.
          // The profile API returns the array under `customerInvoices` (same shape
          // bug InvoiceConfirmation had — the lookup always missed before).
          const { customerInvoices = [] } = customerProfileData?.customerInvoiceData || {};
          const invoiceObject = customerInvoices.find(invoice => invoice.customer_invoice_id === customer_invoice_id);
-         const invoiceNumber = invoiceObject?.invoice_number;
+         const invoiceNumber = invoiceObject?.invoice_number ?? paymentData.invoice_number ?? paymentData.locked_invoice_number;
 
          setSelectedItems({
             ...initialState,
@@ -53,7 +53,7 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
             formOfPayment: form_of_payment,
             isTransactionBillable: is_transaction_billable,
             paymentAmount: payment_amount,
-            paymentDate: dayjs(payment_date),
+            paymentDate: payment_date ? dayjs(payment_date) : null,
             paymentReferenceNumber: payment_reference_number,
             retainerID: retainer_id,
             invoiceNumber,
@@ -90,8 +90,7 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
       setIsConfirmationOpen(false);
    };
 
-   if (paymentData?.receipt_id) return <ReceiptApplicationNotice receiptId={paymentData.receipt_id}/>;
-   if (paymentData?.sent_locked) return <SentInvoiceNotice row={paymentData} />;
+   if (paymentData?.receipt_id && !readOnly) return <ReceiptApplicationNotice receiptId={paymentData.receipt_id}/>;
 
    const details = (
       <TableContainer component={Paper}>
@@ -107,11 +106,11 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
                </TableRow>
                <TableRow>
                   <TableCell>Is Transaction Billable:</TableCell>
-                  <TableCell>{isTransactionBillable !== null ? String(isTransactionBillable) : 'N/A'}</TableCell>
+                  <TableCell>{isTransactionBillable != null ? String(isTransactionBillable) : 'N/A'}</TableCell>
                </TableRow>
                <TableRow>
                   <TableCell>Payment on Invoice:</TableCell>
-                  <TableCell>{invoiceNumber}</TableCell>
+                  <TableCell>{invoiceNumber ?? 'N/A'}</TableCell>
                </TableRow>
                <TableRow>
                   <TableCell>Form of Payment:</TableCell>
@@ -129,6 +128,7 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
          </Table>
       </TableContainer>
    );
+   if (paymentData?.sent_locked) return <Box sx={{ width: 'fit-content' }}><SentInvoiceNotice row={paymentData} />{details}</Box>;
    if (readOnly) return <Box sx={{ width: 'fit-content' }}>{details}</Box>;
 
    return (

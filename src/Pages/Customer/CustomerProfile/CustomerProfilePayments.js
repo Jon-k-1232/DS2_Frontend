@@ -1,5 +1,5 @@
 import ReceiptsPage from '../../Payments/ReceiptsPage';
-import { Stack, Typography } from '@mui/material';
+import { Link, Stack, Typography } from '@mui/material';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 
@@ -25,12 +25,18 @@ export default function CustomerProfilePayments({ profileData, entityId }) {
    const filteredGrid = filterGridByColumnName(customerPayments, arrayOfColumnNames);
 
    return (
-      <>
-         <Stack spacing={3}>
-            <ReceiptsPage key={`${profileData?.customerData?.customerData?.customer_id}:${entityId || 'all'}`} customerId={profileData?.customerData?.customerData?.customer_id} billingEntityId={entityId}/>
-            <Typography variant='h6'>Payment applications and legacy entries</Typography>
-            <DataGridTable tableData={filteredGrid} />
+      <Stack spacing={3}>
+         <Stack component='nav' aria-label='Client receipt sections' direction='row' spacing={2}>
+            <Link href='#payment-applications'>Payment applications</Link>
+            <Link href='#receipts'>Receipts</Link>
          </Stack>
-      </>
+         <section aria-labelledby='payment-applications'>
+            <Typography id='payment-applications' component='h2' variant='h6'>Payment applications and legacy entries</Typography>
+            <DataGridTable tableData={filteredGrid} />
+         </section>
+         <section id='receipts' aria-label='Receipts'>
+            <ReceiptsPage key={`${profileData?.customerData?.customerData?.customer_id}:${entityId || 'all'}`} customerId={profileData?.customerData?.customerData?.customer_id} billingEntityId={entityId}/>
+         </section>
+      </Stack>
    );
 }

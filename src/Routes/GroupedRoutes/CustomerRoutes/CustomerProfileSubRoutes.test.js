@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, Link } from 'react-router-dom';
 import CustomerProfileSubRoutes, {fetchMenuOptions} from './CustomerProfileSubRoutes';
 import { context } from '../../../App';
@@ -129,10 +129,13 @@ describe('CustomerProfileSubRoutes — gates children on a successful load', () 
          </MemoryRouter>
       );
 
+      // The profile request follows the default business lookup.
+      await waitFor(() => expect(requests).toHaveLength(1));
+
       // Rapid navigation to a second customer profile before #1's request resolves.
       await act(async () => fireEvent.click(screen.getByText('Go to customer 2')));
 
-      expect(requests.map(request => request.customerID)).toEqual([1, 2]);
+      await waitFor(() => expect(requests.map(request => request.customerID)).toEqual([1, 2]));
 
       // Resolve customer 2 (the current one) first, then the stale customer 1
       // request late — the stale response must never overwrite it.

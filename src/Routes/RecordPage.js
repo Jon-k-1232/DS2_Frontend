@@ -1,7 +1,7 @@
 import {deriveViews} from '../Services/listViews';
 import { useContext, useEffect, useState, lazy, Suspense } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
-import { Alert, Button, Stack } from '@mui/material';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Alert, Button, Stack, Typography } from '@mui/material';
 import axios from 'axios';
 import config from '../config';
 import { context } from '../App';
@@ -65,6 +65,8 @@ const actionLabels = {
 
 export default function RecordPage({ kind, customerData, setCustomerData }) {
  const {recordId, customerId, action} = useParams();
+ const [searchParams] = useSearchParams();
+ const historicalView = kind === 'payment' && action === 'view' && searchParams.get('historical') === '1';
  const {loggedInUser} = useContext(context);
  const {accountID,userID} = loggedInUser;
  const spec = types[kind];
@@ -106,11 +108,13 @@ export default function RecordPage({ kind, customerData, setCustomerData }) {
   };
   load();return()=>controller.abort();
  },[valid,permitted,spec,accountID,userID,recordId,customerId,kind,requestKey,retry]);
+ const reversalNotice = 'Reversing a payment (NSF) requires an Admin.';
+ if(!permitted && kind==='payment' && action==='reverse')return <Alert severity='info'>{reversalNotice}</Alert>;
  if(!permitted)return <Alert severity='info'>Only admins may apply write-offs and adjustments. You can view the records from the list.</Alert>;
  if(!valid)return <SelectionRecovery/>;
  if(!result || result.key!==requestKey)return <Stack role='status' sx={{p:3}}>Loading record…</Stack>;
  if(result.error)return <Stack spacing={2} sx={{p:3}}><Alert severity='error'>{result.error}</Alert><Button onClick={()=>setRetry(x=>x+1)}>Try again</Button><Button component={Link} to={spec.base}>Back to list</Button></Stack>;
- if(kind==='payment' && result.row.receipt_id)return <Navigate replace to={`/payments/receipts/${result.row.receipt_id}`}/>;
+ if(kind==='payment' && result.row.receipt_id && !historicalView)return <Navigate replace to={`/payments/receipts/${result.row.receipt_id}`}/>;
  const base=`${spec.base}/${kind==='transaction'?customerId+'/':''}${recordId}`;
  const locked = kind==='transaction' && (result.row.sent_locked || result.row.recurring_plan_id);
  const menuOptions=Object.keys(actionLabels).filter(a=>spec[a] && !(locked && a==='edit') && (a!=='reverse' || canOpenPage(loggedInUser,'admin'))).map(a=>({value:a,display:a==='reverse'?'Reverse Payment (NSF)':`${actionLabels[a]} ${spec.label}`,route:`${base}/${a}`}));
@@ -126,5 +130,10 @@ export default function RecordPage({ kind, customerData, setCustomerData }) {
    accountJobsList:{activeJobData:{activeJobs:references.jobs||[]}},
    accountRetainersList:{activeRetainerData:{activeRetainers:[...(references.retainers||[]),...(customerData?.accountRetainersList?.activeRetainerData?.activeRetainers||[]).filter(r=>!references.retainers?.some(t=>t.retainer_id===r.retainer_id))]}}
  });
- return <Stack spacing={2}><PageNavigationHeader menuOptions={menuOptions}/><Suspense fallback={<RouteLoading/>}><Form readOnly={action === 'view'} key={`${requestKey}:${action}`} {...{customerData:recordData,setCustomerData,[spec.prop]:result.row,customerProfileData:result.profile}}/></Suspense></Stack>;
+ return <Stack spacing={2}>
+  {historicalView && result.row.receipt_id
+    ? <Link to={`/payments/receipts/${result.row.receipt_id}`}>Back to receipt #{result.row.receipt_id}</Link>
+    : <PageNavigationHeader menuOptions={menuOptions}/>}
+  {kind === 'payment' && !canOpenPage(loggedInUser, 'admin') && <Typography>{reversalNotice}</Typography>}
+  <Suspense fallback={<RouteLoading/>}><Form readOnly={action === 'view'} key={`${requestKey}:${action}`} {...{customerData:recordData,setCustomerData,[spec.prop]:result.row,customerProfileData:result.profile}}/></Suspense></Stack>;
 }

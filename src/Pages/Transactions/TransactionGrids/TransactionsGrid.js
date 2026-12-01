@@ -95,7 +95,8 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
                   </InputAdornment>
                )
             }}
-            sx={{ minWidth: 220, mr: 1 }}
+            // The top margin centres the shorter search field on the picker's input.
+            sx={{ minWidth: 220, mt: 0.5 }}
             aria-label='Search transactions'
          />
       ),
@@ -291,7 +292,8 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
             loading={loading}
             getRowId={getTransactionRowId}
             showQuickFilter={false}
-            renderToolbarContent={() => <>{searchField}<EntityPicker all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} /></>}
+            // Side by side; the top padding leaves room for the picker's floating label.
+            renderToolbarContent={() => <Stack direction='row' spacing={2} alignItems='flex-start' sx={{ pt: 1.5 }}>{searchField}<EntityPicker all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} /></Stack>}
             renderExport={renderExportComponent}
          />
       </Stack>

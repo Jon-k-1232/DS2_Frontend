@@ -22,3 +22,18 @@ test.each([
  expect(screen.queryByRole('button',{name:/^Delete /})).not.toBeInTheDocument();
  view.unmount();
 });
+
+test('a sent payment keeps all seven labeled details visible with the lock and no delete control', () => {
+ const paymentData = {
+  payment_id: 2, sent_locked: true, locked_invoice_id: 10, locked_invoice_number: 'INV-10',
+  payment_date: '2026-06-08', customer_name: 'Sample client', is_transaction_billable: false,
+  form_of_payment: 'Check', payment_reference_number: 'REF-42', payment_amount: '43.21'
+ };
+ render(<MemoryRouter><context.Provider value={{ loggedInUser: {} }}><DeletePayment paymentData={paymentData} readOnly /></context.Provider></MemoryRouter>);
+ expect(screen.getByRole('alert')).toHaveTextContent('Sent — locked');
+ for (const name of ['Payment Date: June 08, 2026', 'Client Name: Sample client', 'Is Transaction Billable: false', 'Payment on Invoice: INV-10',
+  'Form of Payment: Check', 'Payment Reference Number: REF-42', 'Payment Amount: 43.21']) {
+  expect(screen.getByRole('row', { name })).toBeVisible();
+ }
+ expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
+});

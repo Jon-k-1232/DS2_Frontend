@@ -45,7 +45,7 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
    const { retainer_id, customer_id, type_of_hold, starting_amount, current_amount, form_of_payment, payment_reference_number, is_retainer_active, created_by_user_id, note } = retainerData || {};
 
    useEffect(() => {
-      if (!retainer_id || retainerData.sent_locked) return;
+      if (!retainer_id || (retainerData.sent_locked && !readOnly)) return;
 
       setSelectedItems(prev => ({
          ...prev,
@@ -120,7 +120,7 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
       setIsConfirmationOpen(false);
    };
 
-   if (retainerData?.sent_locked) return <SentInvoiceNotice row={retainerData} />;
+   if (retainerData?.sent_locked && !readOnly) return <SentInvoiceNotice row={retainerData} />;
 
    const details = (
       <TableContainer component={Paper}>
@@ -162,7 +162,10 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
          </Table>
       </TableContainer>
    );
-   if (readOnly) return <Box sx={{ width: 'fit-content' }}>{details}</Box>;
+   if (readOnly) return <Box sx={{ width: 'fit-content' }}>
+      {retainerData?.sent_locked && <SentInvoiceNotice row={retainerData} />}
+      {details}
+   </Box>;
 
    return (
       <>

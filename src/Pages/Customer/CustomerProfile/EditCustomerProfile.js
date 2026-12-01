@@ -11,7 +11,7 @@ import AddressTypeSelections from '../CustomerForms/AddCustomer/FormSubComponent
 import RecurringCustomerForm from '../CustomerForms/AddCustomer/FormSubComponents/RecurringCustomerForm';
 import { context } from '../../../App';
 import dayjs from 'dayjs';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import ConfirmDialog from '../../../Components/Dialogs/ConfirmDialog';
 
 const initialState = {
@@ -43,6 +43,7 @@ const initialState = {
 export default function EditCustomerProfile({ profileData, setCallProfileData, customerData, setCustomerData }) {
    const navigate = useNavigate();
    const { customerId } = useParams();
+   const { search } = useLocation();
    const {
       loggedInUser,
       loggedInUser: { accountID, userID }
@@ -177,13 +178,8 @@ export default function EditCustomerProfile({ profileData, setCallProfileData, c
          setCustomerData({ ...customerData, customersList: postedItem.customersList });
 
          const goToNextPage = () => {
-            if (!deleteCustomer) {
-               // Stay on the same customer's profile after any successful edit (inactive
-               // clients included; the profile loads them), using the :customerId route param.
-               navigate(customerId ? `/clients/${customerId}` : '/clients');
-            } else {
-               navigate('/clients');
-            }
+            if (deleteCustomer || !customerId) navigate('/clients');
+            else navigate(`/clients/${customerId}${selectedItems.isCustomerActive ? '/statements' : ''}${search}`);
          };
 
          // Deactivation warnings (open balance / unbilled work) need to

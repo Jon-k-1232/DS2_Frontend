@@ -98,3 +98,30 @@ test('payment records hydrate exact job/retainer references and request only bus
  mount(configs[1]);const editor=await screen.findByTestId('editor');expect(editor).toHaveTextContent('"customerJobs":[{"customer_job_id":19');expect(editor).toHaveTextContent('"customerRetainers":[{"retainer_id":23');
  expect(axios.get.mock.calls.find(([url])=>url.includes('/customerByID/'))[1].params).toEqual({section:'invoices',entityId:5});
 });
+
+async function openPaymentDetail(role, action = 'view') {
+ const payment = configs[1];
+ axios.get.mockResolvedValue({ data: payment[3] });
+ mount(payment, role, payment[1].replace('/delete', '/' + action));
+ await screen.findByTestId('editor');
+}
+
+test.each(['view', 'delete'])('managers see the NSF permission line on the payment %s page', async action => {
+ await openPaymentDetail('manager', action);
+ expect(screen.getByText('Reversing a payment (NSF) requires an Admin.')).toBeVisible();
+ expect(screen.queryByRole('tab', { name: 'Reverse Payment (NSF)' })).not.toBeInTheDocument();
+});
+
+test('admins retain the NSF reversal tab on the payment detail', async () => {
+ await openPaymentDetail('admin');
+ expect(screen.getByRole('tab', { name: 'Reverse Payment (NSF)' })).toHaveAttribute('href', '/payments/receipts/legacy/7/reverse');
+ expect(screen.queryByText('Reversing a payment (NSF) requires an Admin.')).not.toBeInTheDocument();
+});
+
+test('a manager opening the reversal URL cannot load the payment or reversal controls', () => {
+ const payment = configs[1];
+ mount(payment, 'manager', payment[1].replace('/delete', '/reverse'));
+ expect(screen.getByRole('alert')).toHaveTextContent('Reversing a payment (NSF) requires an Admin.');
+ expect(axios.get).not.toHaveBeenCalled();
+ expect(screen.queryByTestId('editor')).not.toBeInTheDocument();
+});
