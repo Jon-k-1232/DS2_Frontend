@@ -104,7 +104,7 @@ export default function WipAgingPage() {
          <PageHeader
             title='WIP / Unbilled Aging'
             subtitle='Billable work performed but not yet invoiced, aged from the transaction date.'
-            businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+            businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
          <FilterToolbar>
             <TextField size='small' type='date' label='As of' value={asOf} onChange={e => setAsOf(e.target.value)} InputLabelProps={{ shrink: true }} />

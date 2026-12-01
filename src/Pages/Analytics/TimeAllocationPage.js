@@ -283,7 +283,7 @@ export default function TimeAllocationPage() {
          <PageHeader
             title='Time Allocation'
             subtitle={`Where ${year}'s hours went — client work vs administrative and everything else.`}
-            businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+            businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
          <FilterToolbar>
             {filter}

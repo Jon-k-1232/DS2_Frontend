@@ -150,7 +150,7 @@ export default function TaxSeasonCapacityPage() {
          <PageHeader
             title='Tax Season Capacity'
             subtitle={`Hours per employee per week, January 1 – April 15 — ${year} vs ${year - 1}.`}
-            businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+            businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
          <FilterToolbar>
             {filter}

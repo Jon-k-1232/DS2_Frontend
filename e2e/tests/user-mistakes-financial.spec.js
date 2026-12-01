@@ -92,7 +92,9 @@ test('very long work notes survive exactly and a month-end picker keeps the sele
   const note = `${prefix} ${'Detailed client work; '.repeat(300)}`;
   await d.getByLabel('Work Completed On Job').fill(note);
   const date = d.getByRole('textbox',{name:'Select Transaction Date',exact:true});
-  await date.fill('08/31/2026 11:59 PM'); await date.press('Tab');
+  // The picker holds a calendar day with no time of day, so the month-end day is typed alone.
+  await date.fill('08/31/2026'); await date.press('Tab');
+  await expect(date).toHaveValue('08/31/2026');
   await submit(page,d,types.charge.endpoint);
   await expect(d.getByRole('alert')).toContainText(/success|created|added|saved/i);
   const [row] = saved('charge',c);

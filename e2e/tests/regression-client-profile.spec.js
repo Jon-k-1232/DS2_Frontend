@@ -5,11 +5,13 @@ const { rows, literal } = require('../lib/db');
 // Regression for the client page: one summary card for one business, with the tabs below it.
 const tileNames = ['Current Balance','Outstanding Total','Charges This Cycle','Payments Since Last Bill','Current Retainer'];
 const tileExplanations = {
-  'Current Balance': 'Retainers applied this cycle',
-  'Outstanding Total': 'all outstanding invoices unpaid to date',
-  'Charges This Cycle': 'All charges, and time transactions are reflected.',
-  'Payments Since Last Bill': 'All receipts since the last statement',
-  'Current Retainer': 'total of all retainers held'
+  // Retainer draws are payments, so the breakdown no longer lists "Retainers applied this cycle" separately.
+  'Current Balance': 'Payments not yet on a statement',
+  // The tile explanations were rewritten to match the rolling-balance rules (help-text review, 2026-12-01).
+  'Outstanding Total': "The net balance on the client's latest statement(s) for this business",
+  'Charges This Cycle': 'Billable work and charges not yet on a statement',
+  'Payments Since Last Bill': 'Net payments posted since the last statement',
+  'Current Retainer': 'Unused retainer and prepayment funds now held'
 };
 const contactLabels = ['Company','Contact name','Cell / Email','Billing address','Billing address active','Mailing address','Mailing address active'];
 const billingLabels = ['Billable','Last billed / Due','Last statement balance','Multiple outstanding','Outstanding total','Starting retainers'];
@@ -163,6 +165,7 @@ test('a client opens on its only active business, with the summary card and deta
   for (const name of tileNames) {
     await tile(page,name).hover();
     await expect(page.getByRole('tooltip').filter({hasText:tileExplanations[name]}),name).toBeVisible();
+    if (name === 'Current Balance') await expect(page.getByRole('tooltip').filter({hasText:'Retainers applied this cycle'}),name).toHaveCount(0);
   }
 
   const contact = section(page,'Contact');

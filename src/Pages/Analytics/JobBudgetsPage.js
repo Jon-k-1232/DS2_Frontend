@@ -158,7 +158,7 @@ export default function JobBudgetsPage() {
          <PageHeader
             title='Job Budgets'
             subtitle='Agreed job budgets compared with billable work entered. Set the agreed amount on a job to include it here.'
-            businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+            businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
          <FilterToolbar>
             <TextField size='small' type='date' label='As of' value={asOf} onChange={e => setAsOf(e.target.value)} InputLabelProps={{ shrink: true }} />

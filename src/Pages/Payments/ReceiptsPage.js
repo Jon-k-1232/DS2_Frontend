@@ -127,7 +127,10 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
   <Button size='small' component={Link} to='/payments/receipts/legacy'>Legacy payments & applications</Button>
  </FilterToolbar>;
  return <Stack spacing={2} sx={{p:3}}>
-  {customerId?filters:<PageHeader title='Payment receipts' businessPicker={filters}/>}
+  {customerId?<>
+   <Typography component='h2' variant='h6'>Payment receipts</Typography>
+   {filters}
+  </>:<PageHeader title='Payment receipts' businessPicker={filters}/>}
   {error && <Alert severity='error'>{error}{searching && ' The search is incomplete.'}<Button onClick={()=>searching?setSearchRetry(n=>n+1):setRetry(n=>n+1)}>Try again</Button></Alert>}
   {busy && <Typography role='status'>{searching?'Searching all receipts…':'Loading receipts…'}</Typography>}
   {!busy && !error && !rows.length && <Alert severity='info'>{searching?'No receipts match this search.':customerId?'No receipts match this business.':'No receipts match this business. Receive a payment to record one.'}</Alert>}

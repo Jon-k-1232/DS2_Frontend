@@ -208,7 +208,7 @@ export default function ClientRatesPage() {
          <PageHeader
             title='Client Rates'
             subtitle='Issued cohort hourly rate per client and year. Work entered and estimated costs are shown separately.'
-            businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+            businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
          <FilterToolbar>
             {filter}

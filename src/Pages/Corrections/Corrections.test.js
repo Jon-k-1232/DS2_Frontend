@@ -92,7 +92,8 @@ test('credit summary separates available and blocked balances for the selection'
  mount(<CreditsPage customerData={clients}/>);
  expect(screen.getByRole('heading',{level:1,name:'Client credits and refunds'})).toBeVisible();
  for(const [title,path] of [['Refund history','/payments/refunds'],['Credit transfers','/payments/transfers']]){
-  expect(screen.queryByRole('link',{name:title})).not.toBeInTheDocument();
+  if(title==='Refund history')expect(screen.getByRole('link',{name:title})).toHaveAttribute('href',path);
+  else expect(screen.queryByRole('link',{name:title})).not.toBeInTheDocument();
   expect(navigation.flatMap(({children})=>children)).toContainEqual(expect.objectContaining({title,path}));
  }
  expect(screen.getByRole('group',{name:'Available credit'})).toHaveTextContent('—');

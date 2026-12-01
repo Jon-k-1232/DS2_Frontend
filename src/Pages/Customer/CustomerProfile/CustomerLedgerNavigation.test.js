@@ -39,7 +39,7 @@ test('jump links identify both client grids and the receipt list follows the sel
    expect(within(nav).getByRole('link', { name: 'Payment applications' }).hash).toBe('#' + within(applications).getByRole('heading').id);
    const receipts = screen.getByRole('region', { name: 'Receipts' });
    expect(within(nav).getByRole('link', { name: 'Receipts' }).hash).toBe('#' + receipts.id);
-   expect(within(receipts).queryByRole('heading', { name: 'Payment receipts' })).not.toBeInTheDocument();
+   expect(within(receipts).getByRole('heading', { name: 'Payment receipts' })).toBeVisible();
    // The grid is looked up each time: changing the business mounts a new receipt list.
    const receiptRows = () => within(within(receipts).getByRole('grid'));
    // Payments are received on the Payments screens, not from a client profile.

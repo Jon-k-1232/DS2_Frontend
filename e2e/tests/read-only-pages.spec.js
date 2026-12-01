@@ -117,10 +117,11 @@ for (const [route, heading, metric] of [
       // assert the page rendered its real empty state instead of the metric.
       await expect(page.getByText(/No jobs have an agreed amount yet\./)).toBeVisible();
     } else {
-      const label = page.getByText(metric,{exact:typeof metric==='string'});
-      await expect(label.first()).toBeVisible();
-      if (route === 'clientRates') await expect(label).toContainText(/\$\d/);
-      else await expect(label.first().locator('..')).toContainText(/\d/);
+      // Each summary figure is a StatTile: a group named by its title that holds the title, a "?" hint and the number.
+      const tile = page.getByRole('group',{name:metric,exact:typeof metric==='string'}).first();
+      await expect(tile).toBeVisible();
+      if (route === 'clientRates') await expect(tile).toContainText(/\$\d/);
+      else await expect(tile).toContainText(/\d/);
     }
     await healthy(page, {progressBars: !rendersProgressBarsAsData});
   });

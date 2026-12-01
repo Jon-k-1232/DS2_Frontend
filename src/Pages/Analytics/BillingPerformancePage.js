@@ -31,7 +31,7 @@ export default function BillingPerformancePage(){
  return <Stack spacing={2}>
   <PageHeader title='Billing performance'
    subtitle='Work entered, issued statements, and applied receipts, with the same dates and business selection.'
-   businessPicker={<BusinessScopePicker all allowInactive value={entityId} onChange={setEntityId} />}
+   businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
   />
   <FilterToolbar>
    {[[start,setStart,'Start date'],[end,setEnd,'End date'],[asOf,setAsOf,'As of']].map(([value,set,label])=><TextField key={label} type='date' size='small' label={label} value={value} onChange={e=>set(e.target.value)} InputLabelProps={{shrink:true}}/>)}

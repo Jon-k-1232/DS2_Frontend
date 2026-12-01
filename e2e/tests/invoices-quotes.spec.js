@@ -40,7 +40,7 @@ test.describe('Invoice detail', () => {
     // cannot rewrite the original issued totals or its frozen membership.
     const tile = name => summary.getByRole('group', { name, exact: true });
     await expect(tile('Total amount due')).toContainText('$22.50');
-    await expect(summary.locator('dt:text-is("Payments received") + dd')).toHaveText('$0.00');
+    await expect(summary.locator('dt:text-is("Payments and held credit") + dd')).toHaveText('$0.00');
     await expect(tile('Write-offs')).toContainText('$0.00');
     await expect(tile('Current balance')).toContainText('$15.50');
 

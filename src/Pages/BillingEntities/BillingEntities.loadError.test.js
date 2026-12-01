@@ -43,7 +43,7 @@ test('a failed retainer transfer history is not "No credit transfers", and Retry
 
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
-   expect(screen.getByRole('heading', { level: 1, name: 'Credit transfers' })).toBeVisible();
+   expect(screen.getByRole('heading', { level: 1, name: 'Credit transfers between businesses' })).toBeVisible();
    const card = within(screen.getByRole('region', { name: 'Retainer credit transfer' }));
    const table = within(await card.findByRole('table', { name: 'Retainer transfer history' }));
    expect(table.getByRole('row', { name: 'Sep 1, 2026 Client One Tax Advisory $1,225.00 Moved' })).toBeVisible();

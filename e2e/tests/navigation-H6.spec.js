@@ -115,7 +115,12 @@ test('client credits carry the selected client and business, and payments are re
  await expect(receipts.getByText('No receipts match this business.',{exact:true})).toBeVisible();
  await expect(receipts.getByRole('link',{name:'Receive payment',exact:true})).toHaveCount(0);
  await page.goto('/payments/receipts');
- await expect(page.locator('#main-content').getByRole('link',{name:'Receive payment',exact:true}).last()).toHaveAttribute('href','/payments/receive');
+ // The receipts page has no Receive payment shortcut either; the Payments & Credits menu is where it is reached.
+ await expect(page.locator('#main-content').getByRole('link',{name:'Receive payment',exact:true})).toHaveCount(0);
+ const menu=page.getByRole('navigation',{name:'Primary navigation'});
+ const group=menu.getByRole('button',{name:'Payments & Credits',exact:true});
+ if(await group.getAttribute('aria-expanded')!=='true')await group.click();
+ await expect(menu.getByRole('link',{name:'Receive payment',exact:true})).toHaveAttribute('href','/payments/receive');
  await page.goto(`/payments/receive?customerId=${c.id}&entityId=${entity}`);
  await expect(page.getByRole('combobox',{name:'Client',exact:true})).toHaveValue(String(c.id));
  await expect(page.getByRole('combobox',{name:'Billing business',exact:true})).toHaveValue(String(entity));

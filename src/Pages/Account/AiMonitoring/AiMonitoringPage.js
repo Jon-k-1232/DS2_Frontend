@@ -205,7 +205,7 @@ export default function AiMonitoringPage() {
    return (
       <Stack spacing={2}>
          <PageHeader
-            title='AI monitoring'
+            title='AI accuracy'
             subtitle='How often tracker rows post automatically, how often reviewers correct them, and how the judge model and Bedrock are doing.'
             businessPicker={<EntityPicker toolbar all allowInactive value={entityId} onChange={setEntityId} />}
          />

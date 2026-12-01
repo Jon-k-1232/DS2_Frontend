@@ -1,7 +1,7 @@
 import CustomerPicker from '../../Components/Lookups/CustomerPicker';
 import React,{useContext,useEffect,useRef,useState} from 'react';
-import {Alert,Button,Stack,TextField,Typography,Table,TableBody,TableCell,TableContainer,TableHead,TableRow} from '@mui/material';
-import {useSearchParams} from 'react-router-dom';
+import {Alert,Button,Link,Stack,TextField,Typography,Table,TableBody,TableCell,TableContainer,TableHead,TableRow} from '@mui/material';
+import {Link as RouterLink,useSearchParams} from 'react-router-dom';
 import {context} from '../../App';
 import {BusinessScopePicker,FilterToolbar,PageHeader,StatTile,StatTileGroup,formatMoney} from '../../Components/Design';
 import {isAdjustmentAdmin} from '../../Components/AdminAdjustment';
@@ -20,6 +20,7 @@ export default function CreditsPage({customerData}){
  const blockedCents=credits?.reduce((sum,c)=>sum+(c.receiptBlocked?Number(c.availableCents):0),0);
  return <Stack spacing={2} sx={{p:3}}>
  <PageHeader title='Client credits and refunds'/>
+ <Typography variant='body2'><Link component={RouterLink} to='/payments/refunds'>Refund history</Link></Typography>
  {error && <Alert severity='error'>{error}<Button disabled={busy} onClick={()=>{setRefresh(n=>n+1);setError('');}}>Refresh available credit</Button></Alert>}{message && <Alert severity='success'>{message}</Alert>}{!admin && <Alert severity='info'>Only admins may refund client credit. Records remain available.</Alert>}
  <FilterToolbar>
   <CustomerPicker native size='small' sx={{width:260,maxWidth:'100%'}} customerData={customerData} InputLabelProps={{shrink:true}} label='Credit client' value={client} disabled={busy} onChange={value=>{setClient(value);setMessage('');}} />

@@ -18,7 +18,7 @@ export default function CreditTransferPage({customerData}){
  const chosen=funds.find(r=>r.retainer_id===Number(form.retainerId));
  const submit=async()=>{if(flight.current)return;flight.current=true;setBusy(true);setError('');setMessage('');if(!key.current)key.current=window.crypto.randomUUID();try{const result=await entitiesCall('/transfers','post',{...form,expectedSnapshotId:chosen?.retainer_id},{headers:{'Idempotency-Key':key.current}});setMessage(result.message);key.current=null;setForm(f=>({...f,retainerId:'',amount:'',reason:''}));await load();}catch(e){setError(entityError(e));}finally{flight.current=false;setBusy(false);}};
  return <Stack spacing={2} sx={{p:3,maxWidth:1000}}>
-  <PageHeader title='Credit transfers' subtitle='Move unused client funds with paired entries and a reason. This does not record new cash.'/>
+  <PageHeader title='Credit transfers between businesses' subtitle='Move unused client funds with paired entries and a reason. This does not record new cash.'/>
   <SummaryCard label='Retainer credit transfer' header={<Typography component='h2' variant='h6'>Retainer credit transfer</Typography>}>
    {error && <Alert severity='error'>{error}</Alert>}{message && <Alert severity='success'>{message}</Alert>}
    {!admin?<Alert severity='info'>Only admins can transfer credit. Managers can view the history.</Alert>:<Stack component='form' spacing={2} onSubmit={e=>{e.preventDefault();submit();}}>

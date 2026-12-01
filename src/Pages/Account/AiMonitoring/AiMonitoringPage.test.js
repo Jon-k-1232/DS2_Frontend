@@ -84,7 +84,7 @@ test('shows KPI cards for the default 30-day range, with null cost as unknown', 
    const today = phoenixToday();
    expect(fetchAiMonitoringSummary).toHaveBeenCalledWith(9001, 90013, { from: addDays(today, -29), to: today, entityId: null });
    const cards = await screen.findByRole('group', { name: 'Key figures' });
-   expect(screen.getByRole('heading', { level: 1, name: 'AI monitoring' })).toBeVisible();
+   expect(screen.getByRole('heading', { level: 1, name: 'AI accuracy' })).toBeVisible();
    [
       ['Auto-post rate', '75.0%'],
       ['Correction rate (auto-posted)', '6.7%'],
