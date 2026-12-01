@@ -264,6 +264,8 @@ export default function CreateNewInvoices({ setCustomerData }) {
          .catch(error => { if (live) { setSubmitError(recurringError(error)); setBalances(abandonPendingChecks); } })
          .finally(() => { if (live) setPreparing(false); });
       return () => { live = false; };
+      // loadBalances is recreated every render; preparation must rerun only for these inputs.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [entityId,inactive,accountID,userID,token,reloadRevision]);
 
    // Balances load right after recurring preparation succeeds (in its callback
