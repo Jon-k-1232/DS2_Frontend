@@ -7,6 +7,7 @@ import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import WorkEntryDetails from '../DeleteTransaction/WorkEntryDetails';
 import React, { useState, useContext, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import cancelBack from '../../../Customer/CustomerForms/cancelBack';
 import { context } from '../../../../App';
 import { Grid, TextField, Autocomplete, Box, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
@@ -462,7 +463,7 @@ export default function EditTransaction({ customerData, setCustomerData, transac
                      }}
                   />
                   {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-                  <FormActions onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/work/entries')} primaryLabel={isTime ? 'Save time entry' : 'Save charge'} primaryType='button' onPrimary={handleSubmit} primaryDisabled={overriding} busy={submitting} />
+                  <FormActions onCancel={() => cancelBack(navigate, '/work/entries')} primaryLabel={isTime ? 'Save time entry' : 'Save charge'} primaryType='button' onPrimary={handleSubmit} primaryDisabled={overriding} busy={submitting} />
                </Box>
             </Box>
          </SummaryCard>

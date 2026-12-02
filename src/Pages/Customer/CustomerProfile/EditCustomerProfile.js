@@ -14,6 +14,7 @@ import { context } from '../../../App';
 import dayjs from 'dayjs';
 import { savedDay } from '../../../Components/Design/gridFormatters';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import cancelBack from '../CustomerForms/cancelBack';
 import LoadError from '../../../Components/LoadError';
 import ConfirmDialog from '../../../Components/Dialogs/ConfirmDialog';
 import FormActions from '../../../Components/Design/FormActions';
@@ -237,7 +238,7 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
             )}
             <FormActions
                busy={saving}
-               onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/clients')}
+               onCancel={() => cancelBack(navigate, customerId ? `/clients/${customerId}${search}` : '/clients')}
                primaryLabel='Save client'
                primaryType='button'
                onPrimary={handleSubmit}

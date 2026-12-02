@@ -1,5 +1,6 @@
 import React, { useState, useContext, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import cancelBack from '../../../Customer/CustomerForms/cancelBack';
 import { Box, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
@@ -93,7 +94,7 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
         <SummaryCard label='Edit work description'>
           <WorkDescriptionOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
           {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
-          <FormActions onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/settings/work-descriptions')} primaryLabel='Save work description' primaryType='button' onPrimary={handleSubmit} busy={busy} />
+          <FormActions onCancel={() => cancelBack(navigate, '/settings/work-descriptions')} primaryLabel='Save work description' primaryType='button' onPrimary={handleSubmit} busy={busy} />
         </SummaryCard>
       </Box>
     </>

@@ -2,6 +2,7 @@ import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import cancelBack from '../../../Customer/CustomerForms/cancelBack';
 import { Grid, Box, Typography, Alert, Stack, Autocomplete, TextField } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
@@ -155,7 +156,7 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
 
             <Box>
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-               <FormActions busy={saving} onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/payments/retainers')} primaryLabel='Save retainer' primaryType='button' onPrimary={handleSubmit} />
+               <FormActions busy={saving} onCancel={() => cancelBack(navigate, '/payments/retainers')} primaryLabel='Save retainer' primaryType='button' onPrimary={handleSubmit} />
             </Box>
          </Box>
       </>

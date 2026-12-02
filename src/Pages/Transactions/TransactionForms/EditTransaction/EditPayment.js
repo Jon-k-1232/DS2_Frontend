@@ -8,6 +8,7 @@ import { savedDay } from '../../../../Components/Design/gridFormatters';
 import { transactionDateError } from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
+import cancelBack from '../../../Customer/CustomerForms/cancelBack';
 import PaymentOptions, { shownAmount } from '../AddTransaction/FormSubComponents/PaymentOptions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import InvoiceConfirmation from '../AddTransaction/FormSubComponents/InvoiceConfirmation';
@@ -163,7 +164,7 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
 
             <Box sx={{ mt: 2 }}>
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-               <FormActions busy={saving} onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/payments/receipts/legacy')} primaryLabel='Save payment' primaryType='button' onPrimary={handleSubmit} />
+               <FormActions busy={saving} onCancel={() => cancelBack(navigate, '/payments/receipts/legacy')} primaryLabel='Save payment' primaryType='button' onPrimary={handleSubmit} />
             </Box>
          </Box>
       </>

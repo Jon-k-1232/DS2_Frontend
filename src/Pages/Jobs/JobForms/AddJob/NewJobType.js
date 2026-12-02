@@ -65,8 +65,8 @@ export default function NewJobType({ customerData, setCustomerData }) {
           setSelectedItems={data => setSelectedItems(data)}
         />
 
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Stack>
-      {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       <FormActions primaryLabel='Save job type' primaryType='button' onPrimary={handleSubmit} busy={busy} />
     </>
   );

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useContext, useRef } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import cancelBack from '../../../Customer/CustomerForms/cancelBack';
 import { Grid, Alert, Box, Link, TextField, Typography } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { formObjectForJobPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
@@ -187,7 +188,7 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
                   )}
                </Box>
             </Box>
-            <FormActions onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/work/jobs')} primaryLabel='Save job' primaryType='button' onPrimary={handleSubmit} busy={busy} />
+            <FormActions onCancel={() => cancelBack(navigate, '/work/jobs')} primaryLabel='Save job' primaryType='button' onPrimary={handleSubmit} busy={busy} />
          </SummaryCard>
       </>
    );

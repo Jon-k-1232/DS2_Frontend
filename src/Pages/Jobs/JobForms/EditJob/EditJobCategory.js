@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import cancelBack from '../../../Customer/CustomerForms/cancelBack';
 import { Stack, Alert, FormControlLabel, Checkbox } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { postEditJobCategory } from '../../../../Services/ApiCalls/PutCalls';
@@ -83,7 +84,7 @@ export default function EditJobCategory({ customerData, setCustomerData, jobCate
 
         </Stack>
         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-        <FormActions busy={saving} onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/settings/job-categories')} primaryLabel='Save job category' primaryType='button' onPrimary={handleSubmit} />
+        <FormActions busy={saving} onCancel={() => cancelBack(navigate, '/settings/job-categories')} primaryLabel='Save job category' primaryType='button' onPrimary={handleSubmit} />
       </SummaryCard>
     </>
   );
