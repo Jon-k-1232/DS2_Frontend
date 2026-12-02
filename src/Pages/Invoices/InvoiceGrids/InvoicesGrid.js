@@ -52,6 +52,7 @@ export default function InvoicesGrid({ customerData }) {
             onKeyUpCapture={stopToolbarKeyEvent}
             onKeyPress={stopToolbarKeyEvent}
             placeholder='Search invoices'
+            variant='outlined'
             size='small'
             inputRef={searchInputRef}
             InputProps={{

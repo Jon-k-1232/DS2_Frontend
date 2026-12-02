@@ -124,15 +124,13 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
  };
  const filters=<FilterToolbar>
   {!customerId && <BusinessScopePicker label='Billing business' all onDefaultIdChange={setDefaultId} value={entityId} onChange={value=>{setEntityId(value);setPaging(previous=>({...previous,page:0}));}}/>}
-  <TextField type='search' size='small' label='Search client, reference or method' value={searchInput} onChange={event=>setSearchInput(event.target.value)} sx={{width:280,maxWidth:'100%'}}/>
-  <Button size='small' component={Link} to='/payments/receipts/legacy'>Legacy payments & applications</Button>
+  <TextField type='search' variant='outlined' size='small' label='Search client, reference or method' value={searchInput} onChange={event=>setSearchInput(event.target.value)} sx={{width:280,maxWidth:'100%'}}/>
+  <Button size='small' variant='outlined' component={Link} to='/payments/receipts/legacy'>Legacy payments & applications</Button>
  </FilterToolbar>;
- // The client profile already pads its tab content.
- return <Stack spacing={2} sx={customerId?undefined:{p:3}}>
-  {customerId?<>
-   <Typography component='h2' variant='h6'>Payment receipts</Typography>
-   {filters}
-  </>:<PageHeader title='Payment receipts' businessPicker={filters}/>}
+ // The layout shell (or the client profile's tab) owns the gutters; the list adds no padding of its own.
+ return <Stack spacing={2}>
+  {customerId?<Typography component='h2' variant='h6'>Payment receipts</Typography>:<PageHeader title='Payment receipts'/>}
+  {filters}
   {error && <Alert severity='error'>{error}{searching && ' The search is incomplete.'}<Button onClick={()=>searching?setSearchRetry(n=>n+1):setRetry(n=>n+1)}>Try again</Button></Alert>}
   {busy && <Typography role='status'>{searching?'Searching all receipts…':'Loading receipts…'}</Typography>}
   {!busy && !error && !rows.length && <Alert severity='info'>{searching?'No receipts match this search.':customerId?'No receipts match this business.':'No receipts match this business. Receive a payment to record one.'}</Alert>}

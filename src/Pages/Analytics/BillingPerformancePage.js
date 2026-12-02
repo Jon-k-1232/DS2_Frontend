@@ -33,13 +33,16 @@ export default function BillingPerformancePage(){
    subtitle='Work entered, issued statements, and applied receipts, with the same dates and business selection.'
    businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
   />
+  {data && <StatTileGroup columns={4}>
+   {cards.map(([title,value,basis,explanation]) => <StatTile key={title} title={title} value={value} explanation={explanation || data.definitions[basis]} />)}
+  </StatTileGroup>}
   <FilterToolbar>
-   {[[start,setStart,'Start date'],[end,setEnd,'End date'],[asOf,setAsOf,'As of']].map(([value,set,label])=><TextField key={label} type='date' size='small' label={label} value={value} onChange={e=>set(e.target.value)} InputLabelProps={{shrink:true}}/>)}
+   {[[start,setStart,'Start date'],[end,setEnd,'End date'],[asOf,setAsOf,'As of']].map(([value,set,label])=><TextField key={label} type='date' variant='outlined' size='small' label={label} value={value} onChange={e=>set(e.target.value)} InputLabelProps={{shrink:true}}/>)}
    <ReportHistoryFilter value={recordedThrough} onChange={setRecordedThrough}/>
    {filter}
-   <Button onClick={()=>setReload(n=>n+1)}>Refresh</Button>
-   <Button disabled={!data || loading || exporting} onClick={()=>download('csv')}>CSV</Button>
-   <Button disabled={!data || loading || exporting} onClick={()=>download('pdf')}>PDF</Button>
+   <Button variant='outlined' onClick={()=>setReload(n=>n+1)}>Refresh</Button>
+   <Button variant='outlined' disabled={!data || loading || exporting} onClick={()=>download('csv')}>CSV</Button>
+   <Button variant='outlined' disabled={!data || loading || exporting} onClick={()=>download('pdf')}>PDF</Button>
   </FilterToolbar>
   {error && <Alert severity='error'>{error}</Alert>}
   {exclusionsError}
@@ -50,9 +53,6 @@ export default function BillingPerformancePage(){
    <Stack direction='row' spacing={1} alignItems='center'><Chip label={`Cost basis: ${t.cost_status}`}/><Typography>{t.estimated_cost_count} estimated cost records; {t.unknown_cost_count} unknown cost records.</Typography></Stack>
    {t.unknown_cost_count>0 && <Alert severity='warning'>Some supporting work has unknown labor cost. Margin is unavailable until reliable cost evidence exists.</Alert>}
    {!t.entries && !t.issued_statements && !t.held_work_hours && !t.held_work_value && !(data.events || []).length && !t.gross_cash_received && !t.collected && !t.net_billed && !t.cash_returned && !t.writeoffs && <Alert severity='info'>No activity in this period.</Alert>}
-   <StatTileGroup columns={4}>
-    {cards.map(([title,value,basis,explanation]) => <StatTile key={title} title={title} value={value} explanation={explanation || data.definitions[basis]} />)}
-   </StatTileGroup>
    <SummaryCard label='Reconciliation' header={<Typography component='h2' variant='h6'>Reconciliation</Typography>}>
     <DetailRows rows={[
      ['Gross issued', money(t.gross_billed)],

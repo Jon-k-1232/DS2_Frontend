@@ -90,7 +90,7 @@ export default function AuditDetailDialog({ auditId, open, onClose }) {
    return (
       <Dialog open={open} onClose={onClose} fullWidth maxWidth='lg'>
          <DialogTitle sx={{ pr: 8 }}>
-            Account Audit
+            Account audit
             {audit && (
                <Typography variant='caption' display='block' sx={{ color: 'text.secondary' }}>
                   #{audit.audit_id} — {audit.run_by_display_name}
@@ -178,17 +178,20 @@ export default function AuditDetailDialog({ auditId, open, onClose }) {
             )}
          </DialogContent>
          <DialogActions>
-            <Button
-               startIcon={pdfDownloading ? <CircularProgress size={16} /> : <PictureAsPdfIcon />}
-               onClick={handleOpenPdf}
-               disabled={!audit || pdfDownloading}
-            >
-               Open saved PDF
-            </Button>
-            <Button startIcon={<PrintIcon />} onClick={handlePrint} disabled={!audit}>
-               Print current view
-            </Button>
-            <Button onClick={onClose}>Close</Button>
+            <Stack direction='row' spacing={1} sx={{ mr: 'auto' }}>
+               <Button
+                  variant='outlined'
+                  startIcon={pdfDownloading ? <CircularProgress size={16} /> : <PictureAsPdfIcon />}
+                  onClick={handleOpenPdf}
+                  disabled={!audit || pdfDownloading}
+               >
+                  Open saved PDF
+               </Button>
+               <Button variant='outlined' startIcon={<PrintIcon />} onClick={handlePrint} disabled={!audit}>
+                  Print current view
+               </Button>
+            </Stack>
+            <Button variant='text' onClick={onClose}>Close</Button>
          </DialogActions>
       </Dialog>
    );

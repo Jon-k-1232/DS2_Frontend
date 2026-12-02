@@ -1,4 +1,5 @@
 import {render,screen,fireEvent,waitFor,within} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {MemoryRouter} from 'react-router-dom';
 import {context} from '../../App';
 import InvoiceCorrections from './InvoiceCorrections';
@@ -83,6 +84,50 @@ test.each(['Credit memo', 'Void and rebill'])('%s refreshes invoice history and 
    expect(balance).toHaveTextContent('70.00');
 });
 test('refund350 confirms money returned once and leaves zero credit',async()=>{await refund();fireEvent.click(screen.getByRole('button',{name:'Review refund'}));expect(screen.getByText(/Invoice debt stays unchanged/)).toBeVisible();const button=screen.getByRole('button',{name:'Record refund',exact:true});fireEvent.click(button);fireEvent.click(button);await screen.findByText(/Remaining credit \$0.00/);expect(correctionCall.mock.calls.filter(c=>c[1]==='post')).toHaveLength(1);expect(correctionCall).toHaveBeenCalledWith('/credits/9/refunds','post',expect.objectContaining({amount:'350',entityId:1}),expect.any(String));});
+test('keyboard: Review refund keeps its button, focuses the refund summary, and Tab then Enter records the refund once',async()=>{
+ await refund();
+ const review=screen.getByRole('button',{name:'Review refund'});
+ review.focus();
+ userEvent.keyboard('{enter}');
+ expect(screen.getByRole('button',{name:'Review refund'})).toBe(review);
+ const summary=screen.getByText(/Invoice debt stays unchanged/).closest('[role="alert"]');
+ await waitFor(()=>expect(summary).toHaveFocus());
+ userEvent.tab();
+ const record=screen.getByRole('button',{name:'Record refund',exact:true});
+ expect(record).toHaveFocus();
+ userEvent.keyboard('{enter}');
+ await screen.findByText(/Remaining credit \$0.00/);
+ expect(correctionCall.mock.calls.filter(c=>c[1]==='post')).toHaveLength(1);
+ expect(correctionCall).toHaveBeenCalledWith('/credits/9/refunds','post',expect.objectContaining({amount:'350',entityId:1}),expect.any(String));
+});
+test('keyboard: void and rebill Review keeps its button, focuses the preview, and Tab then Enter finalizes through a red button',async()=>{
+ mount(<InvoiceCorrections invoiceID={3}/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Void and rebill'}));
+ change('Corrected charge 1 description','Corrected work');change('Corrected charge 1 amount','120');change(/Correction reason/,'Correct rate');
+ correctionCall.mockResolvedValueOnce({previewFingerprint:'preview',impact:{chargesReversed:'100.00',correctedCharges:'120.00',replacementBalance:'20.00',creditApplied:'100.00'}});
+ const review=screen.getByRole('button',{name:'Review correction'});
+ review.focus();
+ userEvent.keyboard('{enter}');
+ const summary=(await screen.findByText(/Reverse \$100.00/)).closest('[role="alert"]');
+ expect(screen.getByRole('button',{name:'Review correction'})).toBe(review);
+ await waitFor(()=>expect(summary).toHaveFocus());
+ userEvent.tab();
+ const finalize=screen.getByRole('button',{name:'Finalize correction'});
+ expect(finalize).toHaveFocus();
+ expect(finalize).toHaveClass('MuiButton-containedError');
+ userEvent.keyboard('{enter}');
+ await screen.findByText('Correction saved');
+ expect(correctionCall.mock.calls.filter(c=>c[0]==='/invoices/3/void-rebill')).toHaveLength(1);
+ expect(correctionCall).toHaveBeenCalledWith('/invoices/3/void-rebill','post',expect.objectContaining({previewFingerprint:'preview',reason:'Correct rate'}),expect.any(String));
+});
+test('Finalize correction stays the primary color for a credit memo',async()=>{
+ await memo();
+ fireEvent.click(screen.getByRole('button',{name:'Review correction'}));
+ const finalize=screen.getByRole('button',{name:'Finalize correction'});
+ expect(finalize).toHaveClass('MuiButton-containedPrimary');
+ expect(finalize).not.toHaveClass('MuiButton-containedError');
+ expect(screen.getByRole('button',{name:'Review correction'})).toHaveClass('MuiButton-outlined');
+});
 test('refund method offers every payment method and posts its stored value',async()=>{
  await refund();
  expect(within(screen.getByLabelText('Refund method')).getAllByRole('option').map(o=>[o.value,o.textContent])).toEqual([['check','Check'],['cash','Cash'],['ach','ACH'],['credit_card','Credit card'],['debit_card','Debit card'],['other','Other']]);

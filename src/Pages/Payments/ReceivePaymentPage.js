@@ -6,7 +6,7 @@ import {context} from '../../App';
 import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import {entitiesCall,entityError} from '../../Services/ApiCalls/BillingEntitiesCalls';
 import {receiptCall,receiptError} from '../../Services/ApiCalls/ReceiptCalls';
-import {PageHeader,SummaryCard,StatTile,StatTileGroup,formatMoney,formatDate} from '../../Components/Design';
+import {FormActions,PageHeader,SummaryCard,StatTile,StatTileGroup,formatMoney,formatDate} from '../../Components/Design';
 import {PAYMENT_METHODS,methodLabel} from './paymentMethods';
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Phoenix',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const money=n=>formatMoney(Number(n || 0)/100);
@@ -93,29 +93,29 @@ export default function ReceivePaymentPage({customerData}){
   // a refusal (for example, the open invoices changed) closes it so the allocations can be refreshed.
   catch(e){const retryable=Boolean(e?.isAxiosError && (!e.response || e.response.status>=500));setError(receiptError(e));setFailure(retryable?'retry':'refused');if(!retryable)setConfirm(null);}finally{flight.current=false;setBusy(false);}
  };
- return <Stack spacing={2} sx={{p:3,maxWidth:1150}}>
+ return <Stack spacing={2} sx={{maxWidth:1150}}>
   <PageHeader title='Receive payment' subtitle='Enter the check once. Apply it to open invoices, oldest first. Any remainder stays as credit for this business and is used at the next billing.'/>
-  {error && !confirmOpen && <Alert severity='error'>{error}{failure==='retry' && ' The payment may already have been recorded. Check Payment receipts before entering it again.'}<Button onClick={load} disabled={busy}>Refresh open invoices</Button></Alert>}
+  {error && !confirmOpen && <Alert severity='error'>{error}{failure==='retry' && ' The payment may already have been recorded. Check Payment receipts before entering it again.'}<Button variant='outlined' onClick={load} disabled={busy}>Refresh open invoices</Button></Alert>}
   {entitiesError && <Alert severity='error' action={<Button color='inherit' size='small' onClick={()=>setEntitiesAttempt(n=>n+1)}>Try again</Button>}>The businesses could not be loaded, so the payment cannot be reviewed. {entitiesError}</Alert>}
   {result && <Alert severity='success'>Receipt #{result.receipt.receipt_id} saved. Applied ${result.applied}; credit ${result.remainingCredit}. <Link to={`/payments/receipts/${result.receipt.receipt_id}`}>View receipt</Link></Alert>}
   <SummaryCard label='Receipt details'>
    <Stack direction={{xs:'column',md:'row'}} spacing={2}>
-    <CustomerPicker native customerData={customerData}   InputLabelProps={{shrink:true}} label='Client' value={form.customerId} onChange={value=>change('customerId',value)} disabled={busy} fullWidth />
+    <CustomerPicker native size='small' customerData={customerData} InputLabelProps={{shrink:true}} label='Client' value={form.customerId} onChange={value=>change('customerId',value)} disabled={busy} fullWidth />
     <EntityPicker customerId={form.customerId} value={form.entityId} onChange={v=>change('entityId',v)} disabled={busy}/>
    </Stack>
    {owedElsewhere.length>0 && <Alert severity='warning' action={<Stack direction='row' spacing={1}>{owedElsewhere.map(e=><Button key={e.billing_entity_id} color='inherit' size='small' disabled={busy} onClick={()=>chooseBusiness(e.billing_entity_id)}>Switch to {e.name}</Button>)}</Stack>}>This client has open invoices in {owedElsewhere.map(e=>e.name).join(', ')}</Alert>}
    {state && !owesHere && checked?.status==='failed' && <Alert severity='error' action={<Button color='inherit' size='small' disabled={busy} onClick={retryCheck}>Check again</Button>}>Open invoices could not be checked in {checked.failed.map(e=>e.name).join(', ')}. Check again before recording this payment.</Alert>}
    <Stack direction={{xs:'column',md:'row'}} spacing={2}>
-    <TextField InputLabelProps={{shrink:true}} label='Amount received' value={form.amount} onChange={e=>change('amount',e.target.value)} inputProps={{inputMode:'decimal'}} disabled={busy}/>
-    <TextField label='Payment date' type='date' InputLabelProps={{shrink:true}} value={form.date} onChange={e=>change('date',e.target.value)} disabled={busy}/>
-    <TextField select SelectProps={{native:true}} InputLabelProps={{shrink:true}} label='Method' value={form.method} onChange={e=>change('method',e.target.value)} disabled={busy}>{PAYMENT_METHODS.map(m=><option key={m.value} value={m.value}>{m.label}</option>)}</TextField>
-    <TextField InputLabelProps={{shrink:true}} sx={{minWidth:240,flex:1}} label={form.method==='cash'?'Cash note (optional)':'Check / payment reference'} value={form.reference} onChange={e=>change('reference',e.target.value)} disabled={busy}/>
+    <TextField variant='outlined' size='small' InputLabelProps={{shrink:true}} label='Amount received' value={form.amount} onChange={e=>change('amount',e.target.value)} inputProps={{inputMode:'decimal'}} disabled={busy}/>
+    <TextField variant='outlined' size='small' label='Payment date' type='date' InputLabelProps={{shrink:true}} value={form.date} onChange={e=>change('date',e.target.value)} disabled={busy}/>
+    <TextField variant='outlined' size='small' select SelectProps={{native:true}} InputLabelProps={{shrink:true}} label='Method' value={form.method} onChange={e=>change('method',e.target.value)} disabled={busy}>{PAYMENT_METHODS.map(m=><option key={m.value} value={m.value}>{m.label}</option>)}</TextField>
+    <TextField variant='outlined' size='small' InputLabelProps={{shrink:true}} sx={{minWidth:240,flex:1}} label={form.method==='cash'?'Cash note (optional)':'Check / payment reference'} value={form.reference} onChange={e=>change('reference',e.target.value)} disabled={busy}/>
    </Stack>
   </SummaryCard>
   <SummaryCard label='Open invoices'>
    <Stack direction='row' alignItems='center' justifyContent='space-between'>
     <Typography component='h2' variant='h6'>Open invoices</Typography>
-    <Button disabled={!state || busy} onClick={()=>{setLines(allocateOldest(state.obligations,received));key.current=null;}}>Apply oldest first</Button>
+    <Button variant='outlined' disabled={!state || busy} onClick={()=>{setLines(allocateOldest(state.obligations,received));key.current=null;}}>Apply oldest first</Button>
    </Stack>
    <Typography variant='body2'>An invoice keeps its original date when carried onto a newer statement.</Typography>
    {loading?<Typography>Loading open invoices…</Typography>:pendingCheck?<Typography role='status'>Checking the client’s other businesses for open invoices…</Typography>:state && !owesHere?<Typography>No open invoices. The payment will remain as credit.</Typography>:null}
@@ -136,7 +136,7 @@ export default function ReceivePaymentPage({customerData}){
      </TableCell>
      <TableCell align='right'>{money(o.openCents)}</TableCell>
      <TableCell align='right'>
-      <TextField label='Apply amount' InputLabelProps={{shrink:true}} value={lines[o.obligation_id] ?? ''} disabled={busy} size='small'
+      <TextField variant='outlined' label='Apply amount' InputLabelProps={{shrink:true}} value={lines[o.obligation_id] ?? ''} disabled={busy} size='small'
        inputProps={{inputMode:'decimal',style:{textAlign:'right',fontVariantNumeric:'tabular-nums'},'aria-label':`Apply to ${o.invoice_number || o.obligation_id}`}}
        onChange={e=>{key.current=null;setLines(l=>({...l,[o.obligation_id]:e.target.value}));}}/>
      </TableCell>
@@ -148,11 +148,11 @@ export default function ReceivePaymentPage({customerData}){
     <StatTile title='Remaining credit' value={<Typography component='span' variant='inherit' color={remaining<0?'error':undefined}>{money(remaining)}</Typography>} explanation='The amount received minus the amounts entered on invoices, with any positive remainder saved as credit for this client and business.'/>
    </StatTileGroup>
   </SummaryCard>
-  <TextField label='Allocation reason' helperText='Required when changing the oldest-first suggestion.' multiline value={form.reason} onChange={e=>change('reason',e.target.value)} disabled={busy}/>
-  {error.toLowerCase().includes('duplicate') && <TextField label='Reason to record a similar receipt' value={form.duplicateReason} onChange={e=>change('duplicateReason',e.target.value)} disabled={busy}/>}
+  <TextField variant='outlined' size='small' label='Allocation reason' helperText='Required when changing the oldest-first suggestion.' multiline value={form.reason} onChange={e=>change('reason',e.target.value)} disabled={busy}/>
+  {error.toLowerCase().includes('duplicate') && <TextField variant='outlined' size='small' label='Reason to record a similar receipt' value={form.duplicateReason} onChange={e=>change('duplicateReason',e.target.value)} disabled={busy}/>}
   {state && validation && form.amount && <Alert severity='info'>{validation}</Alert>}
   {state && !validation && !checking && !named && <Alert severity='info'>Waiting for the client and business names before review.</Alert>}
-  <Button variant='contained' disabled={busy || loading || !ready} onClick={()=>setConfirm(reviewed)}>Review payment</Button>
-  <Dialog aria-labelledby='receive-payment-confirmation' open={confirmOpen} onClose={()=>{if(!busy)setConfirm(null);}} fullWidth><DialogTitle id='receive-payment-confirmation'>Confirm received payment</DialogTitle><DialogContent>{error && failure==='retry' && <Alert severity='error' sx={{mb:1}}>{error} Record payment again to retry; the check will not be recorded twice.</Alert>}<Typography>{[clientName,businessName,methodLabel(form.method)].filter(Boolean).join(' · ')}</Typography><Typography>Received {money(received)} · Applied {money(applied)} · Remaining credit {money(remaining)}</Typography>{state?.obligations.filter(o=>lines[o.obligation_id]).map(o=><Typography key={o.obligation_id}>{o.invoice_number}: {money(o.openCents)} → {money(o.openCents-parse(lines[o.obligation_id]))}</Typography>)}</DialogContent><DialogActions><Button disabled={busy} onClick={()=>setConfirm(null)}>Cancel</Button><Button variant='contained' disabled={busy} onClick={submit}>{busy?'Saving…':'Record payment'}</Button></DialogActions></Dialog>
+  <FormActions primaryLabel='Review payment' primaryType='button' onPrimary={()=>setConfirm(reviewed)} primaryDisabled={busy || loading || !ready}/>
+  <Dialog aria-labelledby='receive-payment-confirmation' open={confirmOpen} onClose={()=>{if(!busy)setConfirm(null);}} fullWidth><DialogTitle id='receive-payment-confirmation'>Confirm received payment</DialogTitle><DialogContent>{error && failure==='retry' && <Alert severity='error' sx={{mb:1}}>{error} Record payment again to retry; the check will not be recorded twice.</Alert>}<Typography>{[clientName,businessName,methodLabel(form.method)].filter(Boolean).join(' · ')}</Typography><Typography>Received {money(received)} · Applied {money(applied)} · Remaining credit {money(remaining)}</Typography>{state?.obligations.filter(o=>lines[o.obligation_id]).map(o=><Typography key={o.obligation_id}>{o.invoice_number}: {money(o.openCents)} → {money(o.openCents-parse(lines[o.obligation_id]))}</Typography>)}</DialogContent><DialogActions><Button variant='text' disabled={busy} onClick={()=>setConfirm(null)}>Cancel</Button><Button variant='contained' disabled={busy} onClick={submit}>{busy?'Saving…':'Record payment'}</Button></DialogActions></Dialog>
  </Stack>;
 }

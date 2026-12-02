@@ -138,7 +138,7 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
             <Button size='small' color='inherit' aria-controls={detailsOpen ? 'invoice-details' : undefined} aria-expanded={detailsOpen} onClick={toggleDetails}>
                {detailsOpen ? 'Hide details' : 'Show details'}
             </Button>
-            <Button size='small' variant='outlined' onClick={handleSubmit}>Download Invoice</Button>
+            <Button size='small' variant='outlined' onClick={handleSubmit}>Download invoice</Button>
          </Stack>
       </Stack>
    );

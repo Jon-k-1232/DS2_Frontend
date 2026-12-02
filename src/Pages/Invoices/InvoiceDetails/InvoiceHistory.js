@@ -5,6 +5,7 @@ import { Alert, Button, Checkbox, Chip, FormControlLabel, MenuItem, Paper, Stack
 import { context } from '../../../App';
 import { invoiceExceptionCall } from '../../../Services/ApiCalls/InvoiceExceptionCalls';
 import { fetchFileDownload } from '../../../Services/ApiCalls/FetchCalls';
+import FormActions from '../../../Components/Design/FormActions';
 export default function InvoiceHistory({ invoiceID, onBalanceChange, revision, statusSlot }) {
    const { accountID, userID, accessLevel } = useContext(context).loggedInUser;
    const admin=['admin','super admin'].includes((accessLevel || '').toLowerCase());
@@ -58,33 +59,33 @@ export default function InvoiceHistory({ invoiceID, onBalanceChange, revision, s
       {error && <Alert severity='error'>{error}</Alert>}
       {history?.sent_locked && <Alert severity='info'>Sent — locked · {history.locked_invoice_number}. Original records and PDFs are preserved.</Alert>}
       {!admin && <Alert severity='info'>Only admins may flag, reverse or resolve a bounced-check exception.</Alert>}
-      {admin && history?.sent_locked && !active && <Button disabled={busy} onClick={() => setOpen(!open)}>Flag exception</Button>}
+      {admin && history?.sent_locked && !active && <Button variant='outlined' sx={{ mt: 1 }} disabled={busy} onClick={() => setOpen(!open)}>Flag exception</Button>}
       {admin && open && <Stack spacing={1} sx={{ my: 2 }}>
-         <TextField select label='Condition' value={condition} onChange={e => setCondition(e.target.value)}>
+         <TextField variant='outlined' size='small' select label='Condition' value={condition} onChange={e => setCondition(e.target.value)}>
             {history.conditions.map(c => <MenuItem key={c.code} value={c.code}>{c.label}</MenuItem>)}
          </TextField>
-         <TextField label='Reason' multiline value={reason} inputProps={{ maxLength: 2000 }} onChange={e => setReason(e.target.value)} />
+         <TextField variant='outlined' size='small' label='Reason' multiline value={reason} inputProps={{ maxLength: 2000 }} onChange={e => setReason(e.target.value)} />
          <Typography>Select the affected payments:</Typography>
          {history.statementPayments.filter(p => p.eligible_for_exception).map(p => <FormControlLabel key={p.payment_id}
             control={<Checkbox checked={selected.includes(p.payment_id)} onChange={e => setSelected(e.target.checked ? [...selected, p.payment_id] : selected.filter(id => id !== p.payment_id))} />}
             label={`Payment #${p.payment_id}: $${Math.abs(Number(p.payment_amount)).toFixed(2)} ${p.payment_reference_number || ''}`} />)}
          {!history.statementPayments.some(p => p.eligible_for_exception) && <Typography>No eligible receipts on this statement.</Typography>}
-         <Button disabled={busy || !reason.trim() || !selected.length} onClick={() => act('flag', { condition, reason, paymentIds: selected })}>Record exception</Button>
+         <FormActions primaryLabel='Record exception' primaryType='button' onPrimary={() => act('flag', { condition, reason, paymentIds: selected })} primaryDisabled={busy || !reason.trim() || !selected.length} />
       </Stack>}
       {active && <Stack spacing={1} sx={{ my: 2 }}>
          <Alert severity='warning'>Exception #{active.exception_id}: {active.state}. {active.reason}</Alert>
          <Typography>{active.payments.map(p => `Payment #${p.payment_id} ($${Number(p.amount).toFixed(2)})`).join(', ')}</Typography>
          {admin && (active.state === 'flagged' ? <Stack direction='row' spacing={2}>
-            <Button disabled={busy} onClick={() => act('reverse')}>Reverse selected payments</Button>
-            <Button disabled={busy} onClick={() => act('resolve', { action: 'cancel' })}>Cancel flag</Button>
+            <Button variant='outlined' color='error' disabled={busy} onClick={() => act('reverse')}>Reverse selected payments</Button>
+            <Button variant='outlined' disabled={busy} onClick={() => act('resolve', { action: 'cancel' })}>Cancel flag</Button>
          </Stack> : <Stack direction='row' spacing={2}>
-            <Button disabled={busy} onClick={() => act('resolve', { action: 'revision' })}>Issue revision for reprint / resend</Button>
-            <Button disabled={busy} onClick={() => act('resolve', { action: 'roll_forward' })}>Roll into next invoice</Button>
+            <Button variant='outlined' disabled={busy} onClick={() => act('resolve', { action: 'revision' })}>Issue revision for reprint / resend</Button>
+            <Button variant='outlined' disabled={busy} onClick={() => act('resolve', { action: 'roll_forward' })}>Roll into next invoice</Button>
          </Stack>)}
       </Stack>}
       {!!history?.revisions?.length && <Typography component='h3' variant='subtitle1' sx={{ mt: 1.5 }}>Archived versions</Typography>}
       {history?.revisions?.some(r => r.revision > 0) && <Typography variant='body2'>Each revision includes its correction and the unchanged original invoice. Reprint or resend both together.</Typography>}
-      {history?.revisions?.map(r => <Button key={r.revision} disabled={busy || !r.artifact_key} onClick={() => download(r)}>
+      {history?.revisions?.map(r => <Button key={r.revision} size='small' variant='outlined' sx={{ mr: 1, mt: 1 }} disabled={busy || !r.artifact_key} onClick={() => download(r)}>
          {r.revision === 0 ? 'Reprint original' : `Reprint revision ${r.revision}`} (${Number(r.issued_amount).toFixed(2)})
       </Button>)}
       {!!history?.events?.length && <Typography component='h3' variant='subtitle1' sx={{ mt: 1.5 }}>History</Typography>}

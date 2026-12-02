@@ -34,8 +34,8 @@ export default function ChecksConfirmDialog({ open, flagged = [], verb, onConfir
             )}
          </DialogContent>
          <DialogActions>
-            <Button onClick={onConfirm} disabled={busy}>{`Yes, ${verb}`}</Button>
-            <Button onClick={onCancel} disabled={busy}>Cancel</Button>
+            <Button variant='text' onClick={onCancel} disabled={busy}>Cancel</Button>
+            <Button variant='contained' onClick={onConfirm} disabled={busy}>{`Yes, ${verb}`}</Button>
          </DialogActions>
       </Dialog>
    );

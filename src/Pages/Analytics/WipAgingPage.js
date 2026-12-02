@@ -106,11 +106,24 @@ export default function WipAgingPage() {
             subtitle='Billable work performed but not yet invoiced, aged from the transaction date.'
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
+         {/* The tiles show exactly when the grid below does. */}
+         {!(!ready && exclusionsError) && !loading && !error && (
+            <StatTileGroup>
+               <StatTile title='Total Unbilled' value={fmtMoney(summary.unbilled)}
+                  explanation='Unbilled value across the clients shown.' />
+               <StatTile title='Total Hours' value={formatQuantity(summary.hours)}
+                  explanation='Unbilled hours across the clients shown.' />
+               <StatTile title='Clients' value={rows.length.toLocaleString('en-US')}
+                  explanation='Number of rows shown, including clients with only held or future-dated work and any "Unassigned tracker work" row.' />
+               <StatTile title='Over 90 Days' value={fmtMoney(summary.over90)} note='Oldest unbilled work'
+                  explanation='Unbilled value aged more than 90 days from the transaction date.' />
+            </StatTileGroup>
+         )}
          <FilterToolbar>
-            <TextField size='small' type='date' label='As of' value={asOf} onChange={e => setAsOf(e.target.value)} InputLabelProps={{ shrink: true }} />
+            <TextField variant='outlined' size='small' type='date' label='As of' value={asOf} onChange={e => setAsOf(e.target.value)} InputLabelProps={{ shrink: true }} />
             <ReportHistoryFilter value={recordedThrough} onChange={setRecordedThrough} />
             {filter}
-            <TextField size='small' label='Search client' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 200 }} />
+            <TextField variant='outlined' size='small' label='Search client' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 200 }} />
             <Chip
                label={activeOnly ? 'Active clients' : 'All clients'}
                color={activeOnly ? 'primary' : 'default'}
@@ -129,29 +142,16 @@ export default function WipAgingPage() {
          ) : error ? (
             <LoadError message={error} onRetry={() => setAttempt(n => n + 1)} />
          ) : (
-            <>
-               <StatTileGroup>
-                  <StatTile title='Total Unbilled' value={fmtMoney(summary.unbilled)}
-                     explanation='Unbilled value across the clients shown.' />
-                  <StatTile title='Total Hours' value={formatQuantity(summary.hours)}
-                     explanation='Unbilled hours across the clients shown.' />
-                  <StatTile title='Clients' value={rows.length.toLocaleString('en-US')}
-                     explanation='Number of rows shown, including clients with only held or future-dated work and any "Unassigned tracker work" row.' />
-                  <StatTile title='Over 90 Days' value={fmtMoney(summary.over90)} note='Oldest unbilled work'
-                     explanation='Unbilled value aged more than 90 days from the transaction date.' />
-               </StatTileGroup>
-
-               <Box sx={{ height: 640, width: '100%' }}>
-                  <DataGrid
-                     rows={rows}
-                     columns={columns}
-                     density='compact'
-                     disableRowSelectionOnClick
-                     initialState={{ sorting: { sortModel: [{ field: 'days_old', sort: 'desc' }] } }}
-                     pageSizeOptions={[25, 50, 100]}
-                  />
-               </Box>
-            </>
+            <Box sx={{ height: 640, width: '100%' }}>
+               <DataGrid
+                  rows={rows}
+                  columns={columns}
+                  density='compact'
+                  disableRowSelectionOnClick
+                  initialState={{ sorting: { sortModel: [{ field: 'days_old', sort: 'desc' }] } }}
+                  pageSizeOptions={[25, 50, 100]}
+               />
+            </Box>
          )}
       </Stack>
    );

@@ -98,7 +98,7 @@ describe('work-through date', () => {
       expect(screen.getByText(`Work through ${longDate(through)}`)).toBeInTheDocument();
 
       selectRow(/Fresh/);
-      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
       expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings).toMatchObject({ entityId: 900101, workThroughDate: through, isCsvOnly: true });
       // The refresh after the batch keeps the same date.
       expect(getOutstandingBalanceList).toHaveBeenLastCalledWith(9001, 90013, 'session', 900101, through, GRID_LOAD);
@@ -111,11 +111,37 @@ describe('work-through date', () => {
       selectRow(/Fresh/);
       fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
       fireEvent.click(screen.getByRole('checkbox', { name: 'Create Rough Draft PDFs' }));
-      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create draft PDFs' })));
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
       expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings).toMatchObject({ entityId: 900101, workThroughDate: through, isRoughDraft: true, isCsvOnly: false, isFinalized: false });
       expect(await screen.findByText('Rough drafts created.')).toBeInTheDocument();
       expect(screen.getAllByText(`Work through ${longDate(through)}`).length).toBeGreaterThanOrEqual(2);
+   });
+
+   test('CSV and rough drafts together read Create CSV and draft PDFs and post one batch with both outputs', async () => {
+      postInvoiceCreation.mockResolvedValue({ status: 200, message: 'CSV and rough drafts created.', fileLocation: '', skippedCustomers: [], invoicesList: {} });
+      await mount();
+      selectRow(/Fresh/);
+      expect(screen.getByRole('checkbox', { name: 'Create CSV Only' })).toBeChecked();
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create Rough Draft PDFs' }));
+      expect(screen.queryByRole('button', { name: 'Create CSV' })).toBeNull();
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV and draft PDFs' })));
+      expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
+      expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings).toMatchObject({ entityId: 900101, isCsvOnly: true, isRoughDraft: true, isFinalized: false });
+      expect(await screen.findByText('CSV and rough drafts created.')).toBeInTheDocument();
+   });
+
+   test('with no output selected the action reads Create invoices and reports the selection error without creating anything', async () => {
+      await mount();
+      selectRow(/Fresh/);
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
+      expect(screen.getByRole('checkbox', { name: 'Create Rough Draft PDFs' })).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' })).not.toBeChecked();
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create invoices' })));
+      expect(screen.getByText('Selection Error: Select checkbox to create Invoices, Rough Draft, or CSV')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(postInvoiceCreation).not.toHaveBeenCalled();
+      expect(createStatementDrafts).not.toHaveBeenCalled();
    });
 
    test('the confirmed finalize payload carries the work-through date', async () => {
@@ -125,11 +151,11 @@ describe('work-through date', () => {
       selectRow(/Fresh/);
       fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
       fireEvent.click(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
       const dialog = await screen.findByRole('dialog', { name: 'Confirm finalization' });
       expect(dialog).toHaveTextContent(`Work through ${longDate(through)}`);
       expect(postInvoiceCreation).not.toHaveBeenCalled();
-      await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' })));
+      await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Finalize' })));
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
       expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings).toMatchObject({ entityId: 900101, workThroughDate: through, isFinalized: true, isCsvOnly: false });
    });
@@ -151,7 +177,7 @@ describe('work-through date', () => {
       expect(screen.getByRole('row', { name: /January Client/ })).toBeInTheDocument();
       selectRow(/January Client/);
       postInvoiceCreation.mockResolvedValue({ status: 200, message: 'CSV created.', fileLocation: '', skippedCustomers: [], invoicesList: {} });
-      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
       expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings.workThroughDate).toBe('2026-01-15');
    });
 
@@ -161,7 +187,7 @@ describe('work-through date', () => {
       await act(async () => fireEvent.change(screen.getByLabelText('Work through'), { target: { value: '2026-01-15' } }));
       expect(await screen.findByText('Unable to load balances for work through Jan 15, 2026: request failed. Use Refresh billing.')).toBeInTheDocument();
       expect(screen.queryByRole('row', { name: /Acme/ })).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
       expect(screen.getByText('Balances for work through Jan 15, 2026 did not load. Use Refresh billing.')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Prepare for approval' }));
       expect(postInvoiceCreation).not.toHaveBeenCalled();
@@ -180,7 +206,7 @@ describe('work-through date', () => {
       expect(screen.getByText(/Choose a date on or before today/)).toBeInTheDocument();
       expect(getOutstandingBalanceList).toHaveBeenCalledTimes(2);
       selectRow(/Fresh/);
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
       expect(screen.getByText(/Choose a work-through date on or before today/)).toBeInTheDocument();
       expect(postInvoiceCreation).not.toHaveBeenCalled();
    });
@@ -202,7 +228,7 @@ describe('pre-bill checks confirm', () => {
       await mount();
       selectRow(/Acme/);
       selectRow(/Fresh/);
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
       const dialog = await screen.findByRole('dialog', { name: 'Review checks' });
       expect(dialog).toHaveTextContent('1 client has checks; create the CSV anyway?');
       expect(within(dialog).getByText('Acme: Work dated before the last statement; Notes name a different tax year than the job')).toBeInTheDocument();
@@ -211,7 +237,7 @@ describe('pre-bill checks confirm', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
       expect(postInvoiceCreation).not.toHaveBeenCalled();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Submit' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Create CSV' }));
       await act(async () => fireEvent.click(within(await screen.findByRole('dialog', { name: 'Review checks' })).getByRole('button', { name: 'Yes, create the CSV' })));
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
    });
@@ -221,7 +247,7 @@ describe('pre-bill checks confirm', () => {
       selectRow(/Acme/);
       fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
       fireEvent.click(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
       const dialog = await screen.findByRole('dialog');
       expect(dialog).toHaveTextContent('1 client has checks; finalize anyway?');
       expect(dialog).toHaveTextContent('Acme: Work dated before the last statement');
@@ -233,10 +259,10 @@ describe('pre-bill checks confirm', () => {
       selectRow(/Fresh/);
       fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
       fireEvent.click(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
       const dialog = await screen.findByRole('dialog', { name: 'Confirm finalization' });
       expect(postInvoiceCreation).not.toHaveBeenCalled();
-      await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' })));
+      await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Finalize' })));
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
       expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings).toMatchObject({ entityId: 900101, isFinalized: true, isCsvOnly: false });
       expect(postInvoiceCreation.mock.calls[0][0].invoicesToCreate).toEqual([expect.objectContaining({ customer_id: 21 })]);
@@ -822,7 +848,7 @@ describe('open drafts and the rest of the page agree', () => {
       expect(row).toHaveTextContent('Sep 30, 2026');
       expect(row).toHaveTextContent('$250.00');
       expect(screen.getByText(/This business is inactive, so new billing is off\./)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Create CSV' })).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Prepare for approval' })).toBeDisabled();
       expect(within(table).getByRole('button', { name: 'Approve draft for Client #99' })).toBeDisabled();
       expect(within(table).getByRole('checkbox', { name: 'Select draft for Client #99' })).toBeDisabled();
@@ -842,7 +868,7 @@ describe('open drafts and the rest of the page agree', () => {
 
       // An active business bills again.
       await chooseBusiness(900101);
-      expect(await screen.findByRole('button', { name: 'Submit' })).toBeEnabled();
+      expect(await screen.findByRole('button', { name: 'Create CSV' })).toBeEnabled();
       expect(screen.queryByText(/This business is inactive/)).toBeNull();
    });
 });
@@ -928,7 +954,7 @@ describe('business scope, balance validation and fresh checks', () => {
       expect(screen.getAllByRole('row', { name: /Acme/ })).toHaveLength(1);
       expect(screen.queryByText('2 checks')).toBeNull();
       selectRow(/Acme/);
-      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
       // The other business's checks never trigger a confirm here.
       expect(screen.queryByRole('dialog', { name: 'Review checks' })).toBeNull();
       expect(postInvoiceCreation.mock.calls[0][0].invoicesToCreate).toEqual([expect.objectContaining({ customer_id: 20, billing_entity_id: 900101, invoice_total: 100 })]);
@@ -948,7 +974,7 @@ describe('business scope, balance validation and fresh checks', () => {
       await mount();
       getOutstandingBalanceList.mockResolvedValueOnce({ status: 200, message: 'ok' });
       selectRow(/Fresh/);
-      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
       expect(await screen.findByText(/refresh the page to see updated balances: the server returned an incomplete balance list/)).toBeInTheDocument();
       expect(screen.getByText('CSV created.')).toBeInTheDocument();
       expect(screen.queryByRole('status', { name: 'Loading balances' })).toBeNull();

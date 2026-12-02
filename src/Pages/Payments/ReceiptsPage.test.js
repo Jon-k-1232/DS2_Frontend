@@ -48,18 +48,23 @@ test('the method column shows the method name, not the stored value',async()=>{
  expect(screen.queryByRole('cell',{name:'credit_card'})).not.toBeInTheDocument();
 });
 
-test('embedded in a client profile the list keeps every column and adds no padding of its own',async()=>{
+// Effective padding on all four sides; an unset computed value counts as zero.
+const padding=element=>{
+ const style=window.getComputedStyle(element);
+ return ['paddingTop','paddingRight','paddingBottom','paddingLeft'].map(side=>parseFloat(style[side]||'0'));
+};
+test('embedded in a client profile or standalone, the list keeps every column and adds no padding of its own',async()=>{
  receiptCall.mockResolvedValue(two);
  const embedded=render(<MemoryRouter><ReceiptsPage customerId={1} billingEntityId={2} defaultEntityId={3}/></MemoryRouter>);
  await screen.findByRole('link',{name:'Receipt #1'});
- expect(embedded.container.firstChild).not.toHaveStyle({paddingTop:'24px'});
+ expect(padding(embedded.container.firstChild)).toEqual([0,0,0,0]);
  for(const name of ['Receipt','Client','Business','Date','Reference','Method','Received'])expect(screen.getByRole('columnheader',{name:new RegExp(`^${name}`)})).toBeInTheDocument();
  expect(screen.getByRole('link',{name:'Alpha Client'})).toHaveAttribute('href','/clients/1/receipts?entityId=3');
  embedded.unmount();
  const standalone=render(<MemoryRouter><ReceiptsPage/></MemoryRouter>);
  await screen.findByRole('link',{name:'Receipt #1'});
- expect(standalone.container.firstChild).toHaveStyle({paddingTop:'24px'});
-});
+ // The layout shell owns the page gutters.
+ expect(padding(standalone.container.firstChild)).toEqual([0,0,0,0]);});
 
 test('the grid offers sorting, filters, columns and export of the loaded rows',async()=>{
  receiptCall.mockResolvedValue(two);mount();

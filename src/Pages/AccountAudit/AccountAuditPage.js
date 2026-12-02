@@ -306,10 +306,22 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
                   setSelected(new Set());
                   setRunResults(null);
                }} />}
+               actions={
+                  <Button
+                     variant='contained'
+                     size='small'
+                     startIcon={running ? <CircularProgress size={16} color='inherit' /> : <PlayArrowIcon />}
+                     disabled={loading || !!error || !!loadError || running || rows.length === 0 || selected.size === 0}
+                     onClick={() => runSelected()}
+                  >
+                     Audit selected ({selected.size})
+                  </Button>
+               }
             />
             <FilterToolbar>
                <Box component='form' onSubmit={handleSearchSubmit} sx={{ flex: '1 1 270px', minWidth: 0, display: 'flex', gap: 1 }}>
                   <TextField
+                     variant='outlined'
                      size='small'
                      placeholder='Search by name or client ID'
                      value={searchInput}
@@ -336,15 +348,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
                   )}
                </Box>
                <Button
-                  variant='contained'
-                  size='small'
-                  startIcon={running ? <CircularProgress size={16} color='inherit' /> : <PlayArrowIcon />}
-                  disabled={loading || !!error || !!loadError || running || rows.length === 0 || selected.size === 0}
-                  onClick={() => runSelected()}
-               >
-                  Audit selected ({selected.size})
-               </Button>
-               <Button
+                  variant='outlined'
                   size='small'
                   startIcon={<RefreshIcon />}
                   disabled={loading || running}
@@ -531,6 +535,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
                         Go to
                      </Typography>
                      <TextField
+                        variant='outlined'
                         size='small'
                         type='number'
                         value={pageJumpInput}

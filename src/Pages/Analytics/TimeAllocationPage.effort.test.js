@@ -385,6 +385,39 @@ test('the all-businesses selection is passed through', async () => {
    expect(await summary()).toBeInTheDocument();
 });
 
+// Each element appears after the one before it in document order.
+const expectInOrder = elements =>
+   elements.reduce((before, after) => {
+      expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      return after;
+   });
+
+test('page order is header, page summary, filters, then the report, with and without effort', async () => {
+   const { unmount } = mount();
+   const effortSummary = await summary();
+   expectInOrder([
+      screen.getByRole('heading', { level: 1, name: 'Time Allocation' }),
+      effortSummary,
+      screen.getByRole('button', { name: 'Year-end packet' }),
+      await screen.findByRole('region', { name: 'Effort by work type' }),
+      screen.getByText('Posted work and billing'),
+      screen.getByRole('group', { name: 'Total Hours' }),
+      screen.getByText('By Work Description')
+   ]);
+   unmount();
+
+   respond(null);
+   mount();
+   const postedTiles = await screen.findByRole('group', { name: 'Total Hours' });
+   expect(screen.queryByText('Posted work and billing')).not.toBeInTheDocument();
+   expectInOrder([
+      screen.getByRole('heading', { level: 1, name: 'Time Allocation' }),
+      postedTiles,
+      screen.getByRole('button', { name: 'Year-end packet' }),
+      screen.getByText('By Work Description')
+   ]);
+}, 20000);
+
 test('a response without effort still renders the older sections', async () => {
    respond(null);
    mount();

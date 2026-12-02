@@ -44,7 +44,7 @@ const openConfirmation = async () => {
    mount();
    fireEvent.click(await screen.findByRole('button', { name: 'Acme' }));
    fireEvent.change(screen.getByLabelText('Agreed $/hr'), { target: { value: '150' } });
-   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save agreed rate' }));
    return screen.getByRole('dialog', { name: 'Save agreed rate?' });
 };
 
