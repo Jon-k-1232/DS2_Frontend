@@ -4,22 +4,24 @@ import { Button, Dialog, DialogActions, DialogContent, DialogContentText, Dialog
 /**
  * Asks before a destructive or hard-to-undo action. Render it only while a
  * confirmation is pending; both callbacks should clear that pending state.
+ * confirmColor stays 'error' for destructive actions; pass 'primary' for the rest.
+ * While busy (the confirmed action is running) neither button, Escape nor the backdrop responds.
  */
-export default function ConfirmDialog({ title, description, confirmLabel = 'Confirm', onCancel, onConfirm }) {
+export default function ConfirmDialog({ title, description, confirmLabel = 'Confirm', confirmColor = 'error', busy = false, onCancel, onConfirm }) {
    const titleId = useId();
    const descriptionId = useId();
 
    return (
-      <Dialog open onClose={onCancel} aria-labelledby={titleId} aria-describedby={descriptionId} maxWidth='sm' fullWidth>
+      <Dialog open onClose={busy ? undefined : onCancel} aria-labelledby={titleId} aria-describedby={descriptionId} maxWidth='sm' fullWidth>
          <DialogTitle id={titleId}>{title}</DialogTitle>
          <DialogContent>
             <DialogContentText id={descriptionId}>{description}</DialogContentText>
          </DialogContent>
          <DialogActions>
-            <Button autoFocus onClick={onCancel}>
+            <Button autoFocus variant='text' onClick={onCancel} disabled={busy}>
                Cancel
             </Button>
-            <Button variant='contained' color='error' onClick={onConfirm}>
+            <Button variant='contained' color={confirmColor} onClick={onConfirm} disabled={busy} aria-busy={busy || undefined}>
                {confirmLabel}
             </Button>
          </DialogActions>
