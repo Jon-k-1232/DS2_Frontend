@@ -26,13 +26,13 @@ test.each([
    ['recurring plan', RecurringOptions]
 ])('the %s start date is picked and held as a calendar day', (_, Form) => {
    render(<Harness Form={Form} />);
-   fireEvent.change(screen.getByLabelText('Select Start Date'), { target: { value: '2026-11-20' } });
+   fireEvent.change(screen.getByLabelText('Select start date'), { target: { value: '2026-11-20' } });
    expect(latest.startDate).toBe('2026-11-20');
 });
 
 test('a new recurring plan posts the picked day alone', () => {
    render(<Harness Form={RecurringOptions} />);
-   fireEvent.change(screen.getByLabelText('Select Start Date'), { target: { value: '2026-11-20' } });
+   fireEvent.change(screen.getByLabelText('Select start date'), { target: { value: '2026-11-20' } });
    const posted = formObjectForNewRecurringCustomerPost({ ...latest, selectedCustomer: { customer_id: 1 } }, { accountID: 1, userID: 1 });
    expect(posted.startDate).toBe('2026-11-20');
 });

@@ -11,7 +11,7 @@ export default function AddressForm({ selectedItems, setSelectedItems }) {
           fullWidth
           variant='outlined'
           size='small'
-          label='Street Address'
+          label='Street address'
           value={customerStreet}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, customerStreet: e.target.value }))}
         />

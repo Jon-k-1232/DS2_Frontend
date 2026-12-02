@@ -26,7 +26,7 @@ const profile = (entityId, customerData = client, customerInvoiceData = { custom
 const renderProfile = (...args) => render(profile(...args));
 const detail = label => screen.getByRole('definition', { name: label }).textContent;
 const expectBilling = (billed, due, balance) => {
-   expect(detail('Last billed / Due')).toBe(`${billed} / ${due}`);
+   expect(detail('Last billed / due')).toBe(`${billed} / ${due}`);
    expect(detail('Last statement balance')).toBe(balance);
 };
 
@@ -45,8 +45,8 @@ describe('the summary card', () => {
       expect(card.getByText('Commercial')).toBeVisible();
       expect(card.getByText('Client #900101')).toBeVisible();
       expect(card.getByRole('heading', { name: 'Billing & balances (Tax)' })).toBeVisible();
-      for (const label of ['Company', 'Contact name', 'Cell / Email', 'Billing address', 'Billing address active', 'Mailing address', 'Mailing address active',
-         'Billable', 'Last billed / Due', 'Last statement balance', 'Multiple outstanding', 'Outstanding total', 'Starting retainers',
+      for (const label of ['Company', 'Contact name', 'Cell / email', 'Billing address', 'Billing address active', 'Mailing address', 'Mailing address active',
+         'Billable', 'Last billed / due', 'Last statement balance', 'Multiple outstanding', 'Outstanding total', 'Starting retainers',
          'Recurring client', 'Recurring frequency', 'Billing day', 'Recurring amount', 'Recurring start', 'Recurring end']) {
          expect(card.getByText(label, { selector: 'dt' })).toBeVisible();
       }
@@ -83,7 +83,7 @@ describe('the summary card', () => {
       postInvoiceCreation.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
       renderProfile(2);
       expect(screen.getByRole('status', { name: 'Loading balances' })).toBeVisible();
-      expect(screen.queryByRole('group', { name: 'Current Balance' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Current balance' })).not.toBeInTheDocument();
       expect(screen.getByRole('status', { name: 'Loading billing and balances' })).toBeVisible();
       expect(detail('Company')).toBe('Fixture LLC');
       await act(async () => finish(preview()));
@@ -108,7 +108,7 @@ describe('without an outstanding invoice', () => {
       renderProfile(2, client, customerInvoiceData);
       await screen.findByText('$290.00');
       expectBilling('Sep 30, 2026', 'Oct 15, 2026', '$125.00');
-      expect(screen.getByRole('group', { name: 'Current Balance' })).not.toHaveTextContent('Due');
+      expect(screen.getByRole('group', { name: 'Current balance' })).not.toHaveTextContent('Due');
    });
 
    it.each([
@@ -179,7 +179,7 @@ describe('without an outstanding invoice', () => {
       renderProfile(2, client, { customerInvoices: rows });
       await screen.findByText('$290.00');
       expectBilling('Aug 31, 2026', 'Sep 15, 2026', '$80.00');
-      expect(screen.getByRole('group', { name: 'Charges This Cycle' })).toHaveTextContent('Last billed Aug 31, 2026');
+      expect(screen.getByRole('group', { name: 'Charges this cycle' })).toHaveTextContent('Last billed Aug 31, 2026');
    });
 
    it.each([
@@ -338,8 +338,8 @@ it.each([
    expectBilling(shown, shown, '$80.00');
    expect(detail('Recurring start')).toBe(shown);
    expect(detail('Recurring end')).toBe(shown);
-   expect(screen.getByRole('group', { name: 'Current Balance' })).toHaveTextContent(`Due ${shown}`);
-   expect(screen.getByRole('group', { name: 'Charges This Cycle' })).toHaveTextContent(`Last billed ${shown}`);
+   expect(screen.getByRole('group', { name: 'Current balance' })).toHaveTextContent(`Due ${shown}`);
+   expect(screen.getByRole('group', { name: 'Charges this cycle' })).toHaveTextContent(`Last billed ${shown}`);
 });
 
 describe('the starting retainer', () => {
@@ -350,7 +350,7 @@ describe('the starting retainer', () => {
       outstandingInvoices: { outstandingInvoiceRecords: records, outstandingInvoiceTotal: 0 },
       retainers: { retainerTotal: -40 }, remainingRetainer: -40, invoiceTotal: 290
    }] });
-   const retainerTile = () => screen.getByRole('group', { name: 'Current Retainer' });
+   const retainerTile = () => screen.getByRole('group', { name: 'Current retainer' });
    const expectRetainers = async (starting, explanation) => {
       await screen.findByText('$290.00');
       expect(within(retainerTile()).getByText('$40.00')).toBeVisible();
@@ -501,7 +501,7 @@ describe('the starting retainer', () => {
       expect(detail('Starting retainers')).toBe('$75.00');
       expect(retainerTile()).toHaveTextContent('Starting cycle: $75.00');
       expect(within(retainerTile()).getByText('—')).toBeVisible();
-      expect(within(screen.getByRole('group', { name: 'Current Balance' })).getByText('—')).toBeVisible();
+      expect(within(screen.getByRole('group', { name: 'Current balance' })).getByText('—')).toBeVisible();
       expect(await startingHover()).toHaveTextContent(onFile);
    });
 
@@ -529,7 +529,7 @@ describe('the current balance breakdown', () => {
       postInvoiceCreation.mockResolvedValue({ status: 200, invoicesWithDetail: [balance] });
       renderProfile(2);
       await screen.findByText(shown);
-      fireEvent.mouseOver(screen.getByRole('group', { name: 'Current Balance' }));
+      fireEvent.mouseOver(screen.getByRole('group', { name: 'Current balance' }));
       const tip = await screen.findByRole('tooltip');
       return Array.from(tip.querySelectorAll('dt'), term => [term.textContent, term.nextElementSibling.textContent]);
    };
@@ -571,11 +571,11 @@ it('formats each balance tile and explains it on hover', async () => {
    expectBilling('Aug 31, 2026', 'Sep 15, 2026', '$210.00');
    expect(detail('Starting retainers')).toBe('$60.00');
    const tiles = [
-      ['Current Balance', '$1,270.00', 'Due Sep 15, 2026', /Payments not yet on a statement \(includes \$20.00 retainer\)-\$50.00Separately counted write-offs-\$20.00/],
-      ['Outstanding Total', '$1,200.00', 'Multiple open: Yes (2)', "The net balance on the client's latest statement(s) for this business, including carried-forward debt; credit balances reduce it and can make it negative."],
-      ['Charges This Cycle', '$140.00', 'Last billed Aug 31, 2026', 'Billable work and charges not yet on a statement and dated through today, net of pending job write-offs; non-billable and future-dated entries are excluded.'],
-      ['Payments Since Last Bill', '$80.00', 'Includes $20.00 retainer draws not linked to an invoice', /Net payments posted since the last statement, including invoice-applied payments, applied receipt credit, retainer draws and reversals, but not unapplied receipt money or new retainer deposits\..*Receipts total\$80.00Retainer draws not linked to an invoice\$20.00/],
-      ['Current Retainer', '$40.00', 'Starting cycle: $60.00', 'Current: Unused retainer and prepayment funds now held for this client in the selected business. Starting cycle: Unused retainer and prepayment funds on file when the last statement was issued.']
+      ['Current balance', '$1,270.00', 'Due Sep 15, 2026', /Payments not yet on a statement \(includes \$20.00 retainer\)-\$50.00Separately counted write-offs-\$20.00/],
+      ['Outstanding total', '$1,200.00', 'Multiple open: Yes (2)', "The net balance on the client's latest statement(s) for this business, including carried-forward debt; credit balances reduce it and can make it negative."],
+      ['Charges this cycle', '$140.00', 'Last billed Aug 31, 2026', 'Billable work and charges not yet on a statement and dated through today, net of pending job write-offs; non-billable and future-dated entries are excluded.'],
+      ['Payments since last bill', '$80.00', 'Includes $20.00 retainer draws not linked to an invoice', /Net payments posted since the last statement, including invoice-applied payments, applied receipt credit, retainer draws and reversals, but not unapplied receipt money or new retainer deposits\..*Receipts total\$80.00Retainer draws not linked to an invoice\$20.00/],
+      ['Current retainer', '$40.00', 'Starting cycle: $60.00', 'Current: Unused retainer and prepayment funds now held for this client in the selected business. Starting cycle: Unused retainer and prepayment funds on file when the last statement was issued.']
    ];
    for (const [name, amount, note, explanation] of tiles) {
       const tile = screen.getByRole('group', { name });

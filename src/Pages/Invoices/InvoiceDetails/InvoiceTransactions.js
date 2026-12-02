@@ -32,7 +32,7 @@ export default function InvoiceTransactions({ invoiceData }) {
    return (
       <>
          <Stack spacing={3}>
-            <DataGridTable title='Transactions' tableData={filteredGrid} />
+            <DataGridTable title='Work entries' tableData={filteredGrid} />
          </Stack>
       </>
    );

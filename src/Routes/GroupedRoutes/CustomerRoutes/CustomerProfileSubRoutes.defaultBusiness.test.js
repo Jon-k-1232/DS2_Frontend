@@ -67,7 +67,7 @@ const profileLoads = () => fetchCustomerProfileInformation.mock.calls.map(call =
 // Reads of the balances; the calls without a path list the businesses.
 const balanceReads = () => entitiesCall.mock.calls.filter(([path]) => path);
 // The header's Current Balance is the selected business's invoice preview: 200 for Tax, 300 for Books.
-const currentBalance = () => screen.getByRole('group', { name: 'Current Balance' }).textContent;
+const currentBalance = () => screen.getByRole('group', { name: 'Current balance' }).textContent;
 
 beforeEach(() => {
    fetchCustomerProfileInformation.mockImplementation(async (accountID, userID, customerID) => ({
@@ -174,7 +174,7 @@ it('keeps the client card, the toggle and its focus while another business loads
    expect(tax).toHaveFocus();
    // Only the tiles and the two business columns wait; nothing of the old business is left in them.
    expect(within(card).getAllByRole('status').map(status => status.getAttribute('aria-label'))).toEqual(loadingSections);
-   expect(screen.queryByRole('group', { name: 'Current Balance' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('group', { name: 'Current balance' })).not.toBeInTheDocument();
    expect(screen.queryByRole('definition', { name: 'Outstanding total' })).not.toBeInTheDocument();
    expect(screen.queryByRole('definition', { name: 'Recurring client' })).not.toBeInTheDocument();
 

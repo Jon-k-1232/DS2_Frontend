@@ -60,7 +60,7 @@ export default function Retainer({ customerData, setCustomerData }) {
                      variant='outlined'
                      size='small'
                      type='string'
-                     label='Label of Retainer Or Payment'
+                     label='Label of retainer or payment'
                      value={selectedItems.displayName}
                      onChange={e => setSelectedItems({ ...selectedItems, displayName: e.target.value })}
                   />
@@ -74,7 +74,7 @@ export default function Retainer({ customerData, setCustomerData }) {
                      onChange={(e, value) => setSelectedItems({ ...selectedItems, typeOfHold: value })}
                      getOptionLabel={option => (option ? option.toString() : undefined)}
                      options={['Retainer', 'Prepayment']}
-                     renderInput={params => <TextField {...params} fullWidth size='small' label='Type of Hold' variant='outlined' />}
+                     renderInput={params => <TextField {...params} fullWidth size='small' label='Type of hold' variant='outlined' />}
                   />
                </Grid>
                <Grid item xs={12}>

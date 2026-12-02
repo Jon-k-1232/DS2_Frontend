@@ -419,7 +419,7 @@ export default function EditTransaction({ customerData, setCustomerData, transac
                         value={transactionType}
                         isOptionEqualToValue={(option, value) => option === value || value === ''}
                         onChange={(e, value) => setSelectedItems({ ...selectedItems, transactionType: value })}
-                        renderInput={params => <TextField {...params} fullWidth size='small' label='Transaction Type' variant='outlined' />}
+                        renderInput={params => <TextField {...params} fullWidth size='small' label='Entry type' variant='outlined' />}
                      />
                   </Grid>
                   <RetainerSelection inGrid selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />

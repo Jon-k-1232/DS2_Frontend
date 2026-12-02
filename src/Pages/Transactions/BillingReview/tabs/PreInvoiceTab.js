@@ -45,7 +45,7 @@ export default function PreInvoiceTab() {
          </Stack>
          {loading && (data ? <LinearProgress aria-label='Refreshing invoice review' /> : <SectionSkeleton label="Loading invoice review" />)}
          {error && <LoadError message={error} onRetry={run} />}
-         {!error && !loading && data?.transactions.length === 0 && <EmptyState title='No transactions in this period.' />}
+         {!error && !loading && data?.transactions.length === 0 && <EmptyState title='No work entries in this period.' />}
          {a && a.flagged && (
             <Alert severity='warning'>
                This invoice ({formatMoney(a.current)}) is {a.ratio.toFixed(2)}× the trailing average ({formatMoney(a.lookbackAvg)}). Reason: {a.reason}.
@@ -58,12 +58,12 @@ export default function PreInvoiceTab() {
          )}
          {!error && data?.transactions.length > 0 && (
             <>
-               <Typography variant='subtitle2'>{data.transactions.length} transactions · {formatMoney(data.totalSum)} total</Typography>
+               <Typography variant='subtitle2'>{data.transactions.length} work entries · {formatMoney(data.totalSum)} total</Typography>
                <Table size='small'>
                   <TableHead>
                      <TableRow>
                         <TableCell>Date</TableCell>
-                        <TableCell>Work Description</TableCell>
+                        <TableCell>Work description</TableCell>
                         <TableCell>Employee</TableCell>
                         <TableCell align='right'>Hours</TableCell>
                         <TableCell align='right'>Total</TableCell>

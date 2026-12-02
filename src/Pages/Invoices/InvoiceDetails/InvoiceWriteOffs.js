@@ -27,7 +27,7 @@ export default function InvoiceWriteOffs({ invoiceData }) {
    return (
       <>
          <Stack spacing={3}>
-            <DataGridTable title='Write Offs' tableData={filteredGrid} />
+            <DataGridTable title='Write-offs' tableData={filteredGrid} />
          </Stack>
       </>
    );

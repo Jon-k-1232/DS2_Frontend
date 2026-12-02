@@ -143,7 +143,9 @@ test('the dialog waits for the save and closes only after it succeeds', async ()
    fireEvent.click(await screen.findByRole('checkbox', { name: 'Billable: Tax prep' }));
    await giveReason(screen.getByRole('dialog', { name: 'Mark “Tax prep” not billable' }), 'Not billed to clients');
    expect(screen.getByRole('dialog')).toBeInTheDocument();
-   expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Saving…' })).toBeDisabled();
+   const saving = within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' });
+   expect(saving).toHaveAttribute('aria-busy', 'true');
+   expect(saving).toBeDisabled();
    finishSave({ rule: {} });
    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });

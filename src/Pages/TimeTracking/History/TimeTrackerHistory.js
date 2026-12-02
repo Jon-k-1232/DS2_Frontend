@@ -86,7 +86,7 @@ const TimeTrackerHistory = ({ setPageTitle }) => {
       () => [
          {
             field: 'fileName',
-            headerName: 'File Name',
+            headerName: 'File name',
             flex: 1,
             minWidth: 220
          },

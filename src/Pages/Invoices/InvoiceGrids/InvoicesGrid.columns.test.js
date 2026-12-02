@@ -67,13 +67,13 @@ test('the default CSV keeps invoice IDs and the column picker can add another ID
       'Invoice number,Client name,Our business,Client invoice ID,Parent invoice ID\r\nINV-7001,Named client,Named business,7001,'
    );
    window.URL.createObjectURL.mockClear();
-   expect(screen.queryByRole('columnheader', { name: 'Billing entity ID' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('columnheader', { name: 'Billing business ID' })).not.toBeInTheDocument();
 
    fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
-   const toggle = screen.getByRole('checkbox', { name: 'Billing entity ID' });
+   const toggle = screen.getByRole('checkbox', { name: 'Billing business ID' });
    expect(toggle).not.toBeChecked();
    fireEvent.click(toggle);
-   expect(await screen.findByRole('columnheader', { name: 'Billing entity ID' })).toBeInTheDocument();
+   expect(await screen.findByRole('columnheader', { name: 'Billing business ID' })).toBeInTheDocument();
    // A deliberate menu choice still controls the file, including an ID the grid used to show.
    const invoiceId = screen.getByRole('checkbox', { name: 'Client invoice ID' });
    fireEvent.click(invoiceId);
@@ -84,8 +84,8 @@ test('the default CSV keeps invoice IDs and the column picker can add another ID
    fireEvent.click(await screen.findByRole('menuitem', { name: 'Download as CSV' }));
    await waitFor(() => expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1));
    const [headings, values] = (await readBlob(window.URL.createObjectURL.mock.calls[0][0])).split(/\r?\n/).map(line => line.split(','));
-   expect(headings).toContain('Billing entity ID');
-   expect(values[headings.indexOf('Billing entity ID')]).toBe('900101');
+   expect(headings).toContain('Billing business ID');
+   expect(values[headings.indexOf('Billing business ID')]).toBe('900101');
    // The other unlisted ID is still hidden, so it is not in the file.
    expect(headings).not.toContain('Client ID');
    expect(headings).not.toContain('Client invoice ID');

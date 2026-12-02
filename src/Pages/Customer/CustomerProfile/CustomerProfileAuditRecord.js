@@ -2,7 +2,8 @@ import { SectionSkeleton, EmptyState } from '../../../Components/Design/AsyncSta
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, LinearProgress, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { context } from '../../../App';
-import { canAccessAuditRecord } from '../../../Routes/AuditRecordProtectedAccess';
+import { auditRecordAccessNotice, canAccessAuditRecord } from '../../../Routes/AuditRecordProtectedAccess';
+import AccessDeniedNotice from '../../../Components/Design/AccessDeniedNotice';
 import { fetchAuditRecord, fetchPrintedRecords, printAuditRecord, openAuditRecord, verifyAuditRecord } from '../../../Services/ApiCalls/AuditRecordCalls';
 import LoadError from '../../../Components/LoadError';
 import { formatDate, formatMoney } from '../../../Components/Design/gridFormatters';
@@ -35,14 +36,14 @@ export default function CustomerProfileAuditRecord({profileData}) {
       return ()=>{active=false;};
    },[ids,allowed,customerID,filter,recordOffset,refresh]);
    const action=async fn=>{setBusy(true);setError('');try{await fn();}catch(e){setError(e.response?.data?.message || e.message || 'Unable to complete request.');}finally{setBusy(false);}};
-   if(!allowed)return <Alert severity='error'>Audit Record is restricted to admins and super admins.</Alert>;
+   if(!allowed)return <AccessDeniedNotice accessLevel={loggedInUser.accessLevel}>{auditRecordAccessNotice}</AccessDeniedNotice>;
    const apply=()=>{if(range.startDate && range.endDate && range.startDate>range.endDate){setError('Start date must not be after end date.');return;}setFilter({...range,offset:0,limit:25});};
    const print=()=>action(async()=>{
       const result=await printAuditRecord(ids,{startDate:filter.startDate,endDate:filter.endDate,recordType});
       setRefresh(n=>n+1);await openAuditRecord(ids,result.record.record_id);
    });
    return <Box sx={{pt:2}}><Stack spacing={2}>
-      <Typography variant='h6'>Audit Record</Typography>
+      <Typography variant='h6'>Audit record</Typography>
       <Typography variant='caption'>This record covers all of this client's businesses.</Typography>
       <Typography variant='body2'>Account history from saved records. All times America/Phoenix. Drafts remain editable; finalize means sent and locked.</Typography>
       <Stack direction='row' spacing={1} flexWrap='wrap'>

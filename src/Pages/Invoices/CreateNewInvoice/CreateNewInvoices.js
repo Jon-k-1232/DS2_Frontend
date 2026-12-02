@@ -685,7 +685,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
                   variant='outlined'
                   size='small'
                   fullWidth
-                  label='(Optional) Add Note To Appear On All Invoices'
+                  label='(Optional) add note to appear on all invoices'
                   value={globalInvoiceNote}
                   onChange={e => handleCreationSettings('globalInvoiceNote', e.target.value)}
                />

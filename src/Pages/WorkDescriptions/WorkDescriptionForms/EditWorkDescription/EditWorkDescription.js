@@ -85,9 +85,9 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
       <Box sx={{ maxWidth: 720 }}>
         <SummaryCard label='Work description record'>
           <DetailRows rows={[
-            ['Created on:', created_at ? formatDate(created_at) : 'N/A', recordDate(created_at)],
-            ['Created by:', <ActorName id={created_by_user_id} name={creatorName} />],
-            ['General Work Description ID:', general_work_description_id || 'N/A']
+            ['Created on', created_at ? formatDate(created_at) : 'N/A', recordDate(created_at)],
+            ['Created by', <ActorName id={created_by_user_id} name={creatorName} />],
+            ['General work description ID', general_work_description_id || 'N/A']
           ]} />
         </SummaryCard>
 

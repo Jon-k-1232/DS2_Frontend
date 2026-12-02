@@ -97,7 +97,7 @@ test('a statement card shows the invoice day', () => {
 
 test('a work entry card shows the transaction day', () => {
    render(<WorkEntryDetails transactionDate={DAY} />);
-   expect(definition('Selected Date:')).toHaveTextContent(/^Nov 20, 2026$/);
+   expect(definition('Selected date')).toHaveTextContent(/^Nov 20, 2026$/);
 });
 
 test.each([

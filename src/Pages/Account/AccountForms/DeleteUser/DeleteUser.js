@@ -76,15 +76,15 @@ export default function DeleteUser({ customerData, setCustomerData, userData }) 
       <Box sx={{ maxWidth: 720 }}>
         <SummaryCard label='User details'>
           <DetailRows rows={[
-            ['Created At:', selectedUser.createdAt ? formatDate(selectedUser.createdAt) : 'N/A', recordDate(selectedUser.createdAt)],
-            ['User ID:', selectedUser.userID || 'N/A'],
-            ['Is User Active:', selectedUser.isUserActive !== null ? String(selectedUser.isUserActive) : 'N/A'],
-            ['User Display Name:', selectedUser.userDisplayName || 'N/A'],
-            ['User Email:', selectedUser.userEmail || 'N/A'],
-            ['Cost Rate:', String(selectedUser.costRate ?? '').trim() ? formatMoney(selectedUser.costRate) : 'N/A'],
-            ['Billing Rate:', String(selectedUser.billingRate ?? '').trim() ? formatMoney(selectedUser.billingRate) : 'N/A'],
-            ['Role:', selectedUser.role || 'N/A'],
-            ['Access Level:', selectedUser.accessLevel || 'N/A']
+            ['Created at', selectedUser.createdAt ? formatDate(selectedUser.createdAt) : 'N/A', recordDate(selectedUser.createdAt)],
+            ['User ID', selectedUser.userID || 'N/A'],
+            ['User active', selectedUser.isUserActive],
+            ['User display name', selectedUser.userDisplayName || 'N/A'],
+            ['User email', selectedUser.userEmail || 'N/A'],
+            ['Cost rate', String(selectedUser.costRate ?? '').trim() ? formatMoney(selectedUser.costRate) : 'N/A'],
+            ['Billing rate', String(selectedUser.billingRate ?? '').trim() ? formatMoney(selectedUser.billingRate) : 'N/A'],
+            ['Role', selectedUser.role || 'N/A'],
+            ['Access level', selectedUser.accessLevel || 'N/A']
           ]} />
         </SummaryCard>
         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}

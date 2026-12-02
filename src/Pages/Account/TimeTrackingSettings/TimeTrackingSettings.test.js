@@ -81,7 +81,7 @@ test('a failed staff load shows an error instead of an empty list, and Retry loa
    fetchTimeTrackerStaffSettings.mockRejectedValueOnce({ response: { data: { message: 'Staff list unavailable.' } } });
    mount();
    expect(await screen.findByRole('alert')).toHaveTextContent('Staff list unavailable.');
-   expect(screen.queryByText('Active Time Tracker Staff')).not.toBeInTheDocument();
+   expect(screen.queryByText('Active time tracker staff')).not.toBeInTheDocument();
 
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 

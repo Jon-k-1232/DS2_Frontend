@@ -98,11 +98,12 @@ test('a manager reaches the list and a business, and sees the increment read-onl
 });
 
 test.each([
-   ['manager', '/settings/entities/cutover'],
-   ['employee', '/settings/entities'],
-   ['employee', '/settings/entities/2']
-])('a %s is refused at %s', async (role, path) => {
+   ['manager', '/settings/entities/cutover', 'Only admins and super admins can open this page.'],
+   ['employee', '/settings/entities', 'Only managers, admins and super admins can open this page.'],
+   ['employee', '/settings/entities/2', 'Only managers, admins and super admins can open this page.']
+])('a %s is refused at %s', async (role, path, notice) => {
    mountApp(role, path);
-   expect(await screen.findByRole('heading', { name: 'Unauthorized' })).toBeInTheDocument();
+   expect(await screen.findByRole('alert')).toHaveTextContent(notice);
+   expect(screen.getByRole('link', { name: 'Back to home' })).toBeInTheDocument();
    expect(entitiesCall).not.toHaveBeenCalled();
 });

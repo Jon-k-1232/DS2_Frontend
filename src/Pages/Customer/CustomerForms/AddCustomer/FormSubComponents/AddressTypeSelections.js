@@ -13,7 +13,7 @@ export default function AddressTypeSelections({ selectedItems, setSelectedItems 
               onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isCustomerPhysicalAddress: e.target.checked }))}
             />
           }
-          label='Physical Address'
+          label='Physical address'
         />
       </Grid>
       <Grid item xs={12} sm={6}>
@@ -24,7 +24,7 @@ export default function AddressTypeSelections({ selectedItems, setSelectedItems 
               onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isCustomerBillingAddress: e.target.checked }))}
             />
           }
-          label='Billing Address'
+          label='Billing address'
         />
       </Grid>
       <Grid item xs={12} sm={6}>
@@ -35,7 +35,7 @@ export default function AddressTypeSelections({ selectedItems, setSelectedItems 
               onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isCustomerMailingAddress: e.target.checked }))}
             />
           }
-          label='Mailing Address'
+          label='Mailing address'
         />
       </Grid>
     </Grid>

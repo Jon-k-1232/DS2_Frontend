@@ -12,7 +12,7 @@ export default function CustomerNameForm({ selectedItems, setSelectedItems, erro
             fullWidth
             variant='outlined'
             size='small'
-            label='Business Name'
+            label='Business name'
             value={customerBusinessName}
             error={Boolean(errors.customerBusinessName)}
             helperText={errors.customerBusinessName}
@@ -25,7 +25,7 @@ export default function CustomerNameForm({ selectedItems, setSelectedItems, erro
           fullWidth
           variant='outlined'
           size='small'
-          label='First Name'
+          label='First name'
           value={customerFirstName}
           error={Boolean(errors.customerFirstName)}
           helperText={errors.customerFirstName}
@@ -37,7 +37,7 @@ export default function CustomerNameForm({ selectedItems, setSelectedItems, erro
           fullWidth
           variant='outlined'
           size='small'
-          label='Last Name'
+          label='Last name'
           value={customerLastName}
           error={Boolean(errors.customerLastName)}
           helperText={errors.customerLastName}

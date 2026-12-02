@@ -13,7 +13,7 @@ export default function CustomerSettings({ selectedItems, setSelectedItems }) {
               onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isCustomerActive: e.target.checked }))}
             />
           }
-          label='Client Active'
+          label='Client active'
         />
       </Grid>
       <Grid item xs={12} sm={6}>
@@ -24,7 +24,7 @@ export default function CustomerSettings({ selectedItems, setSelectedItems }) {
               onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isCustomerBillable: e.target.checked }))}
             />
           }
-          label='Client Billable'
+          label='Client billable'
         />
       </Grid>
       <Grid item xs={12} sm={6}>

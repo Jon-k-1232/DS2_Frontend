@@ -118,7 +118,7 @@ const TimeTrackingSettings = () => {
             width: 120,
             sortable: false,
             renderCell: params => (
-               <Tooltip title='Remove from Time Tracker Staff'>
+               <Tooltip title='Remove from time tracker staff'>
                   <span>
                      <IconButton
                         size='small'
@@ -164,7 +164,7 @@ const TimeTrackingSettings = () => {
    return (
       <Stack spacing={3}>
          <PageHeader title='Tracker settings' />
-         <SummaryCard label='Time Tracker Staff' header={<Typography component='h2' variant='h6'>Time Tracker Staff</Typography>}>
+         <SummaryCard label='Time tracker staff' header={<Typography component='h2' variant='h6'>Time tracker staff</Typography>}>
             {loadError ? (
                <LoadError message={loadError} onRetry={loadData} />
             ) : (
@@ -187,7 +187,7 @@ const TimeTrackingSettings = () => {
                      renderInput={params => (
                         <TextField
                            {...params}
-                           label='Add Time Tracker Staff'
+                           label='Add time tracker staff'
                            placeholder={addableUsers.length ? 'Search users...' : 'All active users are assigned'}
                            size='small'
                         />
@@ -201,7 +201,7 @@ const TimeTrackingSettings = () => {
 
                   <Box>
                      <Typography variant='subtitle1' sx={{ mb: 1 }}>
-                        Active Time Tracker Staff
+                        Active time tracker staff
                      </Typography>
                      <DataGrid
                         rows={activeStaffRows}

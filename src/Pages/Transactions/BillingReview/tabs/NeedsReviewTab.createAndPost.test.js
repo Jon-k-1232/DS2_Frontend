@@ -305,7 +305,7 @@ test('a shared employee name requires the reviewer to choose an employee before 
    const comparisonRow = dialog.getByRole('row', { name: /^Employee/ });
    expect(within(comparisonRow).getByText('manual required')).toBeVisible();
    expect(within(comparisonRow).getByText(/choose the employee below/i)).toBeVisible();
-   const employee = dialog.getByRole('combobox', { name: 'Select Team Member' });
+   const employee = dialog.getByRole('combobox', { name: 'Select team member' });
    expect(employee).toHaveValue('');
    const submit = dialog.getByRole('button', { name: 'Manual submission' });
    fireEvent.click(submit);

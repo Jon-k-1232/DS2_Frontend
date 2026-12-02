@@ -186,7 +186,7 @@ export default function Time({
             />
             {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 1 }}>{postStatus.message}</Alert>}
             <FormActions
-               primaryLabel={submitting ? 'Submitting…' : submitLabel}
+               primaryLabel={submitLabel}
                primaryType='button'
                onPrimary={handleSubmit}
                primaryDisabled={Boolean(blockedReason)}

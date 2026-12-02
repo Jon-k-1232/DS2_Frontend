@@ -13,9 +13,11 @@ function Location() {
    return <output>{useNavigationType()} {pathname}{search}{hash}</output>;
 }
 
+const denied = 'Only managers, admins and super admins can open this page.';
+
 test.each([
-   ['User', 'Unauthorized'],
-   ['employee', 'Unauthorized'],
+   ['User', denied],
+   ['employee', denied],
    ['manager', 'Credit transfer page'],
    ['admin', 'Credit transfer page']
 ])('credit transfers for %s shows %s', async (accessLevel, text) => {
@@ -27,7 +29,11 @@ test.each([
       </context.Provider>
    );
    expect(await screen.findByText(text)).toBeVisible();
-   if (text === 'Unauthorized') expect(screen.queryByText('Credit transfer page')).not.toBeInTheDocument();
+   if (text === denied) {
+      expect(screen.getByRole('alert')).toHaveTextContent(denied);
+      expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/time-tracking/upload');
+      expect(screen.queryByText('Credit transfer page')).not.toBeInTheDocument();
+   }
 });
 
 test.each([

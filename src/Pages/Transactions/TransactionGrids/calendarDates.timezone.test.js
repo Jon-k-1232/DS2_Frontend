@@ -85,7 +85,7 @@ test('Work entries shows the transaction day as saved, and the creation time in 
    await mount(workEntries());
    expect(cell(11, 'transaction_date')).toHaveTextContent(/^Nov 20, 2026$/);
    expect(cell(11, 'created_at')).toHaveTextContent(/^Nov 19, 2026$/);
-   const csv = await exportCsv('Export Available');
+   const csv = await exportCsv('Export available');
    expect(csv).toContain('Nov 20, 2026');
    expect(csv).toContain('November 19, 2026 07:30 PM');
 });
@@ -109,7 +109,7 @@ test('Write-offs shows the write-off day as saved', async () => {
 const TIMED = '2026-11-20T21:45:00.000Z';
 
 test.each([
-   ['Work entries', TransactionsGrid, 'transactionsList', 'activeTransactionsData', 'transaction_id', 'transaction_date', 'Export Available'],
+   ['Work entries', TransactionsGrid, 'transactionsList', 'activeTransactionsData', 'transaction_id', 'transaction_date', 'Export available'],
    ['Write-offs', WriteOffsGrid, 'writeOffsList', 'activeWriteOffsData', 'writeoff_id', 'writeoff_date', 'Download as CSV']
 ])('%s shows and exports only the day of a DATE column, whatever time it carries', async (_, Grid, list, active, idField, dateField, item) => {
    const rows = [[51, DAY], [52, TIMED]].map(([id, day]) => ({ [idField]: id, customer_id: 3, customer_name: 'Sample client', [dateField]: day }));

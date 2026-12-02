@@ -9,7 +9,7 @@ export default function PopupConfirmation({ show, handleShow, confirmFinalInvoic
   return (
     <div>
       <Dialog open={show} onClose={e => handleShow(false)} aria-labelledby='alert-dialog-title' aria-describedby='alert-dialog-description'>
-        <DialogTitle id='alert-dialog-title'>{'Create and Lock Final Monthly Invoices?'}</DialogTitle>
+        <DialogTitle id='alert-dialog-title'>{'Create and lock final monthly invoices'}</DialogTitle>
         <DialogContent>
           <DialogContentText id='alert-dialog-description'>
             This will create the final invoices for the month and insert data into the database. If you are sure all adjustments and charges are

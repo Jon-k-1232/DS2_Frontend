@@ -36,7 +36,7 @@ test.each(['Retainer', 'Time', 'Charge', 'WriteOff', 'Payment'])('%s keeps the e
    await waitFor(() => expect(business).toHaveValue('1'));
    fireEvent.change(business, { target: { value: '2' } });
    for (const client of clients) {
-      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select Client' }));
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select client' }));
       fireEvent.click(await screen.findByRole('option', { name: client.display_name }));
       expect(business).toHaveValue('2');
    }
@@ -44,13 +44,13 @@ test.each(['Retainer', 'Time', 'Charge', 'WriteOff', 'Payment'])('%s keeps the e
 
 test('the job picker and its reload button become available after choosing a client', async () => {
    render(<Form page='Time'/>);
-   const job = () => screen.getByRole('combobox', { name: 'Select Job' });
+   const job = () => screen.getByRole('combobox', { name: 'Select job' });
    const reload = screen.getByRole('button', { name: 'Reload jobs for this client' });
    expect(job()).toBeDisabled();
    expect(job()).toHaveAccessibleDescription('Choose a client first');
    expect(reload).toHaveAttribute('aria-label', 'Reload jobs for this client');
    expect(reload).toBeDisabled();
-   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select Client' }));
+   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select client' }));
    fireEvent.click(await screen.findByRole('option', { name: 'Client One' }));
    expect(job()).toBeEnabled();
    expect(reload).toBeEnabled();
@@ -59,7 +59,7 @@ test('the job picker and its reload button become available after choosing a cli
 test('payment choices wait for a business and match the selected invoice by ID after a reload', async () => {
    entitiesCall.mockResolvedValue({entities: []});
    const view = render(<Form page='Payment' initial={{ selectedCustomer: clients[0] }}/>);
-   const picker = () => screen.getByRole('combobox', { name: 'Select Invoice For Invoice Payment' });
+   const picker = () => screen.getByRole('combobox', { name: 'Select invoice for invoice payment' });
    expect(picker()).toHaveAccessibleDescription('Choose a billing business first');
    fireEvent.mouseDown(picker());
    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
@@ -74,9 +74,9 @@ test('a retainer with a client and an amount cannot post until a billing busines
    render(<context.Provider value={{loggedInUser: {accountID: 1, userID: 2}}}>
       <Retainer customerData={{customersList: {activeCustomerData: {activeCustomers: clients}}}} setCustomerData={jest.fn()}/>
    </context.Provider>);
-   fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Select Client'}));
+   fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Select client'}));
    fireEvent.click(await screen.findByRole('option', {name: 'Client One'}));
-   fireEvent.change(screen.getByLabelText('Payment Amount'), {target: {value: '15'}});
+   fireEvent.change(screen.getByLabelText('Payment amount'), {target: {value: '15'}});
    fireEvent.click(screen.getByRole('button', {name: 'Save retainer'}));
    expect(screen.getByRole('alert')).toHaveTextContent('Select a billing business.');
    expect(postNewRetainer).not.toHaveBeenCalled();
@@ -87,14 +87,14 @@ test('the new retainer form has no team-member field and submits once the other 
    render(<context.Provider value={{loggedInUser: {accountID: 1, userID: 2}}}>
       <Retainer customerData={{customersList: {activeCustomerData: {activeCustomers: clients}}}} setCustomerData={jest.fn()}/>
    </context.Provider>);
-   expect(screen.queryByRole('combobox', {name: 'Select Team Member'})).not.toBeInTheDocument();
+   expect(screen.queryByRole('combobox', {name: 'Select team member'})).not.toBeInTheDocument();
    await waitFor(() => expect(screen.getByLabelText(/Billing business/)).toHaveValue('1'));
-   fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Select Client'}));
+   fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Select client'}));
    fireEvent.click(await screen.findByRole('option', {name: 'Client One'}));
-   fireEvent.change(screen.getByLabelText('Payment Amount'), {target: {value: '15'}});
-   fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Form Of Payment'}));
+   fireEvent.change(screen.getByLabelText('Payment amount'), {target: {value: '15'}});
+   fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Form of payment'}));
    fireEvent.click(await screen.findByRole('option', {name: 'Cash'}));
-   fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Type of Hold'}));
+   fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Type of hold'}));
    fireEvent.click(await screen.findByRole('option', {name: 'Retainer'}));
    expect(screen.getByRole('button', {name: 'Save retainer'})).toBeEnabled();
    fireEvent.click(screen.getByRole('button', {name: 'Save retainer'}));
@@ -107,10 +107,10 @@ test('the new write-off form has no team-member field and submits once the other
    render(<context.Provider value={{loggedInUser: {accountID: 1, userID: 2, accessLevel: 'admin'}}}>
       <WriteOff customerData={{customersList: {activeCustomerData: {activeCustomers: clients}}}} setCustomerData={jest.fn()}/>
    </context.Provider>);
-   expect(screen.queryByRole('combobox', {name: 'Select Team Member'})).not.toBeInTheDocument();
-   fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Select Client'}));
+   expect(screen.queryByRole('combobox', {name: 'Select team member'})).not.toBeInTheDocument();
+   fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Select client'}));
    fireEvent.click(await screen.findByRole('option', {name: 'Client One'}));
-   fireEvent.change(screen.getByLabelText('Write Off Amount'), {target: {value: '15'}});
+   fireEvent.change(screen.getByLabelText('Write-off amount'), {target: {value: '15'}});
    expect(screen.getByRole('button', {name: 'Save write-off'})).toBeEnabled();
    fireEvent.click(screen.getByRole('button', {name: 'Save write-off'}));
    await waitFor(() => expect(postNewWriteOff).toHaveBeenCalledTimes(1));

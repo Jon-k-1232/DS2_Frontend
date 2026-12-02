@@ -66,8 +66,8 @@ const mountFinalizeAndConfirm = async setCustomerData => {
    );
 
    fireEvent.click(within(screen.getByRole('row', { name: /Acme/ })).getByRole('checkbox', { name: 'Select row' }));
-   fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
-   fireEvent.click(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' }));
+   fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
+   fireEvent.click(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' }));
    fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalize' })));
 };
@@ -156,7 +156,7 @@ describe('CreateNewInvoices — finalize confirmation path against the real grid
       // its selection — Acme must NOT still read as checked just because the
       // download/refresh afterward failed.
       expect(within(await screen.findByRole('row', { name: /Acme/ })).getByRole('checkbox', { name: 'Select row' })).not.toBeChecked();
-      expect(screen.getByRole('checkbox', { name: 'Create CSV Only' })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Create CSV only' })).toBeChecked();
       expect(screen.getByRole('checkbox', { name: /Allow same-day re-bill/ })).not.toBeChecked();
 
       fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
@@ -225,14 +225,14 @@ test('a partial skip clears the selection but retains the skipped customer\'s no
 
    const acme = rowOf('Acme');
    fireEvent.click(within(acme).getByRole('checkbox', { name: 'Select row' }));
-   fireEvent.change(within(acme).getByLabelText('(Optional) Note To Appear On Invoice'), { target: { value: 'Keep this explanation on retry' } });
+   fireEvent.change(within(acme).getByLabelText('(Optional) note to appear on invoice'), { target: { value: 'Keep this explanation on retry' } });
    fireEvent.click(within(acme).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label')));
    fireEvent.click(within(rowOf('Fresh')).getByRole('checkbox', { name: 'Select row' }));
    // The INVOICED customer also has drafts — they must be the ones that clear.
-   fireEvent.change(within(rowOf('Fresh')).getByLabelText('(Optional) Note To Appear On Invoice'), { target: { value: 'Invoiced draft must disappear' } });
+   fireEvent.change(within(rowOf('Fresh')).getByLabelText('(Optional) note to appear on invoice'), { target: { value: 'Invoiced draft must disappear' } });
    fireEvent.click(within(rowOf('Fresh')).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label')));
-   fireEvent.click(screen.getByLabelText('Create CSV Only'));
-   fireEvent.click(screen.getByLabelText('Lock And Finalize Selected Invoices'));
+   fireEvent.click(screen.getByLabelText('Create CSV only'));
+   fireEvent.click(screen.getByLabelText('Lock and finalize selected invoices'));
    fireEvent.click(button('Finalize invoices'));
    await act(async () => fireEvent.click(button('Finalize')));
 
@@ -250,12 +250,12 @@ test('a partial skip clears the selection but retains the skipped customer\'s no
    // The dialog is gone before the retry clicks below.
    await waitFor(() => expect(screen.queryByText('Confirm finalization')).toBeNull(), { timeout: 5000 });
    // … but the SKIPPED customer's drafts survive for the retry.
-   expect(within(after).getByLabelText('(Optional) Note To Appear On Invoice')).toHaveValue('Keep this explanation on retry');
+   expect(within(after).getByLabelText('(Optional) note to appear on invoice')).toHaveValue('Keep this explanation on retry');
    fireEvent.click(within(after).getByRole('checkbox', { name: 'Select row' }));
    expect(within(after).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label'))).toBeChecked();
    // The invoiced customer's drafts are gone.
    const fresh = rowOf('Fresh');
-   expect(within(fresh).getByLabelText('(Optional) Note To Appear On Invoice')).toHaveValue('');
+   expect(within(fresh).getByLabelText('(Optional) note to appear on invoice')).toHaveValue('');
    fireEvent.click(within(fresh).getByRole('checkbox', { name: 'Select row' }));
    expect(within(fresh).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label'))).not.toBeChecked();
 });

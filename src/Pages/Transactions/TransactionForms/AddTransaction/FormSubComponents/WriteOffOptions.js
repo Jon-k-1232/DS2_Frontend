@@ -12,7 +12,7 @@ export default function WriteOffOptions({ selectedItems, setSelectedItems }) {
           variant='outlined'
           size='small'
           type='string'
-          label='Reason For Write Off'
+          label='Reason for write-off'
           value={writeoffReason}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, writeoffReason: e.target.value }))}
         />
@@ -23,7 +23,7 @@ export default function WriteOffOptions({ selectedItems, setSelectedItems }) {
           variant='outlined'
           size='small'
           type='number'
-          label='Write Off Amount'
+          label='Write-off amount'
           value={unitCost}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, unitCost: e.target.value }))}
         />

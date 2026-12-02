@@ -26,8 +26,8 @@ export const pageRowsToExport = ({ apiRef }) => {
 const ServerExportMenu = ({ onExportAll, exportingAll = false, labels, getRowsToExport, fields }) => {
    const apiRef = useGridApiContext();
    const mergedLabels = {
-      exportAll: 'Export All',
-      exportFiltered: 'Export Available',
+      exportAll: 'Export all',
+      exportFiltered: 'Export available',
       print: 'Print',
       exporting: 'Exporting...'
    };

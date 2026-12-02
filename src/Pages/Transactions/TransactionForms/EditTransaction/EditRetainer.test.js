@@ -41,16 +41,16 @@ beforeEach(() => {
 
 test('saved negative credits load as positive amounts and post as magnitudes', async () => {
    mount();
-   expect(screen.getByLabelText('Starting Amount').value).toBe('250.00');
-   expect(screen.getByLabelText('Remaining Amount').value).toBe('100.00');
+   expect(screen.getByLabelText('Starting amount').value).toBe('250.00');
+   expect(screen.getByLabelText('Remaining amount').value).toBe('100.00');
 
    await submit();
    expect(postEditRetainer.mock.calls[0][0]).toEqual(expect.objectContaining({ unitCost: 250, currentAmount: 100 }));
 });
 
 test.each([
-   ['Starting Amount', 'Enter a starting amount greater than $0.00.'],
-   ['Remaining Amount', 'Enter a remaining amount.']
+   ['Starting amount', 'Enter a starting amount greater than $0.00.'],
+   ['Remaining amount', 'Enter a remaining amount.']
 ])('a cleared %s shows an alert and sends nothing to the billing API', async (label, message) => {
    mount();
    fireEvent.change(screen.getByLabelText(label), { target: { value: '' } });
@@ -62,7 +62,7 @@ test.each([
 
 test.each(['0', '0.00', '0.004'])('a starting amount of %s shows an alert and sends nothing to the billing API', async zero => {
    mount();
-   fireEvent.change(screen.getByLabelText('Starting Amount'), { target: { value: zero } });
+   fireEvent.change(screen.getByLabelText('Starting amount'), { target: { value: zero } });
 
    await submit();
    expect(screen.getByText('Enter a starting amount greater than $0.00.')).toBeInTheDocument();
@@ -71,7 +71,7 @@ test.each(['0', '0.00', '0.004'])('a starting amount of %s shows an alert and se
 
 test('an explicit zero remaining balance is accepted and posted as 0', async () => {
    mount();
-   fireEvent.change(screen.getByLabelText('Remaining Amount'), { target: { value: '0' } });
+   fireEvent.change(screen.getByLabelText('Remaining amount'), { target: { value: '0' } });
 
    await submit();
    expect(postEditRetainer).toHaveBeenCalledTimes(1);

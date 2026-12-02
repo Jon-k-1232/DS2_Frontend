@@ -25,7 +25,7 @@ const selectClient = async () => {
          <Payment customerData={{ customersList: { activeCustomerData: { activeCustomers: [customer] } }, teamMembersList: { activeUserData: { activeUsers: [] } } }} setCustomerData={jest.fn()} />
       </context.Provider>
    );
-   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select Client' }));
+   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select client' }));
    fireEvent.click(await screen.findByRole('option', { name: 'Client One' }));
 };
 
@@ -37,7 +37,7 @@ test('choosing a client selects the one business with an open invoice over the d
    await selectClient();
    expect(await screen.findByRole('checkbox', { name: /hold this payment/i })).toBeEnabled();
    expect(picker()).toHaveValue('2');
-   expect(screen.getByRole('combobox', { name: 'Select Invoice For Invoice Payment' })).toBeEnabled();
+   expect(screen.getByRole('combobox', { name: 'Select invoice for invoice payment' })).toBeEnabled();
    expect(screen.getByRole('button', { name: 'Save payment' })).toBeEnabled();
 
    fireEvent.change(picker(), { target: { value: '1' } });

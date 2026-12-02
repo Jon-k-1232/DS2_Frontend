@@ -1,6 +1,6 @@
 import CustomerPicker from '../../../../Components/Lookups/CustomerPicker';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, Checkbox, LinearProgress, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, TableSortLabel, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, CircularProgress, LinearProgress, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, TableSortLabel, TextField, Tooltip, Typography } from '@mui/material';
 import { context } from '../../../../App';
 import { fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities, triggerReprocess } from '../../../../Services/ApiCalls/BillingReviewCalls';
 import HoldReasonBadge from '../components/HoldReasonBadge';
@@ -36,7 +36,7 @@ const HOLD_REASON_OPTIONS = [
    { value: 'ambiguous_customer_match', label: 'Ambiguous client match' },
    { value: 'missing_current_year_job', label: 'No job for the requested tax year' },
    { value: 'no_matching_job', label: 'No matching job' },
-   { value: 'transaction_deleted', label: 'Transaction deleted — review again' },
+   { value: 'transaction_deleted', label: 'Work entry deleted — review again' },
    { value: 'not_processed', label: 'Not processed yet' }
 ];
 
@@ -409,8 +409,10 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                      disabled={selectionRunning || knownIneligible || selectedIds.size === 0}
                      onClick={onReprocessSelected}
                      title={knownIneligible ? 'Ask an administrator about automated matching' : ''}
+                     aria-busy={selectionRunning || undefined}
+                     startIcon={selectionRunning ? <CircularProgress size={16} color='inherit' /> : undefined}
                   >
-                     {selectionRunning ? 'Processing…' : `Run AI on ${selectedIds.size} selected`}
+                     {`Run AI on ${selectedIds.size} selected`}
                   </Button>
                   <Button
                      variant='contained'
@@ -418,8 +420,10 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                      disabled={pendingHeld || !countKnown || !reprocessEligible || reprocessCount === 0}
                      onClick={onReprocess}
                      title={knownIneligible ? 'Ask an administrator about automated matching' : ''}
+                     aria-busy={pendingBusy || undefined}
+                     startIcon={pendingBusy ? <CircularProgress size={16} color='inherit' /> : undefined}
                   >
-                     {pendingBusy ? 'Processing…' : countKnown ? `Run AI on ${reprocessCount} pending` : 'Run AI on pending'}
+                     {countKnown ? `Run AI on ${reprocessCount} pending` : 'Run AI on pending'}
                   </Button>
                </>
             )}
@@ -433,7 +437,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
          {postedNotice && <Alert severity='success' onClose={() => setPostedNotice('')}>{postedNotice}</Alert>}
          {loadError && <LoadError message={`Held entries could not be loaded. ${loadError}`} onRetry={() => reload()} />}
          {countError && <LoadError message={`The pending count for automated matching could not be loaded. ${countError}`} onRetry={() => refreshReprocessCount()} />}
-         {entitiesError && <LoadError message={`Entity choices could not be loaded. ${entitiesError}`} onRetry={loadEntities} />}
+         {entitiesError && <LoadError message={`Tracker business choices could not be loaded. ${entitiesError}`} onRetry={loadEntities} />}
          <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, backgroundColor: 'grey.50' }}>
             {/* Common filters stay in view; the rest sit behind "More filters". */}
             <FilterToolbar activeCount={activeFilterCount} onClear={clearFilters}>
@@ -572,13 +576,13 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                            <TableSortLabel {...sortHeaderProps('date')}>Date</TableSortLabel>
                         </TableCell>
                         <TableCell sx={{ minWidth: 180 }}>
-                           <TableSortLabel {...sortHeaderProps('entity')}>Entity</TableSortLabel>
+                           <TableSortLabel {...sortHeaderProps('entity')}>Tracker business</TableSortLabel>
                         </TableCell>
                         <TableCell sx={{ minWidth: 200 }}>
                            <TableSortLabel {...sortHeaderProps('customer')}>Client</TableSortLabel>
                         </TableCell>
                         <TableCell sx={{ minWidth: 180 }}>
-                           <TableSortLabel {...sortHeaderProps('work_description')}>Work Description</TableSortLabel>
+                           <TableSortLabel {...sortHeaderProps('work_description')}>Work description</TableSortLabel>
                         </TableCell>
                         <TableCell sx={{ minWidth: 280 }}>Notes</TableCell>
                         <TableCell sx={{ minWidth: 160 }}>

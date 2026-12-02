@@ -94,8 +94,9 @@ function PageFamilyExport({labels,fields,output,onOutput,onFiltering}){
 
 // `sortFields` names the columns this register's endpoint can sort by; the server
 // receives the column name as `sort`. Without it no column is sortable.
-// `renderHeader({entityId,onEntityChange})` draws a page header above the register.
-// The header then holds the business picker, and the grid toolbar has none.
+// `renderHeader({entityId,onEntityChange,actions})` draws a page header above the register.
+// The header then holds the business picker, and the grid toolbar has none. `actions` are the
+// `buttons` (the page's add actions), for the header's actions slot.
 export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idField,columns,buttons,route,revision,sortFields=[],columnOverrides,checkboxSelection=false,exportAll=false,jobFamilies=false,parentField,renderHeader}){
  const {accountID,userID,token}=useContext(context).loggedInUser;
  const [entityId,setEntityId]=useState(null),[search,setSearch]=useState(''),[page,setPage]=useState({page:0,pageSize:20}),[sort,setSort]=useState([]),[result,setResult]=useState({rows:[],total:0}),[loading,setLoading]=useState(true),[error,setError]=useState(''),[retry,setRetry]=useState(0);
@@ -171,17 +172,15 @@ export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idFiel
   </FilterToolbar>
   <DataGridTable tableData={{...grid,totalCount:result.total}} getRowId={r=>r[idField]} paginationModel={page} onPaginationModelChange={setPage} sortModel={sort} sortableFields={sortFields} onSortModelChange={sortFields.length?reset(setSort):undefined} loading={loading} emptyLabel={error?'Records could not be loaded.':undefined} showQuickFilter={false} enableSingleRowClick rowSelectionOnly checkboxSelection={checkboxSelection} {...selection} routeToPass={route} renderExport={renderExport}/>
  </Stack>;
+ // The register's add buttons are the page's primary actions, so they sit in the page header's actions slot.
+ const actions=buttons?.length?buttons.map((button,index)=><Button key={button.dialogTitle} variant='contained' size='small' startIcon={button.icon()} onClick={()=>setOpenAction(index)}>
+   {button.tooltipText || button.dialogTitle}
+  </Button>):undefined;
  const header=renderHeader
-  ?renderHeader({entityId,onEntityChange:changeEntity})
-  :<PageHeader title={title} businessPicker={<EntityPicker all value={entityId} onChange={changeEntity}/>}/>;
- if(!buttons?.length)return <Box>{header}{register}</Box>;
+  ?renderHeader({entityId,onEntityChange:changeEntity,actions})
+  :<PageHeader title={title} businessPicker={<EntityPicker all value={entityId} onChange={changeEntity}/>} actions={actions}/>;
  return <Box>
-  <Stack direction='row' flexWrap='wrap' alignItems='baseline' gap={1} sx={{ mb: 2 }}>
-   <Box sx={{ flex: '1 1 auto' }}>{header}</Box>
-   {buttons.map((button,index)=><Button key={button.dialogTitle} variant='contained' size='small' startIcon={button.icon()} onClick={()=>setOpenAction(index)}>
-    {button.tooltipText || button.dialogTitle}
-   </Button>)}
-  </Stack>
+  {header}
   {openAction!==null && <GeneralDialog openDialogWindow dialogTitle={buttons[openAction].dialogTitle} onClose={()=>setOpenAction(null)}>
    {buttons[openAction].component()}
   </GeneralDialog>}

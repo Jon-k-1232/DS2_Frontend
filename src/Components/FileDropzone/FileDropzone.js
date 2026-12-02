@@ -237,7 +237,7 @@ const FileDropzone = ({
                type='button'
                onClick={handleBrowseClick}
                disabled={disabled}
-               aria-label='Browse Files'
+               aria-label='Browse files'
                aria-describedby={`${zoneId}-title ${zoneId}-help`}
                sx={{
                   display: 'block',
@@ -269,7 +269,7 @@ const FileDropzone = ({
                      borderRadius: 1
                   }}
                >
-                  Browse Files
+                  Browse files
                </Typography>
             </ButtonBase>
          </Box>

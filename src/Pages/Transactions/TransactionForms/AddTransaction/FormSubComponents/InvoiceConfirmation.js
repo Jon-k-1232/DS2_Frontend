@@ -40,7 +40,7 @@ export default function InvoiceConfirmation({ selectedItems, setSelectedItems, c
           fullWidth
           variant='outlined'
           size='small'
-          label='Invoice Number'
+          label='Invoice number'
           value={invoiceNumber}
           InputProps={{ readOnly: true }}
           error={!invoicesMatch || !invoiceExists}
@@ -52,7 +52,7 @@ export default function InvoiceConfirmation({ selectedItems, setSelectedItems, c
           fullWidth
           variant='outlined'
           size='small'
-          label='Confirm Invoice Number'
+          label='Confirm invoice number'
           value={invoiceConfirmationOverride ? invoiceNumber : invoiceConfirmation}
           onChange={e => setInvoiceConfirmation(e.target.value)}
           error={!invoicesMatch}

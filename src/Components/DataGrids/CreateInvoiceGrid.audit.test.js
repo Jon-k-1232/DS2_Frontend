@@ -26,11 +26,11 @@ test('a row billed today shows the warning chip and its audit status; others sho
    const inRow = name => within(screen.getByRole('row', { name: new RegExp(name) }));
 
    expect(inRow('Rebill earlier').getByText('Billed today')).toBeInTheDocument();
-   expect(inRow('Rebill earlier').getByText('Passed Audit Jan 15, 2026')).toBeInTheDocument();
+   expect(inRow('Rebill earlier').getByText('Passed audit Jan 15, 2026')).toBeInTheDocument();
    expect(inRow('Rebill today').getByText('Billed today')).toBeInTheDocument();
-   expect(inRow('Rebill today').getByText('Passed Audit Today')).toBeInTheDocument();
+   expect(inRow('Rebill today').getByText('Passed audit today')).toBeInTheDocument();
    expect(inRow('Rebill unaudited').getByText('Billed today')).toBeInTheDocument();
-   expect(inRow('Rebill unaudited').queryByText(/Passed Audit/)).not.toBeInTheDocument();
-   expect(inRow('Fresh audited').getByText('Passed Audit Jan 15, 2026')).toBeInTheDocument();
+   expect(inRow('Rebill unaudited').queryByText(/Passed audit/)).not.toBeInTheDocument();
+   expect(inRow('Fresh audited').getByText('Passed audit Jan 15, 2026')).toBeInTheDocument();
    expect(inRow('Fresh audited').queryByText('Billed today')).not.toBeInTheDocument();
 });

@@ -13,7 +13,7 @@ export default function WorkDescriptionOptions({ selectedItems, setSelectedItems
           fullWidth
           variant='outlined'
           size='small'
-          label='Generalized Work Description'
+          label='Generalized work description'
           value={generalWorkDescription}
           onChange={e => updateSelectedItems('generalWorkDescription', e.target.value)}
         />
@@ -24,7 +24,7 @@ export default function WorkDescriptionOptions({ selectedItems, setSelectedItems
           variant='outlined'
           size='small'
           type='number'
-          label='Estimated Time For Task'
+          label='Estimated time for task'
           value={estimatedTime}
           onChange={e => updateSelectedItems('estimatedTime', e.target.value)}
         />

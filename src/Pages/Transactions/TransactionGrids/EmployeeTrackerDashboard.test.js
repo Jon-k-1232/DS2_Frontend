@@ -89,7 +89,7 @@ test('the download button names its timesheet and the month header is a keyboard
    fireEvent.click(await screen.findByText('Pat Lee'));
 
    expect(await screen.findByRole('button', { name: 'Download timesheet pat-lee-week-1.xlsx' })).toBeInTheDocument();
-   const month = screen.getByRole('button', { expanded: true, name: /Current Month/ });
+   const month = screen.getByRole('button', { expanded: true, name: /Current month/ });
    expect(month).toHaveAttribute('tabindex', '0');
    fireEvent.click(month);
    expect(month).toHaveAttribute('aria-expanded', 'false');

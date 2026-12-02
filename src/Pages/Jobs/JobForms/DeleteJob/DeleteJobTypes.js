@@ -112,13 +112,13 @@ export default function DeleteJobTypes({ customerData, setCustomerData, jobTypeD
         <Box sx={{ maxWidth: 720 }}>
           <SummaryCard label='Job type details'>
             <DetailRows rows={[
-              ['Job Type ID:', jobTypeID || 'N/A'],
-              ['Created At:', createdAt ? formatDate(createdAt) : 'N/A', recordDate(createdAt)],
-              ['Created by:', <ActorName id={createdByUserId} name={jobTypeData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserId)?.display_name}/>],
-              ['Book Rate:', String(bookRate ?? '').trim() ? formatMoney(bookRate) : 'N/A'],
-              ['Estimated Straight Time:', estimatedStraightTime || 'N/A'],
-              ['Is Job Type Active:', isJobTypeActive !== null ? String(isJobTypeActive) : 'N/A'],
-              ['Job Description:', jobDescription || 'N/A']
+              ['Job type ID', jobTypeID || 'N/A'],
+              ['Created at', createdAt ? formatDate(createdAt) : 'N/A', recordDate(createdAt)],
+              ['Created by', <ActorName id={createdByUserId} name={jobTypeData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserId)?.display_name}/>],
+              ['Book rate', String(bookRate ?? '').trim() ? formatMoney(bookRate) : 'N/A'],
+              ['Estimated straight time', estimatedStraightTime || 'N/A'],
+              ['Job type active', isJobTypeActive],
+              ['Job description', jobDescription || 'N/A']
             ]} />
           </SummaryCard>
 
@@ -143,7 +143,7 @@ export default function DeleteJobTypes({ customerData, setCustomerData, jobTypeD
 
             <Box style={{ margin: '20px 0px' }}>
               <DataGridTable
-                title='Linked Jobs'
+                title='Linked jobs'
                 tableData={mappedJobs}
                 passedHeight='350px'
                 enableSingleRowClick

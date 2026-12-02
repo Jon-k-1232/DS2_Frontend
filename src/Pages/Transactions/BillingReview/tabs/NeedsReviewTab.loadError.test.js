@@ -98,7 +98,9 @@ test('a second selection can run after the first clears, while the count still f
 
    // The first entry has not left the list yet: choosing it again cannot submit it twice.
    fireEvent.click(screen.getAllByRole('checkbox')[1]);
-   expect(screen.getByRole('button', { name: 'Processing…' })).toBeDisabled();
+   const running = screen.getByRole('button', { name: 'Run AI on 1 selected' });
+   expect(running).toHaveAttribute('aria-busy', 'true');
+   expect(running).toBeDisabled();
    expect(screen.getByRole('button', { name: 'Run AI on pending' })).toBeDisabled();
    fireEvent.click(screen.getAllByRole('checkbox')[1]);
 
@@ -157,7 +159,7 @@ test('a failed entity lookup keeps the work visible and Retry fetches the choice
    fetchReprocessCount.mockResolvedValue({ count: 1, eligible: true });
    fetchDistinctEntities.mockRejectedValueOnce(new Error('Network Error')).mockResolvedValue(['Recovered entity']);
    mount();
-   expect(await screen.findByRole('alert')).toHaveTextContent('Entity choices could not be loaded. Network Error');
+   expect(await screen.findByRole('alert')).toHaveTextContent('Tracker business choices could not be loaded. Network Error');
    expect(await screen.findByText('Recovered work')).toBeInTheDocument();
    expect(await screen.findByRole('button', { name: 'Run AI on 1 pending' })).toBeEnabled();
 

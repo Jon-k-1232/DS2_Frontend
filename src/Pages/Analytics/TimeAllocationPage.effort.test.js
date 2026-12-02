@@ -192,7 +192,7 @@ beforeEach(() => {
 test('the KFA summary shows zero billable hours and reconciles to the total and the staff breakdown', async () => {
    mount();
    const region = await summary();
-   expect(screen.getByRole('heading', { level: 1, name: 'Time Allocation' })).toBeVisible();
+   expect(screen.getByRole('heading', { level: 1, name: 'Time allocation' })).toBeVisible();
    const hours = within(region).getByRole('group', { name: 'Total hours' });
    fireEvent.mouseOver(hours);
    expect(await screen.findByRole('tooltip')).toHaveTextContent('Hours = billable + non-billable + unposted.');
@@ -310,7 +310,7 @@ test('monthly effort, breakdowns and top lists come from the effort payload', as
    const topWork = screen.getByRole('region', { name: 'Top work types by labor cost' });
    expect(within(topWork).getByText(RESEARCH)).toBeInTheDocument();
    // The posted-work and billing sections stay alongside effort.
-   expect(screen.getByText('Total Hours')).toBeInTheDocument();
+   expect(screen.getByText('Total hours')).toBeInTheDocument();
    expect(screen.getByText('By Work Description')).toBeInTheDocument();
 });
 
@@ -321,16 +321,16 @@ const legacyRows = heading =>
       .map(row => Array.from(row.querySelectorAll('th, td'), cell => cell.textContent));
 const expectJkaLegacyFigures = () => {
    for (const [label, value] of [
-      ['Total Hours', '52.50'],
-      ['Billable Hours', '40.50'],
-      ['Non-Billable Hours', '12.00'],
+      ['Total hours', '52.50'],
+      ['Billable hours', '40.50'],
+      ['Non-billable hours', '12.00'],
       ['Work entered value', '$8,100.00'],
       ['Net issued', '$6,450.00']
    ]) {
       expect(cardValue(document.body, label)).toBe(value);
    }
-   expect(within(screen.getByRole('group', { name: 'Total Hours' })).getByText('7 entries')).toBeInTheDocument();
-   expect(within(screen.getByRole('group', { name: 'Billable Hours' })).getByText('77.1% of total')).toBeInTheDocument();
+   expect(within(screen.getByRole('group', { name: 'Total hours' })).getByText('7 entries')).toBeInTheDocument();
+   expect(within(screen.getByRole('group', { name: 'Billable hours' })).getByText('77.1% of total')).toBeInTheDocument();
    // The empty cells hold the hours bars.
    expect(legacyRows('By Work Description')).toEqual([
       ['Work', 'Hours', '', 'Net issued'],
@@ -345,7 +345,7 @@ const expectJkaLegacyFigures = () => {
       ['Client Gamma (#21)', '33.50', '$5,200.00'],
       ['Client Delta (#22)', '19.00', '$1,250.00']
    ]);
-   expect(legacyRows('Raw Tracker by Category')).toEqual([
+   expect(legacyRows('Raw tracker by category')).toEqual([
       ['Client work', '46.50', ''],
       ['Administrative', '9.25', '']
    ]);
@@ -396,22 +396,22 @@ test('page order is header, page summary, filters, then the report, with and wit
    const { unmount } = mount();
    const effortSummary = await summary();
    expectInOrder([
-      screen.getByRole('heading', { level: 1, name: 'Time Allocation' }),
+      screen.getByRole('heading', { level: 1, name: 'Time allocation' }),
       effortSummary,
       screen.getByRole('button', { name: 'Year-end packet' }),
       await screen.findByRole('region', { name: 'Effort by work type' }),
       screen.getByText('Posted work and billing'),
-      screen.getByRole('group', { name: 'Total Hours' }),
+      screen.getByRole('group', { name: 'Total hours' }),
       screen.getByText('By Work Description')
    ]);
    unmount();
 
    respond(null);
    mount();
-   const postedTiles = await screen.findByRole('group', { name: 'Total Hours' });
+   const postedTiles = await screen.findByRole('group', { name: 'Total hours' });
    expect(screen.queryByText('Posted work and billing')).not.toBeInTheDocument();
    expectInOrder([
-      screen.getByRole('heading', { level: 1, name: 'Time Allocation' }),
+      screen.getByRole('heading', { level: 1, name: 'Time allocation' }),
       postedTiles,
       screen.getByRole('button', { name: 'Year-end packet' }),
       screen.getByText('By Work Description')
@@ -421,7 +421,7 @@ test('page order is header, page summary, filters, then the report, with and wit
 test('a response without effort still renders the older sections', async () => {
    respond(null);
    mount();
-   expect(await screen.findByText('Billable Hours')).toBeInTheDocument();
+   expect(await screen.findByText('Billable hours')).toBeInTheDocument();
    expect(screen.getByText('By Work Description')).toBeInTheDocument();
    expect(screen.queryByRole('region', { name: 'Effort summary' })).not.toBeInTheDocument();
 });

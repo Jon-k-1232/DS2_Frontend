@@ -15,7 +15,7 @@ const businessId = 900101;
 const customer = { customer_id: 4, display_name: 'Client One' };
 const invoice = { customer_invoice_id: 5, invoice_number: 'INV-105', remaining_balance_on_invoice: 78, billing_entity_id: businessId };
 const profile = invoices => ({ customerInvoiceData: { customerInvoices: invoices } });
-const picker = () => screen.getByRole('combobox', { name: 'Select Invoice For Invoice Payment' });
+const picker = () => screen.getByRole('combobox', { name: 'Select invoice for invoice payment' });
 const selectClient = async () => {
    const customerData = {
       customersList: { activeCustomerData: { activeCustomers: [customer] } },
@@ -26,7 +26,7 @@ const selectClient = async () => {
          <Payment customerData={customerData} setCustomerData={jest.fn()} />
       </context.Provider>
    );
-   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select Client' }));
+   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Select client' }));
    fireEvent.click(await screen.findByRole('option', { name: 'Client One' }));
 };
 

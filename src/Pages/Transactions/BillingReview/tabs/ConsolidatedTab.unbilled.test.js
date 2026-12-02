@@ -20,9 +20,9 @@ const serve = ({ weekly = () => transactions, start = () => ({ start: '2025-02-0
       if (url.includes('/distinct-entities/')) return { data: entities() };
       return { status: 200, data: weekly() };
    });
-const queryTotals = () => screen.queryByRole('group', { name: 'Matching transactions' });
+const queryTotals = () => screen.queryByRole('group', { name: 'Matching work entries' });
 const expectTotals = () => {
-   expect(within(screen.getByRole('group', { name: 'Matching transactions' })).getByText('1')).toBeInTheDocument();
+   expect(within(screen.getByRole('group', { name: 'Matching work entries' })).getByText('1')).toBeInTheDocument();
    expect(within(screen.getByRole('group', { name: 'Total amount' })).getByText('$200.00')).toBeInTheDocument();
 };
 const offline = () => {
@@ -47,7 +47,7 @@ test.each([
 ])('after %s in the earliest-month lookup nothing is queried until Retry finds the older start', async (_name, failure) => {
    serve({ start: failure });
    mount();
-   expect(await screen.findByRole('alert')).toHaveTextContent('The earliest unbilled month could not be loaded, so no transactions are shown yet. Network Error');
+   expect(await screen.findByRole('alert')).toHaveTextContent('The earliest unbilled month could not be loaded, so no work entries are shown yet. Network Error');
    expect(screen.getByRole('button', { name: 'Refresh' })).toBeDisabled();
    // A filter change must not slip a query in with the provisional start.
    fireEvent.click(screen.getByRole('checkbox', { name: /AI auto-inserted only/ }));
@@ -183,7 +183,7 @@ test('a failed entity lookup has its own Retry and leaves the loaded work visibl
    serve({ entities: offline });
    mount();
    expect(await screen.findByText('Older unbilled client')).toBeInTheDocument();
-   expect(await screen.findByRole('alert')).toHaveTextContent('Entity choices could not be loaded. Network Error');
+   expect(await screen.findByRole('alert')).toHaveTextContent('Tracker business choices could not be loaded. Network Error');
 
    serve({ entities: () => ({ entities: ['Recovered entity'] }) });
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -198,7 +198,7 @@ test('a failed entity lookup has its own Retry and leaves the loaded work visibl
 test('a failure status in the unbilled list hides totals until Retry restores the rows', async () => {
    serve({ weekly: () => ({ status: 500, message: 'Unavailable' }) });
    mount();
-   expect(await screen.findByRole('alert')).toHaveTextContent('Transactions could not be loaded. Unavailable');
+   expect(await screen.findByRole('alert')).toHaveTextContent('Work entries could not be loaded. Unavailable');
    expect(queryTotals()).not.toBeInTheDocument();
    expect(screen.queryByRole('table')).not.toBeInTheDocument();
 

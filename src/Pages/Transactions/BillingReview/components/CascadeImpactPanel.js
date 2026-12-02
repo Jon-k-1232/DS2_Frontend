@@ -26,7 +26,7 @@ export default function CascadeImpactPanel({ sideEffects = [] }) {
          autoHideDuration={AUTO_DISMISS_MS}
       >
          <Alert severity='success' onClose={() => setOpen(false)} sx={{ width: '100%' }}>
-            <AlertTitle>Transaction updated</AlertTitle>
+            <AlertTitle>Work entry updated</AlertTitle>
             {wroteTrainingExample && 'AI training example recorded for the learning loop.'}
          </Alert>
       </Snackbar>

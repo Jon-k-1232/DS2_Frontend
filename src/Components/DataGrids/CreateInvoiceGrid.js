@@ -52,11 +52,11 @@ export const ChecksChip = ({ row }) => {
 };
 
 const CURRENCY_FIELDS = {
-   outstanding_invoice_total: 'Outstanding Balance',
-   billable_transactions_total: 'New Work Total',
+   outstanding_invoice_total: 'Outstanding balance',
+   billable_transactions_total: 'New work total',
    held_credit_available: 'Available receipt credit',
    held_credit_applied: 'Receipt credit applied',
-   invoice_total: 'Invoice Total'
+   invoice_total: 'Invoice total'
 };
 
 // The amounts a row carries towards its Invoice Total, with the sign each takes.
@@ -68,7 +68,7 @@ const hasAmount = value => String(value ?? '').trim() !== '' && Number.isFinite(
 // a sum only when they add up to the total; the server calculates the total.
 export const invoiceTotalExplanation = row => {
    const parts = TOTAL_PARTS.filter(([field]) => hasAmount(row[field]));
-   if (!parts.length) return 'Invoice Total as calculated by the server for this statement.';
+   if (!parts.length) return 'Invoice total as calculated by the server for this statement.';
    const amount = ([field]) => `${CURRENCY_FIELDS[field]} ${formatMoney(row[field])}`;
    const addsUp = hasAmount(row.invoice_total) && parts.reduce((sum, [field, sign]) => sum + sign * cents(row[field]), 0) === cents(row.invoice_total);
    if (!addsUp) return `Calculated by the server and can include amounts not listed here. This row has: ${parts.map(amount).join('; ')}.`;
@@ -190,7 +190,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
                   [rowId]: { ...prev[rowId], [field]: e.target.value }
                }));
             }}
-            label='(Optional) Note To Appear On Invoice'
+            label='(Optional) note to appear on invoice'
             onKeyDown={e => {
                if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
                   e.stopPropagation();
@@ -221,7 +221,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
             <Stack direction='row' spacing={0.5} alignItems='center'>
                <CheckCircleIcon sx={{ color: '#02ab55', fontSize: 18 }} />
                <Typography variant='caption' sx={{ color: '#02ab55', fontWeight: 600 }}>
-                  Passed Audit Today
+                  Passed audit today
                </Typography>
             </Stack>
          );
@@ -229,7 +229,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
 
       return (
          <Typography variant='caption' color='text.secondary'>
-            {'Passed Audit '}
+            {'Passed audit '}
             {auditDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
          </Typography>
       );
@@ -304,7 +304,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
 
    const showWriteOffsColumn = {
       field: 'showWriteOffs',
-      headerName: 'Show Write Offs',
+      headerName: 'Show write-offs',
       width: 130,
       renderCell: CheckboxRenderer,
       disableClickEventBubbling: true,
@@ -313,7 +313,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
 
    const writeOffsPresentColumn = {
       field: 'writeOffs',
-      headerName: 'Write Offs',
+      headerName: 'Write-offs',
       width: 90,
       renderCell: params =>
          params.row.write_off_count > 0 ? (
@@ -327,7 +327,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
 
    const invoiceNoteColumn = {
       field: 'invoiceNote',
-      headerName: 'Invoice Note',
+      headerName: 'Invoice note',
       width: 350,
       renderCell: TextRenderer,
       disableClickEventBubbling: true,
@@ -336,7 +336,7 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
 
    const auditColumn = {
       field: 'last_audit_at',
-      headerName: 'Audit Status',
+      headerName: 'Audit status',
       width: 160,
       // Room for "Passed Audit <date>" on one line.
       minWidth: 190,

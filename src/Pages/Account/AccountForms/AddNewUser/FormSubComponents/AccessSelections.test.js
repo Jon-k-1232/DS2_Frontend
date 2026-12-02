@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import AccessSelections from './AccessSelections';
 
-const openOptions = () => fireEvent.mouseDown(screen.getByLabelText('Access Level'));
+const openOptions = () => fireEvent.mouseDown(screen.getByLabelText('Access level'));
 
 test('an empty access level highlights no option', () => {
    render(<AccessSelections selectedItems={{ role: '', accessLevel: '' }} setSelectedItems={() => {}} />);

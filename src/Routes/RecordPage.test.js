@@ -91,18 +91,18 @@ test.each([
  expect(screen.getByRole('heading',{level:1,name:'Work entry #7'})).toBeVisible();
  expect(screen.getByRole('alert')).toHaveTextContent(notice);
  expect(details.getAllByRole('definition')).toHaveLength(11);
- await waitFor(()=>expect(details.getByRole('definition',{name:'Client Name:'})).toHaveTextContent('Ledger client'));
- expect(details.getByRole('definition',{name:'Total Transaction:'})).toHaveTextContent(/^\$75\.00$/);
+ await waitFor(()=>expect(details.getByRole('definition',{name:'Client name'})).toHaveTextContent('Ledger client'));
+ expect(details.getByRole('definition',{name:'Entry total'})).toHaveTextContent(/^\$75\.00$/);
  expect(screen.queryAllByRole('button').map(button=>button.textContent)).toEqual(buttons);
  for(const role of ['textbox','combobox','checkbox','tab'])expect(screen.queryByRole(role)).not.toBeInTheDocument();
 });
 // The write-off edit form is not mocked here, so its own lock notice stands in for the editor.
 test.each([
- ['payment',configs[1],'view','DeletePayment',['View Payment']],
- ['payment',configs[1],'delete','DeletePayment',['View Payment']],
- ['payment',configs[1],'reverse','ReversePayment',['View Payment']],
- ['retainer',configs[2],'view','DeleteRetainer',['View Retainer']],
- ['retainer',configs[2],'delete','DeleteRetainer',['View Retainer']],
+ ['payment',configs[1],'view','DeletePayment',['View payment']],
+ ['payment',configs[1],'delete','DeletePayment',['View payment']],
+ ['payment',configs[1],'reverse','ReversePayment',['View payment']],
+ ['retainer',configs[2],'view','DeleteRetainer',['View retainer']],
+ ['retainer',configs[2],'delete','DeleteRetainer',['View retainer']],
  ['write-off',configs[3],'edit',null,[]],
  ['write-off',configs[3],'delete','DeleteWriteOff',[]]
 ])('sent %s record, case %#, offers no tab that changes it',async(_,c,action,form,tabs)=>{
@@ -115,9 +115,9 @@ test.each([
  expect(screen.getByRole('heading',{level:1})).toHaveTextContent('#7');
 });
 test.each([
- [configs[1],['View Payment','Delete Payment','Reverse Payment (NSF)']],
- [configs[2],['View Retainer','Delete Retainer']],
- [configs[3],['Edit Write Off','Delete Write Off']]
+ [configs[1],['View payment','Delete payment','Reverse payment (NSF)']],
+ [configs[2],['View retainer','Delete retainer']],
+ [configs[3],['Edit write-off','Delete write-off']]
 ])('an unsent record keeps its tabs (%#)',async(c,tabs)=>{
  axios.get.mockResolvedValue({data:{status:200,...c[3]}});mount(c);await screen.findByTestId('editor');
  expect(screen.getAllByRole('tab').map(tab=>tab.textContent)).toEqual(tabs);
@@ -130,7 +130,7 @@ test('invalid ID performs no request and offers list recovery',()=>{
  const c=configs[4];mount(c,'admin',c[1].replace('/7/','/NaN/'));expect(screen.getByRole('alert')).toHaveTextContent('does not identify a record');expect(axios.get).not.toHaveBeenCalled();
 });
 test.each(['manager','employee'])('%s cannot open adjustment controls',role=>{
- mount(configs[3],role);expect(screen.getByRole('alert')).toHaveTextContent('Only admins');expect(axios.get).not.toHaveBeenCalled();expect(screen.queryByTestId('editor')).not.toBeInTheDocument();
+ mount(configs[3],role);expect(screen.getByRole('alert')).toHaveTextContent('Only admins and super admins can open write-off records.');expect(screen.getByRole('link',{name:'Back to home'})).toHaveAttribute('href',role==='manager'?'/clients':'/time-tracking/upload');expect(axios.get).not.toHaveBeenCalled();expect(screen.queryByTestId('editor')).not.toBeInTheDocument();
 });
 test('receipt-backed legacy payment resolves to its protected receipt',async()=>{
  axios.get.mockResolvedValue({data:{status:200,activePaymentData:{activePayments:[{payment_id:7,customer_id:3,receipt_id:91}]}}});mount(configs[1]);await screen.findByText('Receipt detail');expect(screen.getByTestId('location')).toHaveTextContent('/payments/receipts/91');
@@ -160,20 +160,21 @@ async function openPaymentDetail(role, action = 'view') {
 
 test.each(['view', 'delete'])('managers see the NSF permission line on the payment %s page', async action => {
  await openPaymentDetail('manager', action);
- expect(screen.getByText('Reversing a payment (NSF) requires an Admin.')).toBeVisible();
- expect(screen.queryByRole('tab', { name: 'Reverse Payment (NSF)' })).not.toBeInTheDocument();
+ expect(screen.getByText('Reversing a payment (NSF) requires an admin.')).toBeVisible();
+ expect(screen.queryByRole('tab', { name: 'Reverse payment (NSF)' })).not.toBeInTheDocument();
 });
 
 test('admins retain the NSF reversal tab on the payment detail', async () => {
  await openPaymentDetail('admin');
- expect(screen.getByRole('tab', { name: 'Reverse Payment (NSF)' })).toHaveAttribute('href', '/payments/receipts/legacy/7/reverse');
- expect(screen.queryByText('Reversing a payment (NSF) requires an Admin.')).not.toBeInTheDocument();
+ expect(screen.getByRole('tab', { name: 'Reverse payment (NSF)' })).toHaveAttribute('href', '/payments/receipts/legacy/7/reverse');
+ expect(screen.queryByText('Reversing a payment (NSF) requires an admin.')).not.toBeInTheDocument();
 });
 
 test('a manager opening the reversal URL cannot load the payment or reversal controls', () => {
  const payment = configs[1];
  mount(payment, 'manager', payment[1].replace('/delete', '/reverse'));
- expect(screen.getByRole('alert')).toHaveTextContent('Reversing a payment (NSF) requires an Admin.');
+ expect(screen.getByRole('alert')).toHaveTextContent('Only admins and super admins can reverse a payment (NSF).');
+ expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/clients');
  expect(axios.get).not.toHaveBeenCalled();
  expect(screen.queryByTestId('editor')).not.toBeInTheDocument();
 });

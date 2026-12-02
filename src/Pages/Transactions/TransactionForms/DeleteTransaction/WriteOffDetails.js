@@ -8,13 +8,13 @@ export default function WriteOffDetails({ writeoffID, writeoffDate, customerName
    return (
       <SummaryCard label='Write-off details'>
          <DetailRows rows={[
-            ['Write-off ID:', writeoffID],
-            ['Date:', writeoffDate ? formatDate(writeoffDate, { calendarDate: true }) : 'N/A'],
-            ['Client:', customerName || 'N/A'],
-            ['Transaction ID:', transactionID || 'N/A'],
-            ['Invoice ID:', invoiceID || 'N/A'],
-            ['Job ID:', jobID || 'N/A'],
-            ['Write-off Amount:', String(writeoffAmount ?? '').trim() ? formatMoney(writeoffAmount) : 'N/A']
+            ['Write-off ID', writeoffID],
+            ['Date', writeoffDate ? formatDate(writeoffDate, { calendarDate: true }) : 'N/A'],
+            ['Client', customerName || 'N/A'],
+            ['Work entry ID', transactionID || 'N/A'],
+            ['Invoice ID', invoiceID || 'N/A'],
+            ['Job ID', jobID || 'N/A'],
+            ['Write-off amount', String(writeoffAmount ?? '').trim() ? formatMoney(writeoffAmount) : 'N/A']
          ]} />
       </SummaryCard>
    );

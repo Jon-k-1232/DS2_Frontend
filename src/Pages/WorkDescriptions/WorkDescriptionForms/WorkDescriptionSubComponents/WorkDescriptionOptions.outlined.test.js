@@ -18,7 +18,7 @@ const expectSmallOutlined = (role, name) => {
 
 test('the work description fields are small outlined inputs that keep their labels', () => {
    render(<WorkDescriptionOptions selectedItems={{ estimatedTime: '', generalWorkDescription: '', isGeneralWorkDescriptionActive: true }} setSelectedItems={jest.fn()} />);
-   expectSmallOutlined('textbox', 'Generalized Work Description');
-   expectSmallOutlined('spinbutton', 'Estimated Time For Task');
+   expectSmallOutlined('textbox', 'Generalized work description');
+   expectSmallOutlined('spinbutton', 'Estimated time for task');
    expect(screen.getByRole('checkbox', { name: 'Active' })).toBeChecked();
 });

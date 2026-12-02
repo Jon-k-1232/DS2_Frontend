@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { DetailRows, DetailSection, EmptyState, FilterToolbar, LoadError, PageHeader, SectionSkeleton, StatTile, StatTileGroup, SummaryCard } from '..';
+import { AccessDeniedNotice, DetailRows, DetailSection, EmptyState, FilterToolbar, LoadError, PageHeader, SectionSkeleton, StatTile, StatTileGroup, SummaryCard } from '..';
 import SharedLoadError from '../../LoadError';
 
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
@@ -24,11 +24,11 @@ it('names the summary card region after its label', () => {
 it('makes the hero value larger and explains a focusable tile in a tooltip', async () => {
    render(
       <StatTileGroup>
-         <StatTile hero title='Current Balance' value='$290.00' note='Due soon' explanation='What is owed.' />
+         <StatTile hero title='Current balance' value='$290.00' note='Due soon' explanation='What is owed.' />
          <StatTile title='Outstanding' value='$10.00' explanation='Unpaid invoices.' />
       </StatTileGroup>
    );
-   const hero = screen.getByRole('group', { name: 'Current Balance' });
+   const hero = screen.getByRole('group', { name: 'Current balance' });
    expect(hero).toHaveAttribute('tabindex', '0');
    expect(hero).toHaveTextContent('Due soon');
    expect(within(hero).getByText('$290.00')).toHaveStyle({ fontSize: '25px' });
@@ -46,6 +46,24 @@ it('pairs detail labels with values and explains a derived amount', async () => 
    expect(total).toHaveAttribute('tabindex', '0');
    fireEvent.mouseOver(total);
    expect(await screen.findByRole('tooltip')).toHaveTextContent('Invoices less payments.');
+});
+
+it('drops a trailing colon from detail labels and shows flags as Yes, No or an em dash', () => {
+   render(<DetailRows rows={[['Client name:', 'Local client'], ['Active', true], ['Billable :', false], ['Complete', null], ['Count', 0]]} />);
+   expect(screen.getAllByRole('term').map(term => term.textContent)).toEqual(['Client name', 'Active', 'Billable', 'Complete', 'Count']);
+   expect(screen.getByRole('definition', { name: 'Client name' })).toHaveTextContent(/^Local client$/);
+   expect(screen.getByRole('definition', { name: 'Active' })).toHaveTextContent(/^Yes$/);
+   expect(screen.getByRole('definition', { name: 'Billable' })).toHaveTextContent(/^No$/);
+   expect(screen.getByRole('definition', { name: 'Complete' })).toHaveTextContent(/^—$/);
+   expect(screen.getByRole('definition', { name: 'Count' })).toHaveTextContent(/^0$/);
+});
+
+it('shows one access-denied notice with a way back to the user’s landing page', () => {
+   render(<AccessDeniedNotice accessLevel='Manager'>Only super admins can open this page.</AccessDeniedNotice>);
+   expect(screen.getByRole('alert')).toHaveTextContent(/^Only super admins can open this page\.$/);
+   expect(screen.getByRole('alert')).toHaveClass('MuiAlert-standardWarning');
+   expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/clients');
+   expect(screen.getByRole('link', { name: 'Back to home' })).toHaveClass('MuiButton-outlined');
 });
 
 it('counts the active filters and clears them', () => {

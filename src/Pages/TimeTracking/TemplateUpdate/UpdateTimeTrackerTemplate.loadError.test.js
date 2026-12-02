@@ -70,8 +70,8 @@ test('deleting a row on page two keeps the page and sort while the templates ref
    mount();
    await screen.findByText('tracker-01.xlsx');
    const grid = screen.getByRole('grid');
-   fireEvent.click(screen.getByText('File Name'));
-   fireEvent.click(screen.getByText('File Name'));
+   fireEvent.click(screen.getByText('File name'));
+   fireEvent.click(screen.getByText('File name'));
    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
    const row = (await screen.findByText('tracker-02.xlsx')).closest('[role="row"]');
 
@@ -90,7 +90,7 @@ test('deleting a row on page two keeps the page and sort while the templates ref
    expect(screen.getByText('tracker-01.xlsx')).toBeInTheDocument();
    expect(screen.queryByText('tracker-02.xlsx')).not.toBeInTheDocument();
    expect(screen.queryByText('tracker-12.xlsx')).not.toBeInTheDocument();
-   expect(screen.getByRole('columnheader', { name: /File Name/ })).toHaveAttribute('aria-sort', 'descending');
+   expect(screen.getByRole('columnheader', { name: /File name/ })).toHaveAttribute('aria-sort', 'descending');
 
 });
 

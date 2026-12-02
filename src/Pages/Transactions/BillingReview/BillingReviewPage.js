@@ -15,12 +15,12 @@ export default function BillingReviewPage({ setPageTitle, customerData, setCusto
       <Stack>
          <PageHeader
             title='Work review'
-            subtitle="Spot-check rows the AI couldn't auto-apply, review consolidated transactions for the period, and flag anomalies before invoices go out."
+            subtitle="Spot-check rows the AI couldn't auto-apply, review consolidated work entries for the period, and flag anomalies before invoices go out."
          />
          <Paper variant='outlined' sx={{ borderRadius: 2, minWidth: 0 }}>
             <Box sx={{ borderBottom: 1, borderColor: 'divider', px: 1 }}>
                <Tabs value={tab} onChange={(_e, v) => setTab(v)}>
-                  <Tab label='Needs Review' value='needsReview' />
+                  <Tab label='Needs review' value='needsReview' />
                   <Tab label='Grouped' value='grouped' />
                   <Tab label='Processed & not billed' value='processedUnbilled' />
                </Tabs>

@@ -378,7 +378,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
       // onChange below) — require a job for the NEW customer be picked before
       // saving, rather than silently sending null and losing the job link.
       if (!edits.customer_job_id) {
-         setError('Select a job for this transaction before saving.');
+         setError('Select a job for this work entry before saving.');
          return;
       }
       // Hours typed on a time line must be a number of zero or more.
@@ -421,10 +421,10 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
       <Stack spacing={2}>
          {showResults && (
             <StatTileGroup>
-               <StatTile title='Matching transactions' value={totalCount} note={`Showing ${filteredRows.length} on this page`}
-                  explanation='Transactions not yet on an invoice that match the dates and filters, across all pages.' />
+               <StatTile title='Matching work entries' value={totalCount} note={`Showing ${filteredRows.length} on this page`}
+                  explanation='Work entries not yet on an invoice that match the dates and filters, across all pages.' />
                <StatTile title='Total amount' value={formatMoney(totalSum)} note='All matching pages'
-                  explanation='The sum of every matching transaction, not only the ones on this page.' />
+                  explanation='The sum of every matching work entry, not only the ones on this page.' />
             </StatTileGroup>
          )}
          <Stack direction='row' spacing={2} alignItems='center' flexWrap='wrap' useFlexGap>
@@ -436,7 +436,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                label='AI auto-inserted only (hide everything else)'
             />
             <Typography variant='caption' color='text.secondary'>
-               Showing only transactions not yet on an invoice.
+               Showing only work entries not yet on an invoice.
             </Typography>
          </Stack>
          <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, backgroundColor: 'grey.50' }}>
@@ -535,14 +535,14 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                All filters combine (AND). Free-text fields debounce by 300ms.
             </Typography>
          </Box>
-         {(loading || (!startInitialized && !startError)) && (hasLoaded ? <LinearProgress aria-label='Refreshing transactions' /> : <SectionSkeleton label='Loading transactions' />)}
+         {(loading || (!startInitialized && !startError)) && (hasLoaded ? <LinearProgress aria-label='Refreshing work entries' /> : <SectionSkeleton label='Loading work entries' />)}
          {error && <Alert severity='error'>{error}</Alert>}
-         {startError && !startInitialized && <LoadError message={`The earliest unbilled month could not be loaded, so no transactions are shown yet. ${startError}`} onRetry={() => setStartAttempt(n => n + 1)} />}
-         {entitiesError && <LoadError message={`Entity choices could not be loaded. ${entitiesError}`} onRetry={loadEntities} />}
-         {loadError && <LoadError message={`Transactions could not be loaded. ${loadError}`} onRetry={reload} />}
+         {startError && !startInitialized && <LoadError message={`The earliest unbilled month could not be loaded, so no work entries are shown yet. ${startError}`} onRetry={() => setStartAttempt(n => n + 1)} />}
+         {entitiesError && <LoadError message={`Tracker business choices could not be loaded. ${entitiesError}`} onRetry={loadEntities} />}
+         {loadError && <LoadError message={`Work entries could not be loaded. ${loadError}`} onRetry={reload} />}
          {billing.error && <LoadError message={`This business's billing increment could not be loaded, so changed hours cannot be saved yet. ${billing.error}`} onRetry={billing.retry} />}
          <CascadeImpactPanel sideEffects={sideEffects} />
-         {showResults && !loading && !rows.length && <EmptyState title='No transactions match these filters.' />}
+         {showResults && !loading && !rows.length && <EmptyState title='No work entries match these filters.' />}
          {showResults && rows.length > 0 && (<>
          <Box sx={{ overflow: 'auto', maxWidth: '100%' }}>
             <Table size='small' stickyHeader sx={{ minWidth: 1600, fontVariantNumeric: 'tabular-nums', '& th, & td': { px: 1.25, py: 0.75 } }}>
@@ -553,7 +553,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                         <TableSortLabel {...sortHeaderProps('transaction_date')}>Date</TableSortLabel>
                      </TableCell>
                      <TableCell sx={{ minWidth: 180 }}>
-                        <TableSortLabel {...sortHeaderProps('entity')}>Entity</TableSortLabel>
+                        <TableSortLabel {...sortHeaderProps('entity')}>Tracker business</TableSortLabel>
                      </TableCell>
                      <TableCell sx={{ minWidth: 200 }}>
                         <TableSortLabel {...sortHeaderProps('customer')}>Client</TableSortLabel>
@@ -562,7 +562,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                         <TableSortLabel {...sortHeaderProps('job')}>Job</TableSortLabel>
                      </TableCell>
                      <TableCell sx={{ minWidth: 180 }}>
-                        <TableSortLabel {...sortHeaderProps('work_description')}>Work Description</TableSortLabel>
+                        <TableSortLabel {...sortHeaderProps('work_description')}>Work description</TableSortLabel>
                      </TableCell>
                      <TableCell sx={{ minWidth: 300 }}>Notes</TableCell>
                      <TableCell sx={{ minWidth: 110, width: 110 }}>
@@ -600,7 +600,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                         <Fragment key={r.transaction_id}>
                            <TableRow hover sx={{ '& td': { borderBottom: hasTrackerOrigin ? 'none' : undefined }, backgroundColor: 'rgba(46, 125, 50, 0.04)' }}>
                               <TableCell>
-                                 <Tooltip title='This is the line being saved to customer_transactions in the DB'>
+                                 <Tooltip title='This line is the saved work entry.'>
                                     <Chip
                                        size='small'
                                        label='● APPLIED'
@@ -629,7 +629,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                  {isEditing ? (
                                     <CustomerPicker
                                        customerData={customerData}
-                                       label='Client for transaction'
+                                       label='Client for work entry'
                                        size='small'
                                        value={editingCustomer}
                                        onChange={client => {setEditingCustomer(client);setEdits(p => ({ ...p, customer_id: client?.customer_id || null, customer_job_id: null }));}}
@@ -653,7 +653,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                        dialogOpen={jobDialogOpen}
                                        setDialogOpen={setJobDialogOpen}
                                        autoCompleteProps={{
-                                          autoCompleteLabel: 'Select Job',
+                                          autoCompleteLabel: 'Select job',
                                           autoCompleteOptionsList: jobsForSelectedCustomer,
                                           onSearch:setJobSearch,remote:true,loading:jobChoices.loading,error:jobChoices.error,
                                           onChangeKey: 'selectedJob',
@@ -811,7 +811,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                               {/* Employee */}
                               <TableCell>
                                  {isEditing ? (
-                                    <Tooltip title='Employee is not editable here. Re-create the transaction if you need to change who logged it.'>
+                                    <Tooltip title='Employee is not editable here. Re-create the work entry if you need to change who logged it.'>
                                        <span>{r.logged_for_user_display_name || NA}</span>
                                     </Tooltip>
                                  ) : (

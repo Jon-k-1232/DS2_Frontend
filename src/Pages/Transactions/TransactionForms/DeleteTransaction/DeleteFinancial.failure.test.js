@@ -53,7 +53,7 @@ test.each([
 test('the retainer View tab loads and lists linked payments, with no delete controls',async()=>{
  fetchCustomerProfileInformation.mockResolvedValue({status:200,customerPaymentData:{grid:{rows:[{payment_id:8,retainer_id:4,payment_amount:-20},{payment_id:9,retainer_id:5}],columns:[]}}});
  render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><DeleteRetainer readOnly retainerData={{retainer_id:4,customer_id:17,current_amount:-25}} customerData={{}} setCustomerData={jest.fn()}/></context.Provider></MemoryRouter>);
- expect(await screen.findByText('Linked Transactions: 1 rows')).toBeInTheDocument();
+ expect(await screen.findByText('Linked payments: 1 rows')).toBeInTheDocument();
  expect(fetchCustomerProfileInformation).toHaveBeenCalledWith(9001,90013,17,undefined,null,'payments');
  expect(screen.queryByText(/Before deletion/)).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:/delete/i})).not.toBeInTheDocument();
@@ -79,9 +79,9 @@ test.each([
   await waitFor(()=>expect(entitiesCall).toHaveBeenCalledTimes(1));
   await act(async()=>{await Promise.resolve();});
  }else expect(entitiesCall).not.toHaveBeenCalled();
- await waitFor(()=>expect(screen.getByRole('definition',{name:'Billing business:'})).toHaveTextContent(values[0]));
- ['Billing business:', 'Created by:', 'Label:', 'Note:', 'Is Retainer Active:'].forEach((name,i)=>{
+ await waitFor(()=>expect(screen.getByRole('definition',{name:'Billing business'})).toHaveTextContent(values[0]));
+ ['Billing business', 'Created by', 'Label', 'Note', 'Retainer active'].forEach((name,i)=>{
   expect(screen.getByRole('definition',{name})).toHaveTextContent(values[i]);
  });
- expect(screen.queryByRole('definition',{name:'Team member:'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('definition',{name:'Team member'})).not.toBeInTheDocument();
 });

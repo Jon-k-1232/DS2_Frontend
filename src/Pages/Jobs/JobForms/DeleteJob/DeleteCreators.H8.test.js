@@ -20,6 +20,6 @@ for(const [name,Page,prop,row] of [
  ['work description',DeleteWorkDescription,'workDescriptionData',{general_work_description_id:1,general_work_description:'Prepare return'}]
 ])test(`${name} deletion shows the creator by name`,async()=>{
  render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><Page customerData={data} {...{[prop]:{...row,created_by_user_id:90013,created_by_user_name:'Admin Person'}}}/></context.Provider></MemoryRouter>);
- const creator=screen.getByRole('definition',{name:'Created by:'});
- expect(await within(creator).findByText('Admin Person')).toBeVisible();expect(screen.queryByText('Created By User ID:')).not.toBeInTheDocument();
+ const creator=screen.getByRole('definition',{name:'Created by'});
+ expect(await within(creator).findByText('Admin Person')).toBeVisible();expect(screen.queryByText(/Created by user ID/i)).not.toBeInTheDocument();
 });

@@ -23,7 +23,7 @@ export default function TimeTrackerStatusGrid({ refreshTrackerStatusKey }) {
    return (
       <Stack spacing={3}>
          <DataGridTable
-            title='Time Tracker Status'
+            title='Time tracker status'
             tableData={outstandingTimesheetCountsGrid}
             rowSelectionOnly
             pageSize={5}

@@ -1,6 +1,6 @@
 import { SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
-import { Stack, LinearProgress, Alert, AlertTitle, Typography, Box, Button, Chip } from '@mui/material';
+import { Stack, LinearProgress, Alert, AlertTitle, Typography, Box, Button, Chip, CircularProgress } from '@mui/material';
 import { DataGrid } from '@mui/x-data-grid';
 import dayjs from 'dayjs';
 import { context } from '../../../../App';
@@ -96,12 +96,12 @@ export default function UploadTab({ onCountsChanged }) {
    };
 
    const fileColumns = [
-      { field: 'source_file', headerName: 'File Name', flex: 1, minWidth: 300 },
+      { field: 'source_file', headerName: 'File name', flex: 1, minWidth: 300 },
       dateColumn({ field: 'uploaded_at', headerName: 'Uploaded', width: 140 }),
       { field: 'payment_count', headerName: 'Payments', width: 100, type: 'number' },
       { field: 'processed_count', headerName: 'Approved', width: 100, type: 'number' },
       {
-         field: 'processing_status', headerName: 'Processing Status', width: 150, sortable: false,
+         field: 'processing_status', headerName: 'Processing status', width: 150, sortable: false,
          renderCell: ({ row }) => {
             const count = Number(row.payment_count || 0);
             const approved = Number(row.processed_count || 0);
@@ -112,9 +112,9 @@ export default function UploadTab({ onCountsChanged }) {
                if (minutesAgo > 15) return <Chip label='Error' size='small' color='error' />;
                return <Chip label='Processing' size='small' color='info' />;
             }
-            if (approved === count) return <Chip label='All Approved' size='small' color='success' />;
+            if (approved === count) return <Chip label='All approved' size='small' color='success' />;
             if (approved > 0) return <Chip label='Partial' size='small' color='warning' />;
-            return <Chip label='Pending Review' size='small' color='default' />;
+            return <Chip label='Pending review' size='small' color='default' />;
          }
       },
       {
@@ -143,7 +143,7 @@ export default function UploadTab({ onCountsChanged }) {
 
          {processingNotice && (
             <Alert severity='info' onClose={() => setProcessingNotice(false)}>
-               <AlertTitle>File Processing In Progress</AlertTitle>
+               <AlertTitle>File processing in progress</AlertTitle>
                Uploaded files typically take 5-10 minutes to process. Payments will appear in the "New payments"
                tab once extraction is complete. If a file shows an "Error" status in the table below after 15 minutes,
                the processing may have failed — please re-upload the file or contact support.
@@ -152,7 +152,7 @@ export default function UploadTab({ onCountsChanged }) {
 
          {/* Upload section */}
          <Box>
-            <Typography variant='subtitle1' sx={{ mb: 1 }}>Upload Payment Documents</Typography>
+            <Typography variant='subtitle1' sx={{ mb: 1 }}>Upload payment documents</Typography>
             <FileDropzone
                acceptExtensions={['.pdf']}
                maxSizeBytes={MAX_FILE_SIZE_BYTES}
@@ -165,8 +165,8 @@ export default function UploadTab({ onCountsChanged }) {
             {selectedFile && (
                <Box sx={{ mt: 2, display: 'flex', gap: 2, alignItems: 'center' }}>
                   <Typography variant='body2'>{selectedFile.name}</Typography>
-                  <Button variant='contained' size='small' onClick={handleUpload} disabled={uploading}>
-                     {uploading ? 'Uploading...' : 'Upload'}
+                  <Button variant='contained' size='small' onClick={handleUpload} disabled={uploading} aria-busy={uploading || undefined} startIcon={uploading ? <CircularProgress size={14} color='inherit' /> : undefined}>
+                     Upload
                   </Button>
                </Box>
             )}
@@ -174,7 +174,7 @@ export default function UploadTab({ onCountsChanged }) {
 
          {/* Uploaded files list */}
          <Box>
-            <Typography variant='subtitle1' sx={{ mb: 1 }}>Uploaded Files</Typography>
+            <Typography variant='subtitle1' sx={{ mb: 1 }}>Uploaded files</Typography>
             {filesLoading && files && <LinearProgress aria-label='Refreshing uploaded files' />}
             {filesError ? (
                <LoadError message={filesError} onRetry={loadFiles} />

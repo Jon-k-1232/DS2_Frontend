@@ -305,7 +305,7 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
                <Typography variant='subtitle2' color={isCurrent ? 'primary.main' : 'text.secondary'} fontWeight={isCurrent ? 600 : 500}>
                   {label}
                </Typography>
-               {isCurrent && <Chip label='Current Month' size='small' color='primary' variant='outlined' sx={{ height: 20, fontSize: '0.7rem' }} />}
+               {isCurrent && <Chip label='Current month' size='small' color='primary' variant='outlined' sx={{ height: 20, fontSize: '0.7rem' }} />}
                <Chip
                   label={`${trackers.length} tracker${trackers.length !== 1 ? 's' : ''}`}
                   size='small'

@@ -58,7 +58,7 @@ export default function RetainerSubRoutes({ customerData, setCustomerData }) {
 
 const fetchMenuOptions = navigate => [
    {
-      display: 'Delete Retainer',
+      display: 'Delete retainer',
       value: 'deleteRetainer',
       route: '/transactions/customerRetainers/deleteRetainer',
       onClick: () => navigate('/transactions/customerRetainers/deleteRetainer')

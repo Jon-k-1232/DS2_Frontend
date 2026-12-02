@@ -3,7 +3,7 @@ import {Alert,Box,Button,Checkbox,FormControlLabel,Paper,Stack,Table,TableBody,T
 import {context} from '../../App';
 import {entitiesCall,entityError} from '../../Services/ApiCalls/BillingEntitiesCalls';
 import ConfirmDialog from '../../Components/Dialogs/ConfirmDialog';
-import {PageHeader,StatTile,StatTileGroup,SummaryCard,formatDate,formatMoney} from '../../Components/Design';
+import {AccessDeniedNotice,PageHeader,StatTile,StatTileGroup,SummaryCard,formatDate,formatMoney} from '../../Components/Design';
 const pageSx={maxWidth:1100};
 function CandidateList({candidates}){
  return <SummaryCard label='Legacy work candidates' sx={{mb:0}} header={<Typography component='h2' variant='h6'>Legacy work candidates — no automatic moves</Typography>}><Typography>{candidates.explanation}</Typography>{candidates.candidates?.length?<TableContainer><Table size='small'><TableHead><TableRow><TableCell>Client</TableCell><TableCell>Work</TableCell><TableCell>Date</TableCell><TableCell align='right'>Amount</TableCell><TableCell>Tracker business</TableCell><TableCell>Last issued</TableCell></TableRow></TableHead><TableBody>{candidates.candidates.map(c=><TableRow key={c.transaction_id}><TableCell>{c.display_name}</TableCell><TableCell>#{c.transaction_id}</TableCell><TableCell>{formatDate(c.transaction_date,{field:'transaction_date'})}</TableCell><TableCell align='right'>{formatMoney(c.total_transaction)}</TableCell><TableCell>{c.tracker_business}</TableCell><TableCell>{formatDate(c.last_issued_date,{field:'last_issued_date'})}</TableCell></TableRow>)}</TableBody></Table></TableContainer>:<Typography>No recent legacy work candidates.</Typography>}<Typography>{candidates.unmatchedLegacyTrackers?.length || 0} unmatched legacy tracker rows, kept in the default billing business.</Typography></SummaryCard>;
@@ -17,7 +17,7 @@ export default function CutoverPage(){
  const [confirming,setConfirming]=useState(false);
  const load=useCallback(async()=>{try{setPlan(await entitiesCall('/cutover'));setSelected({});}catch(e){setError(entityError(e));}},[]);
  useEffect(()=>{if(admin)load();},[admin,load]);
- if(!admin)return <Box sx={pageSx}><PageHeader title='Opening balances'/><Alert severity='info'>Only admins can assign opening balances.</Alert></Box>;
+ if(!admin)return <Box sx={pageSx}><PageHeader title='Opening balances'/><AccessDeniedNotice accessLevel={loggedInUser?.accessLevel}>Only admins and super admins can assign opening balances.</AccessDeniedNotice></Box>;
  const edit=(id,slices)=>{key.current=null;setSelected(s=>({...s,[id]:slices}));};
  const positions=(plan?.positions || []).filter(p=>selected[p.position_id]);
  const valid=positions.length>0 && positions.every(p=>Math.round(selected[p.position_id].reduce((n,s)=>n+Number(s.amount || 0),0)*100)===Math.round(Number(p.opening_amount)*100));

@@ -36,7 +36,7 @@ beforeEach(() => {
 test('a payment that rounds to zero shows the amount error without posting', async () => {
   mount(Payment);
   await selectValidFixture();
-  fireEvent.change(screen.getByLabelText('Payment Amount'), { target: { value: '0.004' } });
+  fireEvent.change(screen.getByLabelText('Payment amount'), { target: { value: '0.004' } });
   expect(screen.getByText('Total: $0.00')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Enter a payment amount.');

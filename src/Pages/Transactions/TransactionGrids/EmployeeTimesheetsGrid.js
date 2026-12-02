@@ -122,7 +122,7 @@ export default function EmployeeTimesheetsGrid({ selectedUserID, setSelectedRowD
             <CircularProgress />
          ) : (
             <PaginationGrid
-               title='Employee Timesheets To Date'
+               title='Employee timesheets to date'
                tableData={enhancedGrid}
                passedHeight={window.innerHeight - 550}
                paginationModel={paginationModel}

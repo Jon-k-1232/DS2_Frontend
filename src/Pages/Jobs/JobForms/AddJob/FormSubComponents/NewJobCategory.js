@@ -10,7 +10,7 @@ export default function NewJobCategorySelections({ customerData, selectedItems, 
           fullWidth
           variant='outlined'
           size='small'
-          label='New Job Category'
+          label='New job category'
           value={selectedNewJobCategory}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, selectedNewJobCategory: e.target.value }))}
         />

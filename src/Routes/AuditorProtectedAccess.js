@@ -1,6 +1,6 @@
 import { useContext } from 'react';
-import { Typography, Container } from '@mui/material';
 import { context } from '../App';
+import AccessDeniedNotice from '../Components/Design/AccessDeniedNotice';
 
 export const canAccessAccountAudit = loggedInUser => {
    if (!loggedInUser) return false;
@@ -8,18 +8,13 @@ export const canAccessAccountAudit = loggedInUser => {
    return access === 'super admin';
 };
 
-export const accountAuditRunHint = 'A Super Admin can run an account audit.';
+export const accountAuditRunHint = 'A super admin can run an account audit.';
+export const accountAuditAccessNotice = 'Only super admins can open account audits.';
 
-const AuditorProtectedAccessRoute = ({ children, hint = 'If this is in error, please notify your administrator.' }) => {
+const AuditorProtectedAccessRoute = ({ children, notice = accountAuditAccessNotice }) => {
    const { loggedInUser } = useContext(context);
    if (canAccessAccountAudit(loggedInUser)) return children;
-   return (
-      <Container style={{ textAlign: 'center', paddingTop: 40 }}>
-         <Typography variant='h3'>Unauthorized</Typography>
-         <Typography variant='body1'>You are not authorized to access the Account Audit module.</Typography>
-         <Typography variant='body2'>{hint}</Typography>
-      </Container>
-   );
+   return <AccessDeniedNotice accessLevel={loggedInUser?.accessLevel}>{notice}</AccessDeniedNotice>;
 };
 
 export default AuditorProtectedAccessRoute;

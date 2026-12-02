@@ -93,20 +93,20 @@ describe('EditCustomerProfile — first/last name split', () => {
 
    it('splits a multi-word first name on the LAST space, not the first', () => {
       renderWith(successfulProfile({ customer_name: 'Mary Ann Smith' }));
-      expect(screen.getByLabelText('First Name')).toHaveValue('Mary Ann');
-      expect(screen.getByLabelText('Last Name')).toHaveValue('Smith');
+      expect(screen.getByLabelText('First name')).toHaveValue('Mary Ann');
+      expect(screen.getByLabelText('Last name')).toHaveValue('Smith');
    });
 
    it('still splits a single-word first / single-word last name correctly', () => {
       renderWith(successfulProfile({ customer_name: 'Jane Doe' }));
-      expect(screen.getByLabelText('First Name')).toHaveValue('Jane');
-      expect(screen.getByLabelText('Last Name')).toHaveValue('Doe');
+      expect(screen.getByLabelText('First name')).toHaveValue('Jane');
+      expect(screen.getByLabelText('Last name')).toHaveValue('Doe');
    });
 
    it('handles a name with no space at all (First Name gets everything, Last Name empty)', () => {
       renderWith(successfulProfile({ customer_name: 'Cher' }));
-      expect(screen.getByLabelText('First Name')).toHaveValue('Cher');
-      expect(screen.getByLabelText('Last Name')).toHaveValue('');
+      expect(screen.getByLabelText('First name')).toHaveValue('Cher');
+      expect(screen.getByLabelText('Last name')).toHaveValue('');
    });
 
    it('prefers separately-stored customer_first_name/customer_last_name over splitting customer_name when the profile provides them', () => {
@@ -117,8 +117,8 @@ describe('EditCustomerProfile — first/last name split', () => {
             customer_last_name: 'Fields'
          })
       );
-      expect(screen.getByLabelText('First Name')).toHaveValue('Explicit');
-      expect(screen.getByLabelText('Last Name')).toHaveValue('Fields');
+      expect(screen.getByLabelText('First name')).toHaveValue('Explicit');
+      expect(screen.getByLabelText('Last name')).toHaveValue('Fields');
    });
 
    // Documents a known, unavoidable limitation rather than hiding it: a name
@@ -132,8 +132,8 @@ describe('EditCustomerProfile — first/last name split', () => {
    // stored first/last field (branch above) resolves that case exactly.
    it('a name that is multi-word on both sides cannot be split back exactly (documented limitation)', () => {
       renderWith(successfulProfile({ customer_name: 'Mary Jane Smith' }));
-      expect(screen.getByLabelText('First Name')).toHaveValue('Mary Jane');
-      expect(screen.getByLabelText('Last Name')).toHaveValue('Smith');
+      expect(screen.getByLabelText('First name')).toHaveValue('Mary Jane');
+      expect(screen.getByLabelText('Last name')).toHaveValue('Smith');
    });
 });
 
@@ -158,7 +158,7 @@ describe('EditCustomerProfile — saved recurring plan survives an untouched sav
    it('shows the lowercase frequency and the odd bill day selected, and posts them unchanged', async () => {
       putEditCustomer.mockResolvedValue({ status: 200, message: 'Successfully updated customer.' });
       renderWith(successfulProfile(plan));
-      expect(screen.getByLabelText('Subscription Frequency')).toHaveValue('Semiannual');
+      expect(screen.getByLabelText('Subscription frequency')).toHaveValue('Semiannual');
       expect(screen.getByLabelText('Day 5 (current)')).toBeChecked();
 
       fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
@@ -180,8 +180,8 @@ describe('EditCustomerProfile — blank client name', () => {
 
    it('refuses a blank individual name with the field errors and the server message', () => {
       renderWith(successfulProfile({ customer_name: 'Jane Doe' }));
-      fireEvent.change(screen.getByLabelText('First Name'), { target: { value: ' ' } });
-      fireEvent.change(screen.getByLabelText('Last Name'), { target: { value: '' } });
+      fireEvent.change(screen.getByLabelText('First name'), { target: { value: ' ' } });
+      fireEvent.change(screen.getByLabelText('Last name'), { target: { value: '' } });
       save();
       expect(putEditCustomer).not.toHaveBeenCalled();
       expect(screen.getByRole('alert')).toHaveTextContent(message);
@@ -191,7 +191,7 @@ describe('EditCustomerProfile — blank client name', () => {
 
    it('refuses a blank business name', () => {
       renderWith(successfulProfile({ customer_name: 'Acme', is_commercial_customer: true, business_name: 'Acme' }));
-      fireEvent.change(screen.getByLabelText('Business Name'), { target: { value: '' } });
+      fireEvent.change(screen.getByLabelText('Business name'), { target: { value: '' } });
       save();
       expect(putEditCustomer).not.toHaveBeenCalled();
       expect(screen.getByRole('alert')).toHaveTextContent(message);
@@ -201,10 +201,10 @@ describe('EditCustomerProfile — blank client name', () => {
    it('saves once the name is entered', async () => {
       putEditCustomer.mockResolvedValue({ status: 200, message: 'Successfully updated customer.' });
       renderWith(successfulProfile({ customer_name: 'Jane Doe' }));
-      fireEvent.change(screen.getByLabelText('Last Name'), { target: { value: '' } });
+      fireEvent.change(screen.getByLabelText('Last name'), { target: { value: '' } });
       save();
       expect(putEditCustomer).not.toHaveBeenCalled();
-      fireEvent.change(screen.getByLabelText('Last Name'), { target: { value: 'Doe' } });
+      fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Doe' } });
       save();
       await waitFor(() => expect(putEditCustomer).toHaveBeenCalledTimes(1));
    });
@@ -250,7 +250,7 @@ describe('EditCustomerProfile — stored flags and save handling', () => {
    it('loads a non-billable client unchecked, keeps stored flags in the PUT body, and opens the active client’s statements with the same search params', async () => {
       putEditCustomer.mockResolvedValue({ status: 200, message: 'Successfully updated customer.' });
       renderAtEditRoute(nonBillable());
-      expect(screen.getByRole('checkbox', { name: 'Client Billable' })).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Client billable' })).not.toBeChecked();
 
       submit();
 

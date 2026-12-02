@@ -15,11 +15,11 @@ jest.mock('../../../../Services/ApiCalls/FetchCalls', () => ({ fetchCustomerProf
 const customerData = { teamMembersList: { activeUserData: { activeUsers: [] } }, customersList: { activeCustomerData: { activeCustomers: [] } }, jobTypesList: { activeJobTypesData: { jobTypesData: [] } } };
 
 describe.each([
-   ['Cost Rate:', value => <DeleteUser customerData={{}} userData={{ user_id: 99, cost_rate: value }} />],
-   ['Billing Rate:', value => <DeleteUser customerData={{}} userData={{ user_id: 99, billing_rate: value }} />],
-   ['Quoted amount:', value => <DeleteJob customerData={customerData} jobData={{ customer_job_id: 1, job_quote_amount: value }} />],
-   ['Book Rate:', value => <DeleteJobTypes customerData={customerData} jobTypeData={{ job_type_id: 1, book_rate: value }} />],
-   ['Write-off Amount:', value => <WriteOffDetails writeoffAmount={value} />]
+   ['Cost rate', value => <DeleteUser customerData={{}} userData={{ user_id: 99, cost_rate: value }} />],
+   ['Billing rate', value => <DeleteUser customerData={{}} userData={{ user_id: 99, billing_rate: value }} />],
+   ['Quoted amount', value => <DeleteJob customerData={customerData} jobData={{ customer_job_id: 1, job_quote_amount: value }} />],
+   ['Book rate', value => <DeleteJobTypes customerData={customerData} jobTypeData={{ job_type_id: 1, book_rate: value }} />],
+   ['Write-off amount', value => <WriteOffDetails writeoffAmount={value} />]
 ])('%s', (label, page) => {
    const shown = value => {
       render(

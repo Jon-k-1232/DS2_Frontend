@@ -147,16 +147,16 @@ export default function TaxSeasonCapacityPage() {
    return (
       <Stack spacing={2}>
          <PageHeader
-            title='Tax Season Capacity'
+            title='Tax season capacity'
             subtitle={`Hours per employee per week, January 1 – April 15 — ${year} vs ${year - 1}.`}
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
          {/* The tiles show exactly when the tables below do. */}
          {!(!ready && exclusionsError) && !error && data && (
             <StatTileGroup>
-               <StatTile title={`Total Hours ${year}`} value={formatQuantity(totalCurrent)}
+               <StatTile title={`Total hours ${year}`} value={formatQuantity(totalCurrent)}
                   explanation='Posted time-entry hours dated January 1 through April 15 of the selected year for clients not filtered out, excluding unposted tracker time.' />
-               <StatTile title={`Total Hours ${year - 1}`} value={formatQuantity(totalPrior)}
+               <StatTile title={`Total hours ${year - 1}`} value={formatQuantity(totalPrior)}
                   explanation='Posted time-entry hours dated January 1 through April 15 of the prior year for clients not filtered out, excluding unposted tracker time.' />
                <StatTile
                   title='Change %'
@@ -164,7 +164,7 @@ export default function TaxSeasonCapacityPage() {
                   value={changePct == null ? '—' : `${changePct >= 0 ? '+' : ''}${changePct.toFixed(1)}%`}
                   note={`vs ${year - 1}`}
                />
-               <StatTile title='Peak Week' value={peakWeek == null ? '—' : `Week ${peakWeek}`} note={`highest total hours in ${year}`}
+               <StatTile title='Peak week' value={peakWeek == null ? '—' : `Week ${peakWeek}`} note={`highest total hours in ${year}`}
                   explanation='The week with the most posted time-entry hours in the season, excluding unposted tracker time and filtered-out clients.' />
             </StatTileGroup>
          )}

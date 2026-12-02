@@ -17,7 +17,7 @@ export default function CreateInvoiceCheckBoxes({ invoiceCreationSettings, setIn
           control={
             <Checkbox disabled={isRoughDraft || isCsvOnly} checked={isFinalized} onChange={handleCheckboxChange} name='isFinalized' />
           }
-          label='Lock And Finalize Selected Invoices'
+          label='Lock and finalize selected invoices'
         />
         <FormControlLabel
           control={
@@ -32,11 +32,11 @@ export default function CreateInvoiceCheckBoxes({ invoiceCreationSettings, setIn
         />
         <FormControlLabel
           control={<Checkbox disabled={isFinalized} checked={isRoughDraft} onChange={handleCheckboxChange} name='isRoughDraft' />}
-          label='Create Rough Draft PDFs'
+          label='Create rough draft PDFs'
         />
         <FormControlLabel
           control={<Checkbox disabled={isFinalized} checked={isCsvOnly} onChange={handleCheckboxChange} name='isCsvOnly' />}
-          label='Create CSV Only'
+          label='Create CSV only'
         />
       </FormGroup>
     </>

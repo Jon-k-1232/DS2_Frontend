@@ -56,13 +56,13 @@ export default function JobSubRoutes({ customerData, setCustomerData }) {
 
 const fetchMenuOptions = navigate => [
    {
-      display: 'Delete Job',
+      display: 'Delete job',
       value: 'deleteJob',
       route: '/jobs/jobsList/deleteJob',
       onClick: () => navigate('/jobs/jobsList/deleteJob')
    },
    {
-      display: 'Edit Job',
+      display: 'Edit job',
       value: 'editJob',
       route: '/jobs/jobsList/editJob',
       onClick: () => navigate('/jobs/jobsList/editJob')

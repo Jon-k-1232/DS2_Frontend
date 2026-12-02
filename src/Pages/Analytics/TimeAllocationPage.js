@@ -286,11 +286,11 @@ export default function TimeAllocationPage() {
    const reportShown = !(!ready && exclusionsError) && !loadError && Boolean(data);
    const summaryTiles = reportShown && (
       <StatTileGroup>
-         <StatTile title='Total Hours' value={formatQuantity(data.summary.total_hours)} note={`${data.summary.entries.toLocaleString()} entries`}
+         <StatTile title='Total hours' value={formatQuantity(data.summary.total_hours)} note={`${data.summary.entries.toLocaleString()} entries`}
             explanation='Billable and non-billable hours posted for the selected year.' />
-         <StatTile title='Billable Hours' value={formatQuantity(data.summary.billable_hours)} note={data.summary.billable_pct == null ? '' : `${data.summary.billable_pct}% of total`}
+         <StatTile title='Billable hours' value={formatQuantity(data.summary.billable_hours)} note={data.summary.billable_pct == null ? '' : `${data.summary.billable_pct}% of total`}
             explanation='Posted billable hours and their share of total posted hours.' />
-         <StatTile title='Non-Billable Hours' value={formatQuantity(data.summary.nonbillable_hours)}
+         <StatTile title='Non-billable hours' value={formatQuantity(data.summary.nonbillable_hours)}
             explanation='Posted hours classified as non-billable.' />
          <StatTile title='Work entered value' value={formatMoney(data.summary.work_entered_value)}
             explanation='Value of work entered, including unissued work.' />
@@ -302,7 +302,7 @@ export default function TimeAllocationPage() {
    return (
       <Stack spacing={2}>
          <PageHeader
-            title='Time Allocation'
+            title='Time allocation'
             subtitle={`Where ${year}'s hours went — client work vs administrative and everything else.`}
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
@@ -407,7 +407,7 @@ export default function TimeAllocationPage() {
 
                   <Grid item xs={12} md={7}>
                      <Paper variant='outlined' sx={{ p: 2 }}>
-                        <Typography variant='subtitle1'>Raw Tracker by Category</Typography>
+                        <Typography variant='subtitle1'>Raw tracker by category</Typography>
                         <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 1 }}>
                            Everything logged in the time tracker for {year}, including held/unprocessed rows — may differ from finalized transactions above.
                         </Typography>

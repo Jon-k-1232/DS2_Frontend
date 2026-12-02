@@ -30,7 +30,7 @@ test.each([
 
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
-   fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Apply Retainer or Pre-Payment' }));
+   fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Apply retainer or prepayment' }));
    expect(await screen.findByRole('option', { name: /Tax retainer · Retainer · Oct 2, 2026.*Remaining: \$250.00/ })).toBeInTheDocument();
    expect(screen.getByText('Remaining: $250.00')).toBeInTheDocument();
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -64,7 +64,7 @@ test.each([
 test('retainers held only under the selected business show no note', async () => {
    axios.get.mockResolvedValue({ data: { activeRetainerData: { activeRetainers: [spread.activeRetainerData.activeRetainers[0]] } } });
    mountFor(900101);
-   expect(await screen.findByRole('combobox', { name: 'Apply Retainer or Pre-Payment' })).toBeInTheDocument();
+   expect(await screen.findByRole('combobox', { name: 'Apply retainer or prepayment' })).toBeInTheDocument();
    expect(screen.queryByText(/also has retainers/)).not.toBeInTheDocument();
 });
 

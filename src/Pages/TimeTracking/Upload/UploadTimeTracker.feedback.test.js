@@ -150,7 +150,7 @@ test.each([
    expect(within(alerts[0]).getByText(detail)).toBeInTheDocument();
    expect(document.body).not.toHaveTextContent(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
    expect(screen.queryByRole('status')).toBeNull();
-   expect(screen.queryByText('Validation Errors')).toBeNull();
+   expect(screen.queryByText('Validation errors')).toBeNull();
    expect(screen.queryByRole('grid')).toBeNull();
 });
 
@@ -163,14 +163,14 @@ test.each([
 
    expect(screen.getAllByRole('alert')).toHaveLength(1);
    expect(screen.getByRole('alert')).toHaveTextContent(/^Already uploaded\. Nothing was saved\.$/);
-   expect(screen.queryByText('Validation Errors')).toBeNull();
+   expect(screen.queryByText('Validation errors')).toBeNull();
 });
 
 test('a refusal with validation errors still shows the Validation Errors section', async () => {
    uploadTimeTrackerFile.mockRejectedValue({ response: { status: 400, data: { message: 'Fix the file.', errors: ['Row 4: Duration is required.'] } } });
    await mountAndUpload();
 
-   expect(screen.getByText('Validation Errors')).toBeInTheDocument();
+   expect(screen.getByText('Validation errors')).toBeInTheDocument();
 });
 
 test('the page title carries the template download, and the form is one card', async () => {
@@ -184,8 +184,8 @@ test('the page title carries the template download, and the form is one card', a
 
    expect(screen.getByRole('heading', { level: 1, name: 'Upload time tracker' })).toBeInTheDocument();
    const card = screen.getByRole('region', { name: 'Submit your time tracker' });
-   expect(within(card).getByText('Submitting For', { selector: 'label' })).toBeInTheDocument();
-   expect(within(card).getByRole('button', { name: 'Browse Files' })).toBeInTheDocument();
+   expect(within(card).getByText('Submitting for', { selector: 'label' })).toBeInTheDocument();
+   expect(within(card).getByRole('button', { name: 'Browse files' })).toBeInTheDocument();
    expect(within(card).getByRole('button', { name: 'Upload tracker' })).toBeDisabled();
    expect(screen.getByRole('button', { name: 'Download latest template' })).toBeEnabled();
    expect(within(card).queryByRole('button', { name: 'Download latest template' })).toBeNull();
@@ -198,10 +198,10 @@ test('the tracker details list the dates and who it was submitted for and by', a
    });
    await mountAndUpload();
 
-   expect(screen.getByRole('definition', { name: 'Start Date' })).toHaveTextContent('2026-11-16');
-   expect(screen.getByRole('definition', { name: 'End Date' })).toHaveTextContent('N/A');
-   expect(screen.getByRole('definition', { name: 'Submitted For' })).toHaveTextContent('Sam');
-   expect(screen.getByRole('definition', { name: 'Submitted By' })).toHaveTextContent('Pat');
+   expect(screen.getByRole('definition', { name: 'Start date' })).toHaveTextContent('2026-11-16');
+   expect(screen.getByRole('definition', { name: 'End date' })).toHaveTextContent('N/A');
+   expect(screen.getByRole('definition', { name: 'Submitted for' })).toHaveTextContent('Sam');
+   expect(screen.getByRole('definition', { name: 'Submitted by' })).toHaveTextContent('Pat');
 });
 
 test('a tracker submitted for oneself has no "Submitted By" row', async () => {
@@ -211,8 +211,8 @@ test('a tracker submitted for oneself has no "Submitted By" row', async () => {
    });
    await mountAndUpload();
 
-   expect(screen.getByRole('definition', { name: 'Submitted For' })).toHaveTextContent('Pat');
-   expect(screen.queryByRole('definition', { name: 'Submitted By' })).toBeNull();
+   expect(screen.getByRole('definition', { name: 'Submitted for' })).toHaveTextContent('Pat');
+   expect(screen.queryByRole('definition', { name: 'Submitted by' })).toBeNull();
 });
 
 test('no feedback panel when the response has none', async () => {

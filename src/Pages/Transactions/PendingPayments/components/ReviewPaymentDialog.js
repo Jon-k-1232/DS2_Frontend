@@ -2,7 +2,7 @@ import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import CustomerPicker,{useCustomerChoices} from '../../../../Components/Lookups/CustomerPicker';
 import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
 import React, { useState, useEffect, useContext, useRef } from 'react';
-import { Dialog, DialogTitle, DialogContent, DialogActions, Box, Button, TextField, Autocomplete, Stack, Alert, Typography, Divider } from '@mui/material';
+import { Dialog, DialogTitle, DialogContent, DialogActions, Box, Button, CircularProgress, TextField, Autocomplete, Stack, Alert, Typography, Divider } from '@mui/material';
 import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
@@ -241,7 +241,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                   <Stack spacing={2}>
                      {/* Original OCR name (read-only) */}
                      <TextField
-                        label='Original Client Name (OCR)'
+                        label='Original client name (OCR)'
                         value={pendingPayment.customer_name || ''}
                         variant='outlined'
                         size='small'
@@ -293,7 +293,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                      {/* Payment details */}
                      <LocalizationProvider dateAdapter={AdapterDayjs}>
                         <DatePicker
-                           label='Payment Date'
+                           label='Payment date'
                            value={paymentDate}
                            onChange={value => setPaymentDate(value)}
                            slotProps={{ textField: { variant: 'outlined', fullWidth: true, size: 'small' } }}
@@ -305,12 +305,12 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                         value={formOfPayment}
                         onChange={(_, value) => setFormOfPayment(value)}
                         options={PAYMENT_METHODS}
-                        renderInput={params => <TextField {...params} label='Form of Payment' variant='outlined' size='small' />}
+                        renderInput={params => <TextField {...params} label='Form of payment' variant='outlined' size='small' />}
                         fullWidth
                      />
 
                      <TextField
-                        label='Payment Reference Number'
+                        label='Payment reference number'
                         value={referenceNumber}
                         onChange={e => setReferenceNumber(e.target.value)}
                         variant='outlined'
@@ -319,7 +319,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                      />
 
                      <TextField
-                        label='Payment Amount'
+                        label='Payment amount'
                         type='number'
                         value={paymentAmount}
                         onChange={e => setPaymentAmount(e.target.value)}
@@ -352,7 +352,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
 
                {/* Right: PDF Preview */}
                <Box sx={{ flex: '0 0 43%', borderLeft: '1px solid', borderColor: 'divider', pl: 3 }}>
-                  <Typography variant='subtitle2' sx={{ mb: 1 }}>Source Document</Typography>
+                  <Typography variant='subtitle2' sx={{ mb: 1 }}>Source document</Typography>
                   <PaymentPdfPreview fileName={pendingPayment.source_file} />
                </Box>
             </Box>
@@ -361,8 +361,8 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
             <Button variant='text' onClick={onClose} disabled={submitting}>
                Cancel
             </Button>
-            <Button variant='contained' onClick={handleSubmit} disabled={submitting || feedback?.type === 'success'}>
-               {submitting ? 'Processing...' : 'Approve payment'}
+            <Button variant='contained' onClick={handleSubmit} disabled={submitting || feedback?.type === 'success'} aria-busy={submitting || undefined} startIcon={submitting ? <CircularProgress size={16} color='inherit' /> : undefined}>
+               Approve payment
             </Button>
          </DialogActions>
       </Dialog>

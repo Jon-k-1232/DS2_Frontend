@@ -25,8 +25,8 @@ const mount = async () => {
       </context.Provider>
    );
    await screen.findByDisplayValue('Fixture Tax');
-   choose('Filter Job Types By Category', 'Tax');
-   choose('Type Of Job', 'Audit');
+   choose('Filter job types by category', 'Tax');
+   choose('Type of job', 'Audit');
 };
 
 test('Billable is on by default, explains itself, and is sent without asking for a reason', async () => {

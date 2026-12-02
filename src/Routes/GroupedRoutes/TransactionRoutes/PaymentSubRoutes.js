@@ -77,13 +77,13 @@ export default function PaymentSubRoutes({ customerData, setCustomerData }) {
 
 const fetchMenuOptions = navigate => [
    {
-      display: 'Delete Payment',
+      display: 'Delete payment',
       value: 'deletePayment',
       route: '/transactions/customerPayments/deletePayment',
       onClick: () => navigate('/transactions/customerPayments/deletePayment')
    },
    {
-      display: 'Reverse Payment (NSF)',
+      display: 'Reverse payment (NSF)',
       value: 'reversePayment',
       route: '/transactions/customerPayments/reversePayment',
       onClick: () => navigate('/transactions/customerPayments/reversePayment')

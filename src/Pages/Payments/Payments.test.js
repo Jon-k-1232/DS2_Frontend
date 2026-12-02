@@ -24,7 +24,7 @@ beforeEach(()=>{jest.clearAllMocks();let uuids=0;Object.defineProperty(window,'c
 test('allocates integer cents oldest first and leaves excess out of invoice applications',()=>{expect(allocateOldest(obligations,100000)).toEqual({'1':'300.00','2':'450.00','3':'250.00'});expect(allocateOldest(obligations,150000)).toEqual({'1':'300.00','2':'450.00','3':'400.00'});});
 test('reviews one check and blocks double click during an outstanding save',async()=>{
  await ready();let resolve;receiptCall.mockImplementation((path,method)=>method==='post'?new Promise(r=>{resolve=r;}):Promise.resolve({obligations,ledgerFingerprint:'v1'}));
- fireEvent.click(screen.getByRole('button',{name:'Review payment'}));fireEvent.click(screen.getByRole('button',{name:'Record payment'}));fireEvent.click(screen.getByRole('button',{name:'Saving…'}));expect(receiptCall.mock.calls.filter(c=>c[1]==='post')).toHaveLength(1);
+ fireEvent.click(screen.getByRole('button',{name:'Review payment'}));fireEvent.click(screen.getByRole('button',{name:'Record payment'}));const saving=screen.getByRole('button',{name:'Record payment'});expect(saving).toHaveAttribute('aria-busy','true');fireEvent.click(saving);expect(receiptCall.mock.calls.filter(c=>c[1]==='post')).toHaveLength(1);
  await act(async()=>resolve({receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}));expect(await screen.findByRole('link',{name:'View receipt'})).toHaveAttribute('href','/payments/receipts/9');
 });
 test('a lost connection keeps the confirmation open and Record payment retries once with the same key',async()=>{

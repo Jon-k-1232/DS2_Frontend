@@ -77,7 +77,7 @@ export const CollapsibleTable = ({ data }) => {
                   <TableRow>
                      <TableCell />
                      <TableCell>Employee</TableCell>
-                     <TableCell align='right'>Total Hours</TableCell>
+                     <TableCell align='right'>Total hours</TableCell>
                   </TableRow>
                </TableHead>
                <TableBody>

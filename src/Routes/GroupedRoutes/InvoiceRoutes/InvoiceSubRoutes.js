@@ -72,7 +72,7 @@ export default function InvoiceRoutes({ customerData, setCustomerData }) {
 
 const fetchMenuOptions = basePath => [
    {
-      display: 'Transactions',
+      display: 'Work entries',
       value: 'work',
       route: `${basePath}/work`
    },
@@ -82,12 +82,12 @@ const fetchMenuOptions = basePath => [
       route: `${basePath}/payments`
    },
    {
-      display: 'Write Offs',
+      display: 'Write-offs',
       value: 'write-offs',
       route: `${basePath}/write-offs`
    },
    {
-      display: 'Outstanding Invoices',
+      display: 'Outstanding invoices',
       value: 'balance-forward',
       route: `${basePath}/balance-forward`
    },

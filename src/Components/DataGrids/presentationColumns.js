@@ -86,8 +86,9 @@ export function presentationColumns(columns=[],rows){
   return isIdField(field)?first.length+1:first.length;
  };
  return [...columns].sort((a,b)=>order(a.field)-order(b.field)).map(c=>{
-  const text=(c.headerName || c.field.replace(/_/g,' ')).replace(/\bcustomer(?=s?\b)/gi,'client');
-  const headerName=labels[c.field] || (text.charAt(0).toUpperCase()+text.slice(1).toLowerCase()).replace(/\b(ar|wip|nsf|ach|pdf|csv|ai|id|ein|po)\b/gi,x=>x.toUpperCase());
+  // On screen a customer is a client and a billing entity is a business.
+  const text=(c.headerName || c.field.replace(/_/g,' ')).replace(/\bcustomer(?=s?\b)/gi,'client').replace(/\bentities\b/gi,'businesses').replace(/\bentity\b/gi,'business');
+  const headerName=labels[c.field] || (text.charAt(0).toUpperCase()+text.slice(1).toLowerCase()).replace(/\b(ar|wip|nsf|ach|pdf|csv|ai|id|ein|po|kfa)\b/gi,x=>x.toUpperCase()).replace(/\bquickbooks\b/gi,'QuickBooks');
   return formatColumn({...c,headerName},rows);
  });
 }

@@ -44,8 +44,8 @@ it('shows WIP aging for the filtered clients and explains the oldest bucket', as
   customer_id: 1, display_name: 'Acme', is_active: true, unbilled_amount: 1250.5, bucket_over_90: 45, oldest_date: '2025-01-03'
  }]});
  mount(WipAgingPage);
- expect(screen.getByRole('heading', {level: 1, name: 'WIP / Unbilled Aging'})).toBeVisible();
- expect(await screen.findByRole('group', {name: 'Total Unbilled'})).toHaveTextContent('$1,250.50');
+ expect(screen.getByRole('heading', {level: 1, name: 'WIP / unbilled aging'})).toBeVisible();
+ expect(await screen.findByRole('group', {name: 'Total unbilled'})).toHaveTextContent('$1,250.50');
  expect(screen.getByText('Jan 3, 2025')).toBeVisible();
  const tile = screen.getByRole('group', {name: 'Over 90 Days'});
  expect(tile).toHaveTextContent('$45.00');
@@ -58,8 +58,8 @@ it('shows the agreed job budget and explains the remaining amount', async () => 
   customer_job_id: 1, customer_name: 'Acme', job_description: 'Return', budget: 2500, actual: 1249.5, remaining: 1250.5
  }]});
  mount(JobBudgetsPage);
- expect(screen.getByRole('heading', {level: 1, name: 'Job Budgets'})).toBeVisible();
- expect(await screen.findByRole('group', {name: 'Total Budget'})).toHaveTextContent('$2,500.00');
+ expect(screen.getByRole('heading', {level: 1, name: 'Job budgets'})).toBeVisible();
+ expect(await screen.findByRole('group', {name: 'Total budget'})).toHaveTextContent('$2,500.00');
  fireEvent.mouseOver(screen.getByText('$1,250.50'));
  expect(await screen.findByRole('tooltip')).toHaveTextContent('Budget − actual billable work entered.');
 });

@@ -5,8 +5,8 @@ import { jobGridColumnOverrides } from '../NonBillableChip';
 import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
 // The only sort keys /jobs/getJobs accepts; it rejects any other with a 400.
 const sortFields = ['customer_job_id', 'customer_name', 'job_description', 'created_at', 'current_job_total', 'is_job_complete'];
-const pageHeader = ({ entityId, onEntityChange }) => (
-   <PageHeader title='Client jobs' businessPicker={<BusinessScopePicker label='Billing business' all value={entityId} onChange={onEntityChange} />} />
+const pageHeader = ({ entityId, onEntityChange, actions }) => (
+   <PageHeader title='Client jobs' businessPicker={<BusinessScopePicker label='Billing business' all value={entityId} onChange={onEntityChange} />} actions={actions} />
 );
 export default function JobsGrid({customerData,setCustomerData}) {
    const gridButtons = [

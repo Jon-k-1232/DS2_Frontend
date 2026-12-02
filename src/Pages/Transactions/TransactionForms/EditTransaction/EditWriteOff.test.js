@@ -40,7 +40,7 @@ test.each(['create', 'edit'])('%s write-off calendar allows today and disables l
    // The create form initializes its default date when the module loads.
    const Form = mode === 'create' ? require('../AddTransaction/WriteOff').default : EditWriteOff;
    mount(Form);
-   fireEvent.click(screen.getByLabelText(/Select Transaction Date/));
+   fireEvent.click(screen.getByLabelText(/Select date/));
    expect(await screen.findByRole('gridcell', { name: '15' })).toBeEnabled();
    expect(screen.getByRole('gridcell', { name: '16' })).toBeDisabled();
    expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
@@ -49,7 +49,7 @@ test.each(['create', 'edit'])('%s write-off calendar allows today and disables l
 test('the saved write-off date shows as a day, without a time of day', () => {
    mount(EditWriteOff);
    // The picker may wrap its text in invisible direction marks.
-   expect(screen.getByLabelText(/Select Transaction Date/).value.replace(/[^\d/: APM]/g, '')).toBe('09/15/2026');
+   expect(screen.getByLabelText(/Select date/).value.replace(/[^\d/: APM]/g, '')).toBe('09/15/2026');
 });
 
 test('edit preserves the form and shows the server date refusal', async () => {
@@ -58,5 +58,5 @@ test('edit preserves the form and shows the server date refusal', async () => {
    mount(EditWriteOff);
    fireEvent.click(screen.getByRole('button', { name: 'Save write-off' }));
    expect(await screen.findByRole('alert')).toHaveTextContent(message);
-   expect(screen.getByLabelText('Reason For Write Off')).toHaveValue('Courtesy');
+   expect(screen.getByLabelText('Reason for write-off')).toHaveValue('Courtesy');
 });

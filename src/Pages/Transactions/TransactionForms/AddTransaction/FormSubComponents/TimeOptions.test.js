@@ -64,7 +64,7 @@ describe('a five-minute business',()=>{
  it('a historical 0.1667 h line without actual minutes opens on 10 min, and a note-only edit keeps its quantity and total',async()=>{
   render(<Harness initial={{entityId:2,transactionID:17,quantity:.1667,unitCost:137.5,totalTransaction:'22.92'}}/>);await loaded();
   expect(screen.getByLabelText(/Minutes \(quick choice\)/)).toHaveTextContent('10 min (0.1667 h)');
-  fireEvent.change(screen.getByLabelText('Work Completed On Job'),{target:{value:'Only the note changed'}});
+  fireEvent.change(screen.getByLabelText('Work completed on job'),{target:{value:'Only the note changed'}});
   expect(values()).toEqual(expect.objectContaining({quantity:.1667,unitCost:137.5,totalTransaction:'22.92',detailedJobDescription:'Only the note changed'}));
   expect(values()).not.toHaveProperty('minutes');
   expect(screen.getByLabelText(/Minutes \(quick choice\)/)).toHaveTextContent('10 min (0.1667 h)');

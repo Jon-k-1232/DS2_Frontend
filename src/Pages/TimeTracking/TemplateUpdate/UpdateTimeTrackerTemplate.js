@@ -61,7 +61,7 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
       () => [
          {
             field: 'fileName',
-            headerName: 'File Name',
+            headerName: 'File name',
             flex: 1,
             minWidth: 250
          },
@@ -156,7 +156,7 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
          )}
 
          {!managedByOwnerAccount && (
-            <SummaryCard label='Upload New Tracker Template' header={<Typography component='h2' variant='h6'>Upload New Tracker Template</Typography>}>
+            <SummaryCard label='Upload new tracker template' header={<Typography component='h2' variant='h6'>Upload new tracker template</Typography>}>
                <Typography variant='body2' color='text.secondary'>
                   Upload the latest time tracker template. Uploads are stored in S3 under the tracker versions directory and made available for download to your team.
                </Typography>
@@ -177,13 +177,13 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
 
                <Stack direction='row' justifyContent='flex-end'>
                   <Button variant='contained' color='primary' startIcon={uploading ? <CircularProgress size={20} color='inherit' /> : <SaveIcon />} onClick={handleUpload} disabled={uploading || !selectedFile}>
-                     {uploading ? 'Saving...' : 'Upload template'}
+                     Upload template
                   </Button>
                </Stack>
             </SummaryCard>
          )}
 
-         <SummaryCard label='Existing Tracker Templates' header={<Typography component='h2' variant='h6'>Existing Tracker Templates</Typography>}>
+         <SummaryCard label='Existing tracker templates' header={<Typography component='h2' variant='h6'>Existing tracker templates</Typography>}>
             <Typography variant='body2' color='text.secondary'>
                {showOwnerManagedMessage
                   ? 'Managed by the primary firm account — there are no templates to show here.'

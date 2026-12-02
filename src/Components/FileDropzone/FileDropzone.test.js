@@ -5,13 +5,13 @@ import FileDropzone from './FileDropzone';
 const setup = (props = {}) => {
    render(<FileDropzone onFileSelected={jest.fn()} {...props} />);
    const click = jest.spyOn(screen.getByTestId('file-dropzone-input'), 'click').mockImplementation(() => {});
-   return { click, zone: screen.getByRole('button', { name: 'Browse Files' }) };
+   return { click, zone: screen.getByRole('button', { name: 'Browse files' }) };
 };
 
 test('the dashed box is a single button, so there is one tab stop', () => {
    setup();
    expect(screen.getAllByRole('button')).toHaveLength(1);
-   expect(screen.getByRole('button', { name: 'Browse Files' })).toHaveAccessibleDescription(
+   expect(screen.getByRole('button', { name: 'Browse files' })).toHaveAccessibleDescription(
       'Drag and drop files here Accepted formats: Any'
    );
 });
@@ -34,7 +34,7 @@ test('Enter and Space on the focused box each open the picker exactly once', () 
 
 test('the visible Browse Files label opens the picker once, not twice', () => {
    const { click } = setup();
-   userEvent.click(screen.getByText('Browse Files'));
+   userEvent.click(screen.getByText('Browse files'));
    expect(click).toHaveBeenCalledTimes(1);
 });
 
@@ -52,6 +52,6 @@ test('a dropped file is still handed to onFileSelected', () => {
    const onFileSelected = jest.fn();
    setup({ onFileSelected });
    const file = new File(['x'], 'tracker.csv', { type: 'text/csv' });
-   fireEvent.drop(screen.getByRole('button', { name: 'Browse Files' }), { dataTransfer: { files: [file] } });
+   fireEvent.drop(screen.getByRole('button', { name: 'Browse files' }), { dataTransfer: { files: [file] } });
    expect(onFileSelected).toHaveBeenCalledWith(file);
 });

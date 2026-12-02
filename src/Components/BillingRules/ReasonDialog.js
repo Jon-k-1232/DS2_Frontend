@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
 import { REASON_MAX, reasonValid, trimmedReason } from './ruleHelpers';
 
 /**
@@ -61,7 +61,7 @@ export default function ReasonDialog({ open, title, description, minLength, conf
          </DialogContent>
          <DialogActions>
             <Button variant='text' onClick={onCancel} disabled={busy}>Cancel</Button>
-            <Button variant='contained' onClick={confirm} disabled={!valid || busy}>{busy ? 'Saving…' : confirmLabel}</Button>
+            <Button variant='contained' onClick={confirm} disabled={!valid || busy} aria-busy={busy || undefined} startIcon={busy ? <CircularProgress size={16} color='inherit' /> : undefined}>{confirmLabel}</Button>
          </DialogActions>
       </Dialog>
    );

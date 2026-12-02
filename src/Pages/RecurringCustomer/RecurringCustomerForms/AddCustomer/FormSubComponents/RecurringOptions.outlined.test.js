@@ -27,8 +27,8 @@ test('the recurring plan fields, start date included, are small outlined inputs 
          setSelectedItems={jest.fn()}
       />
    );
-   expectSmallOutlined(screen.getByLabelText(/^Select Start Date/));
+   expectSmallOutlined(screen.getByLabelText(/^Select start date/));
    expectSmallOutlined(screen.getByRole('combobox', { name: 'Select Billing Day' }));
    expectSmallOutlined(screen.getByRole('combobox', { name: 'Select Billing Frequency' }));
-   expectSmallOutlined(screen.getByRole('spinbutton', { name: 'Recurring Amount' }));
+   expectSmallOutlined(screen.getByRole('spinbutton', { name: 'Recurring amount' }));
 });

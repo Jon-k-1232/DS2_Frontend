@@ -21,7 +21,7 @@ test('a failed team member read is not an empty staff list, and Retry shows the 
       </context.Provider>
    );
    expect(await screen.findByRole('alert')).toHaveTextContent('Team members unavailable');
-   expect(screen.queryByText('Submitting For', { selector: 'label' })).not.toBeInTheDocument();
+   expect(screen.queryByText('Submitting for', { selector: 'label' })).not.toBeInTheDocument();
    expect(screen.queryByText('No active team members found.')).not.toBeInTheDocument();
 
    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'tracker.csv', { type: 'text/csv' })] } });
@@ -34,7 +34,7 @@ test('a failed team member read is not an empty staff list, and Retry shows the 
    expect(screen.getByText('Pat (You)')).toBeInTheDocument();
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
    expect(screen.getByRole('button', { name: 'Upload tracker.csv' })).toBeEnabled();
-   fireEvent.mouseDown(screen.getByText('Submitting For', { selector: 'label' }).parentElement.querySelector('[aria-haspopup="listbox"]'));
+   fireEvent.mouseDown(screen.getByText('Submitting for', { selector: 'label' }).parentElement.querySelector('[aria-haspopup="listbox"]'));
    fireEvent.click(await screen.findByRole('option', { name: 'Sam' }));
    const submit = await screen.findByRole('button', { name: 'Upload tracker.csv' });
    await act(async () => fireEvent.click(submit));

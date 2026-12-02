@@ -18,7 +18,7 @@ export default function NewJobDescriptionSelections({ customerData, selectedItem
           type='string'
           variant='outlined'
           size='small'
-          label='Job Description'
+          label='Job description'
           value={jobDescription}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, jobDescription: e.target.value }))}
         />
@@ -32,7 +32,7 @@ export default function NewJobDescriptionSelections({ customerData, selectedItem
           getOptionLabel={option => (option.customer_job_category || '') + (option.inactive ? ' (inactive)' : '')}
           isOptionEqualToValue={(option, value) => option.customer_job_category_id === value.customer_job_category_id}
           options={categoryOptions}
-          renderInput={params => <TextField {...params} fullWidth label='Job Category' variant='outlined' size='small' />}
+          renderInput={params => <TextField {...params} fullWidth label='Job category' variant='outlined' size='small' />}
         />
       </Grid>
       <Grid item xs={12} sm={6}>
@@ -41,7 +41,7 @@ export default function NewJobDescriptionSelections({ customerData, selectedItem
           type='number'
           variant='outlined'
           size='small'
-          label='Book Rate'
+          label='Book rate'
           value={bookRate}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, bookRate: e.target.value }))}
         />
@@ -52,7 +52,7 @@ export default function NewJobDescriptionSelections({ customerData, selectedItem
           type='number'
           variant='outlined'
           size='small'
-          label='Estimated Time In Hours'
+          label='Estimated time in hours'
           value={estimatedStraightTime}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, estimatedStraightTime: e.target.value }))}
         />

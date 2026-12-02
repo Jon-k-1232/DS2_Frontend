@@ -53,7 +53,7 @@ export default function ProcessedPaymentsTab() {
 
    return (
       <Stack spacing={2}>
-         <FilterToolbar>
+         <FilterToolbar embedded>
             <Autocomplete
                size='small'
                sx={{ width: 300, maxWidth: '100%' }}

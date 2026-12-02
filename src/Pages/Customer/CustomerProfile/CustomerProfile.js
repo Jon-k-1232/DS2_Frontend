@@ -162,7 +162,7 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
    const activeAddress = contact.is_this_address_active ? 'Yes' : 'No';
    const billingRows = [
       ['Billable', contact.is_billable ? 'Yes' : 'No'],
-      ['Last billed / Due', `${date(lastBill?.invoice_date)} / ${date(lastBill?.due_date)}`],
+      ['Last billed / due', `${date(lastBill?.invoice_date)} / ${date(lastBill?.due_date)}`],
       ['Last statement balance', money(lastBill?.total_amount_due)],
       ['Multiple outstanding', multipleOpen],
       ['Outstanding total', money(outstandingInvoices?.outstandingInvoiceTotal)],
@@ -194,15 +194,15 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
       <SummaryCard label='Client summary' sx={cardSx} header={header}>
          {loadingBalances ? <BalanceSkeletons /> : (
             <StatTileGroup>
-               <StatTile hero title='Current Balance' value={money(invoiceTotal)} note={outstanding[0]?.due_date && `Due ${date(outstanding[0].due_date)}`} explanation={balanceTooltip} />
-               <StatTile title='Outstanding Total' value={money(outstandingInvoices?.outstandingInvoiceTotal)} note={`Multiple open: ${multipleOpen}`}
+               <StatTile hero title='Current balance' value={money(invoiceTotal)} note={outstanding[0]?.due_date && `Due ${date(outstanding[0].due_date)}`} explanation={balanceTooltip} />
+               <StatTile title='Outstanding total' value={money(outstandingInvoices?.outstandingInvoiceTotal)} note={`Multiple open: ${multipleOpen}`}
                   explanation="The net balance on the client's latest statement(s) for this business, including carried-forward debt; credit balances reduce it and can make it negative." />
-               <StatTile title='Charges This Cycle' value={money(transactions?.transactionsTotal)} note={`Last billed ${date(lastBill?.invoice_date)}`}
+               <StatTile title='Charges this cycle' value={money(transactions?.transactionsTotal)} note={`Last billed ${date(lastBill?.invoice_date)}`}
                   explanation='Billable work and charges not yet on a statement and dated through today, net of pending job write-offs; non-billable and future-dated entries are excluded.' />
-               <StatTile title='Payments Since Last Bill' value={balance ? money(received) : '—'}
+               <StatTile title='Payments since last bill' value={balance ? money(received) : '—'}
                   note={Number(retainerAppliedToInvoice) ? `Received · Includes ${money(Math.abs(retainerAppliedToInvoice))} retainer draws not linked to an invoice` : 'Received'}
                   explanation={paymentsTooltip} />
-               <StatTile title='Current Retainer' value={money(remainingRetainer, -1)} note={`Starting cycle: ${startingRetainer}`}
+               <StatTile title='Current retainer' value={money(remainingRetainer, -1)} note={`Starting cycle: ${startingRetainer}`}
                   explanation={`Current: Unused retainer and prepayment funds now held for this client in the selected business. Starting cycle: ${startingExplanation}`} />
             </StatTileGroup>
          )}
@@ -216,7 +216,7 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
                <DetailSection title='Contact'>
                   <DetailRows rows={[
                      ['Company', business_name || customer_name], ['Contact name', customer_name || '—'],
-                     ['Cell / Email', [contact.customer_phone || '—', contact.customer_email || '—'].join(' · ')],
+                     ['Cell / email', [contact.customer_phone || '—', contact.customer_email || '—'].join(' · ')],
                      ['Billing address', address], ['Billing address active', activeAddress],
                      ['Mailing address', address], ['Mailing address active', activeAddress]
                   ]} />

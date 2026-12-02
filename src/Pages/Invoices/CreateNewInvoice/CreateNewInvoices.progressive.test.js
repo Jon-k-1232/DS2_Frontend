@@ -118,11 +118,11 @@ test('submitting does not wait on the checks, and answers that arrive keep the s
    await mount();
 
    selectRow(/Fresh/);
-   fireEvent.change(within(row(/Fresh/)).getByLabelText('(Optional) Note To Appear On Invoice'), { target: { value: 'Keep me' } });
+   fireEvent.change(within(row(/Fresh/)).getByLabelText('(Optional) note to appear on invoice'), { target: { value: 'Keep me' } });
    expect(screen.getByRole('button', { name: 'Create CSV' })).toBeEnabled();
    await act(async () => pending.resolve(checksResponse({ 20: answer(), 21: answer() })));
    expect(within(row(/Fresh/)).getByRole('checkbox', { name: /select row/i })).toBeChecked();
-   expect(within(row(/Fresh/)).getByLabelText('(Optional) Note To Appear On Invoice')).toHaveValue('Keep me');
+   expect(within(row(/Fresh/)).getByLabelText('(Optional) note to appear on invoice')).toHaveValue('Keep me');
 
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
    expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
@@ -372,8 +372,8 @@ test('the billing date code on any other status only marks the batch unavailable
 test.each([
    ['finalization', 'Finalize invoices', 'Finalize', () => {
       selectRow(/Fresh/);
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' }));
    }],
    // Acme's provisional check is what opens this one.
    ['CSV', 'Create CSV', 'Yes, create the CSV', () => selectRow(/Acme/)]

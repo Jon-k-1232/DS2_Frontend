@@ -109,8 +109,8 @@ describe('work-through date', () => {
       await mount();
       const through = defaultWorkThrough();
       selectRow(/Fresh/);
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Create Rough Draft PDFs' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create rough draft PDFs' }));
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create draft PDFs' })));
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
       expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings).toMatchObject({ entityId: 900101, workThroughDate: through, isRoughDraft: true, isCsvOnly: false, isFinalized: false });
@@ -122,8 +122,8 @@ describe('work-through date', () => {
       postInvoiceCreation.mockResolvedValue({ status: 200, message: 'CSV and rough drafts created.', fileLocation: '', skippedCustomers: [], invoicesList: {} });
       await mount();
       selectRow(/Fresh/);
-      expect(screen.getByRole('checkbox', { name: 'Create CSV Only' })).toBeChecked();
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Create Rough Draft PDFs' }));
+      expect(screen.getByRole('checkbox', { name: 'Create CSV only' })).toBeChecked();
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create rough draft PDFs' }));
       expect(screen.queryByRole('button', { name: 'Create CSV' })).toBeNull();
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV and draft PDFs' })));
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
@@ -134,9 +134,9 @@ describe('work-through date', () => {
    test('with no output selected the action reads Create invoices and reports the selection error without creating anything', async () => {
       await mount();
       selectRow(/Fresh/);
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
-      expect(screen.getByRole('checkbox', { name: 'Create Rough Draft PDFs' })).not.toBeChecked();
-      expect(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' })).not.toBeChecked();
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
+      expect(screen.getByRole('checkbox', { name: 'Create rough draft PDFs' })).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' })).not.toBeChecked();
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create invoices' })));
       expect(screen.getByText('Selection Error: Select checkbox to create Invoices, Rough Draft, or CSV')).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -149,8 +149,8 @@ describe('work-through date', () => {
       await mount();
       const through = defaultWorkThrough();
       selectRow(/Fresh/);
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' }));
       fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
       const dialog = await screen.findByRole('dialog', { name: 'Confirm finalization' });
       expect(dialog).toHaveTextContent(`Work through ${longDate(through)}`);
@@ -245,8 +245,8 @@ describe('pre-bill checks confirm', () => {
    test('finalize confirmation names the flagged clients', async () => {
       await mount();
       selectRow(/Acme/);
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' }));
       fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
       const dialog = await screen.findByRole('dialog');
       expect(dialog).toHaveTextContent('1 client has checks; finalize anyway?');
@@ -257,8 +257,8 @@ describe('pre-bill checks confirm', () => {
       postInvoiceCreation.mockResolvedValue({ status: 409, message: 'This client has a statement waiting for approval. Send or discard it first.' });
       await mount();
       selectRow(/Fresh/);
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' }));
       fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
       const dialog = await screen.findByRole('dialog', { name: 'Confirm finalization' });
       expect(postInvoiceCreation).not.toHaveBeenCalled();

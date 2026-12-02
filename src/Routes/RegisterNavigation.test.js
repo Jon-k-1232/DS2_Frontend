@@ -102,8 +102,8 @@ async function expectDetail(name, value) {
 }
 
 test.each([
-   ['payment', '/payments/receipts/legacy', 'Payment Amount:', { activePaymentData: { activePayments: [{ payment_id: 7, payment_amount: '-25.00' }] } }],
-   ['retainer', '/payments/retainers', 'Starting Amount:', { activeRetainerData: { activeRetainer: [{ retainer_id: 7, starting_amount: '-25.00' }] } }]
+   ['payment', '/payments/receipts/legacy', 'Payment amount', { activePaymentData: { activePayments: [{ payment_id: 7, payment_amount: '-25.00' }] } }],
+   ['retainer', '/payments/retainers', 'Starting amount', { activeRetainerData: { activeRetainer: [{ retainer_id: 7, starting_amount: '-25.00' }] } }]
 ])('the %s summary shows the saved amount and requires selecting Delete to see the action', async (kind, base, label, record) => {
    axios.get.mockResolvedValue({ data: { ...record, customerInvoiceData: { customerInvoices: [] } } });
    mountRecord(kind, base, 'view');
@@ -149,8 +149,8 @@ function mountHistoricalReceipt() {
 }
 
 test.each([
-   ['payment', 'legacy_derived', 'legacy-payment/7', '/payments/receipts/legacy/7/view?historical=1', 'Payment Amount:', { activePaymentData: { activePayments: [{ payment_id: 7, receipt_id: 91, payment_amount: '47.50' }] } }],
-   ['retainer', 'legacy_retainer', 'legacy-retainer/7', '/payments/retainers/7/view', 'Starting Amount:', { activeRetainerData: { activeRetainer: [{ retainer_id: 7, sent_locked: true, locked_invoice_id: 3, starting_amount: '47.50' }] } }]
+   ['payment', 'legacy_derived', 'legacy-payment/7', '/payments/receipts/legacy/7/view?historical=1', 'Payment amount', { activePaymentData: { activePayments: [{ payment_id: 7, receipt_id: 91, payment_amount: '47.50' }] } }],
+   ['retainer', 'legacy_retainer', 'legacy-retainer/7', '/payments/retainers/7/view', 'Starting amount', { activeRetainerData: { activeRetainer: [{ retainer_id: 7, sent_locked: true, locked_invoice_id: 3, starting_amount: '47.50' }] } }]
 ])('following a historical receipt opens its read-only legacy %s details', async (kind, source_kind, source_key, href, label, record) => {
    receiptCall.mockResolvedValueOnce({
       receipt: { receipt_id: 91, source_kind, source_key, amount: '47.50', customer_id: 3, billing_entity_id: 1 },

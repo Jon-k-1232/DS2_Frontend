@@ -195,7 +195,7 @@ test('the totals tiles and the row total show money with thousands separators', 
          <ConsolidatedTab period='month' customerData={{}} setCustomerData={() => {}} />
       </context.Provider>
    );
-   const count = await screen.findByRole('group', { name: 'Matching transactions' });
+   const count = await screen.findByRole('group', { name: 'Matching work entries' });
    expect(within(count).getByText('2')).toBeInTheDocument();
    expect(count).toHaveTextContent('Showing 1 on this page');
    expect(within(screen.getByRole('group', { name: 'Total amount' })).getByText('$9,876.50')).toBeInTheDocument();

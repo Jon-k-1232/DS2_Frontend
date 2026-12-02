@@ -64,8 +64,8 @@ test('added from another dialog (Add time), Save job sits in the active job dial
    expect(innerActions).toContainElement(save);
    expect(inner.querySelector('.MuiDialogContent-root')).not.toContainElement(save);
 
-   choose(inner, 'Filter Job Types By Category', 'Tax');
-   choose(inner, 'Type Of Job', 'Audit');
+   choose(inner, 'Filter job types by category', 'Tax');
+   choose(inner, 'Type of job', 'Audit');
    fireEvent.click(save);
 
    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(saved.changed.jobs[0]));
@@ -86,8 +86,8 @@ test('shown directly by a host dialog, the footer is the host footer and Cancel 
    ));
    const dialog = await screen.findByRole('dialog', { name: 'Add client job' });
    await within(dialog).findByDisplayValue('Fixture Tax');
-   choose(dialog, 'Filter Job Types By Category', 'Tax');
-   choose(dialog, 'Type Of Job', 'Audit');
+   choose(dialog, 'Filter job types by category', 'Tax');
+   choose(dialog, 'Type of job', 'Audit');
 
    const save = within(dialog).getByRole('button', { name: 'Save job' });
    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });

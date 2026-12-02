@@ -116,7 +116,8 @@ test.each(['succeeds', 'fails'])('a successful list read reopens A while its fir
    await submit();
    fireEvent.click(screen.getByText('Read held list'));
    // The submitting dialog itself still cannot resubmit.
-   const firstPending = screen.getByRole('button', { name: 'Submitting…' });
+   const firstPending = screen.getByRole('button', { name: 'Manual submission' });
+   expect(firstPending).toHaveAttribute('aria-busy', 'true');
    expect(firstPending).toBeDisabled();
    await act(async () => fireEvent.click(firstPending));
    expect(applyHeldEntry).toHaveBeenCalledTimes(1);
@@ -127,7 +128,8 @@ test.each(['succeeds', 'fails'])('a successful list read reopens A while its fir
    expect(applyHeldEntry).toHaveBeenCalledTimes(2);
 
    await act(async () => settleFirst());
-   const secondPending = screen.getByRole('button', { name: 'Submitting…' });
+   const secondPending = screen.getByRole('button', { name: 'Manual submission' });
+   expect(secondPending).toHaveAttribute('aria-busy', 'true');
    expect(secondPending).toBeDisabled();
    await act(async () => fireEvent.click(secondPending));
    expect(applyHeldEntry).toHaveBeenCalledTimes(2);

@@ -275,7 +275,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
    const errorColumns = useMemo(
       () => [
          { field: 'order', headerName: '#', width: 80, sortable: false },
-         { field: 'message', headerName: 'Validation Error', flex: 1, sortable: false }
+         { field: 'message', headerName: 'Validation error', flex: 1, sortable: false }
       ],
       []
    );
@@ -292,11 +292,11 @@ const UploadTimeTracker = ({ setPageTitle }) => {
 
    const detailRows = validationMetadata
       ? [
-           ['Start Date', validationMetadata.startDate || 'N/A'],
-           ['End Date', validationMetadata.endDate || 'N/A'],
-           validationMetadata.submittedForDisplayName && ['Submitted For', validationMetadata.submittedForDisplayName],
+           ['Start date', validationMetadata.startDate || 'N/A'],
+           ['End date', validationMetadata.endDate || 'N/A'],
+           validationMetadata.submittedForDisplayName && ['Submitted for', validationMetadata.submittedForDisplayName],
            validationMetadata.submittedByDisplayName &&
-              validationMetadata.submittedByUserId !== validationMetadata.submittedForUserId && ['Submitted By', validationMetadata.submittedByDisplayName]
+              validationMetadata.submittedByUserId !== validationMetadata.submittedForUserId && ['Submitted by', validationMetadata.submittedByDisplayName]
         ].filter(Boolean)
       : [];
 
@@ -331,12 +331,12 @@ const UploadTimeTracker = ({ setPageTitle }) => {
 
             {canSubmitForOthers && !submissionUsersError && (
                <FormControl size='small' sx={{ minWidth: 260, maxWidth: 360 }}>
-                  <InputLabel id='submission-user-select-label'>Submitting For</InputLabel>
+                  <InputLabel id='submission-user-select-label'>Submitting for</InputLabel>
                   <Select
                      labelId='submission-user-select-label'
                      id='submission-user-select'
                      value={submissionUserId}
-                     label='Submitting For'
+                     label='Submitting for'
                      onChange={event => setSubmissionUserId(event.target.value)}
                      disabled={loadingSubmissionUsers || uploading}
                   >
@@ -424,7 +424,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
             </Typography>
 
             {validationMetadata && (
-               <DetailSection title='Tracker Details'>
+               <DetailSection title='Tracker details'>
                   <DetailRows rows={detailRows} />
                </DetailSection>
             )}
@@ -434,7 +434,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
          {validationErrors.length > 0 && (
             <Paper variant='outlined' sx={{ p: 2, borderRadius: 2 }}>
                <Stack spacing={1}>
-                  <Typography variant='subtitle1'>Validation Errors</Typography>
+                  <Typography variant='subtitle1'>Validation errors</Typography>
                   <DataGrid
                      rows={errorRows}
                      columns={errorColumns}

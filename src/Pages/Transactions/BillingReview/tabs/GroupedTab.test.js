@@ -70,7 +70,7 @@ test.each([503, undefined])('keeps the same request on ambiguous failure (%s), t
       expect(axios.post).toHaveBeenCalledTimes(1);
       expect(axios.post).toHaveBeenNthCalledWith(1, ...expected);
       fireEvent.click(submit);
-      expect(await screen.findByRole('link', { name: 'Transaction #555' })).toHaveAttribute('href', '/work/entries?transactionId=555');
+      expect(await screen.findByRole('link', { name: 'Work entry #555' })).toHaveAttribute('href', '/work/entries?transactionId=555');
       expect(screen.getByText(/Entry #102 — Refused. This entry changed/)).toBeVisible();
       expect(axios.post).toHaveBeenNthCalledWith(2, ...expected);
       expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/held-groups\/1\/2$/), { params: { entityId: 900101 } });

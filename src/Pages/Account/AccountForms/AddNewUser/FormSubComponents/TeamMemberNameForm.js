@@ -12,7 +12,7 @@ export default function TeamMemberName({ selectedItems, setSelectedItems, page }
               fullWidth
               variant='outlined'
               size='small'
-              label='First Name'
+              label='First name'
               value={userFirstName}
               onChange={e => setSelectedItems(otherItems => ({ ...otherItems, userFirstName: e.target.value }))}
             />
@@ -22,7 +22,7 @@ export default function TeamMemberName({ selectedItems, setSelectedItems, page }
               fullWidth
               variant='outlined'
               size='small'
-              label='Last Name'
+              label='Last name'
               value={userLastName}
               onChange={e => setSelectedItems(otherItems => ({ ...otherItems, userLastName: e.target.value }))}
             />
@@ -34,7 +34,7 @@ export default function TeamMemberName({ selectedItems, setSelectedItems, page }
           fullWidth
           variant='outlined'
           size='small'
-          label='Display Name'
+          label='Display name'
           value={userDisplayName}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, userDisplayName: e.target.value }))}
         />

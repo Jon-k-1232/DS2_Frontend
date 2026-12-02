@@ -349,7 +349,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                        workDescR.trackerText || workDescR.aiText
                           ? `"${workDescR.trackerText || workDescR.aiText}"`
                           : 'No category text'
-                    } has no word-overlap match in your General Work Descriptions list — semantic synonyms (e.g. "Computer Maintenance" → "IT") need Bedrock; pick one manually or add it under Settings → Work descriptions.`
+                    } has no word-overlap match in your general work descriptions list — semantic synonyms (e.g. "Computer Maintenance" → "IT") need Bedrock; pick one manually or add it under Settings → Work descriptions.`
                   : null
          },
          {
@@ -701,7 +701,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                            <TableCell colSpan={2} sx={{ whiteSpace: 'pre-line', color: 'text.secondary', fontStyle: entry.notes ? 'normal' : 'italic' }}>
                               {entry.notes || '(no note on this tracker line)'}
                               <Typography variant='caption' component='div' color='text.secondary' sx={{ mt: 0.5, fontStyle: 'italic' }}>
-                                 Edit "Work Completed On Job" in the form below to change what appears on the bill.
+                                 Edit "Work completed on job" in the form below to change what appears on the bill.
                               </Typography>
                            </TableCell>
                         </TableRow>

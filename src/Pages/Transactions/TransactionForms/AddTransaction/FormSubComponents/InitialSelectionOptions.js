@@ -129,7 +129,7 @@ export default function InitialSelectionOptions({
    useEffect(()=>{const refresh=()=>setExternalJobBump(n=>n+1);window.addEventListener('jobs:updated',refresh);return()=>window.removeEventListener('jobs:updated',refresh);},[]);
 
    const jobAutoCompleteProps = {
-      autoCompleteLabel: 'Select Job',
+      autoCompleteLabel: 'Select job',
       variant: 'outlined',
       disabled: !selectedCustomer,
       helperText: !selectedCustomer ? 'Choose a client first' : undefined,
@@ -138,20 +138,20 @@ export default function InitialSelectionOptions({
       onChangeKey: 'selectedJob',
       optionLabelProperty: 'job_description',
       valueTestProperty: 'customer_job_id',
-      addedOptionLabel: 'Add New Job',
+      addedOptionLabel: 'Add job',
       selectedOption: selectedJob,
       handleAutocompleteChange
    };
 
    const customerAutoCompleteProps = {
-      autoCompleteLabel: 'Select Client',
+      autoCompleteLabel: 'Select client',
       variant: 'outlined',
       autoCompleteOptionsList: clients.rows,
       onSearch:setCustomerSearch,loading:clients.loading,error:clients.error,remote:clients.remote,
       onChangeKey: 'selectedCustomer',
       optionLabelProperty: 'display_name',
       valueTestProperty: 'customer_id',
-      addedOptionLabel: 'Add New Client',
+      addedOptionLabel: 'Add client',
       selectedOption: selectedCustomer,
       handleAutocompleteChange
    };
@@ -177,7 +177,7 @@ export default function InitialSelectionOptions({
             <Grid item xs={12} sm={6}>
                <DatePicker
                   required
-                  label='Select Transaction Date'
+                  label='Select date'
                   maxDate={page === 'WriteOff' ? dayjs() : undefined}
                   value={dateValue}
                   onChange={handleDateChange}
@@ -250,7 +250,7 @@ export default function InitialSelectionOptions({
                         )}
                         options={openInvoices}
                         noOptionsText={invoiceEmptyText}
-                        renderInput={params => <TextField {...params} fullWidth size='small' label='Select Invoice For Invoice Payment' variant='outlined' helperText={selectedItems.entityId ? invoicePickerHint : invoiceEmptyText} />}
+                        renderInput={params => <TextField {...params} fullWidth size='small' label='Select invoice for invoice payment' variant='outlined' helperText={selectedItems.entityId ? invoicePickerHint : invoiceEmptyText} />}
                      />
                   </Grid>
                   <Grid item xs={12} sm={6}>
@@ -274,7 +274,7 @@ export default function InitialSelectionOptions({
                         renderInput={params => (
                            <TextField
                               {...params} fullWidth size='small'
-                              label='(Optional) Select Job for Invoice Payment'
+                              label='(Optional) select job for invoice payment'
                               variant='outlined'
                               helperText={selectedCustomer ? 'Optionally select a job on the selected invoice to make a job-specific payment' : 'Choose a client first'}
                            />
@@ -292,7 +292,7 @@ export default function InitialSelectionOptions({
                      onChange={(event, value) => handleAutocompleteChange('selectedTeamMember', value)}
                      getOptionLabel={option => option.user_name || option.display_name || ''}
                      options={activeUsers || []}
-                     renderInput={params => <TextField {...params} fullWidth size='small' label='Select Team Member' variant='outlined' />}
+                     renderInput={params => <TextField {...params} fullWidth size='small' label='Select team member' variant='outlined' />}
                   />
                </Grid>
             )}

@@ -103,7 +103,7 @@ export default function EmployeeEntryGrid({ selectedUserID, setSelectedRowDataFo
             <CircularProgress />
          ) : (
             <PaginationGrid
-               title='Employee Entries'
+               title='Employee entries'
                tableData={filteredEntriesGrid}
                passedHeight={window.innerHeight - 550}
                paginationModel={paginationModel}

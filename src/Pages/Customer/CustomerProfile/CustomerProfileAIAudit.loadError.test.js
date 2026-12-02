@@ -16,7 +16,7 @@ test('an auditor sees who can run an account audit without a link to the report'
          <MemoryRouter><CustomerProfileAIAudit profileData={{ customerData: { customerData: { customer_id: 7 } } }} /></MemoryRouter>
       </context.Provider>
    );
-   expect(screen.getByText('A Super Admin can run an account audit.')).toBeVisible();
+   expect(screen.getByText('A super admin can run an account audit.')).toBeVisible();
    expect(screen.queryByRole('link', { name: 'Run an account audit' })).not.toBeInTheDocument();
 });
 

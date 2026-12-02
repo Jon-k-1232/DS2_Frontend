@@ -20,7 +20,7 @@ test('the page is "Account settings" with Profile, Address and Logo cards', asyn
    expect(screen.queryByText('No logo uploaded')).not.toBeInTheDocument();
    expect(screen.getByRole('heading', { level: 1, name: 'Account settings' })).toBeInTheDocument();
    const profile = within(screen.getByRole('region', { name: 'Profile' }));
-   expect(await profile.findByLabelText('Business Name')).toHaveValue('TEST FIXTURE ACCOUNT');
+   expect(await profile.findByLabelText('Business name')).toHaveValue('TEST FIXTURE ACCOUNT');
    expect(profile.getByRole('button', { name: 'Save profile' })).toBeEnabled();
    const address = within(screen.getByRole('region', { name: 'Address' }));
    expect(await address.findByDisplayValue('1 Test Street')).toBeInTheDocument();
@@ -73,7 +73,7 @@ test('the six Address fields are small outlined inputs that keep their types and
    await address.findByDisplayValue('1 Test Street');
 
    const fields = [
-      ['Street Address', 'text', '1 Test Street', '2 Test Street'],
+      ['Street address', 'text', '1 Test Street', '2 Test Street'],
       ['City', 'text', 'Testville', 'Newtown'],
       ['State', 'text', 'TS', 'NS'],
       ['Zip', 'text', '12345', '54321'],
@@ -130,7 +130,7 @@ test('a saved address keeps its values, disables Save while saving and takes ZIP
    expect(save).toHaveAttribute('aria-busy', 'true');
    finish({ status: 200, message: 'Address saved.' });
    expect(await address.findByText('Address saved.')).toBeInTheDocument();
-   expect(address.getByLabelText('Street Address')).toHaveValue('1 Test Street');
+   expect(address.getByLabelText('Street address')).toHaveValue('1 Test Street');
    expect(address.getByLabelText('Zip')).toHaveValue('12345-6789');
    expect(state).toHaveValue('Ontario');
    expect(address.getByRole('button', { name: 'Save address' })).toBeEnabled();
@@ -170,5 +170,5 @@ test('a failed address save shows the error and re-enables Save', async () => {
    fireEvent.click(address.getByRole('button', { name: 'Save address' }));
    expect(await address.findByText('Network Error')).toBeInTheDocument();
    expect(address.getByRole('button', { name: 'Save address' })).toBeEnabled();
-   expect(address.getByLabelText('Street Address')).toHaveValue('1 Test Street');
+   expect(address.getByLabelText('Street address')).toHaveValue('1 Test Street');
 });

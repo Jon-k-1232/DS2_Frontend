@@ -11,7 +11,7 @@ export default function RateSelections({ selectedItems, setSelectedItems }) {
           variant='outlined'
           size='small'
           type='number'
-          label='Cost Rate'
+          label='Cost rate'
           value={costRate}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, costRate: e.target.value }))}
         />
@@ -22,7 +22,7 @@ export default function RateSelections({ selectedItems, setSelectedItems }) {
           variant='outlined'
           size='small'
           type='number'
-          label='Billing Rate'
+          label='Billing rate'
           value={billingRate}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, billingRate: e.target.value }))}
         />

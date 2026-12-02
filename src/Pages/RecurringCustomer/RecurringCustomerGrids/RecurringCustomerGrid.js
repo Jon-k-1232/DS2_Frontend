@@ -30,7 +30,7 @@ export default function RecurringCustomers({ customerData, setCustomerData }) {
       <><EntityPicker all value={entityId} onChange={setEntityId} />
          <Stack spacing={3}>
             <DataGridTable
-               title='Recurring Clients'
+               title='Recurring clients'
                passedHeight={window.innerHeight - 140}
                tableData={filterEntityGrid(activeRecurringCustomersData.grid,entityId)}
                checkboxSelection={false}

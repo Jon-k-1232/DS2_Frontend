@@ -202,7 +202,7 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
             fields={fields}
             onExportAll={handleExportAllTransactions}
             exportingAll={exportingAll}
-            labels={{ exportAll: 'Export All Transactions', exportFiltered: 'Export Available', print: 'Print' }}
+            labels={{ exportAll: 'Export all work entries', exportFiltered: 'Export available', print: 'Print' }}
          />
       ),
       [handleExportAllTransactions, exportingAll]

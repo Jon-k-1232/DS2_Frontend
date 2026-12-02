@@ -102,7 +102,7 @@ export default function RetainerSelection({ selectedItems, setSelectedItems, inG
                renderInput={params => (
                   <TextField
                      {...params} fullWidth size='small'
-                     label='Apply Retainer or Pre-Payment'
+                     label='Apply retainer or prepayment'
                      variant='outlined'
                      helperText="If a prepayment has been made or there is a retainer for this client's job, select the prepayment or retainer that should apply."
                   />

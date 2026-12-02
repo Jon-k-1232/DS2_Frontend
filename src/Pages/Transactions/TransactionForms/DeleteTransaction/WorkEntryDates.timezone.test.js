@@ -37,7 +37,7 @@ describe.each([
 ])('the work entry %s', (_, Page, extra) => {
    test.each(['2026-11-20', '2026-11-20T00:00:00.000Z'])('shows the calendar day of %s', transaction_date => {
       mount(Page, { transactionData: { transaction_id: 42, customer_id: 17, transaction_type: 'Charge', total_transaction: 75, transaction_date, ...extra } });
-      expectDate('Selected Date:', 'Nov 20, 2026');
+      expectDate('Selected date', 'Nov 20, 2026');
    });
 });
 
@@ -50,7 +50,7 @@ describe.each([
 ])('the payment %s', (_, Page, { readOnly, ...extra }) => {
    test.each(savedDates)('shows the calendar day of %s', payment_date => {
       mount(Page, { readOnly, paymentData: { payment_id: 2, customer_id: 17, payment_amount: -5, payment_date, ...extra } });
-      expectDate('Payment Date:', 'Jun 8, 2026');
+      expectDate('Payment date', 'Jun 8, 2026');
    });
 });
 
@@ -61,7 +61,7 @@ describe.each([
 ])('the write-off %s', (_, Page, extra) => {
    test.each(savedDates)('shows the calendar day of %s', writeoff_date => {
       mount(Page, { writeOffData: { writeoff_id: 3, customer_id: 17, writeoff_amount: -2, writeoff_date, ...extra } });
-      expectDate('Date:', 'Jun 8, 2026');
+      expectDate('Date', 'Jun 8, 2026');
    });
 });
 
@@ -69,7 +69,7 @@ describe('deleting a work entry', () => {
    test.each(['2026-11-20', '2026-11-20T00:00:00.000Z'])('saved as %s posts the day the card confirms', async transaction_date => {
       deleteChargeOrTimeTransaction.mockResolvedValue({ status: 500, message: 'Unable to delete this record.' });
       mount(DeleteTimeOrCharge, { transactionData: { transaction_id: 42, customer_id: 17, transaction_type: 'Charge', quantity: 1, unit_cost: 75, total_transaction: 75, transaction_date } });
-      expectDate('Selected Date:', 'Nov 20, 2026');
+      expectDate('Selected date', 'Nov 20, 2026');
       fireEvent.click(screen.getByRole('button', { name: 'Delete charge' }));
       expect(screen.getByRole('dialog', { name: 'Delete charge' })).toHaveTextContent('Delete charge #42 for client #17, $75.00, dated Nov 20, 2026?');
       await act(async () => {

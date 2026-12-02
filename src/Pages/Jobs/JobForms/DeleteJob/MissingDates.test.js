@@ -13,10 +13,10 @@ jest.mock('../../../../Services/ApiCalls/FetchCalls', () => ({ fetchCustomerProf
 const customerData = { teamMembersList: { activeUserData: { activeUsers: [] } }, customersList: { activeCustomerData: { activeCustomers: [] } }, jobTypesList: { activeJobTypesData: { jobTypesData: [] } } };
 
 describe.each([
-   ['job', 'Created on:', created_at => <DeleteJob customerData={customerData} jobData={{ customer_job_id: 1, created_at }} />],
-   ['job type', 'Created At:', created_at => <DeleteJobTypes customerData={customerData} jobTypeData={{ job_type_id: 1, created_at }} />],
-   ['job before its record arrives', 'Created on:', () => <DeleteJob customerData={customerData} />],
-   ['job type before its record arrives', 'Created At:', () => <DeleteJobTypes customerData={customerData} />]
+   ['job', 'Created on', created_at => <DeleteJob customerData={customerData} jobData={{ customer_job_id: 1, created_at }} />],
+   ['job type', 'Created at', created_at => <DeleteJobTypes customerData={customerData} jobTypeData={{ job_type_id: 1, created_at }} />],
+   ['job before its record arrives', 'Created on', () => <DeleteJob customerData={customerData} />],
+   ['job type before its record arrives', 'Created at', () => <DeleteJobTypes customerData={customerData} />]
 ])('the delete screen of a %s', (_, label, page) => {
    const shown = created_at => {
       render(
@@ -33,8 +33,8 @@ describe.each([
 });
 
 test.each([
-   ['Created on:', <DeleteJob customerData={customerData} jobData={{ customer_job_id: 1, created_at: '2026-06-04T12:00:00' }} />],
-   ['Created At:', <DeleteJobTypes customerData={customerData} jobTypeData={{ job_type_id: 1, created_at: '2026-06-04T12:00:00' }} />]
+   ['Created on', <DeleteJob customerData={customerData} jobData={{ customer_job_id: 1, created_at: '2026-06-04T12:00:00' }} />],
+   ['Created at', <DeleteJobTypes customerData={customerData} jobTypeData={{ job_type_id: 1, created_at: '2026-06-04T12:00:00' }} />]
 ])('"%s" shows a saved creation date', (label, page) => {
    render(
       <MemoryRouter>
@@ -45,8 +45,8 @@ test.each([
 });
 
 test.each([
-   ['Created on:', <DeleteJob customerData={customerData} jobData={{ customer_job_id: 1, created_at: '2026-06-04T19:30:00' }} />],
-   ['Created At:', <DeleteJobTypes customerData={customerData} jobTypeData={{ job_type_id: 1, created_at: '2026-06-04T19:30:00' }} />]
+   ['Created on', <DeleteJob customerData={customerData} jobData={{ customer_job_id: 1, created_at: '2026-06-04T19:30:00' }} />],
+   ['Created at', <DeleteJobTypes customerData={customerData} jobTypeData={{ job_type_id: 1, created_at: '2026-06-04T19:30:00' }} />]
 ])('"%s" explains the saved date with its full local time', async (_, page) => {
    render(
       <MemoryRouter>

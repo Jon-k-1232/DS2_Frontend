@@ -23,7 +23,7 @@ export default function AccessSelections({ selectedItems, setSelectedItems }) {
           onChange={(event, newValue) => setSelectedItems(otherItems => ({ ...otherItems, accessLevel: newValue }))}
           isOptionEqualToValue={(option, value) => option === value}
           options={accessLevels || []}
-          renderInput={params => <TextField {...params} fullWidth label='Access Level' variant='outlined' size='small' />}
+          renderInput={params => <TextField {...params} fullWidth label='Access level' variant='outlined' size='small' />}
         />
       </Grid>
     </Grid>

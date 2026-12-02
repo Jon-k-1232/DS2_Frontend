@@ -117,9 +117,9 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
   // Short of a reported total, or without one, the load can always be tried again.
   const hasMoreTransactions = !allListed;
   const incompleteMessage = !moreLinks.ended || allListed ? ''
-    : reportedTransactions ? `This list is incomplete: only ${shownTransactions} of ${reportedTransactions} linked transactions could be loaded.`
-    : moreLinks.added ? 'This list may be incomplete: no total was reported for the linked transactions.'
-    : 'This list may be incomplete: no further linked transactions were returned.';
+    : reportedTransactions ? `This list is incomplete: only ${shownTransactions} of ${reportedTransactions} linked work entries could be loaded.`
+    : moreLinks.added ? 'This list may be incomplete: no total was reported for the linked work entries.'
+    : 'This list may be incomplete: no further linked work entries were returned.';
 
   // The client's jobs identify this job's versions. The client's transaction history,
   // when included, is listed first; it has no further pages. When it is missing or
@@ -131,7 +131,7 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
     const listed = new Map(mappedTransactions.rows.map(item => [item.transaction_id, item]));
     const before = listed.size;
     const finish = (ended, error = '') => setMoreLinks({ ended, added: listed.size - before, busy: false, error });
-    const fail = () => finish(false, 'Unable to load all linked transactions. Try again.');
+    const fail = () => finish(false, 'Unable to load all linked work entries. Try again.');
     setMoreLinks({ ended: false, added: 0, busy: true, error: '' });
 
     const profile = await fetchCustomerProfileInformation(accountID, userID, customer_id, token);
@@ -210,12 +210,12 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
           <NonBillableChip isBillable={jobData?.is_billable} sx={{ mb: 1 }} />
           <SummaryCard label='Job details'>
             <DetailRows rows={[
-              ['Created on:', selectedJob.createdAt ? formatDate(selectedJob.createdAt) : 'N/A', recordDate(selectedJob.createdAt)],
-              ['Created by:', <ActorName id={created_by_user_id} name={jobData?.created_by_user_name || selectedJob.createdByUserID}/>],
-              ['Completed:', selectedJob.isJobComplete !== null ? String(selectedJob.isJobComplete) : 'N/A'],
-              ['Quoted amount:', String(selectedJob.jobQuoteAmount ?? '').trim() ? formatMoney(selectedJob.jobQuoteAmount) : 'N/A'],
-              ['Service:', selectedJob.jobTypeID || 'N/A'],
-              ['Notes:', selectedJob.notes || 'N/A']
+              ['Created on', selectedJob.createdAt ? formatDate(selectedJob.createdAt) : 'N/A', recordDate(selectedJob.createdAt)],
+              ['Created by', <ActorName id={created_by_user_id} name={jobData?.created_by_user_name || selectedJob.createdByUserID}/>],
+              ['Completed', selectedJob.isJobComplete],
+              ['Quoted amount', String(selectedJob.jobQuoteAmount ?? '').trim() ? formatMoney(selectedJob.jobQuoteAmount) : 'N/A'],
+              ['Service', selectedJob.jobTypeID || 'N/A'],
+              ['Notes', selectedJob.notes || 'N/A']
             ]} />
           </SummaryCard>
 
@@ -239,15 +239,15 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
               {linkedPaymentCount > 0 && <Alert severity='info'>{linkedPaymentCount} payment(s) are linked to this job family. Review those payments before deleting the job.</Alert>}
               <Typography variant='body2'>Linked records cover all job versions. Up to 100 write-offs are listed.</Typography>
               <Divider />
-              {mayBeCapped && <LinkedRecordCount noun='transactions' shown={shownTransactions} total={reportedTransactions}
-                 hasMore={hasMoreTransactions} busy={moreLinks.busy} onLoadMore={loadAllTransactions} loadLabel='Load all linked transactions' />}
+              {mayBeCapped && <LinkedRecordCount noun='work entries' shown={shownTransactions} total={reportedTransactions}
+                 hasMore={hasMoreTransactions} busy={moreLinks.busy} onLoadMore={loadAllTransactions} loadLabel='Load all linked work entries' />}
               {moreLinks.error && <Alert severity='error'>{moreLinks.error}</Alert>}
               {incompleteMessage && <Alert severity='warning'>{incompleteMessage}</Alert>}
 
               {mappedWriteOffs.rows.length > 0 && (
                 <Box style={{ margin: '20px 0px' }}>
                   <DataGridTable
-                    title='Linked Write Offs'
+                    title='Linked write-offs'
                     tableData={mappedWriteOffs}
                     passedHeight='350px'
                     rowSelectionOnly
@@ -259,7 +259,7 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
               <Box style={{ margin: '20px 0px' }}>
                 {mappedTransactions.rows.length > 0 && (
                   <DataGridTable
-                    title='Linked Transactions'
+                    title='Linked work entries'
                     tableData={mappedTransactions}
                     passedHeight='350px'
                     rowSelectionOnly

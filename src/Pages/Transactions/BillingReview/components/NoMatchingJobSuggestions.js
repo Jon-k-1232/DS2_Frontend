@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from 'react';
-import { Alert, Box, Button, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import { context } from '../../../../App';
 import { createJobAndPost } from '../../../../Services/ApiCalls/BillingRulesCalls';
 import resolveEmployee from '../resolveEmployee';
@@ -140,8 +140,8 @@ export default function NoMatchingJobSuggestions({ entry, employees = [], onPost
                {suggestions.map(s => (
                   <Box key={s.job_type_id}>
                      {allowed && employeeMatched ? (
-                        <Button size='small' variant='outlined' disabled={busy !== null} onClick={() => post(s)}>
-                           {busy === s.job_type_id ? 'Posting…' : `Post to ${s.label}`}
+                        <Button size='small' variant='outlined' disabled={busy !== null} onClick={() => post(s)} aria-busy={busy === s.job_type_id || undefined} startIcon={busy === s.job_type_id ? <CircularProgress size={14} color='inherit' /> : undefined}>
+                           {`Post to ${s.label}`}
                         </Button>
                      ) : (
                         <Typography variant='body2'>{s.label}</Typography>

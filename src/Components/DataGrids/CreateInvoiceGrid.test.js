@@ -259,7 +259,7 @@ describe('CreateInvoiceGrid — column widths', () => {
       expect(first).toBeGreaterThan(0);
 
       fireEvent.click(within(screen.getByRole('row', { name: /Fresh customer/ })).getByRole('checkbox', { name: 'Select row' }));
-      fireEvent.change(within(screen.getByRole('row', { name: /Fresh customer/ })).getByLabelText('(Optional) Note To Appear On Invoice'), { target: { value: 'Keep me' } });
+      fireEvent.change(within(screen.getByRole('row', { name: /Fresh customer/ })).getByLabelText('(Optional) note to appear on invoice'), { target: { value: 'Keep me' } });
       expect(measure).toHaveBeenCalledTimes(first);
 
       rerender(<CreateInvoiceGridTable gridData={{ ...withTotal, rows: [{ ...gridData.rows[0], display_name: 'A much longer customer name' }] }} setSelectedRowsToInvoice={jest.fn()} />);

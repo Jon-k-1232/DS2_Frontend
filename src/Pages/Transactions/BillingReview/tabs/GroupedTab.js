@@ -75,7 +75,7 @@ function GroupList({ accountID, userID, entityId }) {
          <Typography variant='h6'>Posting results</Typography>
          <ul>{results.map(row => <li key={row.entryId}>
             Entry #{row.entryId} — {row.ok ? 'OK' : 'Refused'}. {row.message}
-            {row.transactionId != null && <> <Link component={RouterLink} to={`/work/entries?transactionId=${row.transactionId}`}>Transaction #{row.transactionId}</Link></>}
+            {row.transactionId != null && <> <Link component={RouterLink} to={`/work/entries?transactionId=${row.transactionId}`}>Work entry #{row.transactionId}</Link></>}
          </li>)}</ul>
       </Stack>}
       {error && <LoadError message={error} onRetry={() => setRevision(v => v + 1)} />}

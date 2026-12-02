@@ -32,9 +32,9 @@ const expectDetails=pairs=>{
 };
 
 test.each([
- ['work',DeleteTimeOrCharge,'transactionData',{transaction_id:1,transaction_type:'Charge',quantity:2,unit_cost:10,total_transaction:20},11,'Total Transaction:','$20.00'],
- ['write-off',DeleteWriteOff,'writeOffData',{writeoff_id:3,writeoff_amount:-20,writeoff_date:'2026-08-31'},7,'Write-off Amount:','-$20.00'],
- ['retainer',DeleteRetainer,'retainerData',{retainer_id:4,starting_amount:-25,current_amount:-5},11,'Current Amount:','-$5.00']
+ ['work',DeleteTimeOrCharge,'transactionData',{transaction_id:1,transaction_type:'Charge',quantity:2,unit_cost:10,total_transaction:20},11,'Entry total','$20.00'],
+ ['write-off',DeleteWriteOff,'writeOffData',{writeoff_id:3,writeoff_amount:-20,writeoff_date:'2026-08-31'},7,'Write-off amount','-$20.00'],
+ ['retainer',DeleteRetainer,'retainerData',{retainer_id:4,starting_amount:-25,current_amount:-5},11,'Current amount','-$5.00']
 ])('the sent %s screen shows its lock above the read-only record while lookups are loading',async(_,Component,prop,row,count,label,amount)=>{
  mount(Component,{[prop]:{...row,...sent}});
  expect(await screen.findByRole('alert')).toHaveTextContent('Sent — locked · INV-2026-1');
@@ -53,7 +53,7 @@ test('the sent payment screen renders its lock while lookups are loading',async(
 test('a sent retainer still lists its linked payments, without delete instructions',async()=>{
  fetchCustomerProfileInformation.mockResolvedValue({status:200,customerPaymentData:{grid:{rows:[{payment_id:8,retainer_id:4}],columns:[]}}});
  mount(DeleteRetainer,{retainerData:{retainer_id:4,...sent}});
- expect(await screen.findByText('Linked Transactions: 1 rows')).toBeInTheDocument();
+ expect(await screen.findByText('Linked payments: 1 rows')).toBeInTheDocument();
  expect(screen.queryByText(/Before deletion/)).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:/^Delete /})).not.toBeInTheDocument();
 });
@@ -62,9 +62,9 @@ test('a sent write-off opened for editing shows its seven-row record and cannot 
  mount(EditWriteOff,{writeOffData:{writeoff_id:3,writeoff_amount:-20,writeoff_date:'2026-08-31',transaction_id:44,...sent}});
  expect(screen.getByRole('alert')).toHaveTextContent('Sent — locked · INV-2026-1');
  expect(detailValues()).toHaveLength(7);
- shows('Date:','Aug 31, 2026');
- shows('Client:','Local client');
- shows('Transaction ID:','44');
+ shows('Date','Aug 31, 2026');
+ shows('Client','Local client');
+ shows('Work entry ID','44');
  expect(screen.queryByRole('button',{name:'Save write-off'})).not.toBeInTheDocument();
  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
@@ -74,14 +74,14 @@ test.each([['delete',DeleteWriteOff],['edit',EditWriteOff]])('the %s write-off s
   customerData:{accountJobsList:{activeJobData:{activeJobs:[{customer_job_id:12,job_description:'Payroll'}]}}},
   writeOffData:{writeoff_id:3,writeoff_amount:-20,writeoff_date:'2026-08-31',customer_job_id:12,...sent}
  });
- shows('Job ID:','12');
+ shows('Job ID','12');
 });
 
 test('a recurring charge shows its notice above the read-only work entry',()=>{
  mount(DeleteTimeOrCharge,{transactionData:{transaction_id:42,customer_id:17,customer_name:'Local client',recurring_plan_id:9,total_transaction:75}});
  expect(screen.getByRole('link',{name:'Open recurring plan'})).toBeVisible();
  expect(detailValues()).toHaveLength(11);
- shows('Total Transaction:','$75.00');
+ shows('Entry total','$75.00');
  expect(screen.queryByRole('button',{name:/^Delete /})).not.toBeInTheDocument();
 });
 
@@ -93,8 +93,8 @@ test('a sent payment keeps all seven labeled details visible with the lock and n
  };
  render(<MemoryRouter><context.Provider value={{ loggedInUser: {} }}><DeletePayment paymentData={paymentData} readOnly /></context.Provider></MemoryRouter>);
  expect(screen.getByRole('alert')).toHaveTextContent('Sent — locked');
- expectDetails([['Payment Date:', 'Jun 8, 2026'], ['Client Name:', 'Sample client'], ['Is Transaction Billable:', 'false'], ['Payment on Invoice:', 'INV-10'],
-  ['Form of Payment:', 'Check'], ['Payment Reference Number:', 'REF-42'], ['Payment Amount:', '$43.21']]);
+ expectDetails([['Payment date', 'Jun 8, 2026'], ['Client name', 'Sample client'], ['Billable', 'No'], ['Payment on invoice', 'INV-10'],
+  ['Form of payment', 'Check'], ['Payment reference number', 'REF-42'], ['Payment amount', '$43.21']]);
  expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
 });
 
@@ -110,16 +110,16 @@ test('a work entry formats its date and money and keeps every field in order', (
    detailed_work_description: 'Prepare return', is_excess_to_subscription: false, is_transaction_billable: true
   }
  });
- expectDetails([['Selected Date:', 'Aug 31, 2026'], ['Client Name:', 'Local client'], ['Job Description:', 'Payroll'],
-  ['Detailed Job Description:', 'Prepare return'], ['Team Member:', 'Reviewer'], ['Is In Addition to Monthly Charge:', 'false'],
-  ['Is Transaction Billable:', 'true'], ['Transaction Type:', 'Charge'], ['Quantity:', '2.00'], ['Unit Cost:', '$617.25'],
-  ['Total Transaction:', '$1,234.50']]);
+ expectDetails([['Selected date', 'Aug 31, 2026'], ['Client name', 'Local client'], ['Job description', 'Payroll'],
+  ['Detailed job description', 'Prepare return'], ['Team member', 'Reviewer'], ['In addition to monthly charge', 'No'],
+  ['Billable', 'Yes'], ['Entry type', 'Charge'], ['Quantity', '2.00'], ['Unit cost', '$617.25'],
+  ['Entry total', '$1,234.50']]);
  expect(screen.getByRole('button', { name: 'Delete charge' })).toBeEnabled();
 });
 
 test.each([[0.1667, '0.1667'], ['1.5', '1.50']])('a work entry shows the quantity %p as %s', (quantity, text) => {
  mount(DeleteTimeOrCharge, { transactionData: { transaction_id: 5, customer_id: 17, transaction_type: 'Time', quantity, unit_cost: 100, total_transaction: 25 } });
- shows('Quantity:', text);
+ shows('Quantity', text);
 });
 
 test('a payment formats its date and a negative amount with separators', () => {
@@ -129,7 +129,7 @@ test('a payment formats its date and a negative amount with separators', () => {
    form_of_payment: 'Check', payment_reference_number: 'REF-42', is_transaction_billable: false, invoice_number: 'INV-10'
   }
  });
- expectDetails([['Payment Date:', 'Jun 8, 2026'], ['Client Name:', 'Local client'], ['Is Transaction Billable:', 'false'], ['Payment on Invoice:', 'INV-10'],
-  ['Form of Payment:', 'Check'], ['Payment Reference Number:', 'REF-42'], ['Payment Amount:', '-$1,234.50']]);
+ expectDetails([['Payment date', 'Jun 8, 2026'], ['Client name', 'Local client'], ['Billable', 'No'], ['Payment on invoice', 'INV-10'],
+  ['Form of payment', 'Check'], ['Payment reference number', 'REF-42'], ['Payment amount', '-$1,234.50']]);
  expect(screen.getByRole('button', { name: 'Delete payment' })).toBeEnabled();
 });

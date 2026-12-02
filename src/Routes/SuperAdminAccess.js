@@ -1,6 +1,6 @@
 import { useContext } from 'react';
-import { Typography, Container } from '@mui/material';
 import { context } from '../App';
+import AccessDeniedNotice from '../Components/Design/AccessDeniedNotice';
 
 // Super admin is a real access_level value in the users table — sits above
 // "Admin" / "Manager" / "User". Gate destructive admin-of-admin actions
@@ -11,16 +11,12 @@ export const isSuperAdmin = loggedInUser => {
    return access === 'super admin';
 };
 
+export const superAdminAccessNotice = 'Only super admins can open this page.';
+
 const SuperAdminProtectedAccessRoute = ({ children }) => {
    const { loggedInUser } = useContext(context);
    if (isSuperAdmin(loggedInUser)) return children;
-   return (
-      <Container style={{ textAlign: 'center', paddingTop: 40 }}>
-         <Typography variant='h3'>Unauthorized</Typography>
-         <Typography variant='body1'>This page is restricted to super admins.</Typography>
-         <Typography variant='body2'>If this is in error, please notify your administrator.</Typography>
-      </Container>
-   );
+   return <AccessDeniedNotice accessLevel={loggedInUser?.accessLevel}>{superAdminAccessNotice}</AccessDeniedNotice>;
 };
 
 export default SuperAdminProtectedAccessRoute;

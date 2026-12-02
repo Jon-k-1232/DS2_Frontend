@@ -256,7 +256,8 @@ test('only Manager, Admin and Super Admin get the tab; Employee and Owner make n
    }
    for (const accessLevel of ['employee', 'Owner']) {
       const view = renderExplain({ accessLevel });
-      expect(screen.getByText('Unauthorized')).toBeVisible();
+      expect(screen.getByRole('alert')).toHaveTextContent('Only managers, admins and super admins can explain an account.');
+      expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/time-tracking/upload');
       view.unmount();
    }
    expect(fetchAccountExplanation).not.toHaveBeenCalled();

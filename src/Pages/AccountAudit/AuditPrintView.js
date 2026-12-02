@@ -35,7 +35,7 @@ export default function AuditPrintView({ audit }) {
       <Box sx={{ p: 4, color: '#000', backgroundColor: '#fff', '@media print': { p: 2 } }} className='audit-print-root'>
          <Stack direction='row' justifyContent='space-between' alignItems='flex-start'>
             <Box>
-               <Typography variant='h4' sx={{ fontWeight: 700 }}>Account Audit Report</Typography>
+               <Typography variant='h4' sx={{ fontWeight: 700 }}>Account audit report</Typography>
                <Typography variant='body1' sx={{ mt: 0.5 }}>
                   {customer.display_name} {customer.customer_id ? `(ID ${customer.customer_id})` : ''}
                </Typography>
@@ -77,7 +77,7 @@ export default function AuditPrintView({ audit }) {
          <SectionHeader>Lifetime totals</SectionHeader>
          <Row label='Original statement totals (includes balance forward)' value={formatCurrency(totals.total_invoiced)} />
          <Row label='Total payments recorded (lifetime)' value={formatCurrency(totals.total_paid)} />
-         <Row label='Total transactions' value={formatCurrency(totals.total_transactions)} />
+         <Row label='Total work entries' value={formatCurrency(totals.total_transactions)} />
          <Row label='Total write-offs (lifetime)' value={formatCurrency(totals.total_writeoffs)} />
 
          <SectionHeader>Audit balance breakdown</SectionHeader>
@@ -105,7 +105,7 @@ export default function AuditPrintView({ audit }) {
                   <thead>
                      <tr>
                         <th>Established</th>
-                        <th>Name / Type</th>
+                        <th>Name / type</th>
                         <th>Form</th>
                         <th align='right'>Starting</th>
                         <th align='right'>Drawn</th>

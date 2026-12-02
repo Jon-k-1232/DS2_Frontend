@@ -9,13 +9,13 @@ describe('CascadeImpactPanel', () => {
 
    it('shows "Transaction updated" for any side effect', () => {
       render(<CascadeImpactPanel sideEffects={[{ type: 'reviewer_corrections_written' }]} />);
-      expect(screen.getByText('Transaction updated')).toBeInTheDocument();
+      expect(screen.getByText('Work entry updated')).toBeInTheDocument();
       expect(screen.queryByText(/AI training example/)).not.toBeInTheDocument();
    });
 
    it('adds the AI-training line when training_example_written is present', () => {
       render(<CascadeImpactPanel sideEffects={[{ type: 'training_example_written' }]} />);
-      expect(screen.getByText('Transaction updated')).toBeInTheDocument();
+      expect(screen.getByText('Work entry updated')).toBeInTheDocument();
       expect(screen.getByText(/AI training example recorded for the learning loop/)).toBeInTheDocument();
    });
 

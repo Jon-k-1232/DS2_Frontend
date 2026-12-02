@@ -94,12 +94,12 @@ export default function DeleteWorkDescription({ customerData, setCustomerData, w
       <Box sx={{ maxWidth: 720 }}>
         <SummaryCard label='Work description details'>
           <DetailRows rows={[
-            ['Created on:', selectedItems.createdAt ? formatDate(selectedItems.createdAt) : 'N/A', recordDate(selectedItems.createdAt)],
-            ['Created by:', <ActorName id={selectedItems.createdByUserID} name={workDescriptionData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===selectedItems.createdByUserID)?.display_name}/>],
-            ['Active:', selectedItems.isGeneralWorkDescriptionActive !== null ? String(selectedItems.isGeneralWorkDescriptionActive) : 'N/A'],
-            ['Estimated time:', selectedItems.estimatedTime || 'N/A'],
-            ['General Work Description ID:', selectedItems.generalWorkDescriptionID || 'N/A'],
-            ['General Work Description:', selectedItems.generalWorkDescription || 'N/A']
+            ['Created on', selectedItems.createdAt ? formatDate(selectedItems.createdAt) : 'N/A', recordDate(selectedItems.createdAt)],
+            ['Created by', <ActorName id={selectedItems.createdByUserID} name={workDescriptionData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===selectedItems.createdByUserID)?.display_name}/>],
+            ['Active', selectedItems.isGeneralWorkDescriptionActive],
+            ['Estimated time', selectedItems.estimatedTime || 'N/A'],
+            ['General work description ID', selectedItems.generalWorkDescriptionID || 'N/A'],
+            ['General work description', selectedItems.generalWorkDescription || 'N/A']
           ]} />
         </SummaryCard>
 

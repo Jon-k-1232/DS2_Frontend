@@ -69,12 +69,12 @@ test('an unlisted ID column is offered in the Columns menu and starts hidden', a
       rows: treeGrid.rows.map(row => ({ ...row, billing_entity_id: 900101 }))
    } } };
    render(<MemoryRouter><CustomerProfileInvoices profileData={withEntity} /></MemoryRouter>);
-   expect(screen.queryByRole('columnheader', { name: 'Billing entity ID' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('columnheader', { name: 'Billing business ID' })).not.toBeInTheDocument();
    fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
-   const toggle = screen.getByRole('checkbox', { name: 'Billing entity ID' });
+   const toggle = screen.getByRole('checkbox', { name: 'Billing business ID' });
    expect(toggle).not.toBeChecked();
    fireEvent.click(toggle);
-   expect(await screen.findByRole('columnheader', { name: 'Billing entity ID' })).toBeInTheDocument();
+   expect(await screen.findByRole('columnheader', { name: 'Billing business ID' })).toBeInTheDocument();
    expect(screen.getByRole('cell', { name: '900101' })).toBeInTheDocument();
 });
 

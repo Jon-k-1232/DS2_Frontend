@@ -88,7 +88,7 @@ export default function WipAgingPage() {
          dateColumn({ field: 'oldest_date', headerName: 'Oldest', width: 120 }),
          {
             field: 'days_old',
-            headerName: 'Days Old',
+            headerName: 'Days old',
             width: 100,
             type: 'number',
             valueFormatter: params => (params.value == null ? '—' : params.value)
@@ -103,16 +103,16 @@ export default function WipAgingPage() {
    return (
       <Stack spacing={2}>
          <PageHeader
-            title='WIP / Unbilled Aging'
-            subtitle='Billable work performed but not yet invoiced, aged from the transaction date.'
+            title='WIP / unbilled aging'
+            subtitle='Billable work performed but not yet invoiced, aged from the work entry date.'
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
          {/* The tiles show exactly when the grid below does. */}
          {!(!ready && exclusionsError) && data && !error && (
             <StatTileGroup>
-               <StatTile title='Total Unbilled' value={formatMoney(summary.unbilled)}
+               <StatTile title='Total unbilled' value={formatMoney(summary.unbilled)}
                   explanation='Unbilled value across the clients shown.' />
-               <StatTile title='Total Hours' value={formatQuantity(summary.hours)}
+               <StatTile title='Total hours' value={formatQuantity(summary.hours)}
                   explanation='Unbilled hours across the clients shown.' />
                <StatTile title='Clients' value={rows.length.toLocaleString('en-US')}
                   explanation='Number of rows shown, including clients with only held or future-dated work and any "Unassigned tracker work" row.' />

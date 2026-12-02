@@ -143,7 +143,8 @@ test('Retry on the Explain URL repeats the failed profile request before loading
 for (const accessLevel of ['employee', 'Owner']) {
    test(`${accessLevel} opening the Explain URL gets no tab and makes no Explain or flags request`, async () => {
       renderProfile('/clients/7/explain', accessLevel);
-      expect(await screen.findByText('Unauthorized')).toBeVisible();
+      expect(await screen.findByText('Only managers, admins and super admins can explain an account.')).toBeVisible();
+      expect(screen.getByRole('link', { name: 'Back to home' })).toBeInTheDocument();
       expect(screen.queryByRole('tab', { name: 'Explain this account' })).not.toBeInTheDocument();
       expect(screen.queryByRole('tab', { selected: true })).not.toBeInTheDocument();
       expect(fetchAccountExplanation).not.toHaveBeenCalled();

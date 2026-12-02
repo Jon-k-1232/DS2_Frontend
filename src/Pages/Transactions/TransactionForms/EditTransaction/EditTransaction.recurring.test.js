@@ -13,10 +13,10 @@ test.each([
  render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><EditTransaction customerData={{}} transactionData={{transaction_id:42,customer_id:17,customer_name:'Local client',transaction_type:'Charge',total_transaction:75,...lock}} /></context.Provider></MemoryRouter>);
  expect(screen.getByRole('alert')).toBeVisible();
  expect(screen.getAllByRole('definition')).toHaveLength(11);
- expect(screen.getByRole('definition',{name:'Client Name:'})).toBeVisible();
- expect(screen.getByRole('definition',{name:'Client Name:'})).toHaveTextContent(/^Local client$/);
- expect(screen.getByRole('definition',{name:'Total Transaction:'})).toBeVisible();
- expect(screen.getByRole('definition',{name:'Total Transaction:'})).toHaveTextContent(/^\$75\.00$/);
+ expect(screen.getByRole('definition',{name:'Client name'})).toBeVisible();
+ expect(screen.getByRole('definition',{name:'Client name'})).toHaveTextContent(/^Local client$/);
+ expect(screen.getByRole('definition',{name:'Entry total'})).toBeVisible();
+ expect(screen.getByRole('definition',{name:'Entry total'})).toHaveTextContent(/^\$75\.00$/);
  expect(screen.queryByRole('button',{name:/^Save (time entry|charge)$/})).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:/submit/i})).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:/delete/i})).not.toBeInTheDocument();

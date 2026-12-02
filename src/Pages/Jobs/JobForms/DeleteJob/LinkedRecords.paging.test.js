@@ -36,7 +36,7 @@ describe.each([
       expect(axios.get.mock.calls.at(-1)[1].params).toEqual({ [kind]: 1, page: 2, limit: 100 });
       fireEvent.click(screen.getByRole('button', { name: 'Load more linked jobs' }));
       expect(await screen.findByText('Showing 250 of 250 linked jobs.')).toBeInTheDocument();
-      expect(screen.getByText('Linked Jobs: 250 rows')).toBeInTheDocument();
+      expect(screen.getByText('Linked jobs: 250 rows')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Load more linked jobs' })).not.toBeInTheDocument();
    });
 
@@ -47,7 +47,7 @@ describe.each([
       axios.get.mockRejectedValueOnce(new Error('Offline'));
       fireEvent.click(screen.getByRole('button', { name: 'Load more linked jobs' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load more linked jobs.');
-      expect(screen.getByText('Linked Jobs: 100 rows')).toBeInTheDocument();
+      expect(screen.getByText('Linked jobs: 100 rows')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Load more linked jobs' }));
       expect(await screen.findByText('Showing 200 of 250 linked jobs.')).toBeInTheDocument();
    });
@@ -61,7 +61,7 @@ describe.each([
       fireEvent.click(screen.getByRole('button', { name: 'Load more linked jobs' }));
       const retry = await screen.findByRole('button', { name: 'Retry' });
       expect(screen.getByText('Showing 100 of 250 linked jobs.')).toBeInTheDocument();
-      expect(screen.getByText('Linked Jobs: 100 rows')).toBeInTheDocument();
+      expect(screen.getByText('Linked jobs: 100 rows')).toBeInTheDocument();
       fireEvent.click(retry);
       expect(await screen.findByText('Showing 200 of 250 linked jobs.')).toBeInTheDocument();
       expect(axios.get.mock.calls.at(-1)[1].params.page).toBe(2);
@@ -80,7 +80,7 @@ describe.each([
       expect(deleteButton()).toBeDisabled();
       fireEvent.click(retry);
       expect(await screen.findByText('Showing 100 of 250 linked jobs.')).toBeInTheDocument();
-      expect(screen.getByText('Linked Jobs: 100 rows')).toBeInTheDocument();
+      expect(screen.getByText('Linked jobs: 100 rows')).toBeInTheDocument();
       expect(axios.get.mock.calls.map(([, options]) => options.params.page)).toEqual([1, 1]);
       expect(screen.getByRole('button', { name: 'Load more linked jobs' })).toBeEnabled();
       expect(deleteButton()).toBeDisabled();
@@ -158,7 +158,7 @@ describe.each([
       fireEvent.click(screen.getByRole('button', { name: 'Load more linked jobs' }));
       expect(await screen.findByRole('button', { name: 'Retry' })).toBeEnabled();
       expect(screen.getByText('Showing 80 of 90 linked jobs.')).toBeInTheDocument();
-      expect(screen.getByText('Linked Jobs: 80 rows')).toBeInTheDocument();
+      expect(screen.getByText('Linked jobs: 80 rows')).toBeInTheDocument();
    });
 
    test('a job repeated within a later page is listed once', async () => {
@@ -167,7 +167,7 @@ describe.each([
       await screen.findByText('Showing 100 of 102 linked jobs.');
       fireEvent.click(screen.getByRole('button', { name: 'Load more linked jobs' }));
       expect(await screen.findByText('Showing 101 of 102 linked jobs.')).toBeInTheDocument();
-      expect(screen.getByText('Linked Jobs: 101 rows')).toBeInTheDocument();
+      expect(screen.getByText('Linked jobs: 101 rows')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Load more linked jobs' })).toBeEnabled();
    });
 
@@ -175,7 +175,7 @@ describe.each([
       axios.get.mockResolvedValue(reply([...jobs.slice(0, 99), jobs[0]], 100));
       mount(page);
       expect(await screen.findByText('Showing 99 of 100 linked jobs.')).toBeInTheDocument();
-      expect(screen.getByText('Linked Jobs: 99 rows')).toBeInTheDocument();
+      expect(screen.getByText('Linked jobs: 99 rows')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Load more linked jobs' })).toBeEnabled();
    });
 });
@@ -194,8 +194,8 @@ const history = {
 
 const withTotal = total => ({ ...jobData, dependencies: { ...jobData.dependencies, transactionsCount: total } });
 const onlyFirst100 = { ...history, customerTransactionData: { customerTransactions: transactions.slice(0, 100) } };
-const loadAll = async () => fireEvent.click(await screen.findByRole('button', { name: 'Load all linked transactions' }));
-const loadButton = () => screen.queryByRole('button', { name: 'Load all linked transactions' });
+const loadAll = async () => fireEvent.click(await screen.findByRole('button', { name: 'Load all linked work entries' }));
+const loadButton = () => screen.queryByRole('button', { name: 'Load all linked work entries' });
 
 // The paged transaction list covers every job, so other jobs' records are mixed in.
 const elsewhere = range(150, id => ({ transaction_id: 1000 + id, customer_id: 4, customer_job_id: 50 }));
@@ -210,14 +210,14 @@ const listCalls = () => axios.get.mock.calls.filter(([url]) => isTransactionList
 beforeEach(() => axios.get.mockReset());
 afterEach(() => jest.restoreAllMocks());
 
-test('linked transactions load past 100 across every version of the job', async () => {
+test('linked work entries load past 100 across every version of the job', async () => {
    serve(history);
    deleteJobPage(withTotal(150));
-   expect(await screen.findByText('Linked Transactions: 100 rows')).toBeInTheDocument();
-   expect(screen.getByText('Showing 100 of 150 linked transactions.')).toBeInTheDocument();
+   expect(await screen.findByText('Linked work entries: 100 rows')).toBeInTheDocument();
+   expect(screen.getByText('Showing 100 of 150 linked work entries.')).toBeInTheDocument();
    await loadAll();
-   expect(await screen.findByText('Showing 150 of 150 linked transactions.')).toBeInTheDocument();
-   expect(screen.getByText('Linked Transactions: 150 rows')).toBeInTheDocument();
+   expect(await screen.findByText('Showing 150 of 150 linked work entries.')).toBeInTheDocument();
+   expect(screen.getByText('Linked work entries: 150 rows')).toBeInTheDocument();
    expect(loadButton()).not.toBeInTheDocument();
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
    expect(listCalls()).toHaveLength(0);
@@ -227,8 +227,8 @@ test('when the client history stops at 100 of 130, the transaction list supplies
    serve(onlyFirst100, everyTransaction);
    deleteJobPage(withTotal(130));
    await loadAll();
-   expect(await screen.findByText('Showing 130 of 130 linked transactions.')).toBeInTheDocument();
-   expect(screen.getByText('Linked Transactions: 130 rows')).toBeInTheDocument();
+   expect(await screen.findByText('Showing 130 of 130 linked work entries.')).toBeInTheDocument();
+   expect(screen.getByText('Linked work entries: 130 rows')).toBeInTheDocument();
    expect(listCalls()).toEqual([1, 2, 3].map(page => ({ page, limit: 100 })));
    expect(loadButton()).not.toBeInTheDocument();
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -244,13 +244,13 @@ test('a failed transaction page keeps the loaded rows and can be tried again', a
    jest.spyOn(console, 'error').mockImplementation(() => {});
    deleteJobPage(withTotal(130));
    await loadAll();
-   expect(await screen.findByText('Unable to load all linked transactions. Try again.')).toBeInTheDocument();
-   expect(screen.getByText('Linked Transactions: 115 rows')).toBeInTheDocument();
-   expect(screen.getByText('Showing 115 of 130 linked transactions.')).toBeInTheDocument();
+   expect(await screen.findByText('Unable to load all linked work entries. Try again.')).toBeInTheDocument();
+   expect(screen.getByText('Linked work entries: 115 rows')).toBeInTheDocument();
+   expect(screen.getByText('Showing 115 of 130 linked work entries.')).toBeInTheDocument();
    fail = false;
    await loadAll();
-   expect(await screen.findByText('Showing 130 of 130 linked transactions.')).toBeInTheDocument();
-   expect(screen.getByText('Linked Transactions: 130 rows')).toBeInTheDocument();
+   expect(await screen.findByText('Showing 130 of 130 linked work entries.')).toBeInTheDocument();
+   expect(screen.getByText('Linked work entries: 130 rows')).toBeInTheDocument();
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
@@ -264,7 +264,7 @@ test('a repeated transaction page ends the read, is reported as incomplete and c
    });
    deleteJobPage(withTotal(130));
    await loadAll();
-   expect(await screen.findByRole('alert')).toHaveTextContent('This list is incomplete: only 100 of 130 linked transactions could be loaded.');
+   expect(await screen.findByRole('alert')).toHaveTextContent('This list is incomplete: only 100 of 130 linked work entries could be loaded.');
    expect(listCalls()).toHaveLength(2);
    expect(loadButton()).toBeEnabled();
 });
@@ -273,8 +273,8 @@ test('a total that neither read can reach is reported as incomplete', async () =
    serve(history, transactions);
    deleteJobPage(withTotal(175));
    await loadAll();
-   expect(await screen.findByRole('alert')).toHaveTextContent('only 150 of 175 linked transactions');
-   expect(screen.getByText('Linked Transactions: 150 rows')).toBeInTheDocument();
+   expect(await screen.findByRole('alert')).toHaveTextContent('only 150 of 175 linked work entries');
+   expect(screen.getByText('Linked work entries: 150 rows')).toBeInTheDocument();
    expect(listCalls()).toHaveLength(2);
 });
 
@@ -282,9 +282,9 @@ test('without a total, the same 100 transactions are never called complete', asy
    serve(onlyFirst100, transactions.slice(0, 100));
    deleteJobPage(jobData);
    await loadAll();
-   expect(await screen.findByRole('alert')).toHaveTextContent('This list may be incomplete: no further linked transactions were returned.');
-   expect(screen.getByText('Showing 100 linked transactions.')).toBeInTheDocument();
-   expect(screen.queryByText(/of 100 linked transactions/)).not.toBeInTheDocument();
+   expect(await screen.findByRole('alert')).toHaveTextContent('This list may be incomplete: no further linked work entries were returned.');
+   expect(screen.getByText('Showing 100 linked work entries.')).toBeInTheDocument();
+   expect(screen.queryByText(/of 100 linked work entries/)).not.toBeInTheDocument();
    expect(listCalls()).toHaveLength(2);
    expect(loadButton()).toBeEnabled();
 });
@@ -294,8 +294,8 @@ test('without a total, a 101st transaction in the transaction list is reached', 
    serve(onlyFirst100, [...transactions.slice(0, 100), ...elsewhere, transactions[100]]);
    deleteJobPage(jobData);
    await loadAll();
-   expect(await screen.findByText('Showing 101 linked transactions.')).toBeInTheDocument();
-   expect(screen.getByText('Linked Transactions: 101 rows')).toBeInTheDocument();
+   expect(await screen.findByText('Showing 101 linked work entries.')).toBeInTheDocument();
+   expect(screen.getByText('Linked work entries: 101 rows')).toBeInTheDocument();
    expect(await screen.findByRole('alert')).toHaveTextContent('This list may be incomplete: no total was reported');
    expect(listCalls()).toEqual([1, 2, 3, 4].map(page => ({ page, limit: 100 })));
    expect(loadButton()).toBeEnabled();
@@ -305,10 +305,10 @@ test('100 transactions from the client data, with no total, still lead to the 10
    const own = range(101, id => ({ transaction_id: id, customer_id: 3, customer_job_id: 9 }));
    serve({ ...history, customerTransactionData: { customerTransactions: own.slice(0, 100) } }, own);
    deleteJobPage({ customer_job_id: 9, customer_id: 3 }, { transactionsList: { activeTransactionsData: { grid: { rows: own.slice(0, 100) } } } });
-   expect(await screen.findByText('Linked Transactions: 100 rows')).toBeInTheDocument();
+   expect(await screen.findByText('Linked work entries: 100 rows')).toBeInTheDocument();
    await loadAll();
-   expect(await screen.findByText('Showing 101 linked transactions.')).toBeInTheDocument();
-   expect(screen.getByText('Linked Transactions: 101 rows')).toBeInTheDocument();
+   expect(await screen.findByText('Showing 101 linked work entries.')).toBeInTheDocument();
+   expect(screen.getByText('Linked work entries: 101 rows')).toBeInTheDocument();
 });
 
 test('without a total, further transactions are listed but not called complete', async () => {
@@ -316,31 +316,31 @@ test('without a total, further transactions are listed but not called complete',
    deleteJobPage(jobData);
    await loadAll();
    expect(await screen.findByRole('alert')).toHaveTextContent('This list may be incomplete: no total was reported');
-   expect(screen.getByText('Showing 150 linked transactions.')).toBeInTheDocument();
-   expect(screen.getByText('Linked Transactions: 150 rows')).toBeInTheDocument();
+   expect(screen.getByText('Showing 150 linked work entries.')).toBeInTheDocument();
+   expect(screen.getByText('Linked work entries: 150 rows')).toBeInTheDocument();
 });
 
 test('without a transaction history in the client data, a 101st transaction in the transaction list is reached', async () => {
    serve({ ...history, customerTransactionData: undefined }, [...transactions.slice(0, 100), ...elsewhere, transactions[100]]);
    deleteJobPage(jobData);
    await loadAll();
-   expect(await screen.findByText('Showing 101 linked transactions.')).toBeInTheDocument();
-   expect(screen.getByText('Linked Transactions: 101 rows')).toBeInTheDocument();
+   expect(await screen.findByText('Showing 101 linked work entries.')).toBeInTheDocument();
+   expect(screen.getByText('Linked work entries: 101 rows')).toBeInTheDocument();
    expect(listCalls()).toEqual([1, 2, 3, 4].map(page => ({ page, limit: 100 })));
-   expect(screen.queryByText('Unable to load all linked transactions. Try again.')).not.toBeInTheDocument();
+   expect(screen.queryByText('Unable to load all linked work entries. Try again.')).not.toBeInTheDocument();
 });
 
 test('a transaction list reply without records is reported and the listed transactions stay', async () => {
    axios.get.mockResolvedValue({ data: { ...history, customerTransactionData: undefined } });
    deleteJobPage(jobData);
-   fireEvent.click(await screen.findByRole('button', { name: 'Load all linked transactions' }));
-   expect(await screen.findByText('Unable to load all linked transactions. Try again.')).toBeInTheDocument();
-   expect(screen.getByText('Linked Transactions: 100 rows')).toBeInTheDocument();
-   await waitFor(() => expect(screen.getByRole('button', { name: 'Load all linked transactions' })).toBeEnabled());
+   fireEvent.click(await screen.findByRole('button', { name: 'Load all linked work entries' }));
+   expect(await screen.findByText('Unable to load all linked work entries. Try again.')).toBeInTheDocument();
+   expect(screen.getByText('Linked work entries: 100 rows')).toBeInTheDocument();
+   await waitFor(() => expect(screen.getByRole('button', { name: 'Load all linked work entries' })).toBeEnabled());
 });
 
-test('fewer than 100 linked transactions need no further load', async () => {
+test('fewer than 100 linked work entries need no further load', async () => {
    deleteJobPage({ ...jobData, dependencies: { ...jobData.dependencies, transactions: transactions.slice(0, 3) } });
-   expect(await screen.findByText('Linked Transactions: 3 rows')).toBeInTheDocument();
-   expect(screen.queryByRole('button', { name: 'Load all linked transactions' })).not.toBeInTheDocument();
+   expect(await screen.findByText('Linked work entries: 3 rows')).toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Load all linked work entries' })).not.toBeInTheDocument();
 });

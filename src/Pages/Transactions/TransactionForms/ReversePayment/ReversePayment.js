@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { context } from '../../../../App';
 import { postReversePayment } from '../../../../Services/ApiCalls/PostCalls';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
+import AccessDeniedNotice from '../../../../Components/Design/AccessDeniedNotice';
 
 const fmtMoney = v => `$${Math.abs(Number(v || 0)).toFixed(2)}`;
 
@@ -57,7 +58,7 @@ export default function ReversePayment({ paymentData, customerData, setCustomerD
       }
    };
 
-   if (!['admin','super admin'].includes((loggedInUser.accessLevel || '').toLowerCase())) return <Alert severity='info'>Only admins may reverse a payment.</Alert>;
+   if (!['admin','super admin'].includes((loggedInUser.accessLevel || '').toLowerCase())) return <AccessDeniedNotice accessLevel={loggedInUser.accessLevel}>Only admins and super admins can reverse a payment (NSF).</AccessDeniedNotice>;
 
    if (!hasPayment) {
       return <Alert severity='info'>Select a payment from the Payments grid first.</Alert>;

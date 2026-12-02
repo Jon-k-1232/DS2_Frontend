@@ -8,6 +8,7 @@ import PageHeader from '../../Components/Design/PageHeader';
 import {StatTile,StatTileGroup} from '../../Components/Design/SummaryCard';
 import {DetailRows} from '../../Components/Design/DetailSection';
 import {SectionSkeleton} from '../../Components/Design/AsyncState';
+import AccessDeniedNotice from '../../Components/Design/AccessDeniedNotice';
 import {formatDate} from '../../Components/Design/gridFormatters';
 export default function EntityReviewPage(){
  const {loggedInUser}=useContext(context);const admin=['admin','super admin'].includes((loggedInUser?.accessLevel || '').toLowerCase());
@@ -17,7 +18,7 @@ export default function EntityReviewPage(){
  const [loaded,setLoaded]=useState(false),[loadError,setLoadError]=useState('');
  const load=useCallback(async()=>{setLoading(true);setLoaded(false);setError('');setLoadError('');setRows([]);try{const data=await entitiesCall(`/review?limit=25&offset=${offset}`);setRows(data.reviews);setTotal(data.totalCount);setLoaded(true);}catch(e){setLoadError(entityError(e));}finally{setLoading(false);}},[offset]);
  useEffect(()=>{if(admin)load();},[admin,load]);
- if(!admin)return <Alert severity='info'>Only admins can resolve a business assignment. Other work remains available.</Alert>;
+ if(!admin)return <AccessDeniedNotice accessLevel={loggedInUser?.accessLevel}>Only admins and super admins can resolve a business assignment.</AccessDeniedNotice>;
  const choose=(row,key,value)=>setDrafts(d=>({...d,[row.review_id]:{...d[row.review_id],[key]:value}}));
  const resolve=async row=>{if(gate.current)return;gate.current=true;setBusy(true);setError('');try{await entitiesCall(`/review/${row.review_id}/resolve`,'post',{...drafts[row.review_id],expectedSourceHash:row.sourceHash});await load();}catch(e){setError(entityError(e));}finally{gate.current=false;setBusy(false);}};
  const cardRows=row=>[

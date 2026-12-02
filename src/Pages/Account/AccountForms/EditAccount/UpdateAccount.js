@@ -123,7 +123,7 @@ export default function UpdateAccount() {
          {/* `saving` stays true through the post-save reload, so nothing typed now is wiped by it. */}
          <Grid container spacing={2}>
             <Grid item xs={12} sm={6}>
-               <TextField size='small' fullWidth label='Business Name' variant='outlined' disabled={saving} value={accountData.accountName} onChange={e => updateAccountData('accountName', e.target.value)} />
+               <TextField size='small' fullWidth label='Business name' variant='outlined' disabled={saving} value={accountData.accountName} onChange={e => updateAccountData('accountName', e.target.value)} />
             </Grid>
             <Grid item xs={12} sm={6}>
                <Autocomplete
@@ -131,7 +131,7 @@ export default function UpdateAccount() {
                   fullWidth
                   options={TYPE_OPTIONS}
                   disabled={saving}
-                  renderInput={params => <TextField {...params} fullWidth size='small' label='Account Type' variant='outlined' />}
+                  renderInput={params => <TextField {...params} fullWidth size='small' label='Account type' variant='outlined' />}
                   value={accountData.accountType}
                   onChange={(e, newValue) => updateAccountData('accountType', newValue)}
                />
@@ -140,7 +140,7 @@ export default function UpdateAccount() {
                <TextField
                   size='small'
                   fullWidth
-                  label='Statement To Appear On Invoices'
+                  label='Statement to appear on invoices'
                   variant='outlined'
                   disabled={saving}
                   value={accountData.accountStatement}
@@ -151,7 +151,7 @@ export default function UpdateAccount() {
                <TextField
                   size='small'
                   fullWidth
-                  label='Interest Statement To Appear On Invoices'
+                  label='Interest statement to appear on invoices'
                   variant='outlined'
                   disabled={saving}
                   value={accountData.accountInterestStatement}
@@ -163,7 +163,7 @@ export default function UpdateAccount() {
                   size='small'
                   fullWidth
                   variant='outlined'
-                  label='Interest Rate On Unpaid Invoices'
+                  label='Interest rate on unpaid invoices'
                   type='number'
                   disabled={saving}
                   value={accountData.interestForInvoices}

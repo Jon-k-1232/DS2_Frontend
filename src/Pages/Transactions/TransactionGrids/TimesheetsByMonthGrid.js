@@ -125,7 +125,7 @@ export default function TimesheetsByMonthGrid({ selectedUserID, setSelectedRowDa
             <CircularProgress />
          ) : (
             <PaginationGrid
-               title='Timesheets By Month'
+               title='Timesheets by month'
                tableData={enhancedGrid}
                passedHeight={window.innerHeight - 550}
                paginationModel={paginationModel}

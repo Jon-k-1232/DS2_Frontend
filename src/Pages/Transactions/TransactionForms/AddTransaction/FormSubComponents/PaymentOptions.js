@@ -42,7 +42,7 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                onChange={handleAutocompleteChange('formOfPayment')}
                getOptionLabel={option => (option ? option.toString() : undefined)}
                options={paymentForms}
-               renderInput={params => <TextField {...params} fullWidth size='small' label='Form Of Payment' variant='outlined' />}
+               renderInput={params => <TextField {...params} fullWidth size='small' label='Form of payment' variant='outlined' />}
             />
          </Grid>
          {(formOfPayment !== 'Retainer' && formOfPayment !== 'Prepayment') && (
@@ -52,7 +52,7 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                   variant='outlined'
                   size='small'
                   type='string'
-                  label='Payment Reference Number'
+                  label='Payment reference number'
                   value={paymentReferenceNumber}
                   onChange={handleFieldChange('paymentReferenceNumber')}
                />
@@ -67,7 +67,7 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                variant='outlined'
                size='small'
                type='number'
-               label={page === 'editRetainer' ? 'Starting Amount' : 'Payment Amount'}
+               label={page === 'editRetainer' ? 'Starting amount' : 'Payment amount'}
                value={shownAmount(unitCost)}
                onChange={e => setSelectedItems(prevItems => ({ ...prevItems, unitCost: stripSign(e.target.value) }))}
             />
@@ -79,7 +79,7 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                   variant='outlined'
                   size='small'
                   type='number'
-                  label='Remaining Amount'
+                  label='Remaining amount'
                   value={shownAmount(currentAmount)}
                   onChange={e => setSelectedItems(prevItems => ({ ...prevItems, currentAmount: stripSign(e.target.value) }))}
                />

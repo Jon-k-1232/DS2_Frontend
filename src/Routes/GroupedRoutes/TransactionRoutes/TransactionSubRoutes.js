@@ -63,13 +63,13 @@ export default function TransactionSubRoutes({ customerData, setCustomerData }) 
 
 const fetchMenuOptions = (navigate,state) => [
    {
-      display: 'Delete Transaction',
+      display: 'Delete work entry',
       value: 'deleteTimeOrCharge',
       route: '/transactions/customerTransactions/deleteTimeOrCharge',
       onClick: () => navigate('/transactions/customerTransactions/deleteTimeOrCharge',{state})
    },
    {
-      display: 'Edit Transaction',
+      display: 'Edit work entry',
       value: 'editTransaction',
       route: '/transactions/customerTransactions/editTransaction',
       onClick: () => navigate('/transactions/customerTransactions/editTransaction',{state})

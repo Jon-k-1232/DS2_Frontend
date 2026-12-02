@@ -29,14 +29,14 @@ beforeEach(() => postEditCustomerJob.mockReset());
 test('lookup lists that arrive after the job show the saved type as active, and other edits survive', async () => {
    postEditCustomerJob.mockResolvedValue({ status: 200, message: 'Saved.' });
    const { rerender } = render(view(notLoaded));
-   expect(screen.getByLabelText('Type Of Job')).toHaveValue('Alpha Return');
-   fireEvent.change(screen.getByLabelText('Job Notes'), { target: { value: 'edited note' } });
+   expect(screen.getByLabelText('Type of job')).toHaveValue('Alpha Return');
+   fireEvent.change(screen.getByLabelText('Job notes'), { target: { value: 'edited note' } });
 
    rerender(view(loaded));
 
-   expect(screen.getByLabelText('Type Of Job')).toHaveValue('Alpha Return');
-   expect(screen.getByLabelText('Filter Job Types By Category')).toHaveValue('Tax');
-   expect(screen.getByLabelText('Job Notes')).toHaveValue('edited note');
+   expect(screen.getByLabelText('Type of job')).toHaveValue('Alpha Return');
+   expect(screen.getByLabelText('Filter job types by category')).toHaveValue('Tax');
+   expect(screen.getByLabelText('Job notes')).toHaveValue('edited note');
    fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
    await waitFor(() => expect(postEditCustomerJob).toHaveBeenCalled());
    expect(postEditCustomerJob.mock.calls[0][0].jobTypeID).toBe(1);
@@ -47,15 +47,15 @@ test('a job record without a category id takes the category from the type loaded
    postEditCustomerJob.mockResolvedValue({ status: 200, message: 'Saved.' });
    const { customer_job_category_id, customer_job_category, ...bareJob } = jobData;
    const { rerender } = render(view(notLoaded, bareJob));
-   expect(screen.getByLabelText('Filter Job Types By Category')).toHaveValue('');
+   expect(screen.getByLabelText('Filter job types by category')).toHaveValue('');
 
    rerender(view(loaded, bareJob));
 
-   expect(screen.getByLabelText('Filter Job Types By Category')).toHaveValue('Tax');
-   expect(screen.getByLabelText('Type Of Job')).toHaveValue('Alpha Return');
+   expect(screen.getByLabelText('Filter job types by category')).toHaveValue('Tax');
+   expect(screen.getByLabelText('Type of job')).toHaveValue('Alpha Return');
    // Held before the list opens: an open list is labelled by the same text, so a second label lookup would match both.
-   const typeInput = screen.getByLabelText('Type Of Job');
-   const categoryInput = screen.getByLabelText('Filter Job Types By Category');
+   const typeInput = screen.getByLabelText('Type of job');
+   const categoryInput = screen.getByLabelText('Filter job types by category');
    fireEvent.keyDown(typeInput, { key: 'ArrowDown' });
    expect(within(screen.getByRole('listbox')).getAllByRole('option').map(option => option.textContent)).toEqual(['Alpha Return']);
    fireEvent.keyDown(typeInput, { key: 'Escape' });
@@ -63,7 +63,7 @@ test('a job record without a category id takes the category from the type loaded
    fireEvent.keyDown(categoryInput, { key: 'ArrowDown' });
    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Tax' }));
 
-   expect(screen.getByLabelText('Type Of Job')).toHaveValue('Alpha Return');
+   expect(screen.getByLabelText('Type of job')).toHaveValue('Alpha Return');
    fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
    await waitFor(() => expect(postEditCustomerJob).toHaveBeenCalled());
    expect(postEditCustomerJob.mock.calls[0][0].jobTypeID).toBe(1);
@@ -71,5 +71,5 @@ test('a job record without a category id takes the category from the type loaded
 
 test('a saved type missing from a loaded list is still labelled inactive', () => {
    render(view({ ...loaded, jobTypesList: { activeJobTypesData: { jobTypesData: [] } } }));
-   expect(screen.getByLabelText('Type Of Job')).toHaveValue('Alpha Return (inactive)');
+   expect(screen.getByLabelText('Type of job')).toHaveValue('Alpha Return (inactive)');
 });

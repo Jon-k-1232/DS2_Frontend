@@ -38,13 +38,13 @@ export default function RecurringOptions({ customerData, selectedItems, setSelec
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <Grid container spacing={2}>
         <Grid item xs={12} sm={6}>
-          <CustomerPicker fullWidth size='small' customerData={customerData} label='Select Client' value={selectedCustomer} onChange={value=>handleAutocompleteChange('selectedCustomer')(null,value)}/>
+          <CustomerPicker fullWidth size='small' customerData={customerData} label='Select client' value={selectedCustomer} onChange={value=>handleAutocompleteChange('selectedCustomer')(null,value)}/>
         </Grid>
         <Grid item xs={12} sm={6}>
-          {renderAutocomplete(selectedBillingDay, handleAutocompleteChange('selectedBillingDay'), billingDays, 'Select Billing Day')}
+          {renderAutocomplete(selectedBillingDay, handleAutocompleteChange('selectedBillingDay'), billingDays, 'Select billing day')}
         </Grid>
         <Grid item xs={12} sm={6}>
-          {renderAutocomplete(selectedFrequency, handleAutocompleteChange('selectedFrequency'), frequencies, 'Select Billing Frequency')}
+          {renderAutocomplete(selectedFrequency, handleAutocompleteChange('selectedFrequency'), frequencies, 'Select billing frequency')}
         </Grid>
         <Grid item xs={12} sm={6}>
           <TextField
@@ -52,7 +52,7 @@ export default function RecurringOptions({ customerData, selectedItems, setSelec
             variant='outlined'
             size='small'
             type='number'
-            label='Recurring Amount'
+            label='Recurring amount'
             value={recurringAmount}
             onChange={handleInputChange('recurringAmount')}
           />
@@ -60,7 +60,7 @@ export default function RecurringOptions({ customerData, selectedItems, setSelec
         <Grid item xs={12} sm={6}>
           <DatePicker
             required
-            label='Select Start Date'
+            label='Select start date'
             value={selectedStartDate || dayjs()}
             onChange={newValue => setSelectedItems(prevItems => ({ ...prevItems, ...startDatePatch(newValue) }))}
             slotProps={{ textField: { variant: 'outlined', size: 'small', fullWidth: true } }}

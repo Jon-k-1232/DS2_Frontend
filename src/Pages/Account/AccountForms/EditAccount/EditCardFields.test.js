@@ -41,16 +41,16 @@ const expectOutlined = (role, name) => {
 test('the user editor outlines its shared text field and autocomplete', () => {
    mount(<EditUser customerData={{}} setCustomerData={jest.fn()} userData={{ user_id: 7, job_title: 'Preparer', access_level: 'Admin' }} />);
    expectOutlined('textbox', 'Role');
-   expectOutlined('combobox', 'Access Level');
+   expectOutlined('combobox', 'Access level');
 });
 
 test('the job editor outlines its shared text field and autocomplete', () => {
    mount(<EditJob customerData={customerData} setCustomerData={jest.fn()} jobData={{ customer_job_id: 9, notes: 'Extension', is_quote: false, is_job_complete: false }} />);
-   expectOutlined('textbox', 'Job Notes');
-   expectOutlined('combobox', 'Type Of Job');
+   expectOutlined('textbox', 'Job notes');
+   expectOutlined('combobox', 'Type of job');
 });
 
 test('the work description editor outlines its shared text field', () => {
    mount(<EditWorkDescription customerData={{}} setCustomerData={jest.fn()} workDescriptionData={{ general_work_description_id: 18, general_work_description: 'Prepare return', estimated_time: 1, is_general_work_description_active: true }} />);
-   expectOutlined('textbox', 'Generalized Work Description');
+   expectOutlined('textbox', 'Generalized work description');
 });

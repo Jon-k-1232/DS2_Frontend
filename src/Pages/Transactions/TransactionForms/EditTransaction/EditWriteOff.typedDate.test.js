@@ -35,7 +35,7 @@ test.each(['2026-02-30', null])('a saved write-off date of %p is refused until a
    expect(screen.getByRole('alert')).toHaveTextContent('Select a valid transaction date.');
    expect(postEditWriteOff).not.toHaveBeenCalled();
 
-   fireEvent.change(screen.getByLabelText('Select Transaction Date'), { target: { value: '2026-02-27' } });
+   fireEvent.change(screen.getByLabelText('Select date'), { target: { value: '2026-02-27' } });
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save write-off' })));
    expect(postEditWriteOff.mock.calls[0][0].selectedDate).toBe('2026-02-27');
 });
@@ -55,7 +55,7 @@ test('a typed future date is refused before the edit is sent, and today is accep
          </context.Provider>
       </MemoryRouter>
    );
-   const date = screen.getByLabelText('Select Transaction Date');
+   const date = screen.getByLabelText('Select date');
 
    fireEvent.change(date, { target: { value: dayjs().add(1, 'day').format('YYYY-MM-DD') } });
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save write-off' })));

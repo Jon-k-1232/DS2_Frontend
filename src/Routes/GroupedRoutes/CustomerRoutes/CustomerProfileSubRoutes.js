@@ -18,7 +18,7 @@ import CustomerProfileExplain from '../../../Pages/Customer/CustomerProfile/Cust
 import scopeProfile from '../../../Pages/Customer/CustomerProfile/scopeProfile';
 import { canExplainAccount } from '../../../Pages/Customer/CustomerProfile/explainText';
 import AuditRecordProtectedAccess, { canAccessAuditRecord } from '../../AuditRecordProtectedAccess';
-import AuditorProtectedAccessRoute, { accountAuditRunHint, canAccessAccountAudit } from '../../AuditorProtectedAccess';
+import AuditorProtectedAccessRoute, { canAccessAccountAudit } from '../../AuditorProtectedAccess';
 import { validId } from '../../routePaths';
 import { context } from '../../../App';
 
@@ -222,7 +222,7 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
                      <Route
                         path='aiAudit'
                         element={
-                           <AuditorProtectedAccessRoute hint={accountAuditRunHint}>
+                           <AuditorProtectedAccessRoute>
                               <CustomerProfileAIAudit profileData={profileData} entityId={entityId} isDefaultBusiness={entityId === defaultId} />
                            </AuditorProtectedAccessRoute>
                         }
@@ -286,7 +286,7 @@ export const fetchMenuOptions = (navigate, showAudit, basePath, showAuditRecord 
    ...(showAudit
       ? [
            {
-              display: 'AI Audit',
+              display: 'AI audit',
               value: 'aiAudit',
               route: `${basePath}/aiAudit`,
               onClick: () => navigate(`${basePath}/aiAudit`)

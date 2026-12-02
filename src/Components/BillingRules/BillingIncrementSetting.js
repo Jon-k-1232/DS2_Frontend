@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Alert, Button, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Button, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { context } from '../../App';
 import { entitiesCall, entityError } from '../../Services/ApiCalls/BillingEntitiesCalls';
 import { putEntityBillingIncrement } from '../../Services/ApiCalls/BillingRulesCalls';
@@ -98,8 +98,8 @@ export default function BillingIncrementSetting({ entityId, reason = '', disable
                   >
                      {BILLING_INCREMENTS.map(minutes => <MenuItem key={minutes} value={minutes}>{billingIncrementLabel(minutes)}</MenuItem>)}
                   </TextField>
-                  <Button variant='outlined' onClick={save} disabled={disabled || busy || choice === state.value} sx={{ alignSelf: 'start' }}>
-                     {busy ? 'Saving…' : 'Save billing increment'}
+                  <Button variant='outlined' onClick={save} disabled={disabled || busy || choice === state.value} sx={{ alignSelf: 'start' }} aria-busy={busy || undefined} startIcon={busy ? <CircularProgress size={16} color='inherit' /> : undefined}>
+                     Save billing increment
                   </Button>
                </>
             )}

@@ -25,10 +25,10 @@ const signedIn = page => render(
    </MemoryRouter>
 );
 const forms = [
-   ['delete job category', 'Created At:', created_at => <DeleteJobCategory customerData={{}} jobCategoryData={{ customer_job_category_id: 1, customer_job_category: 'Tax', created_at }} />],
-   ['delete user', 'Created At:', created_at => <DeleteUser customerData={{}} userData={{ user_id: 99, created_at }} />],
-   ['delete work description', 'Created on:', created_at => <DeleteWorkDescription customerData={{}} workDescriptionData={{ general_work_description_id: 1, created_at }} />],
-   ['edit work description', 'Created on:', created_at => <EditWorkDescription customerData={{}} workDescriptionData={{ general_work_description_id: 1, created_at }} />]
+   ['delete job category', 'Created at', created_at => <DeleteJobCategory customerData={{}} jobCategoryData={{ customer_job_category_id: 1, customer_job_category: 'Tax', created_at }} />],
+   ['delete user', 'Created at', created_at => <DeleteUser customerData={{}} userData={{ user_id: 99, created_at }} />],
+   ['delete work description', 'Created on', created_at => <DeleteWorkDescription customerData={{}} workDescriptionData={{ general_work_description_id: 1, created_at }} />],
+   ['edit work description', 'Created on', created_at => <EditWorkDescription customerData={{}} workDescriptionData={{ general_work_description_id: 1, created_at }} />]
 ];
 
 test('runs west of UTC', () => {

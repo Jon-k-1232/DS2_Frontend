@@ -128,15 +128,15 @@ test('changing the business updates the URL and the header totals and statement 
    renderProfile('/clients/7');
    await screen.findByText('$300.00');
    // The default business counts the newer statement that names no business.
-   expect(detail('Last billed / Due')).toBe('Oct 31, 2026 / Nov 15, 2026');
+   expect(detail('Last billed / due')).toBe('Oct 31, 2026 / Nov 15, 2026');
    expect(detail('Last statement balance')).toBe('$100.00');
 
    await choose(2);
 
    await screen.findByText('$200.00');
    expect(screen.getByTestId('where')).toHaveTextContent(/^\/clients\/7\/statements\?entityId=2$/);
-   expect(screen.getByRole('group', { name: 'Current Balance' })).toHaveTextContent('$200.00');
-   expect(detail('Last billed / Due')).toBe('Aug 31, 2026 / Sep 15, 2026');
+   expect(screen.getByRole('group', { name: 'Current balance' })).toHaveTextContent('$200.00');
+   expect(detail('Last billed / due')).toBe('Aug 31, 2026 / Sep 15, 2026');
    expect(detail('Last statement balance')).toBe('$80.00');
 });
 
@@ -157,7 +157,7 @@ test('the recurring plan follows the plans of the selected business, not the cli
       expect(detail('Billing day')).toBe('5');
       expect(detail('Recurring amount')).toBe('$125.00');
       expect(detail('Recurring start')).toBe('Jan 1, 2026');
-      expect(detail('Recurring end')).toBe('N/A');
+      expect(detail('Recurring end')).toBe('—');
    };
    renderProfile('/clients/7?entityId=2');
    await screen.findByText('$200.00');
@@ -169,7 +169,7 @@ test('the recurring plan follows the plans of the selected business, not the cli
    await screen.findByText('$300.00');
    await waitFor(() => expect(detail('Recurring client')).toBe('No'));
    for (const label of ['Recurring frequency', 'Billing day', 'Recurring amount', 'Recurring start', 'Recurring end']) {
-      expect(detail(label)).toBe('N/A');
+      expect(detail(label)).toBe('—');
    }
 
    await choose(2);
@@ -220,7 +220,7 @@ test('Edit client keeps the contact draft and submits the recurring record for t
    putEditCustomer.mockResolvedValue({ status: 200, customersList: [] });
    renderProfile('/clients/7/edit?entityId=2');
    const field = await screen.findByLabelText('Email');
-   expect(screen.getByLabelText('Recurring Amount')).toHaveValue(125);
+   expect(screen.getByLabelText('Recurring amount')).toHaveValue(125);
    expect(screen.queryByRole('combobox', { name: /Billing business/ })).not.toBeInTheDocument();
    expect(screen.getByRole('heading', { name: 'Dummy Client LLC' })).toBeInTheDocument();
    expect(screen.getByText('Client #7')).toBeInTheDocument();
@@ -240,10 +240,10 @@ test('Edit client keeps the contact draft and submits the recurring record for t
    await act(async () => finishBooks(profileWithPlan(37, 450, 'Annual', 15)));
    expect(field).toHaveValue('draft@example.com');
    expect(screen.getByRole('button', { name: 'Books', pressed: true })).toBeVisible();
-   expect(screen.getByLabelText('Recurring Amount')).toHaveValue(450);
-   expect(screen.getByLabelText('Subscription Frequency')).toHaveValue('Annual');
-   expect(screen.getByLabelText('Fifteenth of the Month')).toBeChecked();
-   expect(await screen.findByRole('group', { name: 'Current Balance' })).toHaveTextContent('$300.00');
+   expect(screen.getByLabelText('Recurring amount')).toHaveValue(450);
+   expect(screen.getByLabelText('Subscription frequency')).toHaveValue('Annual');
+   expect(screen.getByLabelText('Fifteenth of the month')).toBeChecked();
+   expect(await screen.findByRole('group', { name: 'Current balance' })).toHaveTextContent('$300.00');
 
    fireEvent.click(submit);
    expect(putEditCustomer).toHaveBeenCalledWith(expect.objectContaining({

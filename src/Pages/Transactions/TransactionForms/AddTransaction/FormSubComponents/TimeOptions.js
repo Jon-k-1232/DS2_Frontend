@@ -114,7 +114,7 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
                onChange={(e, value) => updateSelectedItems('selectedGeneralWorkDescription', value)}
                getOptionLabel={option => (option ? option.general_work_description : '') || ''}
                options={workDescriptions}
-               renderInput={params => <TextField {...params} fullWidth size='small' label='General Work Description' variant='outlined' />}
+               renderInput={params => <TextField {...params} fullWidth size='small' label='General work description' variant='outlined' />}
             />
          </Grid>
          <Grid item xs={12}>
@@ -122,7 +122,7 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
                fullWidth
                variant='outlined'
                size='small'
-               label='Work Completed On Job'
+               label='Work completed on job'
                value={detailedJobDescription}
                onChange={e => updateSelectedItems('detailedJobDescription', e.target.value)}
             />

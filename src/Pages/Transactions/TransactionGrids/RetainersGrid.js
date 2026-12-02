@@ -63,5 +63,5 @@ export default function RetainersGrid({customerData,setCustomerData}) {
       'note'
    ];
 
-   return <PagedRegister title='Retainers and Deposits' path='/retainers/getRetainers' listKey='accountRetainersList' dataKey='activeRetainerData' rowsKey='activeRetainers' idField='retainer_id' parentField='parent_retainer_id' checkboxSelection route='/payments/retainers/viewRetainer' columns={displayColumnNames} columnOverrides={columnOverrides} renderHeader={pageHeader} revision={customerData?.workspaceRevision || 0}/>;
+   return <PagedRegister title='Retainers and deposits' path='/retainers/getRetainers' listKey='accountRetainersList' dataKey='activeRetainerData' rowsKey='activeRetainers' idField='retainer_id' parentField='parent_retainer_id' checkboxSelection route='/payments/retainers/viewRetainer' columns={displayColumnNames} columnOverrides={columnOverrides} renderHeader={pageHeader} revision={customerData?.workspaceRevision || 0}/>;
 }

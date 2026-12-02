@@ -26,7 +26,7 @@ beforeEach(() => {
 
 test('the form opens with the saved values, not blanks', async () => {
    render(<UpdateAccount />);
-   expect(await screen.findByLabelText('Business Name')).toHaveValue('TEST FIXTURE ACCOUNT');
+   expect(await screen.findByLabelText('Business name')).toHaveValue('TEST FIXTURE ACCOUNT');
    expect(screen.getByLabelText('Statement To Appear On Invoices')).toHaveValue('Thank you for your business.');
    await waitFor(() => expect(screen.getByLabelText('Account Type')).toHaveValue('Business'));
    await waitFor(() => expect(screen.getByLabelText('Template')).toHaveValue('Template One'));
@@ -43,7 +43,7 @@ test('changing only the interest rate sends only the interest rate', async () =>
 
 test('nothing changed: nothing is sent', async () => {
    render(<UpdateAccount />);
-   await screen.findByLabelText('Business Name');
+   await screen.findByLabelText('Business name');
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save profile' })));
    expect(putUpdateAccount).not.toHaveBeenCalled();
    expect(screen.getByText('Nothing changed, so nothing was saved.')).toBeInTheDocument();
@@ -51,7 +51,7 @@ test('nothing changed: nothing is sent', async () => {
 
 test('a blank business name is refused before anything is sent', async () => {
    render(<UpdateAccount />);
-   fireEvent.change(await screen.findByLabelText('Business Name'), { target: { value: '   ' } });
+   fireEvent.change(await screen.findByLabelText('Business name'), { target: { value: '   ' } });
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save profile' })));
    expect(putUpdateAccount).not.toHaveBeenCalled();
    expect(screen.getByText('Business name is required.')).toBeInTheDocument();
@@ -86,14 +86,14 @@ test('the interest rate is compared as a number, and blank is not the same as 0'
 
 test('the editable fields are locked while a save and its reload are pending', async () => {
    render(<UpdateAccount />);
-   fireEvent.change(await screen.findByLabelText('Business Name'), { target: { value: 'Renamed' } });
+   fireEvent.change(await screen.findByLabelText('Business name'), { target: { value: 'Renamed' } });
 
    let finishSave;
    let finishReload;
    putUpdateAccount.mockImplementation(() => new Promise(resolve => (finishSave = resolve)));
    fetchAccountInformation.mockImplementation(() => new Promise(resolve => (finishReload = resolve)));
 
-   const labels = ['Business Name', 'Account Type', 'Statement To Appear On Invoices', 'Interest Statement To Appear On Invoices', 'Interest Rate On Unpaid Invoices', 'Template'];
+   const labels = ['Business name', 'Account type', 'Statement to appear on invoices', 'Interest statement to appear on invoices', 'Interest rate on unpaid invoices', 'Template'];
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save profile' })));
    labels.forEach(label => expect(screen.getByLabelText(label)).toBeDisabled());
 
@@ -102,5 +102,5 @@ test('the editable fields are locked while a save and its reload are pending', a
 
    await act(async () => finishReload({ account: { accountData: { ...stored, account_name: 'Renamed' } } }));
    labels.forEach(label => expect(screen.getByLabelText(label)).toBeEnabled());
-   expect(screen.getByLabelText('Business Name')).toHaveValue('Renamed');
+   expect(screen.getByLabelText('Business name')).toHaveValue('Renamed');
 });

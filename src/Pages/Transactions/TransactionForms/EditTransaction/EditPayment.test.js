@@ -37,7 +37,7 @@ test.each(['2026-02-30', '2026-02-30T00:00:00.000Z', null, undefined])('a saved 
 
 test('the note field displays and submits the revised note', async () => {
    mount();
-   const note = screen.getByLabelText('Optional Note');
+   const note = screen.getByLabelText('Optional note');
    expect(note).toHaveValue('Saved note');
    fireEvent.change(note, { target: { value: 'Revised note' } });
    expect(note).toHaveValue('Revised note');
@@ -48,7 +48,7 @@ test('the note field displays and submits the revised note', async () => {
 
 test('a cleared payment amount shows an alert and sends nothing to the billing API', async () => {
    mount();
-   const amount = screen.getByLabelText('Payment Amount');
+   const amount = screen.getByLabelText('Payment amount');
    fireEvent.change(amount, { target: { value: '' } });
    expect(amount.value).toBe('');
 
@@ -59,7 +59,7 @@ test('a cleared payment amount shows an alert and sends nothing to the billing A
 
 test.each(['0', '0.00', '0.004'])('a payment amount of %s shows an alert and sends nothing to the billing API', async zero => {
    mount();
-   fireEvent.change(screen.getByLabelText('Payment Amount'), { target: { value: zero } });
+   fireEvent.change(screen.getByLabelText('Payment amount'), { target: { value: zero } });
 
    fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
    expect(await screen.findByText('Enter a payment amount.')).toBeInTheDocument();
@@ -69,7 +69,7 @@ test.each(['0', '0.00', '0.004'])('a payment amount of %s shows an alert and sen
 test('a saved credit keeps the same sign in the total and the post before and after retyping the same amount (Trello #13)', async () => {
    mount();
 
-   const amount = screen.getByLabelText('Payment Amount');
+   const amount = screen.getByLabelText('Payment amount');
    expect(amount.value).toBe('100.00');
    expect(screen.getByText('Total: $100.00')).toBeInTheDocument();
 

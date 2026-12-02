@@ -27,6 +27,6 @@ test('billed hours show up to four decimals and money two', async () => {
    expect(screen.getByText('Payroll')).toBeVisible();
    expect(await screen.findByRole('alert')).toHaveTextContent('Offline');
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-   expect(await screen.findByText('No transactions in this period.')).toBeVisible();
+   expect(await screen.findByText('No work entries in this period.')).toBeVisible();
    expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });

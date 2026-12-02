@@ -30,7 +30,7 @@ test('submitting with no job category shows the message and makes no API call', 
 test('a job type whose category was deactivated keeps it, labelled inactive, and saves it unchanged', async () => {
   postEditJobType.mockResolvedValue({ status: 200, message: 'Saved.' });
   renderType({ job_type_id: 3, job_description: 'Audit', customer_job_category_id: 404, customer_job_category: 'Legacy' });
-  expect(screen.getByLabelText('Job Category')).toHaveValue('Legacy (inactive)');
+  expect(screen.getByLabelText('Job category')).toHaveValue('Legacy (inactive)');
 
   fireEvent.click(screen.getByRole('button', { name: 'Save job type' }));
 
@@ -40,7 +40,7 @@ test('a job type whose category was deactivated keeps it, labelled inactive, and
 
 test('an active saved category shows selected without the inactive label', () => {
   renderType({ job_type_id: 3, job_description: 'Audit', customer_job_category_id: 5 });
-  expect(screen.getByLabelText('Job Category')).toHaveValue('Tax');
+  expect(screen.getByLabelText('Job category')).toHaveValue('Tax');
 });
 
 test('a category list that arrives after the record is matched by id, and edits made meanwhile survive', async () => {
@@ -54,13 +54,13 @@ test('a category list that arrives after the record is matched by id, and edits 
     </MemoryRouter>
   );
   const { rerender } = render(view({}));
-  expect(screen.getByLabelText('Job Category')).toHaveValue('Tax (inactive)');
-  fireEvent.change(screen.getByLabelText('Job Description'), { target: { value: 'Audit (edited)' } });
+  expect(screen.getByLabelText('Job category')).toHaveValue('Tax (inactive)');
+  fireEvent.change(screen.getByLabelText('Job description'), { target: { value: 'Audit (edited)' } });
 
   rerender(view(customerData));
 
-  expect(screen.getByLabelText('Job Category')).toHaveValue('Tax');
-  expect(screen.getByLabelText('Job Description')).toHaveValue('Audit (edited)');
+  expect(screen.getByLabelText('Job category')).toHaveValue('Tax');
+  expect(screen.getByLabelText('Job description')).toHaveValue('Audit (edited)');
   fireEvent.click(screen.getByRole('button', { name: 'Save job type' }));
   await waitFor(() => expect(postEditJobType).toHaveBeenCalled());
   expect(postEditJobType.mock.calls[0][0].customerJobCategory).toBe(5);

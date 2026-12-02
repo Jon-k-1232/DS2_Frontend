@@ -45,7 +45,7 @@ it('formats the filtered client count and explains the audit date and balance di
   pagination: {totalCount: 1200, totalPages: 48}
  });
  open();
- expect(screen.getByRole('heading', {level: 1, name: 'Account Audit'})).toBeVisible();
+ expect(screen.getByRole('heading', {level: 1, name: 'Account audit'})).toBeVisible();
  expect(await screen.findByRole('group', {name: 'Clients'})).toHaveTextContent('1,200');
  const date = screen.getByText('Jan 3, 2025');
  fireEvent.mouseOver(date);

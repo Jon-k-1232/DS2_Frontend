@@ -56,13 +56,13 @@ export default function UsersSubRoutes({ customerData, setCustomerData }) {
 
 const fetchMenuOptions = navigate => [
    {
-      display: 'Delete User',
+      display: 'Delete user',
       value: 'deleteUser',
       route: '/account/accountUsers/deleteUser',
       onClick: () => navigate('/account/accountUsers/deleteUser')
    },
    {
-      display: 'Edit User',
+      display: 'Edit user',
       value: 'editUser',
       route: '/account/accountUsers/editUser',
       onClick: () => navigate('/account/accountUsers/editUser')

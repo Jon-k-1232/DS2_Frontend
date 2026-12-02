@@ -60,7 +60,7 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
    return (
       <Grid container spacing={2}>
          <Grid item xs={12} sm={6}>
-            <CustomerPicker fullWidth customerData={customerData} label='Select Client' value={selectedCustomer} onChange={value=>setSelectedItems(items=>({...items,selectedCustomer:value}))} size='small'/>
+            <CustomerPicker fullWidth customerData={customerData} label='Select client' value={selectedCustomer} onChange={value=>setSelectedItems(items=>({...items,selectedCustomer:value}))} size='small'/>
          </Grid>
          <Grid item xs={12} sm={6}>
             <TextField
@@ -68,7 +68,7 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
                variant='outlined'
                size='small'
                type='number'
-               label='Job Quote Amount'
+               label='Job quote amount'
                value={quoteAmount}
                onChange={e => setSelectedItems(otherItems => ({ ...otherItems, quoteAmount: e.target.value }))}
             />
@@ -82,7 +82,7 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
                getOptionLabel={option => option.customer_job_category || ''}
                isOptionEqualToValue={(option, value) => option.customer_job_category_id === value.customer_job_category_id}
                options={categoryOptions}
-               renderInput={params => <TextField {...params} fullWidth label='Filter Job Types By Category' variant='outlined' size='small' />}
+               renderInput={params => <TextField {...params} fullWidth label='Filter job types by category' variant='outlined' size='small' />}
             />
          </Grid>
          <Grid item xs={12} sm={6}>
@@ -91,7 +91,7 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
                variant='outlined'
                size='small'
                type='number'
-               label='Agreed Job Amount'
+               label='Agreed job amount'
                value={agreedJobAmount}
                onChange={e => setSelectedItems(otherItems => ({ ...otherItems, agreedJobAmount: e.target.value }))}
             />
@@ -106,11 +106,11 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
                isOptionEqualToValue={(option, value) => option.job_type_id === value.job_type_id}
                options={jobTypeOptions}
                noOptionsText={selectedJobCategory ? 'No options' : 'Choose a category first'}
-               renderInput={params => <TextField {...params} fullWidth label='Type Of Job' variant='outlined' size='small' />}
+               renderInput={params => <TextField {...params} fullWidth label='Type of job' variant='outlined' size='small' />}
             />
          </Grid>
          <Grid item xs={12}>
-            <TextField fullWidth variant='outlined' size='small' label='Job Notes' value={notes} onChange={e => setSelectedItems(otherItems => ({ ...otherItems, notes: e.target.value }))} />
+            <TextField fullWidth variant='outlined' size='small' label='Job notes' value={notes} onChange={e => setSelectedItems(otherItems => ({ ...otherItems, notes: e.target.value }))} />
          </Grid>
          <Grid item xs={12} sm={6}>
             <FormControlLabel control={<Checkbox checked={isQuote} onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isQuote: e.target.checked }))} />} label='Is this a quote?' />
@@ -118,7 +118,7 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
          <Grid item xs={12} sm={6}>
             <FormControlLabel
                control={<Checkbox checked={isJobComplete} onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isJobComplete: e.target.checked }))} />}
-               label='Is Job Complete?'
+               label='Job complete'
             />
          </Grid>
          <Grid item xs={12} sm={6}>

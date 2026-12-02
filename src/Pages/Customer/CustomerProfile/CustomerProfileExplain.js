@@ -1,8 +1,9 @@
 import { EmptyState, SectionSkeleton } from '../../../Components/Design/AsyncState';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, Box, Button, Chip, Container, GlobalStyles, LinearProgress, Link, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, GlobalStyles, LinearProgress, Link, Paper, Stack, Typography } from '@mui/material';
 import { context } from '../../../App';
+import AccessDeniedNotice from '../../../Components/Design/AccessDeniedNotice';
 import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
 import LoadError from '../../../Components/LoadError';
 import ReasonDialog from '../../../Components/BillingRules/ReasonDialog';
@@ -13,6 +14,8 @@ import { openStatementDraftPdf } from '../../../Services/ApiCalls/StatementDraft
 import { defaultWorkThrough, isValidWorkThrough } from '../../Invoices/CreateNewInvoice/billingPeriod';
 import { formatCurrency, fmtDateTime } from '../../AccountAudit/auditFormatters';
 import { SEVERITY_HEADINGS, canExplainAccount, flagBusiness, flagTitle, groupIssues, isAdminUser, isSuperAdminUser, nowSentence, openFlags, rememberCreateInvoicesBusiness, resolveFix, splitTimeline, statementSentence } from './explainText';
+
+export const explainAccessNotice = 'Only managers, admins and super admins can explain an account.';
 
 // Printing shows only this tab: the app's navigation, the pickers and every button are hidden.
 const printStyles = (
@@ -80,12 +83,7 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
    }, [allowed, customerId, entityId, workThroughDate, accountID, userID, token, reload, scope]);
 
    if (!allowed) {
-      return (
-         <Container style={{ textAlign: 'center' }}>
-            <Typography variant='h5'>Unauthorized</Typography>
-            <Typography variant='body1'>Managers, admins and super admins can explain an account.</Typography>
-         </Container>
-      );
+      return <AccessDeniedNotice accessLevel={loggedInUser?.accessLevel}>{explainAccessNotice}</AccessDeniedNotice>;
    }
 
    const retry = () => { setNotice(''); setReload(n => n + 1); };

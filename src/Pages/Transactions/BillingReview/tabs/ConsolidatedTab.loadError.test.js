@@ -18,8 +18,8 @@ test('a failed load shows no totals, and Retry restores the transactions', async
          <ConsolidatedTab period='month' customerData={{}} setCustomerData={() => {}} />
       </context.Provider>
    );
-   expect(await screen.findByRole('alert')).toHaveTextContent('Transactions could not be loaded. Network Error');
-   expect(screen.queryByRole('group', { name: 'Matching transactions' })).not.toBeInTheDocument();
+   expect(await screen.findByRole('alert')).toHaveTextContent('Work entries could not be loaded. Network Error');
+   expect(screen.queryByRole('group', { name: 'Matching work entries' })).not.toBeInTheDocument();
    expect(screen.queryByRole('group', { name: 'Total amount' })).not.toBeInTheDocument();
    expect(screen.queryByText(/\$0\.00/)).not.toBeInTheDocument();
    expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -32,7 +32,7 @@ test('a failed load shows no totals, and Retry restores the transactions', async
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
    expect(await screen.findByText('Recovered client')).toBeInTheDocument();
-   expect(within(screen.getByRole('group', { name: 'Matching transactions' })).getByText('1')).toBeInTheDocument();
+   expect(within(screen.getByRole('group', { name: 'Matching work entries' })).getByText('1')).toBeInTheDocument();
    expect(within(screen.getByRole('group', { name: 'Total amount' })).getByText('$100.00')).toBeInTheDocument();
    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 });

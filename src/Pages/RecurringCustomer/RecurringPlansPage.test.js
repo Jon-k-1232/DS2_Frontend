@@ -119,6 +119,6 @@ test('a prepared charge shows its fee as money', () => {
 test('the embedded customer form offers all supported recurring frequencies',()=>{
  const Form=require('../Customer/CustomerForms/AddCustomer/FormSubComponents/RecurringCustomerForm').default;
  render(<context.Provider value={{loggedInUser:{accountID:9001}}}><Form selectedItems={{entityId:900101,recurringAmount:100,billingCycle:'1',subscriptionFrequency:null}} setSelectedItems={jest.fn()}/></context.Provider>);
- fireEvent.mouseDown(screen.getByRole('combobox',{name:'Subscription Frequency'}));
+ fireEvent.mouseDown(screen.getByRole('combobox',{name:'Subscription frequency'}));
  expect(within(screen.getByRole('listbox')).getAllByRole('option').map(x=>x.textContent)).toEqual(['Monthly','Quarterly','Semiannual','Annual']);
 });

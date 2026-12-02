@@ -24,7 +24,7 @@ export default function ChargeOptions({ customerData, selectedItems, setSelected
                }}
                getOptionLabel={option => (option ? option.general_work_description : '') || ''}
                options={workDescriptions}
-               renderInput={params => <TextField {...params} fullWidth size='small' label='General Work Description' variant='outlined' />}
+               renderInput={params => <TextField {...params} fullWidth size='small' label='General work description' variant='outlined' />}
             />
          </Grid>
          <Grid item xs={12}>
@@ -32,7 +32,7 @@ export default function ChargeOptions({ customerData, selectedItems, setSelected
                fullWidth
                variant='outlined'
                size='small'
-               label='Work Completed On Job'
+               label='Work completed on job'
                value={detailedJobDescription}
                onChange={e => updateSelectedItems('detailedJobDescription', e.target.value)}
             />
@@ -41,7 +41,7 @@ export default function ChargeOptions({ customerData, selectedItems, setSelected
             <TextField fullWidth variant='outlined' size='small' type='number' label='Quantity' value={quantity} onChange={e => updateSelectedItems('quantity', e.target.value)} />
          </Grid>
          <Grid item xs={12} sm={6}>
-            <TextField fullWidth variant='outlined' size='small' type='number' label='Unit Cost' value={unitCost} onChange={e => updateSelectedItems('unitCost', e.target.value)} />
+            <TextField fullWidth variant='outlined' size='small' type='number' label='Unit cost' value={unitCost} onChange={e => updateSelectedItems('unitCost', e.target.value)} />
          </Grid>
          <Grid item xs={12} sm={6}>
             <FormControlLabel control={<Checkbox checked={isTransactionBillable} onChange={e => updateSelectedItems('isTransactionBillable', e.target.checked)} />} label='Billable' />

@@ -13,7 +13,7 @@ const headers=()=>screen.getAllByRole('columnheader').map(h=>h.textContent);
 test('presentation keeps every column, puts names before IDs and keeps the header labels',()=>{
  const shown=presentationColumns(columns);
  expect(shown.map(c=>c.field)).toEqual(['invoice_number','display_name','billing_entity_name','created_by_user_name','id','customer_id','billing_entity_id','created_by_user_id']);
- expect(shown.map(c=>c.headerName)).toEqual(['Invoice number','Display name','Our business','Created by','ID','Client ID','Billing entity ID','Created by user ID']);
+ expect(shown.map(c=>c.headerName)).toEqual(['Invoice number','Display name','Our business','Created by','ID','Client ID','Billing business ID','Created by user ID']);
  expect(columns[0].field).toBe('id');
 });
 test('bare and suffixed ID fields are internal, document numbers are visible',()=>{
@@ -44,7 +44,7 @@ for(const [name,Grid] of [['simple',DataGrid],['paginated',PaginationGrid]]){
   const view=mount();
   await screen.findByText('INV-9');
   fireEvent.click(screen.getByRole('button',{name:'Select columns'}));
-  for(const [label,value] of [['Client ID','33'],['Billing entity ID','900101'],['ID','1'],['Created by user ID','44']]){
+  for(const [label,value] of [['Client ID','33'],['Billing business ID','900101'],['ID','1'],['Created by user ID','44']]){
    const toggle=screen.getByRole('checkbox',{name:label});
    expect(toggle).not.toBeChecked();
    fireEvent.click(toggle);
@@ -109,4 +109,9 @@ test.each([
 test('supplied client headers preserve common abbreviations', () => {
  const [column] = presentationColumns([{field:'reference',headerName:'Customers AR WIP NSF ACH PDF CSV ID EIN PO'}]);
  expect(column.headerName).toBe('Clients AR WIP NSF ACH PDF CSV ID EIN PO');
+});
+
+test('headers say business for entity and keep QuickBooks and KFA', () => {
+ const shown = presentationColumns([{field:'entity_count',headerName:'Entities'},{field:'quickbooks_ref',headerName:'QuickBooks KFA Entity'}]);
+ expect(shown.map(c => c.headerName)).toEqual(['Businesses','QuickBooks KFA business']);
 });

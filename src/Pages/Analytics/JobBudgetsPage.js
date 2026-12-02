@@ -155,20 +155,20 @@ export default function JobBudgetsPage() {
    return (
       <Stack spacing={2}>
          <PageHeader
-            title='Job Budgets'
+            title='Job budgets'
             subtitle='Agreed job budgets compared with billable work entered. Set the agreed amount on a job to include it here.'
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
          {/* The tiles show exactly when the grid below does. */}
          {!(!ready && exclusionsError) && data && !error && data.length > 0 && (
             <StatTileGroup>
-               <StatTile title='Jobs Tracked' value={rows.length.toLocaleString()}
+               <StatTile title='Jobs tracked' value={rows.length.toLocaleString()}
                   explanation='Number of jobs matching the current filters.' />
-               <StatTile title='Total Budget' value={formatMoney(totals.budget)}
+               <StatTile title='Total budget' value={formatMoney(totals.budget)}
                   explanation='Sum of the agreed budgets for the jobs shown.' />
                <StatTile title='Billable work entered' value={formatMoney(totals.actual)}
                   explanation='Billable work entered against the jobs shown, including unissued work.' />
-               <StatTile title='Over Budget' value={totals.overBudget.toLocaleString()} note='Jobs past 100% consumed'
+               <StatTile title='Over budget' value={totals.overBudget.toLocaleString()} note='Jobs past 100% consumed'
                   explanation='Number of jobs where billable work entered exceeds the agreed budget.' />
             </StatTileGroup>
          )}

@@ -10,7 +10,7 @@ it('replaces ordinary reversal controls with the audited exception link above th
  render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:'admin'}}}><ReversePayment paymentData={{payment_id:2,payment_amount:-100,sent_locked:true,locked_invoice_id:7,locked_invoice_number:'INV-7'}} /></context.Provider></MemoryRouter>);
  expect(screen.getAllByRole('alert')).toHaveLength(1);
  expect(screen.getByRole('alert')).toHaveTextContent('Sent — locked · INV-7');
- const amount=screen.getByRole('definition',{name:'Payment Amount:'});
+ const amount=screen.getByRole('definition',{name:'Payment amount'});
  expect(amount).toBeVisible();
  expect(amount).toHaveTextContent(/^-\$100\.00$/);
  // eslint-disable-next-line no-bitwise

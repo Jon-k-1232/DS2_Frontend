@@ -1,6 +1,8 @@
 import { useContext } from 'react';
-import { Typography, Container } from '@mui/material';
 import { context } from '../App';
+import AccessDeniedNotice from '../Components/Design/AccessDeniedNotice';
+
+export const managerAccessNotice = 'Only managers, admins and super admins can open this page.';
 
 const ManagerAndAdminProtectedAccessRoute = ({ children }) => {
    const { loggedInUser } = useContext(context);
@@ -12,15 +14,7 @@ const ManagerAndAdminProtectedAccessRoute = ({ children }) => {
       return allowedAccessLevels.includes(access);
    };
 
-   return hasAccess() ? (
-      children
-   ) : (
-      <Container style={{ textAlign: 'center' }}>
-         <Typography variant='h3'>Unauthorized</Typography>
-         <Typography variant='body1'>You are not authorized to access this page.</Typography>
-         <Typography variant='body2'>If this is in error, please notify your administrator.</Typography>
-      </Container>
-   );
+   return hasAccess() ? children : <AccessDeniedNotice accessLevel={accessLevel}>{managerAccessNotice}</AccessDeniedNotice>;
 };
 
 export default ManagerAndAdminProtectedAccessRoute;

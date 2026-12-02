@@ -58,7 +58,7 @@ export default function WriteOffSubRoutes({ customerData, setCustomerData }) {
 
 const fetchMenuOptions = navigate => [
    {
-      display: 'Delete Write Off',
+      display: 'Delete write-off',
       value: 'deleteWriteOff',
       route: '/transactions/customerWriteOffs/deleteWriteOff',
       onClick: () => navigate('/transactions/customerWriteOffs/deleteWriteOff')

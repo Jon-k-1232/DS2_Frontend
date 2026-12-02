@@ -82,11 +82,11 @@ test('the re-check link opens and previews the billing business of a job outside
 test('the saved billability survives opening Delete Job and returning to Edit Job', async () => {
    await switchOff();
 
-   fireEvent.click(screen.getByRole('tab', { name: 'Delete Job' }));
+   fireEvent.click(screen.getByRole('tab', { name: 'Delete job' }));
    expect(await screen.findByRole('button', { name: 'Delete job' })).toBeInTheDocument();
    expect(screen.getByText('Non-billable')).toBeInTheDocument();
 
-   fireEvent.click(screen.getByRole('tab', { name: 'Edit Job' }));
+   fireEvent.click(screen.getByRole('tab', { name: 'Edit job' }));
    await screen.findByDisplayValue('Audit');
    expect(screen.getByLabelText('Billable')).not.toBeChecked();
    expect(screen.getByText('Non-billable')).toBeInTheDocument();

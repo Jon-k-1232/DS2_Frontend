@@ -52,7 +52,7 @@ test('WIP aging keeps a billing increment visible and searchable', async () => {
 test('the WIP and time allocation summaries show ten minutes as their grids do', async () => {
    fetchWipAging.mockResolvedValue({ wipAging: [{ customer_id: 1, display_name: 'Acme', is_active: true, unbilled_hours: 10 / 60, days_old: 2 }] });
    const wip = mount(WipAgingPage);
-   expect(await screen.findByRole('group', { name: 'Total Hours' })).toHaveTextContent('0.1667');
+   expect(await screen.findByRole('group', { name: 'Total hours' })).toHaveTextContent('0.1667');
    expect(texts(wip.container, 'unbilled_hours')).toEqual(['0.1667']);
    wip.unmount();
 
@@ -63,7 +63,7 @@ test('the WIP and time allocation summaries show ten minutes as their grids do',
       effort: { summary: { hours }, topClientsByHours: [{ customer_id: 1, customer: 'Acme', hours }] }
    } });
    mount(TimeAllocationPage);
-   expect(await screen.findByRole('group', { name: 'Total Hours' })).toHaveTextContent('0.1667');
+   expect(await screen.findByRole('group', { name: 'Total hours' })).toHaveTextContent('0.1667');
    expect(screen.getByRole('group', { name: 'Total hours' })).toHaveTextContent('0.1667');
    expect(within(screen.getByRole('region', { name: 'Top clients by hours' })).getByRole('cell', { name: '0.1667' })).toBeInTheDocument();
    expect(screen.getByRole('cell', { name: 'Payroll' }).closest('tr')).toHaveTextContent('0.1667');

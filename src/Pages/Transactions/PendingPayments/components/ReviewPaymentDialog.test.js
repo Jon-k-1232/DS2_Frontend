@@ -223,13 +223,13 @@ test('a refreshed client directory keeps the corrected client, business, invoice
    await waitFor(() => expect(fetchCustomerProfileInformation).toHaveBeenLastCalledWith(9001, 90013, 21, 'session', 900102, 'invoices'));
    fireEvent.keyDown(invoiceBox(), { key: 'ArrowDown' });
    fireEvent.click(await screen.findByRole('option', { name: 'INV-99 — $100.00 remaining' }));
-   fireEvent.change(screen.getByLabelText(/Payment Amount/), { target: { value: '25' } });
+   fireEvent.change(screen.getByLabelText(/Payment amount/), { target: { value: '25' } });
 
    view.rerender(element({ customerData: directory([20, 'Acme'], [21, 'Bravo'], [22, 'Cobalt']), pendingPayment: { ...pending } }));
    expect(client()).toHaveValue('Bravo');
    expect(businessPicker()).toHaveValue('900102');
    expect(invoiceBox()).toHaveValue('INV-99 — $100.00 remaining');
-   expect(screen.getByLabelText(/Payment Amount/)).toHaveValue(25);
+   expect(screen.getByLabelText(/Payment amount/)).toHaveValue(25);
 });
 
 test('approval explains a missing business and can proceed once one is chosen', async () => {

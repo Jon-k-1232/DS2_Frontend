@@ -59,10 +59,10 @@ const billing = {
 // [name, page, fetch, successful response, text that only a loaded report shows]
 const reports = [
    ['Client rates', ClientRatesPage, 'fetchClientRates', { clientRates: { years: [2025], clients: [{ customer_id: 3, display_name: 'Acme', is_active: true, years: {} }], firm: { years: {}, last_full_year: 2025 } } }, 'Acme'],
-   ['Time allocation', TimeAllocationPage, 'fetchTimeAllocation', { timeAllocation: { summary: { entries: 0, total_hours: 0, billable_hours: 0, nonbillable_hours: 0, work_entered_value: 0, billed_amount: 0 }, byWorkDescription: [], byCustomer: [], monthly: [], trackerByCategory: [] } }, 'Billable Hours'],
-   ['WIP aging', WipAgingPage, 'fetchWipAging', { wipAging: [{ customer_id: 3, display_name: 'Acme', is_active: true }] }, 'Total Unbilled'],
-   ['Job budgets', JobBudgetsPage, 'fetchJobBudgets', { jobBudgets: [{ customer_job_id: 1, customer_name: 'Acme', job_description: 'Return', budget: 100, actual: 20, consumed_pct: 20, is_complete: false }] }, 'Total Budget'],
-   ['Tax season capacity', TaxSeasonCapacityPage, 'fetchTaxSeasonCapacity', { taxSeasonCapacity: { current: [], prior: [] } }, 'Peak Week'],
+   ['Time allocation', TimeAllocationPage, 'fetchTimeAllocation', { timeAllocation: { summary: { entries: 0, total_hours: 0, billable_hours: 0, nonbillable_hours: 0, work_entered_value: 0, billed_amount: 0 }, byWorkDescription: [], byCustomer: [], monthly: [], trackerByCategory: [] } }, 'Billable hours'],
+   ['WIP aging', WipAgingPage, 'fetchWipAging', { wipAging: [{ customer_id: 3, display_name: 'Acme', is_active: true }] }, 'Total unbilled'],
+   ['Job budgets', JobBudgetsPage, 'fetchJobBudgets', { jobBudgets: [{ customer_job_id: 1, customer_name: 'Acme', job_description: 'Return', budget: 100, actual: 20, consumed_pct: 20, is_complete: false }] }, 'Total budget'],
+   ['Tax season capacity', TaxSeasonCapacityPage, 'fetchTaxSeasonCapacity', { taxSeasonCapacity: { current: [], prior: [] } }, 'Peak week'],
    ['Billing performance', BillingPerformancePage, 'fetchBillingPerformance', { billingPerformance: billing }, 'Cost basis: estimated']
 ];
 

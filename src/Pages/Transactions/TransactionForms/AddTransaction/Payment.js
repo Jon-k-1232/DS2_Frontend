@@ -196,7 +196,7 @@ export default function Payment({ customerData, setCustomerData }) {
 
             <Grid container spacing={2}>
                <Grid item xs={12}>
-                  <TextField fullWidth value={note} variant='outlined' size='small' label='Optional Note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
+                  <TextField fullWidth value={note} variant='outlined' size='small' label='Optional note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
                </Grid>
             </Grid>
 

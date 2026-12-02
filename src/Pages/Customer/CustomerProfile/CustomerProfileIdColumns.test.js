@@ -27,10 +27,10 @@ test('the Work tab starts with client ID hidden and offers it in the Columns men
    expect(await screen.findByText('Named client')).toBeVisible();
    expect(header('Transaction ID')).not.toBeInTheDocument();
    expect(header('Client ID')).not.toBeInTheDocument();
-   expect(header('Billing entity ID')).not.toBeInTheDocument();
+   expect(header('Billing business ID')).not.toBeInTheDocument();
    openColumns();
    expect(toggle('Client ID')).not.toBeChecked();
-   expect(toggle('Billing entity ID')).not.toBeChecked();
+   expect(toggle('Billing business ID')).not.toBeChecked();
    fireEvent.click(toggle('Client ID'));
    expect(await screen.findByRole('columnheader', { name: 'Client ID' })).toBeInTheDocument();
    expect(screen.getByRole('cell', { name: '33' })).toBeInTheDocument();
@@ -42,14 +42,14 @@ test('the Receipts tab offers its hidden payment and client IDs', async () => {
    expect(await screen.findByText('Named client')).toBeVisible();
    expect(header('Client ID')).not.toBeInTheDocument();
    expect(header('Payment ID')).not.toBeInTheDocument();
-   expect(header('Billing entity ID')).not.toBeInTheDocument();
+   expect(header('Billing business ID')).not.toBeInTheDocument();
    openColumns();
    for (const name of ['Payment ID', 'Client ID']) {
       expect(toggle(name)).not.toBeChecked();
       fireEvent.click(toggle(name));
       expect(header(name)).toBeInTheDocument();
    }
-   expect(toggle('Billing entity ID')).not.toBeChecked();
+   expect(toggle('Billing business ID')).not.toBeChecked();
 });
 
 test.each([

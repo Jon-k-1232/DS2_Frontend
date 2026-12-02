@@ -154,17 +154,17 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
    const details = (
       <SummaryCard label='Retainer details'>
          <DetailRows rows={[
-            ['Client:', selectedCustomer?.display_name || '—'],
-            ['Billing business:', billingBusinessName || '—'],
-            ['Label:', retainerData?.display_name || '—'],
-            ['Note:', note || '—'],
-            ['Type of Hold:', typeOfHold || '—'],
-            ['Starting Amount:', formatMoney(startingAmount)],
-            ['Current Amount:', formatMoney(currentAmount)],
-            ['Form of Payment:', formOfPayment || '—'],
-            ['Payment Reference Number:', paymentReferenceNumber || '—'],
-            ['Is Retainer Active:', isRetainerActive == null ? '—' : isRetainerActive ? 'Yes' : 'No'],
-            ['Created by:', creator || createdByUserID ? <ActorName id={createdByUserID} name={creator}/> : '—']
+            ['Client', selectedCustomer?.display_name || '—'],
+            ['Billing business', billingBusinessName || '—'],
+            ['Label', retainerData?.display_name || '—'],
+            ['Note', note || '—'],
+            ['Type of hold', typeOfHold || '—'],
+            ['Starting amount', formatMoney(startingAmount)],
+            ['Current amount', formatMoney(currentAmount)],
+            ['Form of payment', formOfPayment || '—'],
+            ['Payment reference number', paymentReferenceNumber || '—'],
+            ['Retainer active', isRetainerActive == null ? null : Boolean(isRetainerActive)],
+            ['Created by', creator || createdByUserID ? <ActorName id={createdByUserID} name={creator}/> : '—']
          ]} />
       </SummaryCard>
    );
@@ -212,7 +212,7 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
 
                   <Box style={{ margin: '20px 0px' }}>
                      <DataGridTable
-                        title='Linked Transactions'
+                        title='Linked payments'
                         tableData={paymentsWithMatchingRetainer}
                         passedHeight='350px'
                         enableSingleRowClick

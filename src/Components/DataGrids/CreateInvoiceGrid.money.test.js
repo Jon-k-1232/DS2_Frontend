@@ -74,18 +74,18 @@ test('hovering Invoice Total explains it from the row\'s own amounts', async () 
    mount();
    fireEvent.mouseOver(row(/Debit client/).getByText('$1,234.56'));
    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Outstanding Balance $1,000.00 + New Work Total $284.56 − Receipt credit applied $50.00 = Invoice Total $1,234.56'
+      'Outstanding balance $1,000.00 + New work total $284.56 − Receipt credit applied $50.00 = Invoice total $1,234.56'
    );
 });
 
 test('amounts that do not add up to the total are listed without claiming a sum', () => {
    const text = invoiceTotalExplanation({ outstanding_invoice_total: 100, billable_transactions_total: 50, invoice_total: 120 });
-   expect(text).toBe('Calculated by the server and can include amounts not listed here. This row has: Outstanding Balance $100.00; New Work Total $50.00.');
+   expect(text).toBe('Calculated by the server and can include amounts not listed here. This row has: Outstanding balance $100.00; New work total $50.00.');
    expect(text).not.toContain('=');
-   expect(invoiceTotalExplanation({ invoice_total: 120 })).toBe('Invoice Total as calculated by the server for this statement.');
+   expect(invoiceTotalExplanation({ invoice_total: 120 })).toBe('Invoice total as calculated by the server for this statement.');
 });
 
 test.each([undefined, null, '', '  ', 'n/a'])('a total of %p is never stated as a sum, even over zero amounts', invoice_total => {
    const text = invoiceTotalExplanation({ outstanding_invoice_total: 0, billable_transactions_total: '0.00', held_credit_applied: 0, invoice_total });
-   expect(text).toBe('Calculated by the server and can include amounts not listed here. This row has: Outstanding Balance $0.00; New Work Total $0.00; Receipt credit applied $0.00.');
+   expect(text).toBe('Calculated by the server and can include amounts not listed here. This row has: Outstanding balance $0.00; New work total $0.00; Receipt credit applied $0.00.');
 });

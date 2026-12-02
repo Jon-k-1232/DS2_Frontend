@@ -26,7 +26,7 @@ import {
    Tooltip
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
-import { Alert } from '@mui/material';
+import { Alert, CircularProgress } from '@mui/material';
 import { DataGrid } from '@mui/x-data-grid';
 import { context } from '../../App';
 import { fetchClientRates, downloadClientRatesCsv, saveRateAgreement } from '../../Services/ApiCalls/AnalyticsCalls';
@@ -118,7 +118,7 @@ export default function ClientRatesPage() {
    const columns = useMemo(() => {
       const yearCols = years.map(y => ({
          field: `rate_${y}`,
-         headerName: `${y} Rate`,
+         headerName: `${y} rate`,
          width: 110,
          type: 'number',
          valueFormatter: params => formatMoney(params.value),
@@ -221,7 +221,7 @@ export default function ClientRatesPage() {
    return (
       <Stack spacing={2}>
          <PageHeader
-            title='Client Rates'
+            title='Client rates'
             subtitle='Issued cohort hourly rate per client and year. Work entered and estimated costs are shown separately.'
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
@@ -295,9 +295,9 @@ export default function ClientRatesPage() {
                      <TableRow>
                         <TableCell>Year</TableCell>
                         <TableCell align='right'>Hours</TableCell>
-                        <TableCell align='right'>Time Billed</TableCell>
-                        <TableCell align='right'>Fixed Charges</TableCell>
-                        <TableCell align='right'>Net Issued</TableCell><TableCell align='right'>Work entered</TableCell><TableCell>Cost basis</TableCell>
+                        <TableCell align='right'>Time billed</TableCell>
+                        <TableCell align='right'>Fixed charges</TableCell>
+                        <TableCell align='right'>Net issued</TableCell><TableCell align='right'>Work entered</TableCell><TableCell>Cost basis</TableCell>
                         <TableCell align='right'>Write-offs</TableCell>
                         <TableCell align='right'>Realization</TableCell>
                         <TableCell align='right'>Rate</TableCell>
@@ -368,6 +368,8 @@ export default function ClientRatesPage() {
                <Button
                   variant='contained'
                   disabled={savingAgreement || !(Number(agreementRate) > 0)}
+                  aria-busy={savingAgreement || undefined}
+                  startIcon={savingAgreement ? <CircularProgress size={16} color='inherit' /> : undefined}
                   onClick={() =>
                      setPendingAgreement({
                         customerId: detailClient.customer_id,
@@ -377,7 +379,7 @@ export default function ClientRatesPage() {
                      })
                   }
                >
-                  {savingAgreement ? 'Saving…' : 'Save agreed rate'}
+                  Save agreed rate
                </Button>
             </DialogActions>
          </Dialog>

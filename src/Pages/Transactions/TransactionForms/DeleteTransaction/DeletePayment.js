@@ -105,13 +105,13 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
       <SummaryCard label='Payment details'>
          <DetailRows rows={[
             // The saved value is a calendar date, even when stored as a UTC-midnight timestamp.
-            ['Payment Date:', payment_date ? formatDate(payment_date, { calendarDate: true }) : 'N/A'],
-            ['Client Name:', selectedCustomer?.display_name || 'N/A'],
-            ['Is Transaction Billable:', isTransactionBillable != null ? String(isTransactionBillable) : 'N/A'],
-            ['Payment on Invoice:', invoiceNumber ?? 'N/A'],
-            ['Form of Payment:', formOfPayment || 'N/A'],
-            ['Payment Reference Number:', paymentReferenceNumber || 'N/A'],
-            ['Payment Amount:', paymentAmount != null ? formatMoney(paymentAmount) : 'N/A']
+            ['Payment date', payment_date ? formatDate(payment_date, { calendarDate: true }) : 'N/A'],
+            ['Client name', selectedCustomer?.display_name || 'N/A'],
+            ['Billable', isTransactionBillable],
+            ['Payment on invoice', invoiceNumber ?? 'N/A'],
+            ['Form of payment', formOfPayment || 'N/A'],
+            ['Payment reference number', paymentReferenceNumber || 'N/A'],
+            ['Payment amount', paymentAmount != null ? formatMoney(paymentAmount) : 'N/A']
          ]} />
       </SummaryCard>
    );

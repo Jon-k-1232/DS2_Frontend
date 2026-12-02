@@ -23,23 +23,23 @@ const expectSmallOutlined = (role, name) => {
 
 test('the new job category field is a small outlined input that keeps its label', () => {
    render(<NewJobCategorySelections customerData={{}} selectedItems={{ selectedNewJobCategory: '' }} setSelectedItems={jest.fn()} />);
-   expectSmallOutlined('textbox', 'New Job Category');
+   expectSmallOutlined('textbox', 'New job category');
 });
 
 test('the job type fields are small outlined inputs that keep their labels', () => {
    render(<NewJobDescriptionSelections customerData={{}} selectedItems={{ jobDescription: '', customerJobCategory: null, bookRate: '', estimatedStraightTime: '' }} setSelectedItems={jest.fn()} />);
-   expectSmallOutlined(null, 'Job Description');
-   expectSmallOutlined('combobox', 'Job Category');
-   expectSmallOutlined('spinbutton', 'Book Rate');
-   expectSmallOutlined('spinbutton', 'Estimated Time In Hours');
+   expectSmallOutlined(null, 'Job description');
+   expectSmallOutlined('combobox', 'Job category');
+   expectSmallOutlined('spinbutton', 'Book rate');
+   expectSmallOutlined('spinbutton', 'Estimated time in hours');
 });
 
 test('the job fields are small outlined inputs that keep their labels', () => {
    const blank = { selectedCustomer: null, selectedJobDescription: null, isQuote: false, quoteAmount: '', agreedJobAmount: '', isJobComplete: false, notes: '', isBillable: true };
    render(<NewJobSelections customerData={{}} selectedItems={blank} setSelectedItems={jest.fn()} />);
-   expectSmallOutlined('spinbutton', 'Job Quote Amount');
-   expectSmallOutlined('combobox', 'Filter Job Types By Category');
-   expectSmallOutlined('spinbutton', 'Agreed Job Amount');
-   expectSmallOutlined('combobox', 'Type Of Job');
-   expectSmallOutlined('textbox', 'Job Notes');
+   expectSmallOutlined('spinbutton', 'Job quote amount');
+   expectSmallOutlined('combobox', 'Filter job types by category');
+   expectSmallOutlined('spinbutton', 'Agreed job amount');
+   expectSmallOutlined('combobox', 'Type of job');
+   expectSmallOutlined('textbox', 'Job notes');
 });

@@ -55,9 +55,9 @@ beforeEach(() => {
 
 const row = () => screen.getByRole('row', { name: /Acme/ });
 const rowCheckbox = () => within(row()).getByRole('checkbox', { name: /select row/i });
-const rowNote = () => within(row()).getByLabelText('(Optional) Note To Appear On Invoice');
+const rowNote = () => within(row()).getByLabelText('(Optional) note to appear on invoice');
 const writeOffs = () => within(row()).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label'));
-const globalNote = () => screen.getByLabelText('(Optional) Add Note To Appear On All Invoices');
+const globalNote = () => screen.getByLabelText('(Optional) add note to appear on all invoices');
 const option = name => screen.getByRole('checkbox', { name });
 // The action is named after the selected output: CSV only by default, draft PDFs after chooseRoughDraft.
 const CSV = 'Create CSV';
@@ -80,8 +80,8 @@ const mountAndPrepare = async () => {
    fireEvent.change(globalNote(), { target: { value: 'Note for everyone' } });
 };
 const chooseRoughDraft = () => {
-   fireEvent.click(option('Create CSV Only'));
-   fireEvent.click(option('Create Rough Draft PDFs'));
+   fireEvent.click(option('Create CSV only'));
+   fireEvent.click(option('Create rough draft PDFs'));
 };
 
 const expectKept = () => {
@@ -106,8 +106,8 @@ test('a rough draft keeps the selection, notes and output options', async () => 
    await submit(DRAFTS);
 
    expectKept();
-   expect(option('Create Rough Draft PDFs')).toBeChecked();
-   expect(option('Create CSV Only')).not.toBeChecked();
+   expect(option('Create rough draft PDFs')).toBeChecked();
+   expect(option('Create CSV only')).not.toBeChecked();
    await expectSameRequestAgain(DRAFTS);
 });
 
@@ -116,7 +116,7 @@ test('a CSV-only run keeps the selection, notes and output options', async () =>
    await submit();
 
    expectKept();
-   expect(option('Create CSV Only')).toBeChecked();
+   expect(option('Create CSV only')).toBeChecked();
    await expectSameRequestAgain(CSV);
 });
 
@@ -125,8 +125,8 @@ test('finalizing after a rough draft still clears the selection, notes and optio
    chooseRoughDraft();
    await submit(DRAFTS);
 
-   fireEvent.click(option('Create Rough Draft PDFs'));
-   fireEvent.click(option('Lock And Finalize Selected Invoices'));
+   fireEvent.click(option('Create rough draft PDFs'));
+   fireEvent.click(option('Lock and finalize selected invoices'));
    fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalize' })));
    await waitFor(() => expect(screen.queryByText('Confirm finalization')).toBeNull(), { timeout: 5000 });
@@ -135,8 +135,8 @@ test('finalizing after a rough draft still clears the selection, notes and optio
    expect(rowCheckbox()).not.toBeChecked();
    expect(rowNote()).toHaveValue('');
    expect(globalNote()).toHaveValue('');
-   expect(option('Lock And Finalize Selected Invoices')).not.toBeChecked();
-   expect(option('Create CSV Only')).toBeChecked();
+   expect(option('Lock and finalize selected invoices')).not.toBeChecked();
+   expect(option('Create CSV only')).toBeChecked();
    await submit();
    expect(screen.getByText('Selection Error: Select Invoices')).toBeInTheDocument();
    expect(postInvoiceCreation).toHaveBeenCalledTimes(2);

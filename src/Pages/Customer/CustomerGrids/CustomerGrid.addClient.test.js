@@ -27,8 +27,8 @@ test('the real Add client form: Save sits in the dialog footer, a pending save l
 
    fireEvent.click(screen.getByRole('button', { name: 'Add client' }));
    let dialog = screen.getByRole('dialog', { name: 'Add client' });
-   fireEvent.change(within(dialog).getByLabelText('First Name'), { target: { value: 'Mary Ann' } });
-   fireEvent.change(within(dialog).getByLabelText('Last Name'), { target: { value: 'Van Buren' } });
+   fireEvent.change(within(dialog).getByLabelText('First name'), { target: { value: 'Mary Ann' } });
+   fireEvent.change(within(dialog).getByLabelText('Last name'), { target: { value: 'Van Buren' } });
    const save = within(dialog).getByRole('button', { name: 'Save client' });
    expect(save.closest('.MuiDialogActions-root')).not.toBeNull();
    expect(within(dialog).getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
@@ -44,14 +44,14 @@ test('the real Add client form: Save sits in the dialog footer, a pending save l
    // Reopening starts a fresh draft with Save available.
    fireEvent.click(screen.getByRole('button', { name: 'Add client' }));
    dialog = screen.getByRole('dialog', { name: 'Add client' });
-   expect(within(dialog).getByLabelText('First Name')).toHaveValue('');
+   expect(within(dialog).getByLabelText('First name')).toHaveValue('');
    expect(within(dialog).getByRole('button', { name: 'Save client' })).toBeEnabled();
-   fireEvent.change(within(dialog).getByLabelText('First Name'), { target: { value: 'Client B' } });
+   fireEvent.change(within(dialog).getByLabelText('First name'), { target: { value: 'Client B' } });
 
    const before = fetchCustomers.mock.calls.length;
    await act(async () => finish(saved));
    await waitFor(() => expect(fetchCustomers.mock.calls.length).toBeGreaterThan(before));
    expect(screen.getByRole('dialog', { name: 'Add client' })).toBeInTheDocument();
-   expect(within(screen.getByRole('dialog', { name: 'Add client' })).getByLabelText('First Name')).toHaveValue('Client B');
+   expect(within(screen.getByRole('dialog', { name: 'Add client' })).getByLabelText('First name')).toHaveValue('Client B');
    expect(postNewCustomer).toHaveBeenCalledTimes(1);
 });

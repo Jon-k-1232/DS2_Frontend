@@ -38,8 +38,8 @@ import LoadError from '../../Components/LoadError';
 
 const FILTER_OPTIONS = [
    { value: null, label: 'All' },
-   { value: 'billing_ready', label: 'Billing Ready' },
-   { value: 'needs_audit', label: 'Needs Audit' },
+   { value: 'billing_ready', label: 'Billing ready' },
+   { value: 'needs_audit', label: 'Needs audit' },
    { value: 'matched', label: 'Matched' },
    { value: 'mismatched', label: 'Mismatched' }
 ];
@@ -301,7 +301,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
       <Box>
          <Stack spacing={2}>
             <PageHeader
-               title='Account Audit'
+               title='Account audit'
                subtitle={<>Independent recomputation of each client's ledger. Auditor: <strong>{displayName}</strong>. Results are stored and reviewable from the client profile.</>}
                businessPicker={<BusinessScopePicker all disabled={running} value={entityId} onChange={v => {
                   setEntityId(v);

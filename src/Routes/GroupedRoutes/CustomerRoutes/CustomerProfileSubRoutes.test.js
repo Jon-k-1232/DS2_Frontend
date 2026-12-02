@@ -23,7 +23,7 @@ const loggedInUser = { accountID: 9001, userID: 90013, token: 'session', accessL
 
 it('adds Audit Record next to AI Audit with separate admin visibility',()=>{
  const navigate=jest.fn();const both=fetchMenuOptions(navigate,true,'/client/7',true);
- expect(both.map(x=>x.display).slice(-3)).toEqual(['AI Audit','Audit record','Edit client']);
+ expect(both.map(x=>x.display).slice(-3)).toEqual(['AI audit','Audit record','Edit client']);
  both.find(x=>x.value==='auditRecord').onClick();expect(navigate).toHaveBeenCalledWith('/client/7/auditRecord');
  expect(fetchMenuOptions(navigate,false,'/client/7',true).map(x=>x.display)).toContain('Audit record');
  expect(fetchMenuOptions(navigate,false,'/client/7',false).map(x=>x.display)).not.toContain('Audit record');

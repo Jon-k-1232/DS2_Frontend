@@ -178,7 +178,7 @@ test('shows firm rates and explains each derived client amount', async () => {
          years: { [year - 1]: { rate_variance: -15, margin: 1120 } } }]
    } });
    mount();
-   expect(screen.getByRole('heading', { level: 1, name: 'Client Rates' })).toBeVisible();
+   expect(screen.getByRole('heading', { level: 1, name: 'Client rates' })).toBeVisible();
    expect(await screen.findByRole('group', { name: `Firm median rate ${year - 1}` })).toHaveTextContent('$120.00');
    const growth = screen.getByRole('group', { name: 'Median YoY rate growth' });
    expect(growth).toHaveTextContent('+5.5%');

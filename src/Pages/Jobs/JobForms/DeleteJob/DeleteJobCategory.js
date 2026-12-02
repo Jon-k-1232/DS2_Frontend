@@ -103,11 +103,11 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
         <Box sx={{ maxWidth: 720 }}>
           <SummaryCard label='Job category details'>
             <DetailRows rows={[
-              ['Job Category:', selectedNewJobCategory || 'N/A'],
-              ['Job Category ID:', customerJobCategoryID || 'N/A'],
-              ['Created At:', createdAt ? formatDate(createdAt) : 'N/A', recordDate(createdAt)],
-              ['Is Job Category Active:', isJobCategoryActive !== null ? String(isJobCategoryActive) : 'N/A'],
-              ['Created by:', <ActorName id={createdByUserID} name={jobCategoryData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserID)?.display_name}/>]
+              ['Job category', selectedNewJobCategory || 'N/A'],
+              ['Job category ID', customerJobCategoryID || 'N/A'],
+              ['Created at', createdAt ? formatDate(createdAt) : 'N/A', recordDate(createdAt)],
+              ['Job category active', isJobCategoryActive],
+              ['Created by', <ActorName id={createdByUserID} name={jobCategoryData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserID)?.display_name}/>]
             ]} />
           </SummaryCard>
 
@@ -132,7 +132,7 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
 
             <Box style={{ margin: '20px 0px' }}>
               <DataGridTable
-                title='Linked Jobs'
+                title='Linked jobs'
                 tableData={mappedJobs}
                 passedHeight='350px'
                 enableSingleRowClick
