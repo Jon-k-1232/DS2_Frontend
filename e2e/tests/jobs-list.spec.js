@@ -6,7 +6,7 @@ const { createCustomer, createJob, addTransaction, fillQuickFilter, routes, subm
 // covered yet: the re-parent/delete guard that appears once a job has billing
 // history linked to it.
 test.describe('Jobs list', () => {
-  test('delete guard shows linked transactions and disables Delete Job when a job has a transaction', async ({ page, prefix }) => {
+  test('delete guard shows linked transactions and disables Delete job when a job has a transaction', async ({ page, prefix }) => {
     const customer = await createCustomer(page, prefix);
     await createJob(page, customer);
     const timeRow = await addTransaction(page, customer);
@@ -22,7 +22,7 @@ test.describe('Jobs list', () => {
     await page.getByRole('tab', { name: 'Delete Job', exact: true }).click();
     await expect(page).toHaveURL(/work\/jobs\/\d+\/delete$/);
     await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');
-    const deleteJobButton = page.getByRole('button', { name: 'Delete Job', exact: true });
+    const deleteJobButton = page.getByRole('button', { name: 'Delete job', exact: true });
     await expect(deleteJobButton).toBeDisabled();
     await expect(page.getByText('Before deleting this job, move the linked records to the correct job:', { exact: true })).toBeVisible();
     // job-router.js's own DELETE /jobs/deleteJob independently refuses this
@@ -38,8 +38,8 @@ test.describe('Jobs list', () => {
     await page.getByPlaceholder('Search transactions').fill(prefix);
     await timeRow.click();
     await page.getByRole('tab', { name: 'Delete Transaction' }).click();
-    await page.getByRole('button', { name: 'Delete Transaction', exact: true }).click();
-    await submit(page, page.getByRole('dialog'), '/transactions/delete', 'Delete');
+    await page.getByRole('button', { name: 'Delete time entry', exact: true }).click();
+    await submit(page, page.getByRole('dialog'), '/transactions/delete', 'Delete time entry');
 
     await page.goto(routes.jobs);
     await fillQuickFilter(page, prefix);
@@ -49,8 +49,9 @@ test.describe('Jobs list', () => {
     await expect(page.getByText('Before deleting this job, move the linked records to the correct job:', { exact: true })).toHaveCount(0);
     await expect(deleteJobButton).toBeEnabled();
     await deleteJobButton.click();
-    await expect(page.getByRole('dialog')).toContainText('Are you sure you want to delete this job?');
-    await submit(page, page.getByRole('dialog'), '/jobs/delete', 'Delete');
+    // The confirmation names the job and its number.
+    await expect(page.getByRole('dialog')).toContainText(/Delete the .+ job.* \(job #\d+\)\?/);
+    await submit(page, page.getByRole('dialog'), '/jobs/delete', 'Delete job');
     await expect(page).toHaveURL(/work\/jobs$/);
     await fillQuickFilter(page, prefix);
     await expect(page.getByRole('row').filter({ hasText: customer.name })).toHaveCount(0);
@@ -72,7 +73,7 @@ test.describe('Jobs list: edit', () => {
     // and submit.
     await expect(page.getByLabel('Job Notes', { exact: true })).toHaveValue(prefix);
     await page.getByLabel('Is Job Complete?', { exact: true }).check();
-    await submit(page, page, '/jobs/updateJob/', 'Submit');
+    await submit(page, page, '/jobs/updateJob/', 'Save job');
     await expect(page).toHaveURL(/work\/jobs$/);
   });
 });

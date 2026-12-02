@@ -2,7 +2,7 @@ const {test,expect}=require('../lib/workspace-fixtures');
 const {createCustomer,billedCustomer,finalize}=require('../lib/ui');
 const {rows}=require('../lib/db');
 for(const [name,path,endpoint,buttons] of [
- ['Create invoices','/billing/create','**/invoices/createInvoice/AccountsWithBalance/9001/90013**',['Submit']],
+ ['Create invoices','/billing/create','**/invoices/createInvoice/AccountsWithBalance/9001/90013**',['Create CSV']],
  ['Accounts receivable','/receivables/aging','**/accountsReceivable/aging/9001/90013**',['Export CSV']],
  ['Billing performance','/reports/billing-performance','**/analytics/billingPerformance/9001/90013**',['CSV','PDF']]
 ])test(`${name} waits for its data before enabling money or export controls`,async({page,prefix})=>{

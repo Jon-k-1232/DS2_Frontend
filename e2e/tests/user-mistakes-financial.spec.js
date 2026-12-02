@@ -1,6 +1,6 @@
 require('../lib/scenario-safety').assertLocalUI();
 const { test, expect } = require('../lib/fixtures');
-const { createCustomer, createJob, billedCustomer, finalize, closeForm, openForm, routes, submit } = require('../lib/ui');
+const { createCustomer, createJob, billedCustomer, finalize, closeForm, openForm, routes, submit, primaryAction } = require('../lib/ui');
 const { types, saved, financial, prepare, doubleSubmit } = require('../lib/mistakes');
 const { rows } = require('../lib/db');
 
@@ -34,7 +34,7 @@ for (const type of Object.keys(types)) {
     const t = types[type];
     const c = await customerFor(page,prefix,type);
     let d = await openForm(page,t.route,t.button);
-    await d.getByRole('button',{name:'Submit',exact:true}).click();
+    await primaryAction(d).click();
     await expect(d.getByRole('alert')).toContainText('Select a client.');
     expect(saved(type,c)).toHaveLength(0);
     await closeForm(page);
@@ -42,15 +42,15 @@ for (const type of Object.keys(types)) {
     const before = financial(c);
     for (const value of type === 'charge' ? ['', '-1'] : type === 'time' ? ['', '-1'] : ['', '0', '100000000']) {
       await d.getByLabel(t.field,{exact:true}).fill(value);
-      await d.getByRole('button',{name:'Submit',exact:true}).click();
-      await expect(d.getByRole('button',{name:'Submit',exact:true})).toBeEnabled();
+      await primaryAction(d).click();
+      await expect(primaryAction(d)).toBeEnabled();
       await expect(d.getByRole('alert').last()).toContainText(/amount|quantity|cost|duration|time|valid|range|required|finite|positive|zero|maximum/i);
       expect(financial(c)).toEqual(before);
     }
     // A number input rejects garbage keystrokes; blank must remain invalid.
     await d.getByLabel(t.field,{exact:true}).fill('');
     await d.getByLabel(t.field,{exact:true}).pressSequentially('garbage');
-    await d.getByRole('button',{name:'Submit',exact:true}).click();
+    await primaryAction(d).click();
     await expect(d.getByRole('alert')).toBeVisible();
     expect(financial(c)).toEqual(before);
     await d.getByLabel(t.field,{exact:true}).fill(t.value);
@@ -65,9 +65,9 @@ for (const type of Object.keys(types)) {
     const before = financial(c);
     const pattern = `**${types[type].endpoint}**`;
     await page.route(pattern,route=>route.abort('failed'));
-    await d.getByRole('button',{name:'Submit',exact:true}).click();
+    await primaryAction(d).click();
     await expect(d.getByRole('alert')).toContainText(/error|failed|unable|network/i);
-    await expect(d.getByRole('button',{name:'Submit',exact:true})).toBeEnabled();
+    await expect(primaryAction(d)).toBeEnabled();
     expect(financial(c)).toEqual(before);
     await page.unroute(pattern);
     await submit(page,d,types[type].endpoint);

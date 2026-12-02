@@ -50,7 +50,7 @@ test('account-scale Create invoices renders actual balances without preparing or
  const balance=page.waitForResponse(r=>r.url().includes('/invoices/createInvoice/AccountsWithBalance/1/21')&&r.request().method()==='GET');
  const start=Date.now();await page.goto('/billing/create');expect((await balance).ok()).toBeTruthy();
  await expect(page.getByRole('grid').locator('[role="row"][data-id]').first()).toBeVisible();
- await expect(page.getByRole('button',{name:'Submit',exact:true})).toBeEnabled();
+ await expect(page.getByRole('button',{name:'Create CSV',exact:true})).toBeEnabled();
  const elapsed=Date.now()-start;
  expect(previewed).toBeGreaterThan(0);expect(errors).toEqual([]);expect(elapsed).toBeLessThan(12000);
  measurements.push({name:'Create invoices data ready',route:'/billing/create',interactiveMs:elapsed,readiness:'actual balance rows and enabled controls; recurring preparation replaced with read-only due preview',calls});

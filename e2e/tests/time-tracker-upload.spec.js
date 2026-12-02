@@ -9,7 +9,7 @@ test('upload clean XLSX for user 90013 and retain unprocessed entries with AI of
   await expect(page.getByRole('combobox',{name:'Submitting For'})).toContainText('Admin Person');
   await page.locator('input[type=file]').setInputFiles({name:`${prefix}.xlsx`,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer});
   const responsePromise = page.waitForResponse(r => r.url().includes('/time-tracking/upload/9001/90013') && r.request().method()==='POST');
-  await page.getByRole('button',{name:`Submit ${prefix}.xlsx`,exact:true}).click();
+  await page.getByRole('button',{name:`Upload ${prefix}.xlsx`,exact:true}).click();
   const response = await responsePromise;
   const body = await response.json();
   if (body.storedKey) rememberObject(prefix,body.storedKey);

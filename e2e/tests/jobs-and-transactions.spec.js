@@ -12,8 +12,8 @@ test('create job, bill 0.3 hours at $75, add charge and delete through UI', asyn
   const charge = await addTransaction(page,c,'Charge');
   await charge.click();
   await page.getByRole('tab', { name: 'Delete Transaction' }).click();
-  await page.getByRole('button',{name:'Delete Transaction',exact:true}).click();
-  await submit(page,page.getByRole('dialog'),'/transactions/delete','Delete');
+  await page.getByRole('button',{name:'Delete charge',exact:true}).click();
+  await submit(page,page.getByRole('dialog'),'/transactions/delete','Delete charge');
   await expect(page).toHaveURL(/work\/entries$/);
   await page.getByPlaceholder('Search transactions').fill(prefix);
   await expect(charge).toHaveCount(0);
@@ -21,13 +21,13 @@ test('create job, bill 0.3 hours at $75, add charge and delete through UI', asyn
   // Unbilled entities can be removed in the browser, in dependency order.
   await time.click();
   await page.getByRole('tab', { name: 'Delete Transaction' }).click();
-  await page.getByRole('button',{name:'Delete Transaction',exact:true}).click();
-  await submit(page,page.getByRole('dialog'),'/transactions/delete','Delete');
+  await page.getByRole('button',{name:'Delete time entry',exact:true}).click();
+  await submit(page,page.getByRole('dialog'),'/transactions/delete','Delete time entry');
   await page.goto(routes.jobs);
   await fillQuickFilter(page, prefix);
   await page.getByRole('row').filter({hasText:c.name}).click();
   await page.getByRole('tab', { name: 'Delete Job' }).click();
-  await page.getByRole('button',{name:'Delete Job',exact:true}).click();
-  await submit(page,page.getByRole('dialog'),'/jobs/delete','Delete');
+  await page.getByRole('button',{name:'Delete job',exact:true}).click();
+  await submit(page,page.getByRole('dialog'),'/jobs/delete','Delete job');
   await deleteCustomer(page,c);
 });

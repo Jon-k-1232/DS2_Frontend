@@ -1,20 +1,11 @@
 const { test, expect } = require('../lib/fixtures');
 const { rows, sql, literal } = require('../lib/db');
+const { submit } = require('../lib/ui');
 
 // UpdateAccount and UpdateAccountAddress render side by side on the same
-// page (AccountSettings.js) with no dialog/container to scope by, so each
-// has its own "Submit" button and lib/ui.js's submit() helper (which looks
-// up a uniquely-named button) can't disambiguate them. Same wait+click+
-// assert shape, keyed by position instead of uniqueness.
-async function submitNth(page, endpoint, index) {
-   const response = page.waitForResponse(r => r.url().includes(endpoint) && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.request().method()));
-   await page.getByRole('button', { name: 'Submit', exact: true }).nth(index).click();
-   const r = await response;
-   const body = await r.json();
-   expect(r.ok(), JSON.stringify(body)).toBeTruthy();
-   expect(body.status, JSON.stringify(body)).toBe(200);
-   return body;
-}
+// page (AccountSettings.js) with no dialog/container to scope by; their
+// footers are named 'Save profile' and 'Save address', so each save is
+// clicked by its exact name.
 
 // The ordinary admin fixture must remain unable to manage users. H6's
 // workspace-users.spec.js separately uses the scoped Super Admin fixture to
@@ -62,13 +53,13 @@ test.describe('Account Settings', () => {
       await page.goto('/settings/account');
 
       // Business settings form (UpdateAccount.js) pre-loads the current
-      // account and saves only the changed fields; an untouched Submit sends
+      // account and saves only the changed fields; an untouched Save profile sends
       // no request. Wait for the loaded value, then make one real change. The
       // finally block below restores the row.
       const statement = page.getByLabel('Statement To Appear On Invoices', { exact: true });
       await expect(statement).toHaveValue(accountBefore.account_statement || '');
       await statement.fill(`${accountBefore.account_statement || ''} E2E`);
-      const businessResult = await submitNth(page, '/account/updateAccount', 0);
+      const businessResult = await submit(page, page, '/account/updateAccount', 'Save profile');
       expect(businessResult.status).toBe(200);
 
       let [accountAfterBusiness] = rows('SELECT is_account_active FROM accounts WHERE account_id=9001');
@@ -81,7 +72,7 @@ test.describe('Account Settings', () => {
       // Address form (UpdateAccountAddress.js) pre-loads the current address —
       // wait for that fetch before submitting untouched, a true no-op resave.
       await expect(page.getByLabel('Street Address', { exact: true })).toHaveValue(addressBefore.account_street);
-      const addressResult = await submitNth(page, '/account/updateAccount', 1);
+      const addressResult = await submit(page, page, '/account/updateAccount', 'Save address');
       expect(addressResult.status).toBe(200);
 
       const [accountAfterAddress] = rows('SELECT is_account_active FROM accounts WHERE account_id=9001');

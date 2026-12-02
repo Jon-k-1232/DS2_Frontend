@@ -4,10 +4,10 @@ const {createCustomer,createJob,billedCustomer,finalize,submit,closeForm,fillQui
 const {types,prepare,saved,financial}=require('../lib/mistakes');
 const {rows}=require('../lib/db');
 const cases=[
- ['payment','payment_id','Delete Payment','Search payments','/payments/deletePayment/'],
- ['writeoff','writeoff_id','Delete Write-off','Search write-offs','/writeOffs/deleteWriteOffs/'],
- ['retainer','retainer_id','Delete Retainer',null,'/retainers/deleteRetainer/'],
- ['charge','transaction_id','Delete Transaction','Search transactions','/transactions/deleteTransaction/']
+ ['payment','payment_id','Delete payment','Search payments','/payments/deletePayment/'],
+ ['writeoff','writeoff_id','Delete write-off','Search write-offs','/writeOffs/deleteWriteOffs/'],
+ ['retainer','retainer_id','Delete retainer',null,'/retainers/deleteRetainer/'],
+ ['charge','transaction_id','Delete charge','Search transactions','/transactions/deleteTransaction/']
 ];
 async function setup(page,prefix,type){
  const c=['payment','writeoff'].includes(type)?await billedCustomer(page,prefix):await createCustomer(page,prefix);
@@ -29,15 +29,16 @@ async function detail(page,c,type,id,search){
 for(const [type,id,label,search,endpoint] of cases)test(`${type}: cancel and failed delete preserve money; explicit retry removes only the eligible entry`,async({page,prefix})=>{
  const c=await setup(page,prefix,type);await detail(page,c,type,id,search);
  if(type==='retainer'){await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');}
+ // The trigger and the dialog's confirm share the label; the confirm is always scoped to the dialog.
  const before=financial(c);const button=page.getByRole('button',{name:label,exact:true});
  await expect(button).toBeEnabled();await button.click();await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
  expect(financial(c)).toEqual(before);
  const pattern=`**${endpoint}**`;await page.route(pattern,route=>route.abort('failed'));
- await button.click();await page.getByRole('dialog').getByRole('button',{name:'Delete',exact:true}).click();
+ await button.click();await page.getByRole('dialog').getByRole('button',{name:label,exact:true}).click();
  await expect(page.getByRole('alert')).toContainText(/network|unable|failed|error/i);await expect(button).toBeEnabled();expect(financial(c)).toEqual(before);
  await page.unroute(pattern);await button.click();
  const response=page.waitForResponse(r=>r.request().method()==='DELETE' && r.url().includes(endpoint));
- await page.getByRole('dialog').getByRole('button',{name:'Delete',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:label,exact:true}).click();
  const r=await response;expect(r.status()).toBe(200);expect((await r.json()).status).toBe(200);
  await expect(page).toHaveURL(types[type].route);expect(saved(type,c)).toHaveLength(0);
  if(['payment','writeoff'].includes(type))expect(rows(`SELECT remaining_balance_on_invoice FROM customer_invoices WHERE account_id=9001 AND customer_id=${c.id}`).map(r=>Number(r.remaining_balance_on_invoice))).toEqual([22.5]);
@@ -48,9 +49,9 @@ test('retainer linked-payment lookup failure refuses deletion until a successful
  let blocked=0;await page.route(pattern,route=>{blocked++;return route.abort('failed');});
  await detail(page,c,'retainer','retainer_id',null);
  await expect(page.getByRole('alert')).toContainText(/linked payments|Network Error/i);expect(blocked).toBeGreaterThan(0);
- await expect(page.getByRole('button',{name:'Delete Retainer',exact:true})).toBeDisabled();expect(financial(c)).toEqual(before);
+ await expect(page.getByRole('button',{name:'Delete retainer',exact:true})).toBeDisabled();expect(financial(c)).toEqual(before);
  await page.unroute(pattern);await page.reload();
- await expect(page.getByRole('button',{name:'Delete Retainer',exact:true})).toBeEnabled();expect(financial(c)).toEqual(before);
+ await expect(page.getByRole('button',{name:'Delete retainer',exact:true})).toBeEnabled();expect(financial(c)).toEqual(before);
 });
 
 test('used retainer cannot be deleted: root dependency guidance and draw refusal preserve $5 credit',async({page,prefix})=>{
@@ -69,7 +70,7 @@ test('used retainer cannot be deleted: root dependency guidance and draw refusal
  const before=financial(c);
  await detail(page,c,'retainer','retainer_id',null);
  await expect(page.getByText('Before deletion, please remove the following items:',{exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'Delete Retainer',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Delete retainer',exact:true})).toBeDisabled();
  await expect(page.getByRole('grid')).toBeVisible();expect(financial(c)).toEqual(before);
  await page.goto(routes.retainers);
  // A new page of results collapses every row, so wait for the search to answer.
@@ -82,9 +83,9 @@ test('used retainer cannot be deleted: root dependency guidance and draw refusal
  await expectGridValue(page,page.locator(`[role=row][data-id="${draw.retainer_id}"]`),'current_amount','-$5.00');
  await page.locator(`[role=row][data-id="${draw.retainer_id}"]`).click();
  await page.getByRole('tab', { name: 'Delete Retainer' }).click();
- await page.getByRole('button',{name:'Delete Retainer',exact:true}).click();
+ await page.getByRole('button',{name:'Delete retainer',exact:true}).click();
  const response=page.waitForResponse(r=>r.request().method()==='DELETE' && r.url().includes('/retainers/deleteRetainer/'));
- await page.getByRole('dialog').getByRole('button',{name:'Delete',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Delete retainer',exact:true}).click();
  const refusal=await(await response).json();expect(refusal.status).toBe(500);expect(refusal.message).toMatch(/draw-down entry.*Delete the payment or time\/charge entry/);
  await expect(page.getByRole('alert')).toContainText(refusal.message);expect(financial(c)).toEqual(before);
 });

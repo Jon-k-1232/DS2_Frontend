@@ -27,12 +27,12 @@ async function issue(page,c,{sameDay=false,credit=false,double=false}={}) {
   await selection.click();await expect(selection).toBeChecked();
   if(sameDay) await page.getByLabel(/Allow.*same.day|Include.*today|same.day.*rebill/i).check();
   await page.getByLabel('Create CSV Only').uncheck(); await page.getByLabel('Lock And Finalize Selected Invoices').check();
-  await page.getByRole('button',{name:'Submit',exact:true}).click();
+  await page.getByRole('button',{name:'Finalize invoices',exact:true}).click();
   let requests=0;
   await page.route('**/invoices/createInvoice/9001/90013',async route=>{requests++;await new Promise(r=>setTimeout(r,400));await route.fallback();});
   const response=page.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('/invoices/createInvoice/'));
   const download=page.waitForEvent('download');
-  const confirm=page.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true});
+  const confirm=page.getByRole('dialog').getByRole('button',{name:'Finalize',exact:true});
   if(double) await confirm.dblclick(); else await confirm.click();
   const r=await response,body=await r.json(); expect(r.ok(),JSON.stringify(body)).toBeTruthy();expect(body.status,JSON.stringify(body)).toBe(200);
   rememberObject(c.prefix,body.fileLocation);await saveDownload(await download);
@@ -56,18 +56,18 @@ test('stale delete page after another session finalizes refuses and preserves th
   await page.goto(routes.transactions);await page.getByPlaceholder('Search transactions').fill(prefix);
   await page.locator(`[role=row][data-id="${work.transaction_id}"]`).click();
   await page.getByRole('tab', { name: 'Delete Transaction' }).click();
-  await page.getByRole('button',{name:'Delete Transaction',exact:true}).click();
+  await page.getByRole('button',{name:'Delete time entry',exact:true}).click();
   const other=await browser.newContext();await authenticate(other,'admin');const p=await other.newPage();
   try {await finalize(p,c);} finally {await other.close();}
   const before=financial(c);
-  await page.getByRole('dialog').getByRole('button',{name:'Delete',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Delete time entry',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText(/sent|locked|invoice/i);
   expect(financial(c)).toEqual(before);
   // Reload rereads this record's current sent metadata, even before the
   // shared lookup lists finish loading.
   await page.reload();
   await expect(page.getByRole('alert')).toContainText(/sent|locked/i);
-  await expect(page.getByRole('button',{name:'Delete Transaction',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Delete time entry',exact:true})).toHaveCount(0);
 });
 
 test('stale payment after another session pays in full refuses without a second receipt',async({page,browser,prefix})=>{
@@ -75,14 +75,14 @@ test('stale payment after another session pays in full refuses without a second 
   const other=await browser.newContext();await authenticate(other,'admin');const p=await other.newPage();
   try {const form=await prepare(p,c,'payment','22.5');await submit(p,form,types.payment.endpoint);} finally {await other.close();}
   const before=financial(c);
-  await d.getByRole('button',{name:'Submit',exact:true}).click();
+  await d.getByRole('button',{name:'Save payment',exact:true}).click();
   await expect(d.getByRole('alert').last()).toContainText(/balance|paid|open invoice|outstanding|remaining|exceed/i);
   expect(financial(c)).toEqual(before);expect(saved('payment',c)).toHaveLength(1);
 });
 
 test('optional credit excludes bulk selection and explicitly issues -$27.50 without a second deduction',async({page,prefix})=>{
   const c=await billedCustomer(page,prefix);
-  const d=await openForm(page,routes.writeoffs,'New write-off');await choose(page,d,'Select Client',c.name);
+  const d=await openForm(page,routes.writeoffs,'Add write-off');await choose(page,d,'Select Client',c.name);
   await d.getByRole('combobox',{name:'Select Current Cycle Job',exact:true}).fill('1040');
   await page.getByRole('option').filter({hasText:'1040 Individual Return'}).click();
   await d.getByLabel('Reason For Write Off').fill('Courtesy credit');await d.getByLabel('Write Off Amount').fill('50');
@@ -164,7 +164,7 @@ test('finalize locks the work, payment, write-off and retainer screens and keeps
     if(search)await page.getByPlaceholder(search).fill(prefix);else await require('../lib/ui').fillQuickFilter(page,prefix);
     await page.locator(`[role=row][data-id="${row[idField]}"]`).click();
     await expect(page.getByRole('alert')).toContainText(/Sent — locked/);
-    await expect(page.getByRole('button',{name:/^Delete (Transaction|Payment|Write-off|Retainer)/})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:/^Delete (time entry|charge|payment|write-off|retainer)/})).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Open invoice history',exact:true})).toBeVisible();
     expect(financial(c)).toEqual(before);
   }

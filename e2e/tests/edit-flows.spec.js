@@ -15,7 +15,7 @@ test.describe('Billed transaction delete refusal', () => {
     await page.locator(`[role="row"][data-id="${transaction.transaction_id}"]`).click();
     await expect(page).toHaveURL(/edit$/);
     await expect(page.getByRole('alert')).toContainText('Sent — locked');
-    await expect(page.getByRole('button', { name: 'Delete Transaction', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Delete time entry', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Open invoice history', exact: true })).toBeVisible();
     // Nothing was actually deleted.
     expect(rows(`SELECT transaction_id FROM customer_transactions WHERE account_id=9001 AND transaction_id=${transaction.transaction_id}`)).toHaveLength(1);

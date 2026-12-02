@@ -39,7 +39,7 @@ for(const [name,route,endpoint,budget] of [
   const start=Date.now();await link.click();
   const r=await response;expect(r.ok()).toBeTruthy();const body=await r.json();expect(body.status).toBe(200);
   await ready[name](page);const firstRowsMs=Date.now()-start;
-  if(name==='create')await expect(page.getByRole('button',{name:'Submit',exact:true})).toBeEnabled();
+  if(name==='create')await expect(page.getByRole('button',{name:'Create CSV',exact:true})).toBeEnabled();
   const allReadyMs=Date.now()-start;
   await expect(page.locator('[role="alert"].MuiAlert-standardError')).toHaveCount(0);
   samples.push({firstRowsMs,allReadyMs,warmup:i===0});await leave(page);
