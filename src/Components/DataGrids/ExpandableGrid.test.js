@@ -44,7 +44,7 @@ function Harness() {
    );
 }
 
-test('the configured expand column keeps its raw label and changes arrow direction when opened', () => {
+test('the configured expand column formats parent and child labels and changes arrow direction when opened', () => {
    const treeGrid = {
       columns: [{ field: 'name', headerName: 'Name', valueFormatter: ({value}) => value.toUpperCase() }],
       rows: [{ id: 1, parentId: null, name: 'Parent', children: [{ id: 2, parentId: 1, name: 'Child' }] }]
@@ -54,9 +54,10 @@ test('the configured expand column keeps its raw label and changes arrow directi
          <ExpandableGrid tableData={{ treeGrid }} idField='id' expandColumn='name' parentColumnName='parentId' />
       </MemoryRouter>
    );
-   const expander = within(screen.getByRole('cell', { name: /Parent/ })).getByRole('button', { name: 'Expand row' });
+   const expander = within(screen.getByRole('cell', { name: /PARENT/ })).getByRole('button', { name: 'Expand row' });
    expect(within(expander).getByTestId('ExpandMoreIcon')).toBeInTheDocument();
    fireEvent.click(expander);
+   expect(screen.getByRole('cell', { name: 'CHILD' })).toBeVisible();
    expect(within(screen.getByRole('button', { name: 'Collapse row' })).getByTestId('ExpandLessIcon')).toBeInTheDocument();
 });
 

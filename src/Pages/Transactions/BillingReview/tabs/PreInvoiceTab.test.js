@@ -23,7 +23,7 @@ test('billed hours show up to four decimals and money two', async () => {
 
    fetchPreInvoiceReview.mockResolvedValueOnce({ error: 'Offline' }).mockResolvedValueOnce({ transactions: [] });
    fireEvent.click(screen.getByRole('button', { name: 'Run check' }));
-   expect(screen.getByRole('progressbar')).toBeVisible();
+   expect(screen.getByRole('progressbar', { name: 'Refreshing invoice review' })).toBeVisible();
    expect(screen.getByText('Payroll')).toBeVisible();
    expect(await screen.findByRole('alert')).toHaveTextContent('Offline');
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

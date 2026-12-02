@@ -120,11 +120,9 @@ const ExpandableGrid = ({
       return flattened;
    }, [rows, expandedRows, idField]);
 
-   const formattedColumns = useMemo(() => presentationColumns(columns.map(column => {
-      // Keep a caller's raw expand label when it supplies a custom value formatter.
-      if (column.field === expandColumn && column.valueFormatter) return { ...column, renderCell: params => params.value };
-      return { ...column, ...columnOverrides?.[column.field] };
-   }), rows), [columns, rows, columnOverrides, expandColumn]);
+   const formattedColumns = useMemo(() => presentationColumns(
+      columns.map(column => ({ ...column, ...columnOverrides?.[column.field] })), rows
+   ), [columns, rows, columnOverrides]);
 
    const dynamicColumns = useMemo(() =>
       withSentLockColumn(getDynamicColumnWidths(flattenedData, formattedColumns), flattenedData),

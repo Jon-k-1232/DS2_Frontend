@@ -51,7 +51,7 @@ export default function BillingPerformancePage(){
   {error && <Alert severity='error'>{error}</Alert>}
   {loadError && <LoadError message={loadError} onRetry={()=>setReload(n=>n+1)} />}
   {exclusionsError}
-  {loading && !(exclusionsError && !ready) && (data ? <LinearProgress /> : <SectionSkeleton label='Loading billing performance' />)}
+  {loading && !(exclusionsError && !ready) && (data ? <LinearProgress aria-label='Refreshing billing performance' /> : <SectionSkeleton label='Loading billing performance' />)}
   {data && <>
    <Alert severity='info'>Work is attributed to the business it was worked for. Statements and receipts stay with the business that billed them. Legacy tracker attribution never moves a balance.</Alert>
    <Typography variant='caption'>Through {formatDate(data.period.asOf,{calendarDate:true})}; known at <TimestampText value={data.period.recordedThrough} />. Amounts in USD.</Typography>

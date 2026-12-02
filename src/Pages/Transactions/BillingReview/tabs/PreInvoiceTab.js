@@ -43,7 +43,7 @@ export default function PreInvoiceTab() {
             <TextField label='Period end' size='small' value={end} onChange={e => setEnd(e.target.value)} />
             <Button variant='contained' onClick={run} disabled={loading || !customerId || !start || !end}>Run check</Button>
          </Stack>
-         {loading && (data ? <LinearProgress /> : <SectionSkeleton label="Loading invoice review" />)}
+         {loading && (data ? <LinearProgress aria-label='Refreshing invoice review' /> : <SectionSkeleton label="Loading invoice review" />)}
          {error && <LoadError message={error} onRetry={run} />}
          {!error && !loading && data?.transactions.length === 0 && <EmptyState title='No transactions in this period.' />}
          {a && a.flagged && (
