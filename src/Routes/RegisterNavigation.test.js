@@ -172,6 +172,7 @@ test('a historical receipt with an unknown source key shows no legacy link', asy
       applications: [], events: []
    }).mockResolvedValueOnce({ obligations: [] });
    mountHistoricalReceipt();
-   expect(await screen.findByRole('alert')).toHaveTextContent('No linked legacy record is available.');
+   // The page may also warn that a name for its header is unavailable.
+   expect(await screen.findByText(/No linked legacy record is available\./)).toBeVisible();
    expect(screen.queryByRole('link')).not.toBeInTheDocument();
 });

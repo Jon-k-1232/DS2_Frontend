@@ -1,37 +1,45 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import axios from 'axios';
 import ReceiptDetailPage from './ReceiptDetailPage';
 import { context } from '../../App';
+import { entitiesCall } from '../../Services/ApiCalls/BillingEntitiesCalls';
 import { receiptCall } from '../../Services/ApiCalls/ReceiptCalls';
 
 jest.mock('../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../Services/ApiCalls/ReceiptCalls', () => ({ receiptCall: jest.fn(), receiptError: e => e.message }));
+// A client missing from the directory is looked up by ID.
+jest.mock('axios', () => ({ get: jest.fn() }));
 
 const receipt = { receipt_id: 9, source_kind: 'manual', amount: 1000, method: 'check', customer_id: 7, billing_entity_id: 1 };
 const flagged = { event_id: 1, kind: 'exception_flagged', reason: 'Returned check' };
 const reversed = { event_id: 2, kind: 'reversed', reason: 'Returned check' };
+const clients = { customersList: { activeCustomerData: { activeCustomers: [{ customer_id: 7, display_name: 'Client One' }] } } };
 const posts = () => receiptCall.mock.calls.filter(call => call[1] === 'post');
+const serve = ({ detail = {}, obligations = [] } = {}) => receiptCall.mockImplementation(async (url, method) => {
+   if (method === 'post') return { message: 'Correction saved.' };
+   return url.includes('open-obligations') ? { obligations } : { receipt, applications: [], credits: [], events: [], ledgerFingerprint: 'v', ...detail };
+});
+const mount = props => render(
+   <MemoryRouter initialEntries={['/payments/receipts/9']}>
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, accessLevel: 'admin' } }}>
+         <Routes>
+            <Route path='/payments/receipts/:receiptId' element={<ReceiptDetailPage {...props} />} />
+         </Routes>
+      </context.Provider>
+   </MemoryRouter>
+);
 
 test.each([
    ['Flag complete receipt as bounced', [], 'Flag receipt as bounced?', 'Flag receipt', 'exceptions', { condition: 'bounced_check' }],
+   ['Cancel unissued receipt entered in error', [], 'Cancel unissued receipt?', 'Yes, cancel receipt', 'cancellations', {}],
    ['Reverse complete receipt', [flagged], 'Reverse complete receipt?', 'Reverse receipt', 'reversals', {}],
    ['Roll correction into next statement', [flagged, reversed], 'Roll correction into next statement?', 'Roll forward', 'resolve', { action: 'roll_forward' }],
    ['Create statement revisions', [flagged, reversed], 'Create statement revisions?', 'Create revisions', 'resolve', { action: 'revision' }]
 ])('"%s" asks first; Cancel posts nothing and Confirm posts once', async (button, events, title, confirmLabel, path, body) => {
-   receiptCall.mockImplementation(async (url, method) => {
-      if (method === 'post') return { message: 'Correction saved.' };
-      return url.includes('open-obligations') ? { obligations: [] } : { receipt, applications: [], credits: [], events, ledgerFingerprint: 'v' };
-   });
-   render(
-      <MemoryRouter initialEntries={['/payments/receipts/9']}>
-         <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, accessLevel: 'admin' } }}>
-            <Routes>
-               <Route path='/payments/receipts/:receiptId' element={<ReceiptDetailPage />} />
-            </Routes>
-         </context.Provider>
-      </MemoryRouter>
-   );
+   serve({ detail: { events } });
+   mount({ customerData: clients });
    await screen.findByText('Receipt history');
    fireEvent.change(screen.getByLabelText('Reason for correction'), { target: { value: 'Returned by bank' } });
 
@@ -50,4 +58,84 @@ test.each([
    expect(posts()).toHaveLength(1);
    expect(posts()[0][0]).toBe(`/receipts/9/${path}`);
    expect(posts()[0][2]).toEqual({ ...body, reason: 'Returned by bank', ledgerFingerprint: 'v' });
+});
+
+test('cancelling an unissued receipt still needs a reason, and the confirmation names the receipt, client and amount', async () => {
+   serve();
+   mount({ customerData: clients });
+   await screen.findByText('Receipt history');
+   expect(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' })).toBeDisabled();
+   fireEvent.change(screen.getByLabelText('Reason for correction'), { target: { value: 'Entered twice' } });
+   fireEvent.click(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' }));
+   expect(screen.getByRole('dialog', { name: 'Cancel unissued receipt?' })).toHaveTextContent('Cancel receipt #9 from Client One for $1,000.00. This reverses every application.');
+   expect(posts()).toHaveLength(0);
+});
+
+test('correcting an application asks first, naming the amount and both invoices', async () => {
+   serve({
+      detail: { applications: [{ application_id: 2, obligation_id: 1, invoice_number: 'INV-ONE', direction: 1, amount: '10.00' }] },
+      obligations: [{ obligation_id: 5, invoice_number: 'INV-TWO', openCents: 45000 }]
+   });
+   mount();
+   await screen.findByText('Receipt history');
+   fireEvent.change(screen.getByLabelText('Reason for correction'), { target: { value: 'Client named the other invoice' } });
+   fireEvent.change(screen.getByLabelText('Application to correct'), { target: { value: '2' } });
+   fireEvent.change(screen.getByLabelText('Correct open invoice'), { target: { value: '5' } });
+
+   fireEvent.click(screen.getByRole('button', { name: 'Correct application' }));
+   let dialog = screen.getByRole('dialog', { name: 'Move this application?' });
+   expect(dialog).toHaveTextContent('Move $10.00 from INV-ONE to INV-TWO. The received amount stays the same.');
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+   expect(posts()).toHaveLength(0);
+
+   fireEvent.click(screen.getByRole('button', { name: 'Correct application' }));
+   dialog = screen.getByRole('dialog', { name: 'Move this application?' });
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Move application' }));
+   expect(await screen.findByText('Correction saved.')).toBeInTheDocument();
+   expect(posts()).toHaveLength(1);
+   expect(posts()[0][0]).toBe('/receipts/9/applications/2/correct');
+   expect(posts()[0][2]).toEqual({ obligationId: '5', amount: '10.00', reason: 'Client named the other invoice', ledgerFingerprint: 'v' });
+});
+
+test('the header names the client, billing business and payment date, and the method shows its name', async () => {
+   entitiesCall.mockResolvedValue({ entities: [{ billing_entity_id: 1, name: 'Tax', active: true }, { billing_entity_id: 2, name: 'Advisory', active: true }] });
+   serve({ detail: { receipt: { ...receipt, method: 'credit_card', receipt_date: '2026-09-01' } } });
+   mount({ customerData: clients });
+   expect(await screen.findByText('Client One · Tax · Sep 1, 2026')).toBeVisible();
+   expect(screen.getByRole('heading', { level: 1, name: 'Receipt #9' })).toBeVisible();
+   expect(screen.getByText('Credit card')).toBeVisible();
+   expect(screen.queryByText('credit_card')).not.toBeInTheDocument();
+});
+
+test('a past client absent from the directory is named once looked up, and cancelling waits for the name', async () => {
+   entitiesCall.mockResolvedValue({ entities: [{ billing_entity_id: 1, name: 'Tax', active: true }] });
+   let answer;
+   axios.get.mockReturnValue(new Promise(resolve => { answer = resolve; }));
+   serve({ detail: { receipt: { ...receipt, customer_id: 70, receipt_date: '2026-09-01' } } });
+   mount({ customerData: clients });
+   await screen.findByText('Receipt history');
+   expect(await screen.findByText('Tax · Sep 1, 2026')).toBeVisible();
+   expect(axios.get).toHaveBeenCalledWith(expect.stringMatching(/\/customer\/lookup\/9001\/90013$/),expect.objectContaining({ params: { customerId: 70 } }));
+   fireEvent.change(screen.getByLabelText('Reason for correction'), { target: { value: 'Entered twice' } });
+   expect(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' })).toBeDisabled();
+
+   await act(async () => answer({ data: { customers: [{ customer_id: 70, display_name: 'Former Client' }] } }));
+   expect(await screen.findByText('Former Client · Tax · Sep 1, 2026')).toBeVisible();
+   fireEvent.click(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' }));
+   expect(screen.getByRole('dialog', { name: 'Cancel unissued receipt?' })).toHaveTextContent('Cancel receipt #9 from Former Client for $1,000.00. This reverses every application.');
+   expect(posts()).toHaveLength(0);
+});
+
+test('a failed client lookup offers a retry and keeps cancelling closed until the name arrives', async () => {
+   axios.get.mockRejectedValueOnce(new Error('Client lookup failed.')).mockResolvedValueOnce({ data: { customers: [{ customer_id: 70, display_name: 'Former Client' }] } });
+   serve({ detail: { receipt: { ...receipt, customer_id: 70, billing_entity_name: 'Tax' } } });
+   mount({ customerData: clients });
+   expect(await screen.findByText('Client lookup failed.')).toBeVisible();
+   fireEvent.change(screen.getByLabelText('Reason for correction'), { target: { value: 'Entered twice' } });
+   expect(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' })).toBeDisabled();
+
+   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+   expect(await screen.findByText('Former Client · Tax')).toBeVisible();
+   expect(screen.queryByText('Client lookup failed.')).not.toBeInTheDocument();
+   expect(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' })).toBeEnabled();
 });

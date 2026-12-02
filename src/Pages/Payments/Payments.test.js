@@ -7,17 +7,20 @@ import ReceiptsPage from './ReceiptsPage';
 import navigation from '../../Routes/navigation.json';
 import ReceiptDetailPage from './ReceiptDetailPage';
 import {receiptCall} from '../../Services/ApiCalls/ReceiptCalls';
+import {entitiesCall} from '../../Services/ApiCalls/BillingEntitiesCalls';
 jest.mock('../../App',()=>({context:require('react').createContext({})}));
 jest.mock('../../Services/ApiCalls/ReceiptCalls',()=>({receiptCall:jest.fn(),receiptError:e=>e.message}));
-jest.mock('../../Components/BillingEntities/EntityPicker',()=>({__esModule:true,default:({onChange,value})=><label>Billing business<select value={value || ''} onChange={e=>onChange(Number(e.target.value))}><option value=''>Choose</option><option value='1'>Tax</option><option value='2'>Advisory</option></select></label>}));
+jest.mock('../../Components/BillingEntities/EntityPicker',()=>({__esModule:true,default:({onChange,value})=><label>Billing business<select value={value || ''} onChange={e=>onChange(Number(e.target.value))}><option value=''>Choose</option><option value='1'>Tax</option><option value='2'>Advisory</option><option value='3'>Books</option></select></label>}));
 // The receipt list is a data grid: jsdom has no layout or canvas.
 jest.mock('@mui/x-data-grid',()=>{const actual=jest.requireActual('@mui/x-data-grid');return {...actual,DataGrid:props=><actual.DataGrid {...props} disableVirtualization/>};});
 beforeAll(()=>{HTMLCanvasElement.prototype.getContext=()=>({measureText:text=>({width:String(text).length*7})});});
 const obligations=[300,450,400].map((n,i)=>({obligation_id:String(i+1),invoice_number:`INV-${i+1}`,obligation_date:'2026-01-01',original_invoice_id:i+1,openCents:n*100}));
 const data={customersList:{activeCustomerData:{activeCustomers:[{customer_id:7,display_name:'Client One'},{customer_id:8,display_name:'Client Two'}]}}};
+const businesses=[{billing_entity_id:1,name:'Tax',active:true},{billing_entity_id:2,name:'Advisory',active:true},{billing_entity_id:3,name:'Books',active:true},{billing_entity_id:4,name:'Closed',active:false}];
 const mount=(child,role='admin',path='/')=>render(<MemoryRouter initialEntries={[path]}><context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:role}}}>{child}</context.Provider></MemoryRouter>);
-const ready=async(amount='1000')=>{mount(<ReceivePaymentPage customerData={data}/>);fireEvent.change(screen.getByLabelText('Client'),{target:{value:'7'}});fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'1'}});await screen.findByLabelText('Apply to INV-1');fireEvent.change(screen.getByLabelText('Amount received'),{target:{value:amount}});fireEvent.change(screen.getByLabelText('Check / payment reference'),{target:{value:'CHECK-123'}});};
-beforeEach(()=>{jest.clearAllMocks();Object.defineProperty(window,'crypto',{configurable:true,value:{randomUUID:()=> '10000000-0000-4000-8000-000000000001'}});receiptCall.mockImplementation(async(path,method)=>method==='post'?{receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}:{obligations,ledgerFingerprint:'v1',receipts:[],totalCount:0});});
+// Review also waits for the business name.
+const ready=async(amount='1000')=>{mount(<ReceivePaymentPage customerData={data}/>);fireEvent.change(screen.getByLabelText('Client'),{target:{value:'7'}});fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'1'}});await screen.findByLabelText('Apply to INV-1');fireEvent.change(screen.getByLabelText('Amount received'),{target:{value:amount}});fireEvent.change(screen.getByLabelText('Check / payment reference'),{target:{value:'CHECK-123'}});await waitFor(()=>expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled());};
+beforeEach(()=>{jest.clearAllMocks();Object.defineProperty(window,'crypto',{configurable:true,value:{randomUUID:()=> '10000000-0000-4000-8000-000000000001'}});entitiesCall.mockResolvedValue({entities:businesses});receiptCall.mockImplementation(async(path,method)=>method==='post'?{receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}:{obligations,ledgerFingerprint:'v1',receipts:[],totalCount:0});});
 test('allocates integer cents oldest first and leaves excess out of invoice applications',()=>{expect(allocateOldest(obligations,100000)).toEqual({'1':'300.00','2':'450.00','3':'250.00'});expect(allocateOldest(obligations,150000)).toEqual({'1':'300.00','2':'450.00','3':'400.00'});});
 test('reviews one check and blocks double click during an outstanding save',async()=>{
  await ready();let resolve;receiptCall.mockImplementation((path,method)=>method==='post'?new Promise(r=>{resolve=r;}):Promise.resolve({obligations,ledgerFingerprint:'v1'}));
@@ -99,4 +102,139 @@ test('receipt summary counts active applications and remaining credit across bus
  expect(summary.getByText('Sep 1, 2026')).toBeVisible();
  expect(within(screen.getByRole('table',{name:'Applications'})).getAllByRole('row')).toHaveLength(5);
  expect(within(screen.getByRole('table',{name:'Receipt history'})).getByRole('row',{name:/exception flagged Returned check/})).toBeVisible();
+});
+
+// The business remembered from earlier work is already chosen when the client is; the client owes only in `owes`.
+const lookups=()=>receiptCall.mock.calls.map(c=>c[0]).filter(path=>path.startsWith('/open-obligations'));
+const chooseClientAfter=async(entityId,owes,remembered)=>{
+ sessionStorage.clear();if(remembered)sessionStorage.setItem('ds2.business.9001.7',remembered);
+ entitiesCall.mockResolvedValue({entities:businesses});
+ receiptCall.mockImplementation(async path=>({obligations:owes.includes(Number(new URLSearchParams(path.split('?')[1]).get('entityId')))?obligations:[],ledgerFingerprint:'v1'}));
+ mount(<ReceivePaymentPage customerData={data}/>);
+ fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:String(entityId)}});
+ await waitFor(()=>expect(entitiesCall).toHaveBeenCalled());
+ fireEvent.change(screen.getByLabelText('Client'),{target:{value:'7'}});
+};
+test('a client who owes in one other business has that business chosen',async()=>{
+ await chooseClientAfter(1,[2]);
+ expect(await screen.findByLabelText('Apply to INV-1')).toBeVisible();
+ expect(screen.getByLabelText('Billing business')).toHaveValue('2');
+ expect(screen.queryByText(/No open invoices/)).not.toBeInTheDocument();
+ expect(screen.queryByText(/This client has open invoices/)).not.toBeInTheDocument();
+ // Inactive businesses are not asked.
+ expect(lookups()).not.toContain('/open-obligations?customerId=7&entityId=4');
+});
+test('a client who owes in several other businesses keeps the business and is offered each one',async()=>{
+ await chooseClientAfter(1,[2,3]);
+ expect(await screen.findByText('This client has open invoices in Advisory, Books')).toBeVisible();
+ expect(screen.getByLabelText('Billing business')).toHaveValue('1');
+ expect(screen.getByText('No open invoices. The payment will remain as credit.')).toBeVisible();
+ expect(screen.getByRole('button',{name:'Switch to Advisory'})).toBeEnabled();
+ fireEvent.click(screen.getByRole('button',{name:'Switch to Books'}));
+ expect(await screen.findByLabelText('Apply to INV-1')).toBeVisible();
+ expect(screen.getByLabelText('Billing business')).toHaveValue('3');
+ expect(sessionStorage.getItem('ds2.business.9001.7')).toBe('3');
+ expect(screen.queryByText(/This client has open invoices/)).not.toBeInTheDocument();
+});
+test('a business with open invoices is never left, even when the client also owes in another',async()=>{
+ await chooseClientAfter(1,[1,2]);
+ expect(await screen.findByLabelText('Apply to INV-1')).toBeVisible();
+ expect(screen.getByLabelText('Billing business')).toHaveValue('1');
+ expect(lookups()).toEqual(['/open-obligations?customerId=7&entityId=1']);
+ expect(screen.queryByText(/This client has open invoices/)).not.toBeInTheDocument();
+});
+test('the client’s own remembered business is chosen when it has open invoices',async()=>{
+ await chooseClientAfter(1,[2,3],'3');
+ expect(await screen.findByLabelText('Apply to INV-1')).toBeVisible();
+ expect(screen.getByLabelText('Billing business')).toHaveValue('3');
+ expect(screen.queryByText(/This client has open invoices/)).not.toBeInTheDocument();
+});
+test('Method offers every payment method; the confirmation names client, business and method with Cancel before Record payment',async()=>{
+ entitiesCall.mockResolvedValue({entities:businesses});
+ await ready();
+ expect(within(screen.getByLabelText('Method')).getAllByRole('option').map(o=>[o.value,o.textContent])).toEqual([['check','Check'],['cash','Cash'],['ach','ACH'],['credit_card','Credit card'],['debit_card','Debit card'],['other','Other']]);
+ fireEvent.change(screen.getByLabelText('Method'),{target:{value:'ach'}});
+ fireEvent.click(screen.getByRole('button',{name:'Review payment'}));
+ const dialog=screen.getByRole('dialog',{name:'Confirm received payment'});
+ expect(dialog).toHaveTextContent('Client One · Tax · ACH');
+ expect(within(dialog).getAllByRole('button').map(b=>b.textContent)).toEqual(['Cancel','Record payment']);
+ fireEvent.click(within(dialog).getByRole('button',{name:'Cancel'}));
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+ expect(receiptCall.mock.calls.filter(c=>c[1]==='post')).toHaveLength(0);
+ fireEvent.click(screen.getByRole('button',{name:'Review payment'}));
+ fireEvent.click(screen.getByRole('button',{name:'Record payment'}));
+ await screen.findByRole('link',{name:'View receipt'});
+ expect(receiptCall.mock.calls.filter(c=>c[1]==='post')[0][2]).toEqual(expect.objectContaining({method:'ach',customerId:7,entityId:1}));
+});
+
+// Each open-invoice read is answered by business; a promise left pending holds that business back.
+const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
+const owing=()=>Promise.resolve({obligations,ledgerFingerprint:'v1'}),none=()=>Promise.resolve({obligations:[],ledgerFingerprint:'v1'});
+const serveByBusiness=answer=>receiptCall.mockImplementation((path,method)=>method==='post'?Promise.resolve({receipt:{receipt_id:9},applied:'0.00',remainingCredit:'1000.00'}):answer(Number(new URLSearchParams(path.split('?')[1]).get('entityId'))));
+const enterPaymentFor=async client=>{
+ sessionStorage.clear();
+ mount(<ReceivePaymentPage customerData={data}/>);
+ fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'1'}});
+ fireEvent.change(screen.getByLabelText('Client'),{target:{value:client}});
+ fireEvent.change(screen.getByLabelText('Amount received'),{target:{value:'1000'}});
+ fireEvent.change(screen.getByLabelText('Check / payment reference'),{target:{value:'CHECK-123'}});
+};
+const posts=()=>receiptCall.mock.calls.filter(c=>c[1]==='post');
+test('review waits for the other businesses to answer, and a changed business closes an open confirmation',async()=>{
+ const first=deferred();let asked=0;
+ serveByBusiness(id=>id!==2?none():asked++?owing():first.promise);
+ await enterPaymentFor('7');
+ expect(await screen.findByText('Checking the client’s other businesses for open invoices…')).toBeVisible();
+ await waitFor(()=>expect(asked).toBe(1));
+ expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();
+ expect(screen.queryByText(/No open invoices/)).not.toBeInTheDocument();
+ await act(async()=>first.resolve({obligations,ledgerFingerprint:'v1'}));
+ expect(await screen.findByLabelText('Apply to INV-1')).toBeVisible();
+ expect(screen.getByLabelText('Billing business')).toHaveValue('2');
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled());
+ fireEvent.click(screen.getByRole('button',{name:'Review payment'}));
+ expect(screen.getByRole('dialog',{name:'Confirm received payment'})).toHaveTextContent('Client One · Advisory · Check');
+ fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'3'}});
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+ expect(await screen.findByText('This client has open invoices in Advisory')).toBeVisible();
+ expect(posts()).toHaveLength(0);
+});
+test('a failed check of another business moves nothing and holds review until a complete check',async()=>{
+ let fail=true;
+ serveByBusiness(id=>id===2?owing():id===3 && fail?Promise.reject(new Error('Network down')):none());
+ await enterPaymentFor('7');
+ expect(await screen.findByText('Open invoices could not be checked in Books. Check again before recording this payment.')).toBeVisible();
+ expect(screen.getByLabelText('Billing business')).toHaveValue('1');
+ expect(screen.getByText('This client has open invoices in Advisory')).toBeVisible();
+ expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();
+ fail=false;
+ fireEvent.click(screen.getByRole('button',{name:'Check again'}));
+ expect(await screen.findByLabelText('Apply to INV-1')).toBeVisible();
+ expect(screen.getByLabelText('Billing business')).toHaveValue('2');
+});
+test('a failed business list holds review, and the check runs once the list loads',async()=>{
+ entitiesCall.mockRejectedValueOnce(new Error('Businesses unavailable'));
+ serveByBusiness(id=>id===2?owing():none());
+ await enterPaymentFor('7');
+ expect(await screen.findByText(/The businesses could not be loaded/)).toHaveTextContent('Businesses unavailable');
+ expect(await screen.findByText('No open invoices. The payment will remain as credit.')).toBeVisible();
+ expect(lookups()).toEqual(['/open-obligations?customerId=7&entityId=1']);
+ expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();
+ fireEvent.click(screen.getByRole('button',{name:'Try again'}));
+ expect(await screen.findByLabelText('Apply to INV-1')).toBeVisible();
+ expect(screen.getByLabelText('Billing business')).toHaveValue('2');
+});
+test('clearing and choosing the client again starts a new check; the earlier answer is discarded',async()=>{
+ const first=deferred();let asked=0;
+ serveByBusiness(id=>id!==2?none():asked++?none():first.promise);
+ await enterPaymentFor('7');
+ await waitFor(()=>expect(asked).toBe(1));
+ fireEvent.change(screen.getByLabelText('Client'),{target:{value:''}});
+ fireEvent.change(screen.getByLabelText('Client'),{target:{value:'7'}});
+ expect(await screen.findByText('No open invoices. The payment will remain as credit.')).toBeVisible();
+ expect(asked).toBe(2);
+ await act(async()=>first.resolve({obligations,ledgerFingerprint:'v1'}));
+ expect(screen.getByLabelText('Billing business')).toHaveValue('1');
+ expect(screen.queryByText(/This client has open invoices/)).not.toBeInTheDocument();
+ expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled();
 });

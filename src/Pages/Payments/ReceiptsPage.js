@@ -8,6 +8,7 @@ import getDynamicColumnWidths from '../../Components/DataGrids/DynamicColumnSizi
 import isRowOpenKey from '../../Components/DataGrids/rowOpenKey';
 import gridHeight from '../../Components/DataGrids/gridHeight';
 import {receiptCall,receiptError} from '../../Services/ApiCalls/ReceiptCalls';
+import {methodLabel} from './paymentMethods';
 
 const PAGE_SIZE=100;
 const SEARCH_DELAY_MS=300;
@@ -27,7 +28,7 @@ const receiptColumns=defaultId=>[
  {field:'method',headerName:'Method',minWidth:130},
  moneyColumn({field:'amount',headerName:'Received',minWidth:130})
 ];
-const toRow=r=>({id:r.receipt_id,receipt_id:r.receipt_id,customer_id:r.customer_id,billing_entity_id:r.billing_entity_id,receipt:Number(r.receipt_id),client:r.display_name,business:r.billing_entity_name,receipt_date:r.receipt_date,reference:r.reference || '',method:r.method || '',amount:r.amount==null?null:Number(r.amount)});
+const toRow=r=>({id:r.receipt_id,receipt_id:r.receipt_id,customer_id:r.customer_id,billing_entity_id:r.billing_entity_id,receipt:Number(r.receipt_id),client:r.display_name,business:r.billing_entity_name,receipt_date:r.receipt_date,reference:r.reference || '',method:methodLabel(r.method),amount:r.amount==null?null:Number(r.amount)});
 // Search covers client, reference and method only.
 const matches=(row,term)=>[row.client,row.reference,row.method].some(value=>String(value || '').toLowerCase().includes(term));
 const receiptsPath=(page,pageSize,scope)=>`/receipts?page=${page}&limit=${pageSize}${scope}`;
@@ -126,7 +127,8 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
   <TextField type='search' size='small' label='Search client, reference or method' value={searchInput} onChange={event=>setSearchInput(event.target.value)} sx={{width:280,maxWidth:'100%'}}/>
   <Button size='small' component={Link} to='/payments/receipts/legacy'>Legacy payments & applications</Button>
  </FilterToolbar>;
- return <Stack spacing={2} sx={{p:3}}>
+ // The client profile already pads its tab content.
+ return <Stack spacing={2} sx={customerId?undefined:{p:3}}>
   {customerId?<>
    <Typography component='h2' variant='h6'>Payment receipts</Typography>
    {filters}

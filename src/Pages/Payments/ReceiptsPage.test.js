@@ -41,6 +41,26 @@ const receipt=(receipt_id,display_name,reference,method,billing_entity_name='Tax
 const two={receipts:[receipt(1,'Alpha Client','CHK-100','check'),receipt(2,'Beta Client','WIRE-200','ach')],totalCount:2};
 const shown=()=>screen.queryAllByRole('link',{name:/^Receipt #/}).map(link=>link.textContent);
 
+test('the method column shows the method name, not the stored value',async()=>{
+ receiptCall.mockResolvedValue({receipts:[receipt(1,'Alpha Client','CC-1','credit_card'),receipt(2,'Beta Client','CHK-2','check')],totalCount:2});mount();
+ expect(await screen.findByRole('cell',{name:'Credit card'})).toBeInTheDocument();
+ expect(screen.getByRole('cell',{name:'Check'})).toBeInTheDocument();
+ expect(screen.queryByRole('cell',{name:'credit_card'})).not.toBeInTheDocument();
+});
+
+test('embedded in a client profile the list keeps every column and adds no padding of its own',async()=>{
+ receiptCall.mockResolvedValue(two);
+ const embedded=render(<MemoryRouter><ReceiptsPage customerId={1} billingEntityId={2} defaultEntityId={3}/></MemoryRouter>);
+ await screen.findByRole('link',{name:'Receipt #1'});
+ expect(embedded.container.firstChild).not.toHaveStyle({paddingTop:'24px'});
+ for(const name of ['Receipt','Client','Business','Date','Reference','Method','Received'])expect(screen.getByRole('columnheader',{name:new RegExp(`^${name}`)})).toBeInTheDocument();
+ expect(screen.getByRole('link',{name:'Alpha Client'})).toHaveAttribute('href','/clients/1/receipts?entityId=3');
+ embedded.unmount();
+ const standalone=render(<MemoryRouter><ReceiptsPage/></MemoryRouter>);
+ await screen.findByRole('link',{name:'Receipt #1'});
+ expect(standalone.container.firstChild).toHaveStyle({paddingTop:'24px'});
+});
+
 test('the grid offers sorting, filters, columns and export of the loaded rows',async()=>{
  receiptCall.mockResolvedValue(two);mount();
  await screen.findByRole('link',{name:'Receipt #2'});
