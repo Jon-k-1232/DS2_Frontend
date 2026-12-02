@@ -10,16 +10,19 @@ it('uses clear business columns, collapses report history and attaches estimates
  render(<context.Provider value={{loggedInUser:{accountID:1,userID:1,token:'test'}}}><AccountsReceivablePage/></context.Provider>);
  await screen.findByText('Estimated client');
  expect(screen.getByRole('columnheader',{name:'Our business'})).toBeVisible();
- expect(screen.getByRole('columnheader',{name:'Client company'})).toBeVisible();
+ expect(screen.getByRole('columnheader',{name:'Client'})).toBeVisible();
  expect(screen.queryByLabelText('Include records saved through')).not.toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'Advanced: reproduce an earlier report'}));
  expect(screen.getByLabelText('Include records saved through')).toBeVisible();
  expect(screen.queryByText('Reconstructed legacy')).not.toBeInTheDocument();
- const row=screen.getByText('Estimated client').closest('tr');
- expect(row.cells[8]).not.toHaveTextContent('Estimated');
+ const row=screen.getByRole('row',{name:/Estimated client/});
+ expect(row.cells[screen.getByRole('columnheader',{name:'Unknown age'}).cellIndex]).not.toHaveTextContent('Estimated');
  expect(screen.getByLabelText('Estimated from historical records')).toHaveTextContent('Estimated');
- const totals=screen.getByText('Page totals').closest('tr');
- expect(totals.cells[4]).not.toHaveStyle({color:'rgb(211, 47, 47)'});
+ const totals=screen.getByRole('row',{name:/Page totals/});
+ const over90Header=screen.getByRole('columnheader',{name:'> 90 days'});
+ const over90Total=totals.querySelector(`td[headers="${over90Header.id}"]`);
+ expect(over90Total).toBeVisible();
+ expect(over90Total).not.toHaveStyle({color:'rgb(211, 47, 47)'});
 });
 it('shows a signed credit and no payment due, separately from positive obligation buckets',async()=>{
  fetchARAging.mockResolvedValue({status:200,arAging:{customers:[{customer_id:2,display_name:'Credit client',total_outstanding:-25,bucket_0_30:0,statement_credit:25,bucket_31_60:0,bucket_61_90:0,bucket_over_90:0,oldest_days:0}],pagination:{totalPages:1,totalItems:1}}});

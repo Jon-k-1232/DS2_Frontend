@@ -19,9 +19,11 @@ import {
    CircularProgress,
    Alert,
    Select,
+   Menu,
    MenuItem,
    Tooltip
 } from '@mui/material';
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import CheckIcon from '@mui/icons-material/Check';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { context } from '../../App';
@@ -42,12 +44,16 @@ const AGE_FILTERS = [
    { value: 'over_90', label: '> 90 days' },{value:'unknown',label:'Unknown age'}
 ];
 
+const CLIENT_SORTS = [
+   { field: 'display_name', label: 'Display name' },
+   { field: 'customer_name', label: 'Client name' },
+   { field: 'business_name', label: 'Client company' }
+];
+
 // (field key on the server, header label, alignment).  Every column except
 // the Total-Owed/Last-Payment composite is sortable on the server.
 const COLUMNS = [
    { field: 'billing_entity_name', label: 'Our business', align: 'left' },
-   { field: 'business_name', label: 'Client company', align: 'left' },
-   { field: 'customer_name', label: 'Client name', align: 'left' },
    { field: 'display_name', label: 'Client', align: 'left' },
    { field: 'bucket_0_30', label: '0–30 days', align: 'right' },
    { field: 'bucket_31_60', label: '31–60 days', align: 'right' },
@@ -114,6 +120,8 @@ export default function AccountsReceivablePage() {
    const [filter, setFilter] = useState(null);
    const [sort, setSort] = useState(null);
    const [direction, setDirection] = useState('desc');
+   const [clientSortAnchor, setClientSortAnchor] = useState(null);
+   const clientSort = CLIENT_SORTS.find(option => option.field === sort);
    const [rows, setRows] = useState([]);
    const [pagination, setPagination] = useState({ totalPages: 1, totalItems: 0 });
    const [loading, setLoading] = useState(true);
@@ -341,14 +349,42 @@ export default function AccountsReceivablePage() {
             {loadError ? <LoadError message={`Accounts receivable could not be loaded. ${loadError}`} onRetry={load} /> : <>
             {/* The header sticks within this box, which also scrolls sideways. It stays clear of the top bar. */}
             <TableContainer component={Paper} variant='outlined' sx={{ maxHeight: 'max(320px, calc(100vh - 124px))' }}>
-               <Table stickyHeader size='small' sx={{minWidth:1500,'& th':{whiteSpace:'nowrap',bgcolor:'background.paper'},'& td':{verticalAlign:'top'},[`& td:nth-of-type(n+${showBusiness ? 5 : 4})`]:{whiteSpace:'nowrap'}}}>
+               <Table stickyHeader size='small' sx={{minWidth:1300,'& th':{whiteSpace:'nowrap',bgcolor:'background.paper'},'& td':{verticalAlign:'top'},[`& td:nth-of-type(n+${showBusiness ? 3 : 2})`]:{whiteSpace:'nowrap'}}}>
                   <TableHead>
                      <TableRow>
                         {columns.map(col => {
+                           if (col.field === 'display_name') return (
+                              <TableCell key={col.field} id='ar-col-display_name' sortDirection={clientSort ? direction : false}>
+                                 <Button
+                                    size='small'
+                                    color='inherit'
+                                    sx={{ textTransform: 'none' }}
+                                    aria-haspopup='menu'
+                                    aria-expanded={Boolean(clientSortAnchor)}
+                                    title={clientSort ? `Sorted by ${clientSort.label} (${direction})` : 'Sort clients'}
+                                    endIcon={clientSort ? undefined : <ArrowDropDownIcon />}
+                                    onClick={event => setClientSortAnchor(event.currentTarget)}
+                                 >
+                                    Client{clientSort && ` · ${clientSort.label} ${direction === 'desc' ? '↓' : '↑'}`}
+                                 </Button>
+                                 <Menu anchorEl={clientSortAnchor} open={Boolean(clientSortAnchor)} onClose={() => setClientSortAnchor(null)}
+                                    MenuListProps={{ 'aria-label': 'Sort clients by' }}>
+                                    {CLIENT_SORTS.map(({ field, label }) => (
+                                       <MenuItem key={field} selected={sort === field} onClick={() => {
+                                          setClientSortAnchor(null);
+                                          handleSort(field);
+                                       }}>
+                                          {label}{sort === field && (direction === 'desc' ? ' ↓' : ' ↑')}
+                                       </MenuItem>
+                                    ))}
+                                 </Menu>
+                              </TableCell>
+                           );
                            const isActive = sort === col.field;
                            return (
                               <TableCell
                                  key={col.field}
+                                 id={`ar-col-${col.field}`}
                                  align={col.align}
                                  sortDirection={isActive ? direction : false}
                               >
@@ -383,13 +419,17 @@ export default function AccountsReceivablePage() {
                         rows.map(r => (
                            <TableRow key={r.entity_key || r.customer_id} hover>
                               {showBusiness && <TableCell>{r.billing_entity_name || 'Business name unavailable'}</TableCell>}
-                              <TableCell>{r.business_name || '—'}</TableCell>
-                              <TableCell>{r.customer_name || '—'}</TableCell>
-                              <TableCell>{r.display_name || '—'}{r.reconstructed && <Tooltip title='Some balances were estimated from historical records. Amounts stay in their supported age bucket; only amounts without a reliable date appear under Unknown age.'><Chip label='Estimated' aria-label='Estimated from historical records' size='small' variant='outlined' sx={{display:'block',width:'fit-content',mt:0.5}}/></Tooltip>}</TableCell>
-                              <TableCell align='right'>{bucketCell(r.bucket_0_30)}</TableCell>
-                              <TableCell align='right'>{bucketCell(r.bucket_31_60)}</TableCell>
-                              <TableCell align='right'>{bucketCell(r.bucket_61_90)}</TableCell>
-                              <TableCell align='right'>
+                              <TableCell headers='ar-col-display_name'>
+                                 {r.display_name || '—'}
+                                 {r.business_name && r.business_name !== r.display_name && (
+                                    <Typography variant='caption' display='block' color='text.secondary'>{r.business_name}</Typography>
+                                 )}
+                                 {r.reconstructed && <Tooltip title='Some balances were estimated from historical records. Amounts stay in their supported age bucket; only amounts without a reliable date appear under Unknown age.'><Chip label='Estimated' aria-label='Estimated from historical records' size='small' variant='outlined' sx={{display:'block',width:'fit-content',mt:0.5}}/></Tooltip>}
+                              </TableCell>
+                              <TableCell headers='ar-col-bucket_0_30' align='right'>{bucketCell(r.bucket_0_30)}</TableCell>
+                              <TableCell headers='ar-col-bucket_31_60' align='right'>{bucketCell(r.bucket_31_60)}</TableCell>
+                              <TableCell headers='ar-col-bucket_61_90' align='right'>{bucketCell(r.bucket_61_90)}</TableCell>
+                              <TableCell headers='ar-col-bucket_over_90' align='right'>
                                  {Math.abs(r.bucket_over_90) > 0.005 ? (
                                     <Typography
                                        variant='body2'
@@ -407,7 +447,7 @@ export default function AccountsReceivablePage() {
                                     </Typography>
                                  )}
                               </TableCell>
-                              <TableCell align='right'>{bucketCell(r.bucket_unknown)}</TableCell>
+                              <TableCell headers='ar-col-bucket_unknown' align='right'>{bucketCell(r.bucket_unknown)}</TableCell>
                               <TableCell align='right'>{bucketCell(r.statement_credit)}</TableCell>
                               <TableCell align='right'>{bucketCell(r.unapplied_credit)}</TableCell>
                               <TableCell align='right'>
@@ -457,17 +497,17 @@ export default function AccountsReceivablePage() {
                         ))}
                      {!loading && rows.length > 0 && (
                         <TableRow sx={{ '& td': { borderTop: '2px solid', borderTopColor: 'divider', fontWeight: 700 } }}>
-                           <TableCell colSpan={showBusiness ? 4 : 3}>Page totals</TableCell>
-                           <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                           <TableCell colSpan={showBusiness ? 2 : 1}>Page totals</TableCell>
+                           <TableCell headers='ar-col-bucket_0_30' align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
                               {formatMoney(pageTotals.bucket_0_30)}
                            </TableCell>
-                           <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                           <TableCell headers='ar-col-bucket_31_60' align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
                               {formatMoney(pageTotals.bucket_31_60)}
                            </TableCell>
-                           <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                           <TableCell headers='ar-col-bucket_61_90' align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
                               {formatMoney(pageTotals.bucket_61_90)}
                            </TableCell>
-                           <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums', color: pageTotals.bucket_over_90 > 0 ? 'error.main' : 'text.primary' }}>
+                           <TableCell headers='ar-col-bucket_over_90' align='right' sx={{ fontVariantNumeric: 'tabular-nums', color: pageTotals.bucket_over_90 > 0 ? 'error.main' : 'text.primary' }}>
                               {formatMoney(pageTotals.bucket_over_90)}
                            </TableCell>
                            <TableCell />
