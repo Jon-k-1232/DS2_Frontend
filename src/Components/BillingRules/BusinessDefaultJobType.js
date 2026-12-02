@@ -36,11 +36,18 @@ export default function BusinessDefaultJobType({ entityId }) {
          if (mine !== seq.current) return;
          if (Number(data?.entity?.billing_entity_id) !== id) throw new Error('The setting returned did not match this business. Please retry.');
          const owners = new Map((data.jobCategories || []).map(c => [c.id, c.billingEntityId ?? null]));
+         const labelOfType = t => (t.categoryLabel ? `${t.label} (${t.categoryLabel})` : t.label);
          const options = (data.jobTypes || [])
             .filter(t => t.active !== false)
             .filter(t => { const owner = owners.get(t.categoryId) ?? null; return owner === null || Number(owner) === id; })
-            .map(t => ({ id: t.id, label: t.categoryLabel ? `${t.label} (${t.categoryLabel})` : t.label }));
-         setState({ entityId: id, name: data.entity.name, value: data.entity.default_job_type_id ?? null, options });
+            .map(t => ({ id: t.id, label: labelOfType(t) }));
+         const value = data.entity.default_job_type_id ?? null;
+         // A saved default that can no longer be chosen (inactive, or its category was reassigned) stays shown, not blanked.
+         if (value !== null && !options.some(o => o.id === value)) {
+            const saved = (data.jobTypes || []).find(t => t.id === value);
+            options.push({ id: value, label: `${saved ? labelOfType(saved) : `Job type #${value}`} (inactive)`, saved: true });
+         }
+         setState({ entityId: id, name: data.entity.name, value, options });
       } catch (e) {
          if (mine === seq.current) setError(rulesError(e));
       }
@@ -99,7 +106,7 @@ export default function BusinessDefaultJobType({ entityId }) {
                sx={{ maxWidth: 420 }}
             >
                <MenuItem value={NONE}>None (hold the work for review)</MenuItem>
-               {(ready ? state.options : []).map(o => <MenuItem key={o.id} value={o.id}>{o.label}</MenuItem>)}
+               {(ready ? state.options : []).filter(o => !o.saved || o.id === state.value).map(o => <MenuItem key={o.id} value={o.id}>{o.label}</MenuItem>)}
             </TextField>
             <Typography variant='body2' color='text.secondary'>
                {!ready ? 'Loading…' : state.value == null

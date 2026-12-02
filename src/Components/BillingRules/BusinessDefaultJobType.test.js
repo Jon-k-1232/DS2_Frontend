@@ -62,6 +62,38 @@ test('choosing None clears the default', async () => {
    expect(putEntityDefaultJobType).toHaveBeenCalledWith(9001, 90013, { entityId: 2, defaultJobTypeId: null, reason: 'Back to review' });
 });
 
+test('a saved default that is now inactive stays shown, labelled inactive, and is not offered as a new choice once changed', async () => {
+   fetchBillingRules.mockImplementation(async (_a, _u, id) => rules(id, 11));
+   render(view('2'));
+   await waitFor(() => expect(field()).toHaveTextContent('Old Advisory (Securities) (inactive)'));
+   fireEvent.mouseDown(field());
+   expect(within(screen.getByRole('listbox')).getAllByRole('option').map(o => o.textContent)).toEqual([
+      'None (hold the work for review)', 'Investment Account Review (Securities)', 'Research (Rental)', 'Old Advisory (Securities) (inactive)'
+   ]);
+   fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Research (Rental)' }));
+   const dialog = screen.getByRole('dialog', { name: 'Set the default job type' });
+   fireEvent.change(within(dialog).getByLabelText(/Reason for this setting/), { target: { value: 'Use research' } });
+   await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' })));
+   expect(putEntityDefaultJobType).toHaveBeenCalledWith(9001, 90013, { entityId: 2, defaultJobTypeId: 30, reason: 'Use research' });
+   // The outgoing menu and dialog are still animating closed; reopen only once both are gone, using the trigger.
+   await waitFor(() => {
+      expect(screen.queryByRole('listbox', { hidden: true })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument();
+   });
+   const trigger = screen.getByRole('combobox', { name: /Job for clients without one/ });
+   expect(trigger).toHaveTextContent('Research (Rental)');
+   fireEvent.mouseDown(trigger);
+   expect(within(await screen.findByRole('listbox')).getAllByRole('option').map(o => o.textContent)).toEqual([
+      'None (hold the work for review)', 'Investment Account Review (Securities)', 'Research (Rental)'
+   ]);
+});
+
+test('a saved default that is no longer in the list at all shows as an inactive numbered job type', async () => {
+   fetchBillingRules.mockImplementation(async (_a, _u, id) => rules(id, 77));
+   render(view('2'));
+   await waitFor(() => expect(field()).toHaveTextContent('Job type #77 (inactive)'));
+});
+
 test('a manager sees the setting but cannot change it', async () => {
    render(view('2', 'manager'));
    await waitFor(() => expect(fetchBillingRules).toHaveBeenCalled());

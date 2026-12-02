@@ -1,5 +1,6 @@
+import { useEffect } from 'react';
 import EntityPicker from '../../../../../Components/BillingEntities/EntityPicker';
-import { Stack, TextField, FormControl, RadioGroup, FormControlLabel, Radio, Autocomplete } from '@mui/material';
+import { Stack, TextField, FormControl, FormLabel, RadioGroup, FormControlLabel, Radio, Autocomplete } from '@mui/material';
 import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
@@ -15,8 +16,28 @@ export const startDatePatch = newValue => {
   return { selectedStartDate: picked, startDate: picked && picked.isValid() ? picked.format('YYYY-MM-DD') : null };
 };
 
+// The server keeps frequency case-insensitively ('monthly' from the Recurring plans page), so a saved value
+// is matched to its option ignoring case; the saved value itself is left untouched until the user picks another.
+export const matchFrequency = saved => {
+  const text = String(saved ?? '').trim().toLowerCase();
+  return frequencies.find(option => option.toLowerCase() === text) || null;
+};
+
+const standardBillDays = ['1', '15'];
+
 export default function RecurringCustomerForm({ selectedItems, setSelectedItems, showBusinessPicker = true }) {
   const { recurringAmount, billingCycle, subscriptionFrequency, selectedStartDate } = selectedItems;
+  const matchedFrequency = matchFrequency(subscriptionFrequency);
+  // A saved frequency this form has no option for is still shown, never blanked.
+  const frequencyOptions = subscriptionFrequency && !matchedFrequency ? [...frequencies, subscriptionFrequency] : frequencies;
+  // A saved bill day other than 1 or 15 (the Recurring plans page allows 1-31) stays selectable as the current value.
+  const savedBillDay = billingCycle === null || billingCycle === undefined ? '' : String(billingCycle);
+  const extraBillDay = savedBillDay !== '' && !standardBillDays.includes(savedBillDay) ? savedBillDay : null;
+
+  // New clients start on Monthly like an edited client; only on the first render, so clearing the field stays possible.
+  useEffect(() => {
+    setSelectedItems(otherItems => (otherItems.subscriptionFrequency ? otherItems : { ...otherItems, subscriptionFrequency: 'Monthly' }));
+  }, [setSelectedItems]);
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
@@ -36,25 +57,28 @@ export default function RecurringCustomerForm({ selectedItems, setSelectedItems,
           required
           size='small'
           sx={{ width: 350 }}
-          value={subscriptionFrequency || null}
+          value={matchedFrequency || subscriptionFrequency || null}
           onChange={(event, newValue) => {
             setSelectedItems(otherItems => ({
               ...otherItems,
               subscriptionFrequency: newValue
             }));
           }}
-          options={frequencies}
+          options={frequencyOptions}
           renderInput={params => <TextField {...params} label={'Subscription Frequency'} variant='standard' />}
         />
 
         <FormControl>
+          <FormLabel id='recurring-bill-day-label'>Bill on</FormLabel>
           <RadioGroup
+            aria-labelledby='recurring-bill-day-label'
             style={{ display: 'flex', flexDirection: 'row' }}
-            value={billingCycle}
+            value={savedBillDay}
             onChange={e => setSelectedItems(otherItems => ({ ...otherItems, billingCycle: e.target.value }))}
           >
             <FormControlLabel value='1' control={<Radio size='small' />} label='First of the Month' />
             <FormControlLabel value='15' control={<Radio size='small' />} label='Fifteenth of the Month' />
+            {extraBillDay && <FormControlLabel value={extraBillDay} control={<Radio size='small' />} label={`Day ${extraBillDay} (current)`} />}
           </RadioGroup>
         </FormControl>
 

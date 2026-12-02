@@ -16,6 +16,16 @@ const initialState = {
   estimatedStraightTime: ''
 };
 
+// The job type's saved category. One that was deactivated is rebuilt from the job type, never dropped, so saving
+// the type without touching the category keeps it (the form labels it "(inactive)", and matches it by id again
+// if the category list arrives after the record).
+export const savedCategory = (jobTypeData, categories) => {
+  const { customer_job_category_id, customer_job_category } = jobTypeData || {};
+  const found = (categories || []).find(category => category.customer_job_category_id === customer_job_category_id);
+  if (found || customer_job_category_id === undefined || customer_job_category_id === null) return found;
+  return { customer_job_category_id, customer_job_category: customer_job_category || `Category #${customer_job_category_id}`, inactive: true };
+};
+
 export default function EditJobTypes({ customerData, setCustomerData, jobTypeData }) {
   const navigate = useNavigate();
   const { loggedInUser } = useContext(context);
@@ -31,7 +41,6 @@ export default function EditJobTypes({ customerData, setCustomerData, jobTypeDat
     book_rate,
     created_at,
     created_by_user_id,
-    customer_job_category_id,
     estimated_straight_time,
     is_job_type_active,
     job_description,
@@ -43,7 +52,7 @@ export default function EditJobTypes({ customerData, setCustomerData, jobTypeDat
       setSelectedItems({
         ...selectedItems,
         jobDescription: job_description,
-        customerJobCategory: activeJobCategories.find(category => category.customer_job_category_id === customer_job_category_id),
+        customerJobCategory: savedCategory(jobTypeData, activeJobCategories),
         bookRate: book_rate,
         estimatedStraightTime: estimated_straight_time,
         accountID: account_id,

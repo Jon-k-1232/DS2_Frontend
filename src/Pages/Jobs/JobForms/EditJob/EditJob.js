@@ -21,6 +21,17 @@ const initialState = {
    isBillable: true
 };
 
+// The job's saved type. One that is no longer in the active list is rebuilt from the job itself, never dropped,
+// so saving the job without touching the type keeps it (the form labels it "(inactive)"). It is only called
+// inactive once a list has loaded; the form matches it by id again if the list arrives after the record.
+export const savedJobType = (jobData, jobTypes) => {
+   const { job_type_id, job_description, customer_job_category_id, customer_job_category } = jobData || {};
+   const found = (jobTypes || []).find(jobType => jobType.job_type_id === job_type_id);
+   if (found || job_type_id === undefined || job_type_id === null) return found;
+   const saved = { job_type_id, job_description, customer_job_category_id, customer_job_category };
+   return Array.isArray(jobTypes) ? { ...saved, is_job_type_active: false } : saved;
+};
+
 export default function EditJob({ customerData, setCustomerData, jobData }) {
    const navigate = useNavigate();
    const { loggedInUser } = useContext(context);
@@ -53,7 +64,6 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
       billing_entity_id,
       job_quote_amount,
       job_status,
-      job_type_id,
       notes,
       parent_job_id
    } = jobData || {};
@@ -70,7 +80,7 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
             parentJobID: parent_job_id,
             customerJobID: customer_job_id,
             selectedCustomer: activeCustomers.find(customer => customer.customer_id === customer_id),
-            selectedJobDescription: (customerData?.jobTypesList?.activeJobTypesData?.jobTypesData || []).find(jobType => jobType.job_type_id === job_type_id),
+            selectedJobDescription: savedJobType(jobData, customerData?.jobTypesList?.activeJobTypesData?.jobTypesData),
             createdByUserID: created_by_user_id,
             isQuote: is_quote,
             quoteAmount: job_quote_amount,
