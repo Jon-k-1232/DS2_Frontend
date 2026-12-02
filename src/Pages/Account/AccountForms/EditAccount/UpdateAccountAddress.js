@@ -144,8 +144,8 @@ export default function UpdateAccountAddress() {
             <Stack>
                <AddressTypeSelections selectedItems={selectedItems} setSelectedItems={setSelectedItems} />
             </Stack>
+            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
          </Stack>
-         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
          <FormActions onCancel={() => { setSelectedItems(savedAddress.current); setPostStatus(null); }} primaryLabel='Save address' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
       </>
    );

@@ -239,6 +239,14 @@ describe('EditCustomerProfile — stored flags and save handling', () => {
 
    const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
 
+   it('returns a direct-link visitor to the same client and business on Cancel', () => {
+      renderAtEditRoute(nonBillable());
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(mockNavigate).toHaveBeenCalledWith('/clients/42?entityId=3&workThroughDate=2026-06-30');
+      expect(putEditCustomer).not.toHaveBeenCalled();
+   });
+
    it('loads a non-billable client unchecked, keeps stored flags in the PUT body, and opens the active client’s statements with the same search params', async () => {
       putEditCustomer.mockResolvedValue({ status: 200, message: 'Successfully updated customer.' });
       renderAtEditRoute(nonBillable());

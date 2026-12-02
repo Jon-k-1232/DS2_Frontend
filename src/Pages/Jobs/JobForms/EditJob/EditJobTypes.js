@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import cancelBack from '../../../Customer/CustomerForms/cancelBack';
 import { Alert, Box } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { formObjectForJobTypePost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
@@ -106,7 +107,7 @@ export default function EditJobTypes({ customerData, setCustomerData, jobTypeDat
 
         </Box>
         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
-        <FormActions busy={saving} onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/settings/job-types')} primaryLabel='Save job type' primaryType='button' onPrimary={handleSubmit} />
+        <FormActions busy={saving} onCancel={() => cancelBack(navigate, '/settings/job-types')} primaryLabel='Save job type' primaryType='button' onPrimary={handleSubmit} />
       </SummaryCard>
     </>
   );

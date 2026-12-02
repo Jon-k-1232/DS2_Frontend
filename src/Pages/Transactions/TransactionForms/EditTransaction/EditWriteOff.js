@@ -3,6 +3,7 @@ import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import WriteOffDetails from '../DeleteTransaction/WriteOffDetails';
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import cancelBack from '../../../Customer/CustomerForms/cancelBack';
 import { Grid, Box, Typography, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
@@ -142,7 +143,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
 
                <Box>
                   {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-                  <FormActions onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/receivables/write-offs')} primaryLabel='Save write-off' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
+                  <FormActions onCancel={() => cancelBack(navigate, '/receivables/write-offs')} primaryLabel='Save write-off' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
                </Box>
             </Box>
          </SummaryCard>

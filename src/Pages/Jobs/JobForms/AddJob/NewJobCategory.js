@@ -56,8 +56,8 @@ export default function NewJobCategory({ customerData, setCustomerData }) {
           setSelectedItems={data => setSelectedItems(data)}
         />
 
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Stack>
-      {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       <FormActions primaryLabel='Save job category' primaryType='button' onPrimary={handleSubmit} busy={busy} />
     </>
   );

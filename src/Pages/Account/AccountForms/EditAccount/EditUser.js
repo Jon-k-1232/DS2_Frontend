@@ -2,6 +2,7 @@ import { useState, useContext, useEffect, useRef } from 'react';
 import { Stack, Alert, Checkbox, FormControlLabel } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { useNavigate } from 'react-router-dom';
+import cancelBack from '../../../Customer/CustomerForms/cancelBack';
 import TeamMemberName from '../AddNewUser/FormSubComponents/TeamMemberNameForm';
 import AccessSelections from '.././AddNewUser/FormSubComponents/AccessSelections';
 import RateSelections from '../AddNewUser/FormSubComponents/RateSelections';
@@ -90,7 +91,7 @@ export default function EditUser({ customerData, setCustomerData, userData }) {
 
         </Stack>
         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-        <FormActions busy={saving} onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/settings/users')} primaryLabel='Save user' primaryType='button' onPrimary={handleSubmit} />
+        <FormActions busy={saving} onCancel={() => cancelBack(navigate, '/settings/users')} primaryLabel='Save user' primaryType='button' onPrimary={handleSubmit} />
       </SummaryCard>
     </>
   );

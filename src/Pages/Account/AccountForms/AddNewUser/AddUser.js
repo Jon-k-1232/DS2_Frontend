@@ -58,8 +58,8 @@ export default function AddUser({ customerData, setCustomerData }) {
         <RateSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
         <AccessSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
 
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Stack>
-      {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       <FormActions primaryLabel='Save user' primaryType='button' onPrimary={handleSubmit} busy={busy} />
     </>
   );
