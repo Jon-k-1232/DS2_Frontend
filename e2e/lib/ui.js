@@ -44,7 +44,7 @@ async function closeForm(page) {
 // search; older small catalogs still use the MUI quick filter.
 async function fillQuickFilter(page, value) {
   const serverSearch=page.getByRole('textbox',{name:/^Search (jobs|retainers and deposits)$/i});
-  await serverSearch.or(page.locator('[class*="MuiDataGrid-toolbarQuickFilter"] input')).first().fill(value);
+  await serverSearch.or(page.getByRole('grid').getByRole('searchbox', { name: 'Search' })).first().fill(value);
 }
 async function createCustomer(page, prefix) {
   const name = `${prefix} Mary Ann Van Buren`;
