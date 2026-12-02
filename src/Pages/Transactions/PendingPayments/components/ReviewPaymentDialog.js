@@ -105,7 +105,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
             // Current chain(s) only — listing every row with a remaining balance
             // offered absorbed chains and intermediate snapshots with stale
             // amounts, and payments tagged to those never reached a bill.
-            const outstandingInvoices = getOpenInvoicesForPayment(invoices.filter(r=>Number(r.billing_entity_id)===Number(entityId)));
+            const outstandingInvoices = getOpenInvoicesForPayment(invoices, entityId);
             setCustomerInvoices(outstandingInvoices);
 
             // Keep a choice that is still open (with its fresh balance), else match the pending payment's invoice.

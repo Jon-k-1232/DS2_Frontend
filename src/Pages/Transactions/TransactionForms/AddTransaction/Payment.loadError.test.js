@@ -46,7 +46,7 @@ test('Retry checks invoices for the same client and business and restores the un
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
    await screen.findByRole('checkbox', { name: /hold this payment/i });
    fireEvent.mouseDown(picker());
-   expect(await screen.findByRole('option', { name: /INV-105.*Remaining:\$78.00/ })).toBeInTheDocument();
+   expect(await screen.findByRole('option', { name: /INV-105.*Remaining: \$78.00/ })).toBeInTheDocument();
    expect(fetchCustomerProfileInformation.mock.calls).toEqual([
       [1, 2, 4, undefined, null, 'invoices'],
       ...Array(2).fill([1, 2, 4, undefined, businessId, 'invoices'])

@@ -94,3 +94,30 @@ test('a failed receipt credit history is not an empty history, and Retry shows t
    expect(screen.queryByText('Receipt history unavailable')).not.toBeInTheDocument();
    expect(creditCall).toHaveBeenCalledTimes(2);
 });
+
+test.each([
+   ['From business', 'To business'],
+   ['Receipt credit from business', 'Receipt credit to business']
+])('%s and %s require separate business choices', async (sourceLabel, destinationLabel) => {
+   entitiesCall.mockImplementation(async path => path === '/transfers' ? { transfers: [] } : { entities: [
+      { billing_entity_id: 1, name: 'Tax', active: true, is_default: true },
+      { billing_entity_id: 2, name: 'Advisory', active: true }
+   ] });
+   mount(<CreditTransferPage customerData={{}} />, 'admin');
+   const field = label => screen.getByRole('combobox', { name: new RegExp(label, 'i') });
+   const source = field('^' + sourceLabel), destination = field('^' + destinationLabel);
+   await within(source).findByRole('option', { name: 'Tax' });
+   for (const picker of [source, destination]) {
+      expect(picker).toHaveValue('');
+      expect(within(picker).getByRole('option', { name: 'Choose a business' })).toBeInTheDocument();
+      expect(within(picker).queryByRole('option', { name: 'All businesses' })).not.toBeInTheDocument();
+   }
+   expect(source).toHaveAccessibleDescription('Business the credit comes from');
+   expect(destination).toHaveAccessibleDescription('Business that receives the credit');
+   fireEvent.change(source, { target: { value: '1' } });
+   fireEvent.change(destination, { target: { value: '1' } });
+   expect(destination).toHaveAccessibleDescription('Choose two different businesses');
+   fireEvent.change(destination, { target: { value: '2' } });
+   expect(screen.queryByText('Choose two different businesses')).not.toBeInTheDocument();
+   expect(destination).toHaveAccessibleDescription('Business that receives the credit');
+});

@@ -27,6 +27,8 @@ describe('filterGridByColumnName', () => {
    });
 });
 
+const scopedChoices = rows => getOpenInvoicesForPayment(rows?.map(row => ({ ...row, billing_entity_id: 1 })), 1);
+
 // Absorbed parents remain excluded; live parents use current snapshots.
 describe('getOpenInvoicesForPayment', () => {
    it('excludes an absorbed same-day parent — its positive historical child balance never resurfaces — and keeps the current parent', () => {
@@ -47,7 +49,7 @@ describe('getOpenInvoicesForPayment', () => {
          { customer_invoice_id: 3, parent_invoice_id: null, invoice_date: '2026-09-22', created_at: '2026-09-22T10:00:00Z', remaining_balance_on_invoice: 100, notes: '' }
       ];
 
-      const choices = getOpenInvoicesForPayment(rows);
+      const choices = scopedChoices(rows);
 
       expect(choices.map(row => row.customer_invoice_id)).toEqual([3]);
       expect(choices[0].remaining_balance_on_invoice).toBe(100);
@@ -62,7 +64,7 @@ describe('getOpenInvoicesForPayment', () => {
          { customer_invoice_id: 2, parent_invoice_id: null, invoice_date: '2026-09-22', remaining_balance_on_invoice: 100, notes: '' }
       ];
 
-      const choices = getOpenInvoicesForPayment(rows);
+      const choices = scopedChoices(rows);
 
       expect(choices.map(row => row.customer_invoice_id)).toEqual([2]);
    });
@@ -73,15 +75,15 @@ describe('getOpenInvoicesForPayment', () => {
          { customer_invoice_id: 11, parent_invoice_id: null, invoice_date: '2026-09-22', remaining_balance_on_invoice: 75, notes: null }
       ];
 
-      const choices = getOpenInvoicesForPayment(rows);
+      const choices = scopedChoices(rows);
 
       expect(choices.map(row => row.customer_invoice_id)).toEqual([11, 10]);
    });
 
    it('returns [] for no rows and for rows with no parent invoices', () => {
-      expect(getOpenInvoicesForPayment([])).toEqual([]);
-      expect(getOpenInvoicesForPayment(null)).toEqual([]);
-      expect(getOpenInvoicesForPayment([{ customer_invoice_id: 5, parent_invoice_id: 1, remaining_balance_on_invoice: 20 }])).toEqual([]);
+      expect(scopedChoices([])).toEqual([]);
+      expect(scopedChoices(null)).toEqual([]);
+      expect(scopedChoices([{ customer_invoice_id: 5, parent_invoice_id: 1, remaining_balance_on_invoice: 20 }])).toEqual([]);
    });
 
    it('a live parent retains its ID and uses the latest snapshot remaining balance', () => {
@@ -93,7 +95,7 @@ describe('getOpenInvoicesForPayment', () => {
          { customer_invoice_id: 2, parent_invoice_id: 1, invoice_date: '2026-09-21', created_at: '2026-09-21T09:00:00Z', remaining_balance_on_invoice: 80, notes: '' }
       ];
 
-      const choices = getOpenInvoicesForPayment(rows);
+      const choices = scopedChoices(rows);
 
       expect(choices.map(row => row.customer_invoice_id)).toEqual([1]);
       expect(choices[0].remaining_balance_on_invoice).toBe(80);
@@ -105,12 +107,20 @@ it('closes an immutable parent using its newest zero absorption snapshot', () =>
  {customer_invoice_id:2,parent_invoice_id:1,invoice_date:'2026-09-25',remaining_balance_on_invoice:80},
  {customer_invoice_id:3,parent_invoice_id:1,invoice_date:'2026-09-25',remaining_balance_on_invoice:0,notes:'[absorbed_by:INV-2@2026-09-25]'},
  {customer_invoice_id:4,invoice_date:'2026-09-25',remaining_balance_on_invoice:80}];
- expect(getOpenInvoicesForPayment(rows).map(r=>r.customer_invoice_id)).toEqual([4]);
+ expect(scopedChoices(rows).map(r=>r.customer_invoice_id)).toEqual([4]);
 });
 it('hides settled issued parents and reopens after a newer reversal, with timestamp and ID ordering',()=>{
  const root={customer_invoice_id:1,invoice_date:'2026-09-25',created_at:'2026-09-25T10:00:00Z',remaining_balance_on_invoice:100};
  const paid={...root,customer_invoice_id:2,parent_invoice_id:1,created_at:'2026-09-25T11:00:00Z',remaining_balance_on_invoice:0};
- expect(getOpenInvoicesForPayment([root,paid])).toEqual([]);
- expect(getOpenInvoicesForPayment([root,paid,{...paid,customer_invoice_id:3,remaining_balance_on_invoice:100}])[0]).toMatchObject({customer_invoice_id:1,remaining_balance_on_invoice:100});
+ expect(scopedChoices([root,paid])).toEqual([]);
+ expect(scopedChoices([root,paid,{...paid,customer_invoice_id:3,remaining_balance_on_invoice:100}])[0]).toMatchObject({customer_invoice_id:1,remaining_balance_on_invoice:100});
  expect(root.remaining_balance_on_invoice).toBe(100);
+});
+
+it('scopes the newest statement day to the chosen business and orders its invoices newest first', () => {
+   const row = (id, business, date, amount) => ({ customer_invoice_id: id, billing_entity_id: business, invoice_date: date, remaining_balance_on_invoice: amount });
+   const rows = [row(1, 1, '2026-09-28', 100), row(2, 2, '2026-09-27T09:00:00Z', 50),
+      row(3, 2, '2026-09-27T10:00:00Z', 10), row(4, 2, '2026-09-26', 15)];
+   expect(getOpenInvoicesForPayment(rows, null)).toEqual([]);
+   expect(getOpenInvoicesForPayment(rows, '2').map(r => r.customer_invoice_id)).toEqual([3, 2]);
 });

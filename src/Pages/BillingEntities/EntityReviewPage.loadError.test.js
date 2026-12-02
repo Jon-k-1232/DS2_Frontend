@@ -28,6 +28,8 @@ test('a failed first load reports no counts or cleared queue, and Retry shows th
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
    expect(await screen.findByText('Recovered spelling')).toBeInTheDocument();
+   expect(screen.getByRole('option', { name: 'Choose a business' })).toBeInTheDocument();
+   expect(screen.queryByRole('option', { name: 'All businesses' })).not.toBeInTheDocument();
    expect(screen.getByText(/entries need an explicit business/)).toBeInTheDocument();
    expect(screen.getByRole('group', { name: 'Needing assignment' })).toHaveTextContent('1');
    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();

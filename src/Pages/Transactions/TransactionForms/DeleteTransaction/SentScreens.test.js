@@ -34,7 +34,7 @@ const expectDetails=pairs=>{
 test.each([
  ['work',DeleteTimeOrCharge,'transactionData',{transaction_id:1,transaction_type:'Charge',quantity:2,unit_cost:10,total_transaction:20},11,'Total Transaction:','$20.00'],
  ['write-off',DeleteWriteOff,'writeOffData',{writeoff_id:3,writeoff_amount:-20,writeoff_date:'2026-08-31'},7,'Write-off Amount:','-$20.00'],
- ['retainer',DeleteRetainer,'retainerData',{retainer_id:4,starting_amount:-25,current_amount:-5},8,'Current Amount:','-$5.00']
+ ['retainer',DeleteRetainer,'retainerData',{retainer_id:4,starting_amount:-25,current_amount:-5},12,'Current Amount:','-$5.00']
 ])('the sent %s screen shows its lock above the read-only record while lookups are loading',async(_,Component,prop,row,count,label,amount)=>{
  mount(Component,{[prop]:{...row,...sent}});
  expect(await screen.findByRole('alert')).toHaveTextContent('Sent — locked · INV-2026-1');

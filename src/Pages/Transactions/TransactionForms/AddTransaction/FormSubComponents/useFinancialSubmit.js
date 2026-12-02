@@ -31,6 +31,7 @@ export function validateFinancialForm(items, kind) {
   if (!items.selectedCustomer) return 'Select a client.';
   if (transactionDateError(items)) return transactionDateError(items);
   if (kind === 'WriteOff' && writeOffDateError(items)) return writeOffDateError(items);
+  if (kind === 'Retainer' && !items.entityId) return 'Select a billing business.';
   const number = v => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));
   if (kind === 'Time' || kind === 'Charge') {
     if (!items.selectedJob) return 'Select a job.';

@@ -1,5 +1,6 @@
 import ReceiptApplicationNotice from '../../../../Components/ReceiptApplicationNotice';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
+import deleteConfirmation from './deleteConfirmation';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext, useEffect } from 'react';
 import { Box, Alert, Button, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
@@ -124,7 +125,7 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
 
             <Dialog open={isConfirmationOpen} onClose={handleCancel}>
                <DialogTitle>Confirmation</DialogTitle>
-               <DialogContent>Are you sure you want to delete?</DialogContent>
+               <DialogContent>{deleteConfirmation('payment', payment_id, selectedCustomer?.display_name, customer_id, paymentAmount)}</DialogContent>
                <DialogActions>
                   <Button onClick={handleCancel}>Cancel</Button>
                   <Button onClick={handleConfirmation} disabled={submitting} color='error'>

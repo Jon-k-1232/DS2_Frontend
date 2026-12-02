@@ -50,7 +50,6 @@ export default function Payment({ customerData, setCustomerData }) {
    const invoicesUnavailable = Boolean(selectedCustomer && !customerProfileData);
    // The business is picked for the user when the client's open invoices point to one.
    const business = usePreferredPaymentEntity(customerId);
-   const loadingHint = entityId || business.pending ? 'Loading invoices…' : 'Select a billing business to load invoices.';
    const currentUser = customerData.teamMembersList?.activeUserData?.activeUsers?.find(user => user.user_id === userID) ?? null;
 
    useEffect(() => {
@@ -136,7 +135,7 @@ export default function Payment({ customerData, setCustomerData }) {
                   customerProfileData={customerProfileData}
                   initialState={initialState}
                   invoicePickerDisabled={invoicesUnavailable}
-                  invoicePickerHint={invoicesUnavailable && !currentLookup?.error ? loadingHint : undefined}
+                  invoicePickerHint={invoicesUnavailable && !currentLookup?.error ? 'Loading invoices…' : undefined}
                   preferredEntityId={business.preferredId}
                   awaitingPreferredEntity={business.pending || Boolean(business.error)}
                   page='Payment'

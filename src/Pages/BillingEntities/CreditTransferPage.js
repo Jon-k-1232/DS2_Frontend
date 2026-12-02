@@ -24,8 +24,8 @@ export default function CreditTransferPage({customerData}){
    {!admin?<Alert severity='info'>Only admins can transfer credit. Managers can view the history.</Alert>:<Stack component='form' spacing={2} onSubmit={e=>{e.preventDefault();submit();}}>
     <CustomerPicker native customerData={customerData}   label='Client' value={form.customerId} InputLabelProps={{shrink:true}} required onChange={value=>change('customerId',value)} />
     <Stack direction={{xs:'column',sm:'row'}} spacing={2}>
-     <EntityPicker label='From business' value={form.sourceEntityId} all onChange={v=>change('sourceEntityId',v)}/>
-     <EntityPicker label='To business' value={form.destinationEntityId} all onChange={v=>change('destinationEntityId',v)}/>
+     <EntityPicker label='From business' value={form.sourceEntityId} autoSelect={false} helperText='Business the credit comes from' onChange={v=>change('sourceEntityId',v)}/>
+     <EntityPicker label='To business' value={form.destinationEntityId} autoSelect={false} helperText={form.sourceEntityId && form.sourceEntityId===form.destinationEntityId ? 'Choose two different businesses' : 'Business that receives the credit'} onChange={v=>change('destinationEntityId',v)}/>
     </Stack>
     {fundsError && <LoadError message={fundsError} onRetry={()=>setFundsAttempt(n=>n+1)}/>}
     <TextField select SelectProps={{native:true}} disabled={!!fundsError} label='Available credit' value={form.retainerId} InputLabelProps={{shrink:true}} required onChange={e=>change('retainerId',e.target.value)}><option value=''>Choose unused credit</option>{funds.filter(r=>Number(r.billing_entity_id)===Number(form.sourceEntityId)).map(r=><option key={r.retainer_id} value={r.retainer_id}>{r.display_name} — ${(-Number(r.current_amount)).toFixed(2)} available</option>)}</TextField>

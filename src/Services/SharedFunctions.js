@@ -69,18 +69,19 @@ export const formatTotal = value => {
 };
 
 /** Current parent choices with the latest snapshot balance; issued parents stay immutable. */
-export const getOpenInvoicesForPayment = invoiceRows => {
-   if (!Array.isArray(invoiceRows) || !invoiceRows.length) return [];
-   const parents = invoiceRows.filter(r => !r.parent_invoice_id);
+export const getOpenInvoicesForPayment = (invoiceRows, entityId) => {
+   if (!entityId || !Array.isArray(invoiceRows)) return [];
+   const scoped = invoiceRows.filter(row => Number(row.billing_entity_id) === Number(entityId));
+   const parents = scoped.filter(r => !r.parent_invoice_id);
    if (!parents.length) return [];
    const dateOf = r => r.invoice_date ? new Date(r.invoice_date).toISOString().slice(0, 10) : '';
    const newestDate = parents.map(dateOf).sort().slice(-1)[0];
    const absorbed = r => typeof r.notes === 'string' && r.notes.includes('[absorbed_by:');
    return parents.filter(p => dateOf(p) === newestDate && !absorbed(p)).map(parent => {
-      const chain = invoiceRows.filter(r => r.customer_invoice_id === parent.customer_invoice_id || r.parent_invoice_id === parent.customer_invoice_id);
+      const chain = scoped.filter(r => r.customer_invoice_id === parent.customer_invoice_id || r.parent_invoice_id === parent.customer_invoice_id);
       const latest = chain.slice().sort((a,b) => (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0) || b.customer_invoice_id - a.customer_invoice_id)[0];
       if (absorbed(latest)) return null;
       return { ...parent, remaining_balance_on_invoice: latest.remaining_balance_on_invoice, is_invoice_paid_in_full: latest.is_invoice_paid_in_full };
    }).filter(r => r && Number(r.remaining_balance_on_invoice) > 0)
-      .sort((a,b) => Number(b.remaining_balance_on_invoice) - Number(a.remaining_balance_on_invoice));
+      .sort((a,b) => (Date.parse(b.invoice_date) || 0) - (Date.parse(a.invoice_date) || 0) || Number(b.remaining_balance_on_invoice) - Number(a.remaining_balance_on_invoice));
 };

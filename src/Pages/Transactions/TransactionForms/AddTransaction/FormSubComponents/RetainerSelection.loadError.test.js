@@ -8,11 +8,11 @@ jest.mock('axios', () => ({ get: jest.fn() }));
 jest.mock('../../../../../App', () => ({ context: require('react').createContext({}) }));
 
 const client = { customer_id: 4, display_name: 'Client One' };
-const funds = { activeRetainerData: { activeRetainers: [{ retainer_id: 5, display_name: 'Tax retainer', current_amount: -250 }] } };
+const funds = { activeRetainerData: { activeRetainers: [{ retainer_id: 5, display_name: 'Tax retainer', type_of_hold: 'Retainer', created_at: '2026-10-02', current_amount: -250, billing_entity_id: 900101 }] } };
 const mount = () =>
    render(
       <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local' } }}>
-         <RetainerSelection selectedItems={{ selectedCustomer: client, selectedRetainer: null }} setSelectedItems={() => {}} />
+         <RetainerSelection selectedItems={{ selectedCustomer: client, selectedRetainer: null, entityId: 900101 }} setSelectedItems={() => {}} />
       </context.Provider>
    );
 
@@ -31,7 +31,7 @@ test.each([
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Apply Retainer or Pre-Payment' }));
-   expect(await screen.findByText('Tax retainer')).toBeInTheDocument();
+   expect(await screen.findByRole('option', { name: /Tax retainer · Retainer · Oct 2, 2026.*Remaining: \$250.00/ })).toBeInTheDocument();
    expect(screen.getByText('Remaining: $250.00')).toBeInTheDocument();
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
    expect(axios.get).toHaveBeenCalledTimes(2);
@@ -74,4 +74,28 @@ test('a client with no funds shows neither the picker nor an error', async () =>
    await waitFor(() => expect(axios.get).toHaveBeenCalledTimes(1));
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+});
+
+test('with no business chosen the picker says to choose one first, not a generic "No options"', async () => {
+   axios.get.mockResolvedValue({ data: spread });
+   mountFor(null);
+   fireEvent.mouseDown(await screen.findByRole('combobox'));
+   expect(screen.getByText('Choose a billing business first')).toBeInTheDocument();
+   expect(screen.queryByText('No options')).not.toBeInTheDocument();
+});
+
+test('with a business chosen that holds none of the funds the picker still says "No options"', async () => {
+   axios.get.mockResolvedValue({ data: spread });
+   mountFor(900103);
+   fireEvent.mouseDown(await screen.findByRole('combobox'));
+   expect(screen.getByText('No options')).toBeInTheDocument();
+   expect(screen.queryByText('Choose a billing business first')).not.toBeInTheDocument();
+});
+
+test.each([null, 900101])('the available options contain only funds of business %s', async entityId => {
+   axios.get.mockResolvedValue({ data: spread });
+   mountFor(entityId);
+   fireEvent.mouseDown(await screen.findByRole('combobox'));
+   expect(screen.queryByRole('option', { name: /Advisory retainer/ })).not.toBeInTheDocument();
+   expect(screen.queryAllByRole('option')).toHaveLength(entityId ? 1 : 0);
 });

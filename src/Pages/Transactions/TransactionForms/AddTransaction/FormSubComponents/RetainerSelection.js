@@ -5,6 +5,7 @@ import LoadError from '../../../../../Components/LoadError';
 import { entitiesCall } from '../../../../../Services/ApiCalls/BillingEntitiesCalls';
 import { fetchCustomerRetainerAndPrepaymentList } from '../../../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../../../App';
+import { formatDate } from '../../../../../Components/Design/gridFormatters';
 import SplitOptionLabel from '../../../../../Components/SplitOptionLabel';
 
 // Retainer balances are stored as negative credits; show the amount available as a positive dollar figure.
@@ -12,6 +13,8 @@ export const remainingLabel = amount => {
    const value = Math.abs(Number(amount));
    return `Remaining: ${amount !== undefined && amount !== null && Number.isFinite(value) ? value.toLocaleString('en-US', { style: 'currency', currency: 'USD' }) : '—'}`;
 };
+
+const describeRetainer = option => [option.display_name, option.type_of_hold, formatDate(option.created_at)].filter(Boolean).join(' · ');
 
 export default function RetainerSelection({ selectedItems, setSelectedItems }) {
    const { selectedCustomer, selectedRetainer } = selectedItems;
@@ -86,15 +89,17 @@ export default function RetainerSelection({ selectedItems, setSelectedItems }) {
             <Autocomplete
                size='small'
                sx={{ width: '100%', maxWidth: 350, marginTop: '15px' }}
-               value={selectedRetainer}
+               value={selectedRetainer || null}
+               isOptionEqualToValue={(option, value) => Number(option.retainer_id) === Number(value.retainer_id)}
                onChange={(event, value) => setSelectedItems({ ...selectedItems, selectedRetainer: value })}
-               getOptionLabel={option => `${option.display_name} ${remainingLabel(option.current_amount)}`}
+               getOptionLabel={option => `${describeRetainer(option)} ${remainingLabel(option.current_amount)}`}
                renderOption={(props, option) => (
                   <li {...props}>
-                     <SplitOptionLabel alignLeft={option.display_name} alignRight={remainingLabel(option.current_amount)} />
+                     <SplitOptionLabel alignLeft={describeRetainer(option)} alignRight={remainingLabel(option.current_amount)} />
                   </li>
                )}
-               options={(customerRetainersAndPrePayments || []).filter(r=>sameEntity(r,selectedItems.entityId))}
+               options={entityId ? customerRetainersAndPrePayments.filter(r => sameEntity(r, entityId)) : []}
+               noOptionsText={entityId ? 'No options' : 'Choose a billing business first'}
                renderInput={params => (
                   <TextField
                      {...params}
