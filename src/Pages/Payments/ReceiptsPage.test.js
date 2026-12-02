@@ -60,6 +60,8 @@ test('embedded in a client profile or standalone, the list keeps every column an
  expect(padding(embedded.container.firstChild)).toEqual([0,0,0,0]);
  for(const name of ['Receipt','Client','Business','Date','Reference','Method','Received'])expect(screen.getByRole('columnheader',{name:new RegExp(`^${name}`)})).toBeInTheDocument();
  expect(screen.getByRole('link',{name:'Alpha Client'})).toHaveAttribute('href','/clients/1/receipts?entityId=3');
+ // The client profile's tab lists the legacy entries itself.
+ expect(screen.queryByRole('link',{name:'Legacy payments & applications'})).not.toBeInTheDocument();
  embedded.unmount();
  const standalone=render(<MemoryRouter><ReceiptsPage/></MemoryRouter>);
  await screen.findByRole('link',{name:'Receipt #1'});

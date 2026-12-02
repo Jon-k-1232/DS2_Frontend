@@ -12,7 +12,10 @@ describe('GeneralDialog', () => {
       render(<GeneralDialog dialogTitle='Add client' openDialogWindow onClose={close}><label>Name<input /></label></GeneralDialog>);
       const dialog = await screen.findByRole('dialog', { name: 'Add client' });
       expect(dialogButtons(dialog)).toEqual(['Cancel']);
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+      expect(cancel.closest('.MuiDialogActions-root')).not.toBeNull();
+      expect(cancel).toHaveClass('MuiButton-text');
+      fireEvent.click(cancel);
       expect(close).toHaveBeenCalledTimes(1);
    });
 

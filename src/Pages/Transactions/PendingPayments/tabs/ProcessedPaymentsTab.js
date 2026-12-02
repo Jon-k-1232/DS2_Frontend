@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Stack, Alert, Button, TextField, Autocomplete, Dialog, DialogTitle, DialogContent, IconButton } from '@mui/material';
+import React, { useMemo, useState } from 'react';
+import { Stack, Alert, Button, TextField, Autocomplete, Dialog, DialogTitle, DialogContent, DialogActions, IconButton } from '@mui/material';
+import { ThemeProvider, useTheme } from '@mui/material/styles';
 import { FilterToolbar } from '../../../../Components/Design';
 import CloseIcon from '@mui/icons-material/Close';
 import { DataGrid } from '@mui/x-data-grid';
@@ -7,6 +8,17 @@ import usePendingPaymentList from '../usePendingPaymentList';
 import dayjs from 'dayjs';
 import { getProcessedPaymentColumns } from '../components/PendingPaymentColumns';
 import PaymentPdfPreview from '../components/PaymentPdfPreview';
+
+// The grid's page controls are secondary actions, so show them as outlined Previous/Next buttons.
+export function OutlinedPaginationActions({ count, page, rowsPerPage, onPageChange, getItemAriaLabel, disabled, backIconButtonProps, nextIconButtonProps, className }) {
+   const lastPage = count === -1 ? Infinity : Math.ceil(count / rowsPerPage) - 1;
+   return (
+      <Stack direction='row' spacing={1} className={className} sx={{ flexShrink: 0, ml: 2.5 }}>
+         <Button variant='outlined' size='small' aria-label={getItemAriaLabel('previous', page)} title={getItemAriaLabel('previous', page)} {...backIconButtonProps} disabled={disabled || backIconButtonProps?.disabled || page === 0} onClick={event => onPageChange(event, page - 1)}>Previous</Button>
+         <Button variant='outlined' size='small' aria-label={getItemAriaLabel('next', page)} title={getItemAriaLabel('next', page)} {...nextIconButtonProps} disabled={disabled || nextIconButtonProps?.disabled || page >= lastPage} onClick={event => onPageChange(event, page + 1)}>Next</Button>
+      </Stack>
+   );
+}
 
 const generateMonthOptions = () => {
    const options = [];
@@ -31,6 +43,12 @@ export default function ProcessedPaymentsTab() {
    const {rows,totalCount,loading,error,loadData}=usePendingPaymentList({status: 'processed', paginationModel, month: selectedMonth?.month, year: selectedMonth?.year});
 
    const columns = getProcessedPaymentColumns({ onViewFile: fileName => setViewFileName(fileName) });
+   // Row actions in the grid are secondary, so its buttons default to outlined.
+   const theme = useTheme();
+   const gridTheme = useMemo(() => ({
+      ...theme,
+      components: { ...theme.components, MuiButton: { ...theme.components?.MuiButton, defaultProps: { ...theme.components?.MuiButton?.defaultProps, variant: 'outlined' } } }
+   }), [theme]);
 
    return (
       <Stack spacing={2}>
@@ -52,7 +70,7 @@ export default function ProcessedPaymentsTab() {
          </FilterToolbar>
 
          {error && <Alert severity='error' action={<Button variant='outlined' onClick={loadData}>Reload payments</Button>}>{error}</Alert>}
-         {!error && <DataGrid
+         {!error && <ThemeProvider theme={gridTheme}><DataGrid
             localeText={{noRowsLabel: 'No processed payments for this month. Choose another month to see earlier payments.', noResultsOverlayLabel: 'No payments match these filters.'}}
             rows={rows}
             columns={columns}
@@ -63,8 +81,9 @@ export default function ProcessedPaymentsTab() {
             rowCount={totalCount}
             paginationMode='server'
             loading={loading}
+            slotProps={{ pagination: { ActionsComponent: OutlinedPaginationActions } }}
             autoHeight
-         />}
+         /></ThemeProvider>}
 
          {/* PDF Viewer Dialog */}
          <Dialog open={Boolean(viewFileName)} onClose={() => setViewFileName(null)} maxWidth='lg' fullWidth>
@@ -77,6 +96,9 @@ export default function ProcessedPaymentsTab() {
             <DialogContent sx={{ minHeight: 650, p: 2 }}>
                {viewFileName && <PaymentPdfPreview fileName={viewFileName} />}
             </DialogContent>
+            <DialogActions>
+               <Button variant='text' onClick={() => setViewFileName(null)}>Close</Button>
+            </DialogActions>
          </Dialog>
       </Stack>
    );

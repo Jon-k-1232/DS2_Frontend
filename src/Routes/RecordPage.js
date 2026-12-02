@@ -113,8 +113,8 @@ export default function RecordPage({ kind, customerData, setCustomerData }) {
  if(!permitted)return <Alert severity='info'>Only admins may apply write-offs and adjustments. You can view the records from the list.</Alert>;
  if(!valid)return <SelectionRecovery/>;
  const header = <PageHeader title={`${spec.title} #${recordId}`}/>;
- if(!result || result.key!==requestKey)return <Stack spacing={2} sx={{p:3}}>{header}<SectionSkeleton label='Loading record'/></Stack>;
- if(result.error)return <Stack spacing={2} sx={{p:3}}><Alert severity='error'>{result.error}</Alert><Button onClick={()=>setRetry(x=>x+1)}>Try again</Button><Button component={Link} to={spec.base}>Back to list</Button></Stack>;
+ if(!result || result.key!==requestKey)return <Stack spacing={2}>{header}<SectionSkeleton label='Loading record'/></Stack>;
+ if(result.error)return <Stack spacing={2}><Alert severity='error'>{result.error}</Alert><Button onClick={()=>setRetry(x=>x+1)}>Try again</Button><Button component={Link} to={spec.base}>Back to list</Button></Stack>;
  if(kind==='payment' && result.row.receipt_id && !historicalView)return <Navigate replace to={`/payments/receipts/${result.row.receipt_id}`}/>;
  const base=`${spec.base}/${kind==='transaction'?customerId+'/':''}${recordId}`;
  const locked = kind==='transaction' && (result.row.sent_locked || result.row.recurring_plan_id);

@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Box } from '@mui/material';
 import EmployeeTrackerDashboard from '../../../Pages/Transactions/TransactionGrids/EmployeeTrackerDashboard';
 
 export default function EmployeeTimeTrackerSubRoutes({ setPageTitle }) {
@@ -12,8 +11,6 @@ export default function EmployeeTimeTrackerSubRoutes({ setPageTitle }) {
    }, [setPageTitle]);
 
    return (
-      <Box sx={{ p: { xs: 2, md: 3 } }}>
-         <EmployeeTrackerDashboard refreshKey={refreshKey} />
-      </Box>
+      <EmployeeTrackerDashboard refreshKey={refreshKey} />
    );
 }

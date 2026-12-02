@@ -215,7 +215,7 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
                <Typography variant='body2' sx={{ mb: 1 }}>
                   {`The server did not confirm the send for ${request.customerIds.map(name).join(', ')} (${sendMessages[request.key] || request.message || 'no answer arrived before the page closed'}). It may have been sent. Retry send repeats exactly this request, so nothing is issued twice. Other drafts can be sent once the server answers for every draft in it.`}
                </Typography>
-               <Button size='small' variant='contained' disabled={busy} onClick={() => retrySend(request)}>{`Retry send (${request.draftIds.length})`}</Button>
+               <Button size='small' variant='outlined' disabled={busy} onClick={() => retrySend(request)}>{`Retry send (${request.draftIds.length})`}</Button>
             </Alert>
          ))}
          {open.length > 0 && (

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { DialogActions, DialogContent, DialogTitle, Dialog, Box, Button } from '@mui/material';
+import { DialogActions, DialogContent, DialogTitle, Dialog, Button } from '@mui/material';
 import DialogFormContext, { useFormActionsRegistry } from './DialogFormContext';
 
 export default function GeneralDialog({ children, dialogSize = 'md', fullWidth = true, dialogTitle = '', openDialogWindow, onClose }) {
@@ -29,12 +29,13 @@ export default function GeneralDialog({ children, dialogSize = 'md', fullWidth =
          </DialogContent>
          {hasFormActions ? (
             // A registered FormActions renders its row in here.
-            <DialogActions ref={footerRef} sx={{ px: 3, pb: 2 }} />
+            <DialogActions key='form-actions' ref={footerRef} sx={{ px: 3, pb: 2 }} />
          ) : (
-            // Legacy footer for forms that do not render FormActions yet.
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', padding: '10px' }}>
-               <Button onClick={handleOpenAndClose}>Cancel</Button>
-            </Box>
+            // Legacy footer for forms that do not render FormActions yet. Keyed apart from the row above so the
+            // FormActions target is never reused for it.
+            <DialogActions key='legacy' sx={{ px: 3, pb: 2 }}>
+               <Button variant='text' onClick={handleOpenAndClose}>Cancel</Button>
+            </DialogActions>
          )}
       </Dialog>
    );

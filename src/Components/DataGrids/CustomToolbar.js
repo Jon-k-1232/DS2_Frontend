@@ -17,11 +17,12 @@ function ToolbarDialog({ titleId, dialogTitle, dialogSize, open, onClose, childr
             <DialogFormContext.Provider value={dialogForm}>{children}</DialogFormContext.Provider>
          </DialogContent>
          {hasFormActions ? (
-            <DialogActions ref={footerRef} sx={{ px: 3, pb: 2 }} />
+            <DialogActions key='form-actions' ref={footerRef} sx={{ px: 3, pb: 2 }} />
          ) : (
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', padding: '10px' }}>
-               <Button onClick={onClose}>Cancel</Button>
-            </Box>
+            // Keyed apart from the row above so the FormActions target is never reused for it.
+            <DialogActions key='legacy' sx={{ px: 3, pb: 2 }}>
+               <Button variant='text' onClick={onClose}>Cancel</Button>
+            </DialogActions>
          )}
       </Dialog>
    );

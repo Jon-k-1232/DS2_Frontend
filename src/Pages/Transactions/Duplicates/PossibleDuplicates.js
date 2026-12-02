@@ -59,16 +59,16 @@ export default function PossibleDuplicates(){
   {loadError ? <LoadError message={loadError} onRetry={load}/> : <>
   <TableContainer component={Paper} variant='outlined' sx={{maxHeight:480,borderRadius:2}}>
    <Table size='small' stickyHeader aria-label='Possible duplicate reviews' sx={{fontVariantNumeric:'tabular-nums'}}><TableHead><TableRow>{['Review','Client / Kind','Candidate','Original','Status'].map(t=><TableCell key={t}>{t}</TableCell>)}</TableRow></TableHead><TableBody>{rows.map(r=><TableRow key={r.duplicate_id} hover selected={selected===r.duplicate_id}>
-    <TableCell><Button sx={{whiteSpace:'nowrap'}} onClick={()=>{setSelected(r.duplicate_id);setConfirm(null);}}>Review #{r.duplicate_id}</Button></TableCell><TableCell>{r.customer_name || 'Client name not recorded'} / {r.kind==='payment_receipt'?'Receipt':r.kind}</TableCell><TableCell>#{r.record_id}: {details(r.record)}</TableCell><TableCell>{r.canonical_id ? <>#{r.canonical_id}: {details(r.canonical)}</>:'Not specified'}</TableCell><TableCell>{r.status}{r.locked_invoice_number && ` · Sent — locked ${r.locked_invoice_number}`}</TableCell>
+    <TableCell><Button variant='outlined' sx={{whiteSpace:'nowrap'}} onClick={()=>{setSelected(r.duplicate_id);setConfirm(null);}}>Review #{r.duplicate_id}</Button></TableCell><TableCell>{r.customer_name || 'Client name not recorded'} / {r.kind==='payment_receipt'?'Receipt':r.kind}</TableCell><TableCell>#{r.record_id}: {details(r.record)}</TableCell><TableCell>{r.canonical_id ? <>#{r.canonical_id}: {details(r.canonical)}</>:'Not specified'}</TableCell><TableCell>{r.status}{r.locked_invoice_number && ` · Sent — locked ${r.locked_invoice_number}`}</TableCell>
    </TableRow>)}</TableBody></Table>
   </TableContainer>
   {loaded && !rows.length && <EmptyState title='No possible duplicates in this view.'/>}
   {current && <Stack spacing={1}>
    <Typography variant='h6' component='h2'>Review #{current.duplicate_id}: {current.reason}</Typography>
    {current.locked_invoice_number && <Alert severity='info'>Sent records cannot be removed. Open the invoice exception workflow to review available corrections. Bounced-check exceptions permit payment reversal only.
-    <Button onClick={()=>navigate(`/billing/invoices/${current.locked_invoice_id}/payments`)}>Open invoice history</Button>
+    <Button variant='outlined' onClick={()=>navigate(`/billing/invoices/${current.locked_invoice_id}/payments`)}>Open invoice history</Button>
    </Alert>}
-   {current.kind==='payment_receipt' && <Alert severity='info'>Receipt money is preserved. Open the receipt for an admin to correct or cancel the complete payment.<Button onClick={()=>navigate('/payments/receipts/'+current.record_id)}>Open receipt</Button></Alert>}
+   {current.kind==='payment_receipt' && <Alert severity='info'>Receipt money is preserved. Open the receipt for an admin to correct or cancel the complete payment.<Button variant='outlined' onClick={()=>navigate('/payments/receipts/'+current.record_id)}>Open receipt</Button></Alert>}
    {current.status==='open' && <Stack direction='row' useFlexGap flexWrap='wrap' gap={1}>
     <Button variant='outlined' disabled={busy || !reason.trim()} onClick={()=>act('resolve',{duplicateID:current.duplicate_id,body:{action:'dismiss'}})}>Not a duplicate</Button>
     {admin && <Button variant='outlined' color='error' disabled={busy || !reason.trim() || !!current.locked_invoice_number || !current.record || current.kind==='payment_receipt'} onClick={()=>askToRemove(current.duplicate_id)}>Remove duplicate</Button>}

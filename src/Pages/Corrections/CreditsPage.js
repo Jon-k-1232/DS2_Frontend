@@ -1,6 +1,6 @@
 import CustomerPicker from '../../Components/Lookups/CustomerPicker';
 import React,{useContext,useEffect,useRef,useState} from 'react';
-import {Alert,Button,Link,Stack,TextField,Typography,Table,TableBody,TableCell,TableContainer,TableHead,TableRow} from '@mui/material';
+import {Alert,Button,Stack,TextField,Typography,Table,TableBody,TableCell,TableContainer,TableHead,TableRow} from '@mui/material';
 import {Link as RouterLink,useSearchParams} from 'react-router-dom';
 import {context} from '../../App';
 import {BusinessScopePicker,FilterToolbar,PageHeader,StatTile,StatTileGroup,formatMoney} from '../../Components/Design';
@@ -21,8 +21,7 @@ export default function CreditsPage({customerData}){
  const availableCents=credits?.reduce((sum,c)=>sum+(c.receiptBlocked?0:Number(c.availableCents)),0);
  const blockedCents=credits?.reduce((sum,c)=>sum+(c.receiptBlocked?Number(c.availableCents):0),0);
  return <Stack spacing={2}>
- <PageHeader title='Client credits and refunds'/>
- <Typography variant='body2'><Link component={RouterLink} to='/payments/refunds'>Refund history</Link></Typography>
+ <PageHeader title='Client credits and refunds' actions={<Button variant='outlined' component={RouterLink} to='/payments/refunds'>Refund history</Button>}/>
  <StatTileGroup>
   <StatTile hero title='Available credit' value={formatMoney(availableCents/100)} explanation='Remaining credit on unblocked records for the selected client and business.'/>
   <StatTile title='Blocked credit' value={formatMoney(blockedCents/100)} explanation='Remaining credit blocked by a receipt exception.'/>

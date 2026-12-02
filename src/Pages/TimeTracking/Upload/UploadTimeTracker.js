@@ -385,18 +385,18 @@ const UploadTimeTracker = ({ setPageTitle }) => {
                }}
             />
 
-            {/* Primary upload — full-width and prominent, directly under the dropzone
-                so it's visible the moment a file is dropped (no scrolling). */}
-            <Button
-               variant='contained'
-               color='primary'
-               size='large'
-               fullWidth
-               onClick={handleUpload}
-               disabled={uploading || !selectedFile || (canSubmitForOthers && (loadingSubmissionUsers || Boolean(submissionUsersError)))}
-            >
-               {uploading ? <CircularProgress size={22} color='inherit' /> : selectedFile ? `Upload ${selectedFile.name}` : 'Upload tracker'}
-            </Button>
+            {/* Primary upload, directly under the dropzone so it's visible the moment
+                a file is dropped (no scrolling). */}
+            <Box display='flex' justifyContent='flex-end'>
+               <Button
+                  variant='contained'
+                  color='primary'
+                  onClick={handleUpload}
+                  disabled={uploading || !selectedFile || (canSubmitForOthers && (loadingSubmissionUsers || Boolean(submissionUsersError)))}
+               >
+                  {uploading ? <CircularProgress size={18} color='inherit' /> : selectedFile ? `Upload ${selectedFile.name}` : 'Upload tracker'}
+               </Button>
+            </Box>
 
             {feedback.message && (
                <Alert severity={feedback.type || 'info'} onClose={resetFeedback}>
