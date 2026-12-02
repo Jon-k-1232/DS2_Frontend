@@ -104,8 +104,11 @@ test.each(['boolean', 'string'])('a %s-typed flag with a formatter shows that te
    const rows = [{ id: 1, status: true }, { id: 2, status: false }, { id: 3, status: null }];
    render(<MemoryRouter><DataGrid tableData={{ rows, columns: [{ field: 'status', type, valueFormatter: own }] }} passedHeight={2000} /></MemoryRouter>);
    for (const text of ['Active', 'Inactive', '—']) expect(screen.getByRole('cell', { name: text })).toBeInTheDocument();
-   expect(screen.queryByTestId('CheckIcon')).not.toBeInTheDocument();
-   expect(screen.queryByTestId('CloseIcon')).not.toBeInTheDocument();
+   // The grid toolbar has its own close icon; only the cells must not draw MUI's tick/cross.
+   for (const cell of screen.getAllByRole('cell')) {
+      expect(within(cell).queryByTestId('CheckIcon')).not.toBeInTheDocument();
+      expect(within(cell).queryByTestId('CloseIcon')).not.toBeInTheDocument();
+   }
    const [column] = presentationColumns([{ field: 'status', type, valueFormatter: own }], rows);
    expect([true, false, null].map(value => column.valueFormatter({ value }))).toEqual(['Active', 'Inactive', '—']);
 });
