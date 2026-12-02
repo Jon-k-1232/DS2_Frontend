@@ -1,6 +1,6 @@
 import useReviewReferences from '../../../../Components/Lookups/useReviewReferences';
-import { useContext, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Chip, Dialog, DialogContent, DialogTitle, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { useContext, useId, useMemo, useRef, useState } from 'react';
+import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { context } from '../../../../App';
 import { formatDate, formatQuantity } from '../../../../Components/Design/gridFormatters';
 import resolveEmployee, { normalizeName } from '../resolveEmployee';
@@ -9,6 +9,7 @@ import AiSuggestionChip from './AiSuggestionChip';
 import Time from '../../TransactionForms/AddTransaction/Time';
 import { applyHeldEntry, reprocessHeldEntryWithOverrides } from '../../../../Services/ApiCalls/BillingReviewCalls';
 import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromResponse, responseListsUpdate, withResponseLists } from '../../../../Components/BillingRules/BillableBlockedNotice';
+import DialogFormContext, { useFormActionsRegistry } from '../../../../Components/Dialogs/DialogFormContext';
 
 const NA = 'Not Available';
 const ALREADY_APPLIED = 'This held entry has already been applied and cannot be submitted again.';
@@ -91,7 +92,11 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
    const customerData=useReviewReferences(workspaceData,open?entry:null);
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser;
-   // Banner shown when "Rerun AI Processing" returns a hold or error so the
+   const titleId = useId();
+   // A Time form that renders FormActions joins this dialog's footer (see DialogFormContext).
+   const { hasFormActions, registerFormActions, footerNode, footerRef } = useFormActionsRegistry();
+   const dialogForm = useMemo(() => ({ onCancel: onClose, registerFormActions, footerNode }), [onClose, registerFormActions, footerNode]);
+   // Banner shown when "Rerun AI processing" returns a hold or error so the
    // reviewer can see the new rejection without losing their form state.
    const [reprocessOutcome, setReprocessOutcome] = useState(null);
    const [reprocessing, setReprocessing] = useState(false);
@@ -481,7 +486,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
       }
    };
 
-   // "Rerun AI Processing" — feed the reviewer's manual edits as overrides into
+   // "Rerun AI processing" — feed the reviewer's manual edits as overrides into
    // the orchestrator. If the AI gates auto-insert, the row inserts and the
    // dialog closes. If the AI rejects again (new hold reason) or errors, the
    // outcome is shown in a banner and the form state is preserved.
@@ -566,8 +571,9 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
             </Paper>
          </Snackbar>
       )}
-      <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
-         <DialogTitle>Review held entry</DialogTitle>
+      <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth aria-labelledby={titleId}>
+         <DialogTitle id={titleId}>Review held entry</DialogTitle>
+         <DialogFormContext.Provider value={dialogForm}>
          <DialogContent>
             <Stack spacing={2}>
                {/* Header strip: badges + filename · date · duration */}
@@ -707,7 +713,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                   </Table>
                </Box>
 
-               {/* Outcome banner from "Rerun AI Processing" — shown only when AI rejects again or errors. */}
+               {/* Outcome banner from "Rerun AI processing" — shown only when AI rejects again or errors. */}
                {reprocessOutcome && (
                   <Alert severity={reprocessOutcome.severity} onClose={() => setReprocessOutcome(null)}>
                      {reprocessOutcome.text}
@@ -715,7 +721,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                )}
 
                {/* Form — pre-filled. Job dropdown's last item ("Add New Job") creates a new job inline.
-                   Two action buttons: Manual Submission bypasses AI; Rerun AI Processing re-runs the
+                   Two action buttons: Manual submission bypasses AI; Rerun AI processing re-runs the
                    orchestrator with the reviewer's overrides as trusted inputs. */}
                {customerData.referencesError && <Alert severity='warning'>{customerData.referencesError} Choose the client and job in the form to retry.</Alert>}
                {locked ? <Alert severity='info'>{lockMessage(entry.timesheet_entry_id)}</Alert> :customerData.referencesLoading ? <Typography role='status'>Loading suggested client and jobs…</Typography> : <Time
@@ -724,18 +730,27 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                   setCustomerData={setCustomerData}
                   passedTransactionData={passedTransactionData}
                   passedPostCall={passedPostCall}
-                  submitLabel='Manual Submission'
+                  submitLabel='Manual submission'
                   blockedReason={entry.billing_entity_id ? null : NO_BUSINESS_MESSAGE}
                   secondaryButton={{
-                     label: reprocessing ? 'Rerunning AI…' : 'Rerun AI Processing',
+                     label: reprocessing ? 'Rerunning AI…' : 'Rerun AI processing',
                      onClick: onRerunAi,
                      disabled: reprocessing,
                      variant: 'outlined'
                   }}
-                  helperText='Manual submission bypasses AI review and inserts directly into processed transactions. Rerun AI Processing re-runs the AI orchestrator with your manual edits as trusted hints.'
+                  helperText='Manual submission bypasses AI review and inserts directly into processed transactions. Rerun AI processing re-runs the AI orchestrator with your manual edits as trusted hints.'
                />}
             </Stack>
          </DialogContent>
+         </DialogFormContext.Provider>
+         {hasFormActions ? (
+            // A registered FormActions renders its row in here.
+            <DialogActions ref={footerRef} sx={{ px: 3, pb: 2 }} />
+         ) : (
+            <DialogActions sx={{ px: 3, pb: 2 }}>
+               <Button variant='text' onClick={onClose}>Cancel</Button>
+            </DialogActions>
+         )}
       </Dialog>
       </>
    );

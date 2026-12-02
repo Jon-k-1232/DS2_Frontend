@@ -6,6 +6,7 @@ import {useNavigate,useLocation} from 'react-router-dom';
 import {context} from '../../../App';
 import {duplicatesCall} from '../../../Services/ApiCalls/LedgerReviewCalls';
 import PageHeader from '../../../Components/Design/PageHeader';
+import ConfirmDialog from '../../../Components/Dialogs/ConfirmDialog';
 import {SummaryCard} from '../../../Components/Design/SummaryCard';
 import {DetailSection} from '../../../Components/Design/DetailSection';
 import {EmptyState} from '../../../Components/Design/AsyncState';
@@ -28,11 +29,15 @@ export default function PossibleDuplicates(){
  const [loadError,setLoadError]=useState(''),[loaded,setLoaded]=useState(false);const revision=useRef(0);
  const load=useCallback(async()=>{const mine=++revision.current;setLoaded(false);const r=await duplicatesCall({accountID,userID,status:all?'all':'open'});if(mine!==revision.current)return;if(r.status!==200)setLoadError(r.message || 'Possible duplicates could not be loaded.');else{setRows(r.duplicates);setLoadError('');setLoaded(true);}},[accountID,userID,all]);
  useEffect(()=>{load();},[load]);
- const act=async(operation,extra={})=>{if(busy || !reason.trim())return;setBusy(true);setError('');setNotice('');
+ // A failed removal is reported in its confirmation dialog; scan, flag and dismiss failures stay on the page.
+ const [removalError,setRemovalError]=useState('');
+ const act=async(operation,extra={},removal=false)=>{if(busy || !reason.trim())return;const fail=removal?setRemovalError:setError;setBusy(true);fail('');setNotice('');
   const r=await duplicatesCall({accountID,userID,operation,...extra,body:{...extra.body,reason:reason.trim()}});
-  if(r.status!==200)setError(r.message);else{setNotice(r.message || 'Duplicate flagged.');setReason('');setConfirm(null);await load();}setBusy(false);
+  if(r.status!==200)fail(r.message);else{setNotice(r.message || 'Duplicate flagged.');setReason('');setConfirm(null);await load();}setBusy(false);
  };
+ const askToRemove=id=>{setRemovalError('');setConfirm(id);};
  const current=rows.find(r=>r.duplicate_id===selected);
+ const confirming=admin && !!current && confirm===current.duplicate_id;
  return <Stack spacing={2}>
   <PageHeader title='Possible duplicates'/>
   <Typography>Review both records before removing an entry. Flags and dismissals leave balances unchanged. Removal recalculates affected work, payments and available retainers.</Typography>
@@ -64,14 +69,14 @@ export default function PossibleDuplicates(){
     <Button onClick={()=>navigate(`/billing/invoices/${current.locked_invoice_id}/payments`)}>Open invoice history</Button>
    </Alert>}
    {current.kind==='payment_receipt' && <Alert severity='info'>Receipt money is preserved. Open the receipt for an admin to correct or cancel the complete payment.<Button onClick={()=>navigate('/payments/receipts/'+current.record_id)}>Open receipt</Button></Alert>}
-   {current.status==='open' && <Stack direction='row'>
-    <Button disabled={busy || !reason.trim()} onClick={()=>act('resolve',{duplicateID:current.duplicate_id,body:{action:'dismiss'}})}>Not a duplicate</Button>
-    {admin && <Button disabled={busy || !reason.trim() || !!current.locked_invoice_number || !current.record || current.kind==='payment_receipt'} onClick={()=>setConfirm(current.duplicate_id)}>Remove duplicate</Button>}
+   {current.status==='open' && <Stack direction='row' useFlexGap flexWrap='wrap' gap={1}>
+    <Button variant='outlined' disabled={busy || !reason.trim()} onClick={()=>act('resolve',{duplicateID:current.duplicate_id,body:{action:'dismiss'}})}>Not a duplicate</Button>
+    {admin && <Button variant='outlined' color='error' disabled={busy || !reason.trim() || !!current.locked_invoice_number || !current.record || current.kind==='payment_receipt'} onClick={()=>askToRemove(current.duplicate_id)}>Remove duplicate</Button>}
    </Stack>}
    {!admin && <Alert severity='info'>Only admins may remove a duplicate that affects money.</Alert>}
-   {admin && confirm===current.duplicate_id && <Alert severity='warning'>Remove {current.kind} #{current.record_id}? This reverses its effect on the ledger and preserves this review history.
-    <Button disabled={busy} onClick={()=>act('resolve',{duplicateID:current.duplicate_id,body:{action:'remove'}})}>Confirm removal</Button><Button onClick={()=>setConfirm(null)}>Cancel</Button>
-   </Alert>}
+   {confirming && <ConfirmDialog title='Remove duplicate' confirmLabel='Confirm removal' busy={busy}
+    description={<>Remove {current.kind} #{current.record_id}? This reverses its effect on the ledger and preserves this review history.{removalError && <Typography component='span' role='alert' display='block' color='error' sx={{mt:1}}>{removalError}</Typography>}</>}
+    onCancel={()=>setConfirm(null)} onConfirm={()=>act('resolve',{duplicateID:current.duplicate_id,body:{action:'remove'}},true)}/>}
    <DetailSection title='Review history'>
     {(current.history || []).map(e=><Typography key={e.history_id}>{new Date(e.created_at).toLocaleString()} · <ActorName id={e.actor_id} name={e.actor_name}/> · {e.action} · {e.reason}</Typography>)}
    </DetailSection>

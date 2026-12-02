@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack, Typography } from '@mui/material';
+import { Alert, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { DataGrid } from '@mui/x-data-grid';
@@ -8,6 +8,7 @@ import { context } from '../../../App';
 import FileDropzone from '../../../Components/FileDropzone/FileDropzone';
 import { deleteTimeTrackerTemplate, fetchTimeTrackerTemplates, uploadTimeTrackerTemplate } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import LoadError from '../../../Components/LoadError';
+import ConfirmDialog from '../../../Components/Dialogs/ConfirmDialog';
 
 const acceptedExtensions = ['.xls', '.xlsx', '.xlsm', '.csv'];
 const MAX_FILE_SIZE_BYTES = 1024 * 1024;
@@ -80,20 +81,23 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
          {
             field: 'actions',
             headerName: 'Actions',
-            width: 120,
+            width: 180,
             sortable: false,
             filterable: false,
             renderCell: params => (
                <Button
+                  size='small'
+                  variant='outlined'
                   color='error'
                   startIcon={<DeleteIcon />}
+                  sx={{ whiteSpace: 'nowrap' }}
                   onClick={event => {
                      event.stopPropagation();
                      setTemplateToDelete(params.row);
                      setDeleteDialogOpen(true);
                   }}
                >
-                  Delete
+                  Delete template
                </Button>
             )
          }
@@ -173,7 +177,7 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
 
                <Stack direction='row' justifyContent='flex-end'>
                   <Button variant='contained' color='primary' startIcon={uploading ? <CircularProgress size={20} color='inherit' /> : <SaveIcon />} onClick={handleUpload} disabled={uploading || !selectedFile}>
-                     {uploading ? 'Saving...' : 'Upload Template'}
+                     {uploading ? 'Saving...' : 'Upload template'}
                   </Button>
                </Stack>
             </SummaryCard>
@@ -202,57 +206,35 @@ const UpdateTimeTrackerTemplate = ({ setPageTitle }) => {
             )}
          </SummaryCard>
 
-         <Dialog
-            open={deleteDialogOpen}
-            onClose={() => {
-               if (deleting) return;
-               setDeleteDialogOpen(false);
-               setTemplateToDelete(null);
-            }}
-         >
-            <DialogTitle>Delete Template</DialogTitle>
-            <DialogContent>
-               <DialogContentText>
-                  {templateToDelete ? `Delete ${templateToDelete.fileName}? This cannot be undone.` : 'Delete this template?'}
-               </DialogContentText>
-            </DialogContent>
-            <DialogActions>
-               <Button
-                  onClick={() => {
-                     if (deleting) return;
+         {deleteDialogOpen && (
+            <ConfirmDialog
+               title='Delete template'
+               description={templateToDelete ? `Delete ${templateToDelete.fileName}? This cannot be undone.` : 'Delete this template?'}
+               confirmLabel='Delete template'
+               busy={deleting}
+               onCancel={() => {
+                  if (deleting) return;
+                  setDeleteDialogOpen(false);
+                  setTemplateToDelete(null);
+               }}
+               onConfirm={async () => {
+                  if (!templateToDelete) return;
+                  try {
+                     setDeleting(true);
+                     await deleteTimeTrackerTemplate(accountID, userID, templateToDelete.key, token);
+                     setFeedback({ type: 'success', message: `${templateToDelete.fileName} deleted.` });
+                     await loadTemplates();
+                  } catch (error) {
+                     const message = error?.response?.data?.message || 'Unable to delete the tracker template.';
+                     setFeedback({ type: 'error', message });
+                  } finally {
+                     setDeleting(false);
                      setDeleteDialogOpen(false);
                      setTemplateToDelete(null);
-                  }}
-                  disabled={deleting}
-               >
-                  Cancel
-               </Button>
-               <Button
-                  color='error'
-                  variant='contained'
-                  startIcon={deleting ? <CircularProgress size={18} color='inherit' /> : <DeleteIcon />}
-                  onClick={async () => {
-                     if (!templateToDelete) return;
-                     try {
-                        setDeleting(true);
-                        await deleteTimeTrackerTemplate(accountID, userID, templateToDelete.key, token);
-                        setFeedback({ type: 'success', message: `${templateToDelete.fileName} deleted.` });
-                        await loadTemplates();
-                     } catch (error) {
-                        const message = error?.response?.data?.message || 'Unable to delete the tracker template.';
-                        setFeedback({ type: 'error', message });
-                     } finally {
-                        setDeleting(false);
-                        setDeleteDialogOpen(false);
-                        setTemplateToDelete(null);
-                     }
-                  }}
-                  disabled={deleting}
-               >
-                  Delete
-               </Button>
-            </DialogActions>
-         </Dialog>
+                  }
+               }}
+            />
+         )}
       </Stack>
    );
 };

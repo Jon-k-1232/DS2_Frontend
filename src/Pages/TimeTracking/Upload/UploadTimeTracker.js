@@ -301,7 +301,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
       : [];
 
    return (
-      <Box sx={{ p: { xs: 2, md: 3 } }}>
+      <Box>
          {/* Master-template management lives on its own sidebar page
              (Master Tracker Template), gated to super admins. */}
          <PageHeader
@@ -315,7 +315,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
                   disabled={downloadingTemplate}
                   sx={{ whiteSpace: 'nowrap' }}
                >
-                  Download Latest Template
+                  Download latest template
                </Button>
             }
          />
@@ -385,7 +385,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
                }}
             />
 
-            {/* Primary submit — full-width and prominent, directly under the dropzone
+            {/* Primary upload — full-width and prominent, directly under the dropzone
                 so it's visible the moment a file is dropped (no scrolling). */}
             <Button
                variant='contained'
@@ -395,7 +395,7 @@ const UploadTimeTracker = ({ setPageTitle }) => {
                onClick={handleUpload}
                disabled={uploading || !selectedFile || (canSubmitForOthers && (loadingSubmissionUsers || Boolean(submissionUsersError)))}
             >
-               {uploading ? <CircularProgress size={22} color='inherit' /> : selectedFile ? `Submit ${selectedFile.name}` : 'Submit Tracker'}
+               {uploading ? <CircularProgress size={22} color='inherit' /> : selectedFile ? `Upload ${selectedFile.name}` : 'Upload tracker'}
             </Button>
 
             {feedback.message && (

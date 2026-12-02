@@ -410,8 +410,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
             {!loadError && (
                <>
                   <Button
-                     variant='contained'
-                     color='secondary'
+                     variant='outlined'
                      size='small'
                      disabled={selectionRunning || knownIneligible || selectedIds.size === 0}
                      onClick={onReprocessSelected}
@@ -421,7 +420,6 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                   </Button>
                   <Button
                      variant='contained'
-                     color='primary'
                      size='small'
                      disabled={pendingHeld || !countKnown || !reprocessEligible || reprocessCount === 0}
                      onClick={onReprocess}

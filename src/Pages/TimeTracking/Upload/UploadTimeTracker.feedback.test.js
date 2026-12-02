@@ -26,7 +26,7 @@ const mountAndUpload = async () => {
       </MemoryRouter>
    );
    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'tracker.csv', { type: 'text/csv' })] } });
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit tracker.csv' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Upload tracker.csv' })));
 };
 
 beforeEach(() => jest.clearAllMocks());
@@ -186,9 +186,9 @@ test('the page title carries the template download, and the form is one card', a
    const card = screen.getByRole('region', { name: 'Submit your time tracker' });
    expect(within(card).getByText('Submitting For', { selector: 'label' })).toBeInTheDocument();
    expect(within(card).getByRole('button', { name: 'Browse Files' })).toBeInTheDocument();
-   expect(within(card).getByRole('button', { name: 'Submit Tracker' })).toBeDisabled();
-   expect(screen.getByRole('button', { name: 'Download Latest Template' })).toBeEnabled();
-   expect(within(card).queryByRole('button', { name: 'Download Latest Template' })).toBeNull();
+   expect(within(card).getByRole('button', { name: 'Upload tracker' })).toBeDisabled();
+   expect(screen.getByRole('button', { name: 'Download latest template' })).toBeEnabled();
+   expect(within(card).queryByRole('button', { name: 'Download latest template' })).toBeNull();
 });
 
 test('the tracker details list the dates and who it was submitted for and by', async () => {

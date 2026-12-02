@@ -47,19 +47,28 @@ afterEach(() => jest.restoreAllMocks());
 
 test('the page header holds the business picker and both add actions', async () => {
    await mount();
-   for (const name of ['Billing business', 'New charge', 'Add Time']) {
+   for (const name of ['Billing business', 'Add charge', 'Add time']) {
       expect(within(header()).getByRole('button', { name })).toBeInTheDocument();
    }
 });
 
-test('search shares the header row with the business picker, not the grid toolbar', async () => {
+test('search sits in a filter toolbar between the page header and the grid', async () => {
    await mount();
    const search = screen.getByPlaceholderText('Search transactions');
-   // The picker's wrapper takes no box of its own, so its parent is the row that lays both out.
-   const pickerRow = screen.getByRole('button', { name: 'Billing business' }).parentElement.parentElement;
-   expect(header()).toContainElement(pickerRow);
-   expect(search.closest('.MuiTextField-root').parentElement).toBe(pickerRow);
+   const grid = screen.getByRole('grid');
+   expect(header()).not.toContainElement(search);
+   expect(grid).not.toContainElement(search);
    expect(document.querySelector('.MuiDataGrid-toolbarContainer')).not.toContainElement(search);
+   expect(header().compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+   expect(search.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('a search waits for typing to pause, then reads the first page for that term', async () => {
+   await mount();
+   fetchTransactions.mockClear();
+   fireEvent.change(screen.getByPlaceholderText('Search transactions'), { target: { value: 'Sam' } });
+   expect(fetchTransactions).not.toHaveBeenCalled();
+   await waitFor(() => expect(fetchTransactions).toHaveBeenCalledWith(9001, 90013, 'local', 1, 20, 'Sam', null));
 });
 
 test.each([
@@ -107,8 +116,8 @@ test('amounts, quantity and dates are formatted, keeping a fraction of an hour',
 });
 
 test.each([
-   ['New charge', 'New Charge', 'Charge form'],
-   ['Add Time', 'Add Time', 'Time form']
+   ['Add charge', 'Add charge', 'Charge form'],
+   ['Add time', 'Add time', 'Time form']
 ])('%s opens its form, which stays open when the workspace data changes', async (button, title, form) => {
    const { rerender } = await mount();
    fireEvent.click(screen.getByRole('button', { name: button }));

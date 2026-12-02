@@ -1,7 +1,7 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
 import GeneralDialog from '../../../Components/Dialogs/GeneralDialog';
-import { Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, InputAdornment } from '@mui/material';
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Box, Button, Stack, TextField, InputAdornment } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import ServerExportMenu from '../../../Components/DataGrids/ServerExportMenu';
 import Charge from '../TransactionForms/AddTransaction/Charge';
@@ -13,7 +13,7 @@ import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { fetchTransactions, exportAllTransactions } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
-import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
+import { BusinessScopePicker, FilterToolbar, PageHeader } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -38,23 +38,18 @@ const TRANSACTION_COLUMNS = [
    'detailed_work_description'
 ];
 
-// The header's add actions. Each form opens in a dialog and stays open until it is closed.
+// The header's add actions. Each form opens in a dialog host and stays open until it is closed.
 function HeaderActions({ actions }) {
-   const titleId = useId();
    const [openIndex, setOpenIndex] = useState(null);
-   const close = () => setOpenIndex(null);
+   const close = useCallback(() => setOpenIndex(null), []);
    return actions.map(({ label, dialogTitle, variant, Icon, form }, index) => (
       <Fragment key={label}>
          <Button size='small' variant={variant} startIcon={<Icon />} onClick={() => setOpenIndex(index)}>
             {label}
          </Button>
-         <Dialog aria-labelledby={`${titleId}-${index}`} maxWidth='md' fullWidth open={openIndex === index} onClose={close}>
-            <DialogTitle id={`${titleId}-${index}`}>{dialogTitle}</DialogTitle>
-            <DialogContent>{form}</DialogContent>
-            <DialogActions>
-               <Button onClick={close}>Cancel</Button>
-            </DialogActions>
-         </Dialog>
+         <GeneralDialog dialogTitle={dialogTitle} openDialogWindow={openIndex === index} onClose={close}>
+            {form}
+         </GeneralDialog>
       </Fragment>
    ));
 }
@@ -123,15 +118,15 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
 
    const headerActions = [
       {
-         label: 'New charge',
-         dialogTitle: 'New Charge',
+         label: 'Add charge',
+         dialogTitle: 'Add charge',
          variant: 'outlined',
          Icon: LibraryAddIcon,
          form: <Charge customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       },
       {
-         label: 'Add Time',
-         dialogTitle: 'Add Time',
+         label: 'Add time',
+         dialogTitle: 'Add time',
          variant: 'contained',
          Icon: MoreTimeIcon,
          form: <Time customerData={customerData} setCustomerData={data => setCustomerData(data)} />
@@ -301,15 +296,12 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
       <Box>
          <PageHeader
             title='Work entries'
-            // Search shares the header row with the business picker, and wraps with it on a narrow screen.
-            businessPicker={<>
-               {searchField}
-               <BusinessScopePicker label='Billing business' all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} />
-            </>}
+            businessPicker={<BusinessScopePicker label='Billing business' all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} />}
             actions={<HeaderActions actions={headerActions} />}
          />
          <Stack spacing={3}>
-            {searchParams.get('entry')==='time' && <GeneralDialog dialogTitle='Add Time' openDialogWindow onClose={closeTime}><Time customerData={customerData} setCustomerData={setCustomerData}/></GeneralDialog>}
+            {searchParams.get('entry')==='time' && <GeneralDialog dialogTitle='Add time' openDialogWindow onClose={closeTime}><Time customerData={customerData} setCustomerData={setCustomerData}/></GeneralDialog>}
+            <FilterToolbar>{searchField}</FilterToolbar>
             {loadFailed && <LoadError message='Charges and time could not be loaded.' onRetry={() => fetchPageData()} />}
             <PaginationGrid
                // Leaves room for the page header above the grid.

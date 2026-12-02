@@ -57,7 +57,7 @@ test('a rejected manual submission names the job that blocked it', async () => {
       </context.Provider>
    );
    await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual Submission' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual submission' })));
    expect(screen.getByText('Job: Pro bono audit is not billable.')).toBeVisible();
    expect(screen.queryByRole('button', { name: 'Bill anyway…' })).not.toBeInTheDocument();
 });
@@ -79,7 +79,7 @@ test('a manual submission saved as non-billable still names the job after the di
       </context.Provider>
    );
    await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual Submission' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual submission' })));
    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
    expect(screen.getByText('Job: Pro bono audit is not billable.')).toBeVisible();
@@ -109,7 +109,7 @@ test('Bill anyway is unavailable while the review refresh is pending and availab
       </context.Provider>
    );
    await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual Submission' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual submission' })));
    expect(onApplied).toHaveBeenCalledTimes(1);
    expect(screen.getByRole('dialog')).toBeInTheDocument();
    expect(screen.queryByRole('button', { name: 'Bill anyway…', hidden: true })).not.toBeInTheDocument();
@@ -130,7 +130,7 @@ test('manual submission keeps a workspace update made while the apply was pendin
    expect(screen.getByTestId('workspace-jobs')).toHaveTextContent('10,20');
 
    await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual Submission' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual submission' })));
    expect(applyHeldEntry).toHaveBeenCalledTimes(1);
    expect(applyHeldEntry.mock.calls[0][2]).toBe(42);
 

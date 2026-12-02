@@ -1,10 +1,10 @@
-import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
-import { Stack, TextField, InputAdornment } from '@mui/material';
+import { BusinessScopePicker, FilterToolbar, PageHeader } from '../../../Components/Design';
+import { Button, Stack, TextField, InputAdornment } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
+import GeneralDialog from '../../../Components/Dialogs/GeneralDialog';
 import Payment from '../TransactionForms/AddTransaction/Payment';
 import PaymentIcon from '@mui/icons-material/Payment';
 import SearchIcon from '@mui/icons-material/Search';
-import palette from '../../../Theme/palette';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchPayments } from '../../../Services/ApiCalls/FetchCalls';
@@ -13,6 +13,22 @@ import LoadError from '../../../Components/LoadError';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
+
+// The header's add action. The form opens in a dialog host and stays open until it is closed.
+function AddPaymentAction({ children }) {
+   const [open, setOpen] = useState(false);
+   const close = useCallback(() => setOpen(false), []);
+   return (
+      <>
+         <Button size='small' variant='contained' startIcon={<PaymentIcon />} onClick={() => setOpen(true)}>
+            Add payment
+         </Button>
+         <GeneralDialog dialogTitle='Add payment' openDialogWindow={open} onClose={close}>
+            {children}
+         </GeneralDialog>
+      </>
+   );
+}
 
 export default function PaymentsGrid({ customerData, setCustomerData }) {
    const { accountID, userID, token } = useContext(context).loggedInUser;
@@ -52,7 +68,7 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
             onKeyPress={stopToolbarKeyEvent}
             placeholder='Search payments'
             size='small'
-            variant='standard'
+            variant='outlined'
             inputRef={searchInputRef}
             InputProps={{
                startAdornment: (
@@ -61,21 +77,12 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
                   </InputAdornment>
                )
             }}
-            sx={{ minWidth: 220, mr: 1 }}
+            sx={{ minWidth: 220 }}
             aria-label='Search payments'
          />
       ),
       [searchInput, stopToolbarKeyEvent]
    );
-
-   const gridButtons = [
-      {
-         dialogTitle: 'New Payment',
-         tooltipText: 'New Payment',
-         icon: () => <PaymentIcon style={{ color: palette.primary.main }} />,
-         component: () => <Payment customerData={customerData} setCustomerData={data => setCustomerData(data)} dialogSize='xl' />
-      }
-   ];
 
    const arrayOfColumnNames = [
       'payment_id',
@@ -133,7 +140,7 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
    useEffect(() => {
       // Once this grid has already loaded its own page, a LATER change to
       // customerData?.paymentsList is a shared mutation from elsewhere (e.g.
-      // the "New Payment" dialog writes its response straight into context) —
+      // the "Add payment" dialog writes its response straight into context) —
       // not necessarily shaped like, or scoped to, this grid's current
       // page/search. Re-fetch the grid's own current query instead of
       // rendering whatever page-shaped object the mutation happened to write.
@@ -228,7 +235,12 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
          <Stack spacing={3}>
             <PageHeader title='Legacy payments &amp; applications' businessPicker={
                <BusinessScopePicker label='Billing business' all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} />
+            } actions={
+               <AddPaymentAction>
+                  <Payment customerData={customerData} setCustomerData={data => setCustomerData(data)} dialogSize='xl' />
+               </AddPaymentAction>
             }/>
+            <FilterToolbar>{searchField}</FilterToolbar>
             {loadFailed && <LoadError message='Payments could not be loaded.' onRetry={() => fetchPageData()} />}
             <PaginationGrid
                passedHeight={window.innerHeight - 140}
@@ -237,14 +249,12 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
                checkboxSelection={false}
                enableSingleRowClick
                rowSelectionOnly
-               arrayOfButtons={gridButtons}
                routeToPass={'/payments/receipts/viewPayment'}
                paginationModel={paginationModel}
                onPaginationModelChange={setPaginationModel}
                loading={loading}
                getRowId={getRowId}
                showQuickFilter={false}
-               renderToolbarContent={() => searchField}
             />
          </Stack>
       </>

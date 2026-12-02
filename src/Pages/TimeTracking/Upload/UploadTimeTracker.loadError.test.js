@@ -25,18 +25,18 @@ test('a failed team member read is not an empty staff list, and Retry shows the 
    expect(screen.queryByText('No active team members found.')).not.toBeInTheDocument();
 
    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'tracker.csv', { type: 'text/csv' })] } });
-   expect(screen.getByRole('button', { name: 'Submit tracker.csv' })).toBeDisabled();
+   expect(screen.getByRole('button', { name: 'Upload tracker.csv' })).toBeDisabled();
 
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-   expect(screen.getByRole('button', { name: 'Submit tracker.csv' })).toBeDisabled();
+   expect(screen.getByRole('button', { name: 'Upload tracker.csv' })).toBeDisabled();
    await act(async () => finishRetry([{ userId: 90013, displayName: 'Pat' }, { userId: 90014, displayName: 'Sam' }]));
 
    expect(screen.getByText('Pat (You)')).toBeInTheDocument();
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-   expect(screen.getByRole('button', { name: 'Submit tracker.csv' })).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Upload tracker.csv' })).toBeEnabled();
    fireEvent.mouseDown(screen.getByText('Submitting For', { selector: 'label' }).parentElement.querySelector('[aria-haspopup="listbox"]'));
    fireEvent.click(await screen.findByRole('option', { name: 'Sam' }));
-   const submit = await screen.findByRole('button', { name: 'Submit tracker.csv' });
+   const submit = await screen.findByRole('button', { name: 'Upload tracker.csv' });
    await act(async () => fireEvent.click(submit));
    expect(uploadTimeTrackerFile).toHaveBeenCalledWith(expect.any(File), 9001, 90013, 'session', '90014');
    expect(fetchTimeTrackingUsers).toHaveBeenCalledTimes(2);

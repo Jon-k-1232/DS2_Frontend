@@ -107,18 +107,20 @@ export default function UploadTab({ onCountsChanged }) {
          }
       },
       {
-         field: 'actions', headerName: '', width: 110, sortable: false, filterable: false,
+         field: 'actions', headerName: '', width: 130, sortable: false, filterable: false,
          renderCell: ({ row }) => (
             <Button
                size='small'
+               variant='outlined'
                color='error'
+               sx={{ whiteSpace: 'nowrap' }}
                disabled={row.has_processed}
                onClick={e => {
                   e.stopPropagation();
                   setPendingDelete(row);
                }}
             >
-               {row.has_processed ? 'Locked' : 'Delete'}
+               {row.has_processed ? 'Locked' : 'Delete file'}
             </Button>
          )
       }

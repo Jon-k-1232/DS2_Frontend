@@ -59,7 +59,7 @@ function Harness({ onApplied, onClose }) {
 
 const submit = async () => {
    await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual Submission' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual submission' })));
 };
 const dialogGone = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
@@ -81,8 +81,8 @@ test('a failed list refresh after a successful apply locks the review and is rep
    // The stale row can still be opened, but offers nothing to submit.
    fireEvent.click(screen.getByText('Open A copy'));
    expect(screen.getByText('This held entry has already been applied and cannot be submitted again.')).toBeInTheDocument();
-   expect(screen.queryByRole('button', { name: 'Manual Submission' })).not.toBeInTheDocument();
-   expect(screen.queryByRole('button', { name: 'Rerun AI Processing' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Manual submission' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Rerun AI processing' })).not.toBeInTheDocument();
    expect(applyHeldEntry).toHaveBeenCalledTimes(1);
 });
 
@@ -97,7 +97,7 @@ test('an entry reopened while its apply is pending cannot be submitted again, an
    expect(screen.getByText('This held entry is being submitted. Wait for that request to finish.')).toBeInTheDocument();
    expect(screen.queryByText(/already been applied/)).not.toBeInTheDocument();
    // Submit again if the form is offered.
-   if (screen.queryByRole('button', { name: 'Manual Submission' })) await submit();
+   if (screen.queryByRole('button', { name: 'Manual submission' })) await submit();
    expect(applyHeldEntry).toHaveBeenCalledTimes(1);
 
    await act(async () => failApply(new Error('Not saved.')));
@@ -137,7 +137,7 @@ test.each(['succeeds', 'fails'])('a successful list read reopens A while its fir
    await escapeDialog();
    fireEvent.click(screen.getByText('Open A copy'));
    expect(screen.getByText('This held entry is being submitted. Wait for that request to finish.')).toBeInTheDocument();
-   expect(screen.queryByRole('button', { name: 'Manual Submission' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Manual submission' })).not.toBeInTheDocument();
 });
 
 test('an apply that succeeds after a list read cleared its reservation locks the entry again when its refresh fails', async () => {
@@ -154,7 +154,7 @@ test('an apply that succeeds after a list read cleared its reservation locks the
 
    fireEvent.click(screen.getByText('Open A copy'));
    // Submit again if the form is offered.
-   if (screen.queryByRole('button', { name: 'Manual Submission' })) await submit();
+   if (screen.queryByRole('button', { name: 'Manual submission' })) await submit();
    expect(applyHeldEntry).toHaveBeenCalledTimes(1);
    expect(screen.getByText('This held entry has already been applied and cannot be submitted again.')).toBeInTheDocument();
 });
@@ -188,7 +188,7 @@ test('after a failed refresh, a successful retry unlocks an entry the list still
 
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
    await openRowA();
-   expect(screen.getByRole('button', { name: 'Manual Submission' })).toBeInTheDocument();
+   expect(screen.getByRole('button', { name: 'Manual submission' })).toBeInTheDocument();
    expect(fetchPendingHeldEntries).toHaveBeenCalledTimes(3);
 });
 
@@ -213,7 +213,7 @@ test('an older refresh finishing late does not release the lock of a newer pendi
    await escapeDialog();
    await openRowA();
    // Submit again if the form is offered.
-   if (screen.queryByRole('button', { name: 'Manual Submission' })) await submit();
+   if (screen.queryByRole('button', { name: 'Manual submission' })) await submit();
    expect(applyHeldEntry).toHaveBeenCalledTimes(2);
    expect(screen.getByText('This held entry is being submitted. Wait for that request to finish.')).toBeInTheDocument();
 });
@@ -254,7 +254,7 @@ test.each([
    render(<Harness onApplied={onApplied} onClose={jest.fn()} />);
    const expectLocked = () => {
       expect(screen.getByText('This held entry has already been applied and cannot be submitted again.')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Manual Submission' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Manual submission' })).not.toBeInTheDocument();
    };
    const closeDialog = async () => {
       fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
@@ -275,7 +275,7 @@ test.each([
    await closeDialog();
    fireEvent.click(screen.getByText('Open A copy'));
    if (staysLocked) expectLocked();
-   else expect(screen.getByRole('button', { name: 'Manual Submission' })).toBeInTheDocument();
+   else expect(screen.getByRole('button', { name: 'Manual submission' })).toBeInTheDocument();
    expect(applyHeldEntry).toHaveBeenCalledTimes(1);
 });
 

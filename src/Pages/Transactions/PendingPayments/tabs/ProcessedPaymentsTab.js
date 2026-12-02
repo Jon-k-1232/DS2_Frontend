@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Stack, Alert, Button, Box, TextField, Autocomplete, Dialog, DialogTitle, DialogContent, IconButton } from '@mui/material';
+import { Stack, Alert, Button, TextField, Autocomplete, Dialog, DialogTitle, DialogContent, IconButton } from '@mui/material';
+import { FilterToolbar } from '../../../../Components/Design';
 import CloseIcon from '@mui/icons-material/Close';
 import { DataGrid } from '@mui/x-data-grid';
 import usePendingPaymentList from '../usePendingPaymentList';
@@ -33,9 +34,10 @@ export default function ProcessedPaymentsTab() {
 
    return (
       <Stack spacing={2}>
-         <Box sx={{ maxWidth: 300 }}>
+         <FilterToolbar>
             <Autocomplete
                size='small'
+               sx={{ width: 300, maxWidth: '100%' }}
                value={selectedMonth}
                onChange={(_, value) => {
                   setSelectedMonth(value);
@@ -44,12 +46,12 @@ export default function ProcessedPaymentsTab() {
                options={monthOptions}
                getOptionLabel={option => option.label}
                isOptionEqualToValue={(option, value) => option.month === value?.month && option.year === value?.year}
-               renderInput={params => <TextField {...params} label='Month' variant='standard' />}
+               renderInput={params => <TextField {...params} label='Month' variant='outlined' size='small' />}
                disableClearable
             />
-         </Box>
+         </FilterToolbar>
 
-         {error && <Alert severity='error' action={<Button onClick={loadData}>Reload payments</Button>}>{error}</Alert>}
+         {error && <Alert severity='error' action={<Button variant='outlined' onClick={loadData}>Reload payments</Button>}>{error}</Alert>}
          {!error && <DataGrid
             localeText={{noRowsLabel: 'No processed payments for this month. Choose another month to see earlier payments.', noResultsOverlayLabel: 'No payments match these filters.'}}
             rows={rows}

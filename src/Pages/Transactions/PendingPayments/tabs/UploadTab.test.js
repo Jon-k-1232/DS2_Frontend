@@ -33,7 +33,7 @@ const mount = () =>
    );
 const openConfirmation = async () => {
    mount();
-   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+   fireEvent.click(await screen.findByRole('button', { name: 'Delete file' }));
    return screen.getByRole('dialog', { name: 'Delete uploaded file?' });
 };
 

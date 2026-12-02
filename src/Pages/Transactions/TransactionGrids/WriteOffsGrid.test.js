@@ -38,17 +38,17 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-test('an admin gets the business picker and New write-off in the page header', async () => {
+test('an admin gets the business picker and Add write-off in the page header', async () => {
    await mount('admin');
    expect(within(header()).getByRole('button', { name: 'Billing business' })).toBeInTheDocument();
-   fireEvent.click(within(header()).getByRole('button', { name: 'New write-off' }));
-   expect(screen.getByRole('dialog', { name: 'New Write Off' })).toHaveTextContent('Write-off form');
+   fireEvent.click(within(header()).getByRole('button', { name: 'Add write-off' }));
+   expect(screen.getByRole('dialog', { name: 'Add write-off' })).toHaveTextContent('Write-off form');
 });
 
-test('anyone else gets the picker and the notice, but no New write-off action', async () => {
+test('anyone else gets the picker and the notice, but no Add write-off action', async () => {
    await mount('manager');
    expect(within(header()).getByRole('button', { name: 'Billing business' })).toBeInTheDocument();
-   expect(screen.queryByRole('button', { name: 'New write-off' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Add write-off' })).not.toBeInTheDocument();
    expect(screen.getByRole('alert')).toHaveTextContent('Only admins may apply, edit or remove write-offs.');
 });
 

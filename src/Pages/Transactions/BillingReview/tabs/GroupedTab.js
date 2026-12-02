@@ -89,7 +89,7 @@ function GroupList({ accountID, userID, entityId }) {
                <TableCell align='right'>{group.count}</TableCell>
                <TableCell align='right'>{formatQuantity(group.minutes / 60)}</TableCell>
                <TableCell align='right'>{formatMoney(group.amountEstimate)}</TableCell>
-               <TableCell>{label && group.entryIds.length ? <Button onClick={() => setSelection(group)}>{label}</Button> : 'Open one by one in Needs Review.'}</TableCell>
+               <TableCell>{label && group.entryIds.length ? <Button variant='outlined' size='small' onClick={() => setSelection(group)}>{label}</Button> : 'Open one by one in Needs Review.'}</TableCell>
             </TableRow>;
          })}</TableBody>
       </Table></TableContainer>}

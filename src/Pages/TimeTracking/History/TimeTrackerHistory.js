@@ -112,8 +112,7 @@ const TimeTrackerHistory = ({ setPageTitle }) => {
             filterable: false,
             renderCell: params => (
                <Button
-                  variant='contained'
-                  color='primary'
+                  variant='outlined'
                   size='small'
                   startIcon={activeDownloadKey === params.row.key && downloading ? <CircularProgress size={16} color='inherit' /> : <DownloadIcon />}
                   disabled={downloading && activeDownloadKey === params.row.key}
@@ -131,7 +130,7 @@ const TimeTrackerHistory = ({ setPageTitle }) => {
    );
 
    return (
-      <Box sx={{ p: { xs: 2, md: 3 } }}>
+      <Box>
          <PageHeader title='Your trackers' />
          <Paper variant='outlined' sx={{ p: 2, borderRadius: 2 }}>
             {loadError ? (

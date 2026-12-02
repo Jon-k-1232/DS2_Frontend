@@ -1,11 +1,12 @@
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, InputAdornment } from '@mui/material';
+import { Alert, Box, Button, Stack, TextField, InputAdornment } from '@mui/material';
 import {isAdjustmentAdmin} from '../../../Components/AdminAdjustment';
+import GeneralDialog from '../../../Components/Dialogs/GeneralDialog';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import WriteOff from '../TransactionForms/AddTransaction/WriteOff';
 import PlaylistRemoveIcon from '@mui/icons-material/PlaylistRemove';
 import SearchIcon from '@mui/icons-material/Search';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchWriteOffs } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
@@ -14,22 +15,18 @@ import { BusinessScopePicker, FilterToolbar, PageHeader } from '../../../Compone
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 
-// The header's add action. The form opens in a dialog and stays open until it is closed.
+// The header's add action. The form opens in a dialog host and stays open until it is closed.
 function NewWriteOffAction({ children }) {
-   const titleId = useId();
    const [open, setOpen] = useState(false);
+   const close = useCallback(() => setOpen(false), []);
    return (
       <>
          <Button size='small' variant='contained' startIcon={<PlaylistRemoveIcon />} onClick={() => setOpen(true)}>
-            New write-off
+            Add write-off
          </Button>
-         <Dialog aria-labelledby={titleId} maxWidth='md' fullWidth open={open} onClose={() => setOpen(false)}>
-            <DialogTitle id={titleId}>New Write Off</DialogTitle>
-            <DialogContent>{children}</DialogContent>
-            <DialogActions>
-               <Button onClick={() => setOpen(false)}>Cancel</Button>
-            </DialogActions>
-         </Dialog>
+         <GeneralDialog dialogTitle='Add write-off' openDialogWindow={open} onClose={close}>
+            {children}
+         </GeneralDialog>
       </>
    );
 }
