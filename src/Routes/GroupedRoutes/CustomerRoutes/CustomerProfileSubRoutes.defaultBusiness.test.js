@@ -273,6 +273,16 @@ it.each([
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
+it('a client that does not exist (balances 404) opens the default business without a second "could not check" alert', async () => {
+   const notFound = Object.assign(new Error('Request failed with status code 404'), { response: { status: 404, data: { status: 404, message: 'Client not found.' } } });
+   entitiesCall.mockImplementation(path => (path ? Promise.reject(notFound) : Promise.resolve({ entities })));
+   renderProfile('/clients/7');
+
+   expect(await screen.findByText('$300.00')).toBeInTheDocument();
+   expect(url()).toBe('/clients/7/statements?entityId=3');
+   expect(screen.queryByText(/Could not check which business/)).not.toBeInTheDocument();
+});
+
 it('loads no profile without the business list, and Retry reads it again', async () => {
    entitiesCall.mockRejectedValueOnce(new Error('Businesses unavailable.'));
    renderProfile('/clients/7?entityId=3');

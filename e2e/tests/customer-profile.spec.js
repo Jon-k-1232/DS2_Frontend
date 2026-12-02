@@ -76,6 +76,9 @@ test.describe('Customer profile', () => {
 
     await page.getByRole('tab', { name: 'Credits & retainers', exact: true }).click();
     await expect(page).toHaveURL(tabUrl('credits'));
+    // Tabs load lazily: wait until the Receipts tab's grids have left the page before counting grids.
+    await expect(applications).toHaveCount(0);
+    await expect(page.getByText('Receipt credits are separate from retainers.')).toBeVisible();
     row = await onlyDataRow(page);
     await expectGridValueInRow(page, row, 'current_amount', '-$15.00');
 
@@ -119,6 +122,8 @@ test.describe('Customer profile: multi-word first name', () => {
     const row = page.getByRole('row').filter({ hasText: name });
     await expect(row).toBeVisible();
     await row.click();
+    // As above: wait for the business in the URL so the tab click does not race its selection.
+    await expect(page).toHaveURL(/\/clients\/\d+\/statements\?entityId=\d+/);
     await page.getByRole('tab', { name: 'Edit client', exact: true }).click();
     await expect(page.getByLabel('First Name', { exact: true })).toHaveValue(firstName);
     await expect(page.getByLabel('Last Name', { exact: true })).toHaveValue(lastName);

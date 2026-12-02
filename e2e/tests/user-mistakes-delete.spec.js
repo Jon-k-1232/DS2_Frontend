@@ -17,7 +17,12 @@ async function setup(page,prefix,type){
 }
 async function detail(page,c,type,id,search){
  const [row]=saved(type,c);await page.goto(types[type].route);
- if(search)await page.getByPlaceholder(search).fill(c.prefix);else await fillQuickFilter(page,c.prefix);
+ if(search)await page.getByPlaceholder(search).fill(c.prefix);
+ else{
+  // A new page of results re-renders every row, so wait for the search to answer before clicking one.
+  const searched=page.waitForResponse(r=>new URL(r.url()).searchParams.get('search')===c.prefix);
+  await fillQuickFilter(page,c.prefix);await searched;
+ }
  await page.locator(`[role=row][data-id="${row[id]}"]`).click();
  await page.getByRole('tab', { name: /^Delete / }).click();
 }

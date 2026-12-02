@@ -104,7 +104,9 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
          })
          .catch(e => {
             if (cancelled) return;
-            setLookupFailure({ customerID, entityId: defaultId, message: entityError(e) });
+            // A client that does not exist (404) gets the profile's own "Client not found." only; a second
+            // "could not check which business" alert repeating it would add nothing.
+            if (e?.response?.status !== 404) setLookupFailure({ customerID, entityId: defaultId, message: entityError(e) });
             setEntityIdRef.current(defaultId);
          });
       return () => {
