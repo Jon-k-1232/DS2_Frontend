@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, Button, CircularProgress } from '@mui/material';
 import { useDialogForm } from '../Dialogs/DialogFormContext';
@@ -24,7 +24,8 @@ export default function FormActions({
    const dialogForm = useDialogForm();
    const registerFormActions = dialogForm?.registerFormActions;
    const footerNode = dialogForm?.footerNode || null;
-   useEffect(() => (registerFormActions ? registerFormActions() : undefined), [registerFormActions]);
+   // Layout effect: the host swaps to its DialogActions before the browser paints.
+   useLayoutEffect(() => (registerFormActions ? registerFormActions() : undefined), [registerFormActions]);
 
    // When rendered into the host footer the buttons leave the <form> in the DOM; point the primary back at it.
    // The form attribute is kept in sync with the owning form's current id directly on the DOM node (React never sets
@@ -81,7 +82,10 @@ export default function FormActions({
       </Box>
    );
 
-   if (!footerNode) return row;
+   if (!footerNode) {
+      // Inside a host, wait for its DialogActions: render only the marker so nothing flashes in the content.
+      return dialogForm ? <span hidden ref={markerRef} /> : row;
+   }
    return (
       <>
          <span hidden ref={markerRef} />

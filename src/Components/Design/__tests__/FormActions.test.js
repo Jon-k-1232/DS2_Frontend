@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import FormActions from '../FormActions';
 import DialogFormContext from '../../Dialogs/DialogFormContext';
 
@@ -50,13 +50,14 @@ it('takes Cancel from the dialog context and registers with the host while mount
    const cancel = jest.fn();
    const unregister = jest.fn();
    const registerFormActions = jest.fn(() => unregister);
+   const footerNode = document.createElement('div');
    const { unmount } = render(
-      <DialogFormContext.Provider value={{ onCancel: cancel, registerFormActions }}>
+      <DialogFormContext.Provider value={{ onCancel: cancel, registerFormActions, footerNode }}>
          <FormActions primaryLabel='Save client' />
       </DialogFormContext.Provider>
    );
    expect(registerFormActions).toHaveBeenCalledTimes(1);
-   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+   fireEvent.click(within(footerNode).getByRole('button', { name: 'Cancel' }));
    expect(cancel).toHaveBeenCalledTimes(1);
    unmount();
    expect(unregister).toHaveBeenCalledTimes(1);
@@ -65,12 +66,13 @@ it('takes Cancel from the dialog context and registers with the host while mount
 it('prefers its own onCancel over the dialog context', () => {
    const own = jest.fn();
    const host = jest.fn();
+   const footerNode = document.createElement('div');
    render(
-      <DialogFormContext.Provider value={{ onCancel: host, registerFormActions: () => () => {} }}>
+      <DialogFormContext.Provider value={{ onCancel: host, registerFormActions: () => () => {}, footerNode }}>
          <FormActions primaryLabel='Save client' onCancel={own} />
       </DialogFormContext.Provider>
    );
-   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+   fireEvent.click(within(footerNode).getByRole('button', { name: 'Cancel' }));
    expect(own).toHaveBeenCalledTimes(1);
    expect(host).not.toHaveBeenCalled();
 });

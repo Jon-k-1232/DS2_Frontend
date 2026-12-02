@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import GeneralDialog from './GeneralDialog';
 import ConfirmDialog from './ConfirmDialog';
@@ -56,6 +57,32 @@ describe('GeneralDialog', () => {
 
       fireEvent.click(saveButton);
       expect(save).toHaveBeenCalledTimes(1);
+   });
+
+   it('shows the buttons once, only in DialogActions, and mounts a stateful extra once', async () => {
+      const save = jest.fn(event => event.preventDefault());
+      const mounts = jest.fn();
+      const Extra = () => {
+         const [count] = useState(0);
+         useEffect(() => { mounts(); }, []);
+         return <span>Extra {count}</span>;
+      };
+      render(
+         <GeneralDialog dialogTitle='Add client' openDialogWindow>
+            <form onSubmit={save}><FormActions primaryLabel='Save client' extra={<Extra />} /></form>
+         </GeneralDialog>
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Add client' });
+      expect(dialogButtons(dialog)).toEqual(['Cancel', 'Save client']);
+      const actions = dialog.querySelector('.MuiDialogActions-root');
+      expect(within(actions).getAllByRole('button')).toHaveLength(2);
+      expect(dialog.querySelector('.MuiDialogContent-root').querySelectorAll('button')).toHaveLength(0);
+      expect(within(dialog).getAllByText('Extra 0')).toHaveLength(1);
+      expect(mounts).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save client' }));
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(mounts).toHaveBeenCalledTimes(1);
    });
 
    it('keeps a form\'s own id when tying the footer to it', async () => {
