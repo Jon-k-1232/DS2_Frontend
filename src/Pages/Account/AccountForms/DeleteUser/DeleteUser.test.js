@@ -13,6 +13,15 @@ beforeEach(()=>jest.clearAllMocks());
 test('a delete failure retains the user and permits an explicit successful retry',async()=>{
  deleteUser.mockRejectedValueOnce({response:{status:500,data:{message:'Unavailable'}}}).mockResolvedValue({status:200,teamMembersList:{users:[]}});mount();await confirm();await screen.findByText('Unavailable');expect(screen.getByText('Synthetic staff')).toBeVisible();expect(setCustomerData).not.toHaveBeenCalled();await confirm();await screen.findByText('User list');expect(deleteUser).toHaveBeenCalledTimes(2);
 });
+test('the confirmation stays open and busy until the delete settles, and a double click deletes once',async()=>{
+ let finish;deleteUser.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));mount();
+ fireEvent.click(await screen.findByRole('button',{name:'Delete user',exact:true}));
+ const dialog=await screen.findByRole('dialog',{name:'Delete user',exact:true});const confirmButton=within(dialog).getByRole('button',{name:'Delete user',exact:true});
+ fireEvent.click(confirmButton);fireEvent.click(confirmButton);
+ expect(deleteUser).toHaveBeenCalledTimes(1);expect(screen.getByRole('dialog',{name:'Delete user',exact:true})).toBe(dialog);expect(confirmButton).toBeDisabled();expect(within(dialog).getByRole('button',{name:'Cancel'})).toBeDisabled();
+ await act(async()=>finish({status:500,message:'Unavailable'}));
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());expect(screen.getByText('Unavailable')).toBeVisible();expect(deleteUser).toHaveBeenCalledTimes(1);
+});
 test('an in-flight user deletion disables another submit until completion',async()=>{
  let finish;deleteUser.mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));mount();await confirm();const button=await screen.findByRole('button',{name:'Delete user',exact:true});expect(button).toBeDisabled();fireEvent.click(button);expect(deleteUser).toHaveBeenCalledTimes(1);await act(async()=>finish({status:200,teamMembersList:{users:[]}}));await waitFor(()=>expect(screen.getByText('User list')).toBeVisible());
 });

@@ -52,7 +52,7 @@ test('a late answer for the previous business replaces neither the form nor the 
    fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: 'Reopened' } });
    fireEvent.click(screen.getByRole('checkbox', { name: 'Active business' }));
    fireEvent.click(saveButton());
-   const dialog = screen.getByRole('dialog', { name: 'Change active or default business?' });
+   const dialog = screen.getByRole('dialog', { name: 'Change active or default business' });
    expect(within(dialog).getByText('Make Advisory active.')).toBeInTheDocument();
    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm change' }));
 

@@ -72,22 +72,26 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
       setIsConfirmationOpen(true);
    };
 
+   // The dialog stays open (busy) until the request settles.
    const handleConfirmation = () => submit(async () => {
-      setIsConfirmationOpen(false);
-      const dataToPost = formObjectForPaymentPost(selectedItems, loggedInUser);
-      const postedItem = await deletePayment(dataToPost, accountID, userID);
+      try {
+         const dataToPost = formObjectForPaymentPost(selectedItems, loggedInUser);
+         const postedItem = await deletePayment(dataToPost, accountID, userID);
 
-      setPostStatus(postedItem);
+         setPostStatus(postedItem);
 
-      if (postedItem.status === 200) {
-         setTimeout(() => setPostStatus(null), 2000);
-         setSelectedItems(initialState);
-         setCustomerData({
-            ...customerData,
-            // Force the grid to refetch its paginated page (mutation responses
-            // carry the full unpaginated list, which the grid can't page).
-            paymentsList: null, invoicesList: postedItem.invoicesList });
-         navigate('/payments/receipts/legacy');
+         if (postedItem.status === 200) {
+            setTimeout(() => setPostStatus(null), 2000);
+            setSelectedItems(initialState);
+            setCustomerData({
+               ...customerData,
+               // Force the grid to refetch its paginated page (mutation responses
+               // carry the full unpaginated list, which the grid can't page).
+               paymentsList: null, invoicesList: postedItem.invoicesList });
+            navigate('/payments/receipts/legacy');
+         }
+      } finally {
+         setIsConfirmationOpen(false);
       }
    });
 

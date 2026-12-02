@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import UploadTab from './UploadTab';
 import { context } from '../../../../App';
 import { fetchPaymentFiles, deletePaymentFile } from '../../../../Services/ApiCalls/PendingPaymentsCalls';
@@ -34,7 +34,7 @@ const mount = () =>
 const openConfirmation = async () => {
    mount();
    fireEvent.click(await screen.findByRole('button', { name: 'Delete file' }));
-   return screen.getByRole('dialog', { name: 'Delete uploaded file?' });
+   return screen.getByRole('dialog', { name: 'Delete uploaded file' });
 };
 
 beforeEach(() => {
@@ -62,6 +62,38 @@ test('confirming deletes the scan and refreshes the files', async () => {
    expect(await screen.findByText('File and associated pending payments deleted.')).toBeInTheDocument();
    expect(deletePaymentFile).toHaveBeenCalledWith('scan.pdf', 9001, 90013, 'local');
    await waitFor(() => expect(fetchPaymentFiles).toHaveBeenCalledTimes(2));
+});
+
+test('the confirmation stays open and busy until the file delete settles, and a double click deletes once', async () => {
+   let finish;
+   deletePaymentFile.mockReturnValue(new Promise(resolve => (finish = resolve)));
+   const dialog = await openConfirmation();
+   const confirm = within(dialog).getByRole('button', { name: 'Delete file' });
+
+   fireEvent.click(confirm);
+   fireEvent.click(confirm);
+
+   expect(deletePaymentFile).toHaveBeenCalledTimes(1);
+   expect(screen.getByRole('dialog', { name: 'Delete uploaded file' })).toBe(dialog);
+   expect(confirm).toBeDisabled();
+   expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+
+   await act(async () => finish({ status: 200 }));
+
+   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+   expect(screen.getByText('File and associated pending payments deleted.')).toBeInTheDocument();
+   expect(deletePaymentFile).toHaveBeenCalledTimes(1);
+});
+
+test('a failed file delete shows the server message and closes the confirmation', async () => {
+   deletePaymentFile.mockRejectedValue({ response: { status: 500, data: { message: 'File store unavailable' } } });
+   const dialog = await openConfirmation();
+
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete file' }));
+
+   expect(await screen.findByRole('alert')).toHaveTextContent('File store unavailable');
+   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+   expect(fetchPaymentFiles).toHaveBeenCalledTimes(1);
 });
 
 test('an uploaded file shows its upload date in the shared format', async () => {

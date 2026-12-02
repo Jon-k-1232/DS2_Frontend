@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext, useCallback } from 'react';
+import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
 import { Stack, Alert, AlertTitle, Typography, Box, Button, Chip } from '@mui/material';
 import { DataGrid } from '@mui/x-data-grid';
 import dayjs from 'dayjs';
@@ -23,6 +23,8 @@ export default function UploadTab({ onCountsChanged }) {
    const [filesLoading, setFilesLoading] = useState(false);
    const [filesError, setFilesError] = useState('');
    const [pendingDelete, setPendingDelete] = useState(null);
+   const deleteFlight = useRef(false);
+   const [deletingFile, setDeletingFile] = useState(false);
 
    const loadFiles = useCallback(async () => {
       if (!accountID || !userID || !token) return;
@@ -68,7 +70,11 @@ export default function UploadTab({ onCountsChanged }) {
       }
    };
 
+   // The confirmation stays open (busy) until the request settles.
    const handleDeleteFile = async sourceFile => {
+      if (deleteFlight.current) return;
+      deleteFlight.current = true;
+      setDeletingFile(true);
       try {
          const result = await deletePaymentFile(sourceFile, accountID, userID, token);
          if (result.status === 200) {
@@ -81,6 +87,10 @@ export default function UploadTab({ onCountsChanged }) {
          }
       } catch (error) {
          setFeedback({ type: 'error', message: error.response?.data?.message || 'Delete failed.' });
+      } finally {
+         deleteFlight.current = false;
+         setDeletingFile(false);
+         setPendingDelete(null);
       }
    };
 
@@ -182,14 +192,12 @@ export default function UploadTab({ onCountsChanged }) {
 
          {pendingDelete && (
             <ConfirmDialog
-               title='Delete uploaded file?'
+               title='Delete uploaded file'
                description={`Delete ${pendingDelete.source_file}? The pending payments read from this file are deleted with it.`}
                confirmLabel='Delete file'
+               busy={deletingFile}
                onCancel={() => setPendingDelete(null)}
-               onConfirm={() => {
-                  setPendingDelete(null);
-                  handleDeleteFile(pendingDelete.source_file);
-               }}
+               onConfirm={() => handleDeleteFile(pendingDelete.source_file)}
             />
          )}
       </Stack>

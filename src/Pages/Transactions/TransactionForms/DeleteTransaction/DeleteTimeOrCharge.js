@@ -105,28 +105,32 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
       setIsConfirmationOpen(true);
    };
 
+   // The dialog stays open (busy) until the request settles.
    const handleConfirmation = () => submit(async () => {
-      setIsConfirmationOpen(false);
-      const dataToPost = formObjectForTransactionPost(selectedItems, loggedInUser);
-      const postedItem = await deleteChargeOrTimeTransaction(dataToPost, accountID, userID);
+      try {
+         const dataToPost = formObjectForTransactionPost(selectedItems, loggedInUser);
+         const postedItem = await deleteChargeOrTimeTransaction(dataToPost, accountID, userID);
 
-      setPostStatus(postedItem);
+         setPostStatus(postedItem);
 
-      if (postedItem.status === 200) {
-         setSelectedItems(initialState);
-         setCustomerData({ ...customerData, transactionsList: postedItem.transactionsList });
-         // A retainer-sync warning needs to actually be readable — the
-         // immediate navigate below used to yank the user to the list view
-         // in the same tick, before they could ever see it.
-         if (postedItem.warning) {
-            setTimeout(() => {
-               setPostStatus(null);
+         if (postedItem.status === 200) {
+            setSelectedItems(initialState);
+            setCustomerData({ ...customerData, transactionsList: postedItem.transactionsList });
+            // A retainer-sync warning needs to actually be readable — the
+            // immediate navigate below used to yank the user to the list view
+            // in the same tick, before they could ever see it.
+            if (postedItem.warning) {
+               setTimeout(() => {
+                  setPostStatus(null);
+                  navigate('/work/entries');
+               }, 4000);
+            } else {
+               setTimeout(() => setPostStatus(null), 2000);
                navigate('/work/entries');
-            }, 4000);
-         } else {
-            setTimeout(() => setPostStatus(null), 2000);
-            navigate('/work/entries');
+            }
          }
+      } finally {
+         setIsConfirmationOpen(false);
       }
    });
 

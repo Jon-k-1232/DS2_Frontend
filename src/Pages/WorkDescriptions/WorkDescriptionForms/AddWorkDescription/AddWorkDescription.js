@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useRef } from 'react';
 import { Box, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { editCardFieldsSx } from '../EditWorkDescription/EditWorkDescription';
@@ -18,9 +18,24 @@ export default function AddWorkDescription({ customerData, setCustomerData }) {
 
   const [postStatus, setPostStatus] = useState(null);
   const [selectedItems, setSelectedItems] = useState(initialState);
+  // A ref closes the gap before React renders the disabled button.
+  const flight = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   const handleSubmit = async () => {
-    const postedItem = await postWorkDescription(selectedItems, accountID, userID);
+    if (flight.current) return;
+    flight.current = true;
+    setBusy(true);
+    let postedItem;
+    try {
+      postedItem = await postWorkDescription(selectedItems, accountID, userID);
+    } catch (error) {
+      setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to save work description. Check the list before retrying.' });
+      return;
+    } finally {
+      flight.current = false;
+      setBusy(false);
+    }
 
     setPostStatus(postedItem);
     if (postedItem.status === 200) {
@@ -38,7 +53,7 @@ export default function AddWorkDescription({ customerData, setCustomerData }) {
 
         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Box>
-      <FormActions primaryLabel='Save work description' primaryType='button' onPrimary={handleSubmit} />
+      <FormActions primaryLabel='Save work description' primaryType='button' onPrimary={handleSubmit} busy={busy} />
     </>
   );
 }

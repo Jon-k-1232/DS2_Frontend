@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useRef } from 'react';
 import { Stack, Alert, Button } from '@mui/material';
 import { DataGrid } from '@mui/x-data-grid';
 import usePendingPaymentList from '../usePendingPaymentList';
@@ -7,13 +7,17 @@ import { softDeletePendingPayment } from '../../../../Services/ApiCalls/PendingP
 import { getNewPaymentColumns } from '../components/PendingPaymentColumns';
 import ReviewPaymentDialog from '../components/ReviewPaymentDialog';
 import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
-import { formatMoney } from '../../../../Components/Design/gridFormatters';
+import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
 
 const describeImport = payment => {
    const from = payment.customer_name ? ` from ${payment.customer_name}` : '';
    const hasAmount = payment.payment_amount != null && payment.payment_amount !== '';
    const amount = hasAmount ? ` for ${formatMoney(payment.payment_amount)}` : '';
-   return `Delete the imported payment${from}${amount}? It will be removed from the payments waiting for review.`;
+   const day = payment.payment_date ? formatDate(payment.payment_date, { field: 'payment_date' }) : '—';
+   const dated = day === '—' ? '' : `, dated ${day}`;
+   // Without a payer, amount or date, name the row by its file, then its ID.
+   const fallback = from || amount || dated ? '' : payment.source_file ? ` read from ${payment.source_file}` : payment.payment_id != null ? ` #${payment.payment_id}` : '';
+   return `Delete the imported payment${from}${amount}${dated}${fallback}? It will be removed from the payments waiting for review.`;
 };
 
 export default function NewPaymentsTab({ customerData, setCustomerData, onCountsChanged }) {
@@ -25,10 +29,16 @@ export default function NewPaymentsTab({ customerData, setCustomerData, onCounts
    const [selectedPayment, setSelectedPayment] = useState(null);
    const [dialogOpen, setDialogOpen] = useState(false);
    const [pendingDelete, setPendingDelete] = useState(null);
+   const flight = useRef(false);
+   const [deleting, setDeleting] = useState(false);
 
    const {rows,totalCount,loading,error,loadData}=usePendingPaymentList({status: 'new', paginationModel});
 
+   // The confirmation stays open (busy) until the request settles.
    const handleDelete = async paymentId => {
+      if (flight.current) return;
+      flight.current = true;
+      setDeleting(true);
       try {
          const result = await softDeletePendingPayment(paymentId, accountID, userID, token);
          if (result.status === 200) {
@@ -41,6 +51,10 @@ export default function NewPaymentsTab({ customerData, setCustomerData, onCounts
          }
       } catch (error) {
          setFeedback({ type: 'error', message: error.message || 'Delete failed.' });
+      } finally {
+         flight.current = false;
+         setDeleting(false);
+         setPendingDelete(null);
       }
    };
 
@@ -91,14 +105,12 @@ export default function NewPaymentsTab({ customerData, setCustomerData, onCounts
 
          {pendingDelete && (
             <ConfirmDialog
-               title='Delete imported payment?'
+               title='Delete imported payment'
                description={describeImport(pendingDelete)}
                confirmLabel='Delete payment'
+               busy={deleting}
                onCancel={() => setPendingDelete(null)}
-               onConfirm={() => {
-                  setPendingDelete(null);
-                  handleDelete(pendingDelete.payment_id);
-               }}
+               onConfirm={() => handleDelete(pendingDelete.payment_id)}
             />
          )}
       </Stack>

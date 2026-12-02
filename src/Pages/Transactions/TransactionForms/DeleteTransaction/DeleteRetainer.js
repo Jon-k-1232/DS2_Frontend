@@ -123,17 +123,21 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
       setIsConfirmationOpen(true);
    };
 
+   // The dialog stays open (busy) until the request settles.
    const handleConfirmation = () => submit(async () => {
-      setIsConfirmationOpen(false);
-      const postedItem = await deleteRetainer(retainerID, accountID, userID);
+      try {
+         const postedItem = await deleteRetainer(retainerID, accountID, userID);
 
-      setPostStatus(postedItem);
+         setPostStatus(postedItem);
 
-      if (postedItem.status === 200) {
-         setTimeout(() => setPostStatus(null), 2000);
-         setSelectedItems(initialState);
-         setCustomerData({ ...customerData, accountRetainersList: postedItem.accountRetainersList });
-         navigate('/payments/retainers');
+         if (postedItem.status === 200) {
+            setTimeout(() => setPostStatus(null), 2000);
+            setSelectedItems(initialState);
+            setCustomerData({ ...customerData, accountRetainersList: postedItem.accountRetainersList });
+            navigate('/payments/retainers');
+         }
+      } finally {
+         setIsConfirmationOpen(false);
       }
    });
 

@@ -1,7 +1,7 @@
 import ActorName from '../../../../Components/Workspace/ActorName';
 import useJobDependencies from '../../../../Components/Lookups/useJobDependencies';
 import LinkedRecordCount from '../../../../Components/Lookups/LinkedRecordCount';
-import React, { useState, useContext, useEffect, useId } from 'react';
+import React, { useState, useContext, useEffect, useId, useRef } from 'react';
 import {
   Box,
   Button,
@@ -33,6 +33,8 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
   const [selectedItems, setSelectedItems] = useState(initialState);
   const [postStatus, setPostStatus] = useState(null);
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
+  const flight = useRef(false);
+  const [busy, setBusy] = useState(false);
   const dependencies=useJobDependencies('categoryId',jobCategoryData?.customer_job_category_id);
   const mappedJobs=dependencies.grid;
   // A reported total shows links even when no linked job could be listed.
@@ -61,11 +63,23 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
     setIsConfirmationOpen(true);
   };
 
+  // The dialog stays open (busy) until the request settles.
   const handleConfirmation = async () => {
-    setIsConfirmationOpen(false);
     // The lookup can report links after the dialog opened.
-    if (hasLinkedJobs) return;
-    const postedItem = await deleteJobCategory(customerJobCategoryID, accountID, userID);
+    if (hasLinkedJobs || flight.current) return;
+    flight.current = true;
+    setBusy(true);
+    let postedItem;
+    try {
+      postedItem = await deleteJobCategory(customerJobCategoryID, accountID, userID);
+    } catch (error) {
+      setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to delete job category. Check the list before retrying.' });
+      return;
+    } finally {
+      flight.current = false;
+      setBusy(false);
+      setIsConfirmationOpen(false);
+    }
 
     setPostStatus(postedItem);
     if (postedItem.status === 200) {
@@ -99,7 +113,7 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
 
           {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', my: 2 }}>
-            <Button variant='outlined' color='error' disabled={hasLinkedJobs} onClick={handleSubmit}>
+            <Button variant='outlined' color='error' disabled={hasLinkedJobs || busy} onClick={handleSubmit}>
               Delete job category
             </Button>
           </Box>
@@ -135,6 +149,7 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
             description={`Delete the job category “${selectedNewJobCategory || 'this job category'}”?`}
             confirmLabel='Delete job category'
             confirmDisabled={hasLinkedJobs}
+            busy={busy}
             onCancel={handleCancel}
             onConfirm={handleConfirmation}
           />
