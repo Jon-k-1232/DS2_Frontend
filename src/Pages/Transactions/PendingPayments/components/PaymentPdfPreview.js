@@ -77,7 +77,7 @@ export default function PaymentPdfPreview({ fileName }) {
    return (
       <Stack spacing={1} sx={{ height: '100%', minHeight: 600 }}>
          <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button size='small' startIcon={<DownloadIcon />} onClick={handleDownload}>
+            <Button size='small' variant='outlined' startIcon={<DownloadIcon />} onClick={handleDownload}>
                Download
             </Button>
          </Box>

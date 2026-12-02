@@ -42,7 +42,7 @@ test('a held entry without a business is not priced as the default one and canno
    expect(picker).toBeDisabled();
    expect(screen.getByText(/no billing business.*Business assignments/)).toBeInTheDocument();
 
-   const submit = screen.getByRole('button', { name: 'Manual Submission' });
+   const submit = screen.getByRole('button', { name: 'Manual submission' });
    expect(submit).toBeDisabled();
    await act(async () => fireEvent.click(submit));
    expect(applyHeldEntry).not.toHaveBeenCalled();
@@ -107,6 +107,6 @@ test.each([
    expect(picker).toBeDisabled();
    await waitFor(() => expect(screen.getByText(`Total: $${total}`)).toBeInTheDocument());
 
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual Submission' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual submission' })));
    expect(applyHeldEntry).toHaveBeenCalledWith(9001, 90013, 77, expect.objectContaining({ duration_minutes: 7, total_transaction: total }), 'session');
 }, 15000);

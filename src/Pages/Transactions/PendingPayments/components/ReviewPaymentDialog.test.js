@@ -6,7 +6,7 @@
  * non-JSON 404; the first step had already posted the receipt, so a retry
  * could post it twice. The backend now answers that PUT with 410 and the
  * fallback is gone: a missing route is a hard stop with no second request, and
- * a successful approval disables Submit until the dialog closes itself.
+ * a successful approval disables Approve payment until the dialog closes itself.
  */
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -240,7 +240,7 @@ test('approval explains a missing business and can proceed once one is chosen', 
    await waitFor(() => expect(businessPicker()).toBeEnabled());
    await waitFor(() => expect(fetchCustomerProfileInformation).toHaveBeenCalledWith(9001, 90013, 20, 'session', null, 'invoices'));
    expect(businessPicker()).toHaveValue('');
-   const approve = screen.getByRole('button', { name: 'Approve & Submit Payment' });
+   const approve = screen.getByRole('button', { name: 'Approve payment' });
    fireEvent.click(approve);
    expect(screen.getByRole('alert')).toHaveTextContent('Pick a business');
    expect(axios.post).not.toHaveBeenCalled();
@@ -257,7 +257,7 @@ test('approval explains a missing business and can proceed once one is chosen', 
 test.each(['2026-02-30', '2026-02-30T00:00:00.000Z', 'not a date'])('a saved payment date of %s is not rolled over, and blocks approval', async payment_date => {
    await mount({ ...pending, payment_date });
    expect(screen.queryByDisplayValue(/03\/02\/2026/)).not.toBeInTheDocument();
-   fireEvent.click(screen.getByRole('button', { name: 'Approve & Submit Payment' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Approve payment' }));
    expect(await screen.findByText('Please select a valid payment date.')).toBeVisible();
    expect(axios.post).not.toHaveBeenCalled();
 });
@@ -265,20 +265,20 @@ test.each(['2026-02-30', '2026-02-30T00:00:00.000Z', 'not a date'])('a saved pay
 test('a missing atomic route (non-JSON 404) makes exactly one POST, no fallback request, and a hard-stop message', async () => {
    axios.post.mockRejectedValue({ response: { status: 404, data: '<html>Cannot POST</html>' } });
    await mount();
-   fireEvent.click(screen.getByRole('button', { name: 'Approve & Submit Payment' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Approve payment' }));
 
    expect(await screen.findByText(/do not retry/)).toBeVisible();
    expect(axios.post).toHaveBeenCalledTimes(1);
    expect(axios.post.mock.calls[0][0]).toMatch(/pending-payments\/approve\/9001\/90013$/);
    expect(axios.put).not.toHaveBeenCalled();
    // The dialog stays open for the accountant to read the message; Submit is usable again only for a genuine retry.
-   expect(screen.getByRole('button', { name: 'Approve & Submit Payment' })).toBeInTheDocument();
+   expect(screen.getByRole('button', { name: 'Approve payment' })).toBeInTheDocument();
 });
 
 test("the API's own JSON 404 is shown as an error, not treated as a missing route", async () => {
    axios.post.mockRejectedValue({ response: { status: 404, data: { status: 404, message: 'Pending payment record not found.' } } });
    await mount();
-   fireEvent.click(screen.getByRole('button', { name: 'Approve & Submit Payment' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Approve payment' }));
 
    expect(await screen.findByText('Pending payment record not found.')).toBeVisible();
    expect(axios.post).toHaveBeenCalledTimes(1);
@@ -288,7 +288,7 @@ test("the API's own JSON 404 is shown as an error, not treated as a missing rout
 test('after a successful approval Submit is disabled and another click sends no second POST', async () => {
    axios.post.mockResolvedValue({ data: { status: 200 } });
    await mount();
-   const submit = screen.getByRole('button', { name: 'Approve & Submit Payment' });
+   const submit = screen.getByRole('button', { name: 'Approve payment' });
    fireEvent.click(submit);
 
    expect(await screen.findByText('Payment approved and created successfully.')).toBeVisible();

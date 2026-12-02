@@ -15,19 +15,21 @@ export const getNewPaymentColumns = ({ onDelete }) => [
    {
       field: 'actions',
       headerName: '',
-      width: 80,
+      width: 150,
       sortable: false,
       filterable: false,
       renderCell: ({ row }) => (
          <Button
             size='small'
+            variant='outlined'
             color='error'
+            sx={{ whiteSpace: 'nowrap' }}
             onClick={e => {
                e.stopPropagation();
                onDelete(row.payment_id);
             }}
          >
-            Delete
+            Delete payment
          </Button>
       )
    }

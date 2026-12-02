@@ -16,7 +16,7 @@ export default function AllPaymentsTab() {
 
    return (
       <Stack spacing={2}>
-         {error && <Alert severity='error' action={<Button onClick={loadData}>Reload payments</Button>}>{error}</Alert>}
+         {error && <Alert severity='error' action={<Button variant='outlined' onClick={loadData}>Reload payments</Button>}>{error}</Alert>}
          {!error && <DataGrid
             localeText={{noRowsLabel: 'No imported payments. Use Upload to add a payment file.', noResultsOverlayLabel: 'No payments match these filters.'}}
             rows={rows}

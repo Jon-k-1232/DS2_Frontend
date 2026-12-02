@@ -1,7 +1,7 @@
 import CustomerPicker,{useCustomerChoices} from '../../../../Components/Lookups/CustomerPicker';
 import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
 import React, { useState, useEffect, useContext, useRef } from 'react';
-import { Dialog, DialogTitle, DialogContent, Box, Button, TextField, Autocomplete, Stack, Alert, Typography, Divider } from '@mui/material';
+import { Dialog, DialogTitle, DialogContent, DialogActions, Box, Button, TextField, Autocomplete, Stack, Alert, Typography, Divider } from '@mui/material';
 import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
@@ -232,7 +232,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
 
    return (
       <Dialog open={open} onClose={onClose} maxWidth='xl' fullWidth>
-         <DialogTitle>Review & Approve Payment</DialogTitle>
+         <DialogTitle>Review & approve payment</DialogTitle>
          <DialogContent>
             <Box sx={{ display: 'flex', gap: 3, mt: 1 }}>
                {/* Left: Payment Form */}
@@ -242,10 +242,11 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                      <TextField
                         label='Original Client Name (OCR)'
                         value={pendingPayment.customer_name || ''}
-                        variant='standard'
+                        variant='outlined'
+                        size='small'
                         fullWidth
                         InputProps={{ readOnly: true }}
-                        sx={{ '& .MuiInput-input': { color: 'text.secondary' } }}
+                        sx={{ '& .MuiInputBase-input': { color: 'text.secondary' } }}
                      />
 
                      {/* Customer selection */}
@@ -279,7 +280,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                            return `${num} — $${bal} remaining`;
                         }}
                         isOptionEqualToValue={(option, value) => option.customer_invoice_id === value?.customer_invoice_id}
-                        renderInput={params => <TextField {...params} label='Invoice' variant='standard' required />}
+                        renderInput={params => <TextField {...params} label='Invoice' variant='outlined' size='small' required />}
                         fullWidth
                         loading={invoicesLoading}
                         noOptionsText={invoicesFailed ? 'Invoices could not be loaded' : selectedCustomer ? 'No unpaid invoices' : 'Select a client first'}
@@ -294,7 +295,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                            label='Payment Date'
                            value={paymentDate}
                            onChange={value => setPaymentDate(value)}
-                           slotProps={{ textField: { variant: 'standard', fullWidth: true, size: 'small' } }}
+                           slotProps={{ textField: { variant: 'outlined', fullWidth: true, size: 'small' } }}
                         />
                      </LocalizationProvider>
 
@@ -303,7 +304,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                         value={formOfPayment}
                         onChange={(_, value) => setFormOfPayment(value)}
                         options={PAYMENT_METHODS}
-                        renderInput={params => <TextField {...params} label='Form of Payment' variant='standard' />}
+                        renderInput={params => <TextField {...params} label='Form of Payment' variant='outlined' size='small' />}
                         fullWidth
                      />
 
@@ -311,7 +312,8 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                         label='Payment Reference Number'
                         value={referenceNumber}
                         onChange={e => setReferenceNumber(e.target.value)}
-                        variant='standard'
+                        variant='outlined'
+                        size='small'
                         fullWidth
                      />
 
@@ -320,7 +322,8 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                         type='number'
                         value={paymentAmount}
                         onChange={e => setPaymentAmount(e.target.value)}
-                        variant='standard'
+                        variant='outlined'
+                        size='small'
                         fullWidth
                         required
                      />
@@ -329,7 +332,8 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                         label='Note'
                         value={note}
                         onChange={e => setNote(e.target.value)}
-                        variant='standard'
+                        variant='outlined'
+                        size='small'
                         fullWidth
                         multiline
                         maxRows={3}
@@ -338,15 +342,6 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                      <Typography variant='caption' color='text.secondary'>
                         Source file: {pendingPayment.source_file}
                      </Typography>
-
-                     <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
-                        <Button variant='contained' color='primary' onClick={handleSubmit} disabled={submitting || feedback?.type === 'success'}>
-                           {submitting ? 'Processing...' : 'Approve & Submit Payment'}
-                        </Button>
-                        <Button variant='outlined' onClick={onClose} disabled={submitting}>
-                           Cancel
-                        </Button>
-                     </Box>
 
                      {feedback && (
                         <Alert severity={feedback.type} sx={{ mt: 1 }}>{feedback.message}</Alert>
@@ -361,6 +356,14 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                </Box>
             </Box>
          </DialogContent>
+         <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button variant='text' onClick={onClose} disabled={submitting}>
+               Cancel
+            </Button>
+            <Button variant='contained' onClick={handleSubmit} disabled={submitting || feedback?.type === 'success'}>
+               {submitting ? 'Processing...' : 'Approve payment'}
+            </Button>
+         </DialogActions>
       </Dialog>
    );
 }

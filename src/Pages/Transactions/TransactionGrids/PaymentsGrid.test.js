@@ -9,15 +9,16 @@ import { fetchPayments } from '../../../Services/ApiCalls/FetchCalls';
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../TransactionForms/AddTransaction/Payment', () => () => null);
 // PaginationGrid renders real MUI internals we don't need here — stub it down
-// to just the two things this test cares about: the toolbar slot (where the
-// search field lives) and the rows PaymentsGrid handed it.
+// to just the two things this test cares about: the toolbar slot (which must
+// stay empty: search sits in the filter toolbar above the grid) and the rows
+// PaymentsGrid handed it.
 // The stub formats columns as the real grid does.
 jest.mock('../../../Components/DataGrids/PaginationGrid', () => props => {
    const { presentationColumns } = require('../../../Components/DataGrids/presentationColumns');
    const formatted = presentationColumns(props.tableData.columns).filter(col => col.renderCell);
    return (
-      <div>
-         {props.renderToolbarContent()}
+      <div data-testid='grid'>
+         {props.renderToolbarContent?.()}
          {props.tableData.rows.map(row => <div key={row.id}>{formatted.map(col =>
             <span key={col.field}>{col.renderCell({ row, value: row[col.field], tabIndex: 0 })}</span>
          )}</div>)}
@@ -160,6 +161,16 @@ test('a shared "payments:updated" event refetches the grid\'s current page/searc
 
    // Still never written into the shared context.
    expect(screen.getByTestId('context')).toHaveTextContent('"payment_id":99');
+});
+
+test('search sits in a filter toolbar between the page header and the grid', () => {
+   render(<Harness />);
+   const search = screen.getByPlaceholderText('Search payments');
+   const heading = screen.getByRole('heading', { level: 1, name: 'Legacy payments & applications' });
+   const grid = screen.getByTestId('grid');
+   expect(grid).not.toContainElement(search);
+   expect(heading.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+   expect(search.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test('the legacy register formats receipt money and dates and leaves Receive payment in the side menu', async () => {

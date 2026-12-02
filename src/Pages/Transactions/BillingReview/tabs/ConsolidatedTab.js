@@ -33,6 +33,7 @@ import NewJob from '../../../Jobs/JobForms/AddJob/NewJob';
 import { DEFAULT_BILLING_INCREMENT, billingHoursStep, formatBilledHours, hoursToMinutes, incrementHours, minutesToHoursText, priceTimeQuantity } from '../../TransactionForms/AddTransaction/FormSubComponents/TimeTrackingIncrements';
 import useBillingIncrement, { billingIncrementError } from '../../TransactionForms/AddTransaction/FormSubComponents/useBillingIncrement';
 import { StatTile, StatTileGroup } from '../../../../Components/Design/SummaryCard';
+import FilterToolbar from '../../../../Components/Design/FilterToolbar';
 import { formatMoney } from '../../../../Components/Design/gridFormatters';
 
 const _todayISO = (offsetDays = 0) => {
@@ -189,7 +190,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
    const [aiOnly, setAiOnly] = useState(true);
    const [page, setPage] = useState(0);
    const [pageSize, setPageSize] = useState(50);
-   // Inline-edit Job dropdown's "Add New Job" dialog state. Only one row edits
+   // Inline-edit Job dropdown's "Add job" dialog state. Only one row edits
    // at a time so a single piece of state covers all rows.
    const [jobDialogOpen, setJobDialogOpen] = useState(false);
 
@@ -423,6 +424,14 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
 
    return (
       <Stack spacing={2}>
+         {showResults && (
+            <StatTileGroup>
+               <StatTile title='Matching transactions' value={totalCount} note={`Showing ${filteredRows.length} on this page`}
+                  explanation='Transactions not yet on an invoice that match the dates and filters, across all pages.' />
+               <StatTile title='Total amount' value={formatMoney(totalSum)} note='All matching pages'
+                  explanation='The sum of every matching transaction, not only the ones on this page.' />
+            </StatTileGroup>
+         )}
          <Stack direction='row' spacing={2} alignItems='center' flexWrap='wrap' useFlexGap>
             <CommittedDateField label='Start' size='small' InputLabelProps={{ shrink: true }} sx={{ minWidth: 160 }} value={startInitialized ? start : ''} disabled={!startInitialized} onCommit={date => { setStart(date); setError(''); setPage(0); }} />
             <CommittedDateField label='End' size='small' InputLabelProps={{ shrink: true }} sx={{ minWidth: 160 }} value={end} onCommit={date => { setEnd(date); setError(''); setPage(0); }} />
@@ -435,21 +444,10 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                Showing only transactions not yet on an invoice.
             </Typography>
          </Stack>
-         <Box sx={{ p: 1.5, border: 1, borderColor: 'divider', borderRadius: 1, backgroundColor: 'grey.50' }}>
-            <Stack direction='row' spacing={1} alignItems='center' sx={{ mb: 1 }}>
-               <Typography variant='subtitle2'>Filters</Typography>
-               {activeFilterCount > 0 && (
-                  <>
-                     <Chip size='small' label={`${activeFilterCount} active`} color='primary' />
-                     <Button size='small' onClick={clearFilters}>Clear all</Button>
-                  </>
-               )}
-               <Typography variant='caption' color='text.secondary'>
-                  All filters combine (AND). Free-text fields debounce by 300ms.
-               </Typography>
-            </Stack>
+         <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, backgroundColor: 'grey.50' }}>
+            <Typography variant='subtitle2' component='h2' sx={{ px: 2, pt: 1.5 }}>Filters</Typography>
             {/* Filter order follows column order: Entity, Customer, Job, Work Description, Notes, AI score, Billable, Employee. */}
-            <Stack direction='row' spacing={1.5} flexWrap='wrap' useFlexGap>
+            <FilterToolbar activeCount={activeFilterCount} onClear={clearFilters}>
                <TextField
                   select
                   size='small'
@@ -537,16 +535,11 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                      <MenuItem key={u.user_id} value={u.user_id}>{u.display_name}</MenuItem>
                   ))}
                </TextField>
-            </Stack>
+            </FilterToolbar>
+            <Typography variant='caption' component='p' color='text.secondary' sx={{ px: 2, pb: 1 }}>
+               All filters combine (AND). Free-text fields debounce by 300ms.
+            </Typography>
          </Box>
-         {showResults && (
-            <StatTileGroup>
-               <StatTile title='Matching transactions' value={totalCount} note={`Showing ${filteredRows.length} on this page`}
-                  explanation='Transactions not yet on an invoice that match the dates and filters, across all pages.' />
-               <StatTile title='Total amount' value={formatMoney(totalSum)} note='All matching pages'
-                  explanation='The sum of every matching transaction, not only the ones on this page.' />
-            </StatTileGroup>
-         )}
          {(loading || (!startInitialized && !startError)) && <CircularProgress size={20} />}
          {error && <Alert severity='error'>{error}</Alert>}
          {startError && !startInitialized && <LoadError message={`The earliest unbilled month could not be loaded, so no transactions are shown yet. ${startError}`} onRetry={() => setStartAttempt(n => n + 1)} />}
@@ -655,12 +648,12 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                     </Typography>
                                  )}
                               </TableCell>
-                              {/* Job — uses AutoCompleteWithDialog so "Add New Job" is inline */}
+                              {/* Job — uses AutoCompleteWithDialog so "Add job" is inline */}
                               <TableCell>
                                  {isEditing ? (
                                     <AutoCompleteWithDialog
                                        key={jobScope}
-                                       dialogTitle='New Job'
+                                       dialogTitle='Add job'
                                        dialogOpen={jobDialogOpen}
                                        setDialogOpen={setJobDialogOpen}
                                        autoCompleteProps={{
@@ -670,7 +663,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                           onChangeKey: 'selectedJob',
                                           optionLabelProperty: 'job_description',
                                           valueTestProperty: 'customer_job_id',
-                                          addedOptionLabel: 'Add New Job',
+                                          addedOptionLabel: 'Add job',
                                           selectedOption: jobsForSelectedCustomer.find(j => j.customer_job_id === edits.customer_job_id) || null,
                                           handleAutocompleteChange: (_key, value) => setEdits(p => ({ ...p, customer_job_id: value?.customer_job_id || null }))
                                        }}
@@ -845,8 +838,8 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                               <TableCell>
                                  {isEditing ? (
                                     <Stack direction='row' spacing={1}>
+                                       <Button size='small' variant='text' onClick={() => setEditingId(null)}>Cancel</Button>
                                        <Button size='small' variant='contained' onClick={() => saveEdit(r.transaction_id)}>Save</Button>
-                                       <Button size='small' onClick={() => setEditingId(null)}>Cancel</Button>
                                     </Stack>
                                  ) : (
                                     <Stack>

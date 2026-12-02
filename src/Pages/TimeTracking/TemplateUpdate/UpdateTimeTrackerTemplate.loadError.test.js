@@ -34,7 +34,7 @@ test('a pending template read shows no grid or owner-managed message until it su
    await act(async () => finish({ templates: [], managedByOwnerAccount: true }));
 
    expect(screen.getByRole('grid')).toBeInTheDocument();
-   expect(screen.queryByRole('button', { name: 'Upload Template' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Upload template' })).not.toBeInTheDocument();
    expect(screen.getByText(/there are no templates to show/)).toBeInTheDocument();
    expect(screen.queryByRole('progressbar', { name: 'Loading tracker templates' })).not.toBeInTheDocument();
 });
@@ -47,7 +47,7 @@ test('an older failed read cannot hide the rows from a newer successful refresh'
    uploadTimeTrackerTemplate.mockResolvedValue({});
    const { container } = mount();
    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'upload.xlsx')] } });
-   fireEvent.click(screen.getByRole('button', { name: 'Upload Template' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Upload template' }));
    expect(await screen.findByText('tracker-v2.xlsx')).toBeInTheDocument();
 
    await act(async () => failOlder({ response: { data: { message: 'Templates unavailable' } } }));
@@ -75,8 +75,8 @@ test('deleting a row on page two keeps the page and sort while the templates ref
    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
    const row = (await screen.findByText('tracker-02.xlsx')).closest('[role="row"]');
 
-   fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
-   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+   fireEvent.click(within(row).getByRole('button', { name: 'Delete template' }));
+   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete template' }));
    await waitFor(() => expect(fetchTimeTrackerTemplates).toHaveBeenCalledTimes(2));
 
    expect(grid).toBeInTheDocument();

@@ -30,7 +30,7 @@ const openConfirmation = async () => {
          <NewPaymentsTab customerData={{}} setCustomerData={() => {}} onCountsChanged={onCountsChanged} />
       </context.Provider>
    );
-   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+   fireEvent.click(await screen.findByRole('button', { name: 'Delete payment' }));
    return screen.getByRole('dialog', { name: 'Delete imported payment?' });
 };
 

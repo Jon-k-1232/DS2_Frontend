@@ -60,7 +60,7 @@ export default function NewPaymentsTab({ customerData, setCustomerData, onCounts
       <Stack spacing={2}>
          {feedback && <Alert severity={feedback.type} onClose={() => setFeedback(null)}>{feedback.message}</Alert>}
 
-         {error && <Alert severity='error' action={<Button onClick={loadData}>Reload payments</Button>}>{error}</Alert>}
+         {error && <Alert severity='error' action={<Button variant='outlined' onClick={loadData}>Reload payments</Button>}>{error}</Alert>}
          {!error && <DataGrid
             localeText={{noRowsLabel: 'No new payments to review. Use Upload to add a payment file.', noResultsOverlayLabel: 'No payments match these filters.'}}
             rows={rows}
