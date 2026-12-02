@@ -16,9 +16,11 @@ export default function ReceivePaymentPage({customerData}){
  const [searchParams]=useSearchParams();
  const [form,setForm]=useState({customerId:searchParams.get('customerId') || '',entityId:searchParams.get('entityId') || null,amount:'',date:today(),method:'check',reference:'',reason:'',duplicateReason:''});
  const [state,setState]=useState(null),[lines,setLines]=useState({}),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState(null),[confirm,setConfirm]=useState(null);
+ // 'retry' after a lost connection or server failure, 'refused' after a rule refusal; cleared when the open invoices are reloaded.
+ const [failure,setFailure]=useState(null);
  const revision=useRef(0),flight=useRef(false),key=useRef(null),latest=useRef(form);latest.current=form;
  const load=useCallback(async()=>{
-  const n=++revision.current;setState(null);setLines({});setError('');setLoading(false);
+  const n=++revision.current;setState(null);setLines({});setError('');setFailure(null);setLoading(false);
   if(!form.customerId || !form.entityId)return;
   setLoading(true);
   try{const data=await receiptCall(`/open-obligations?customerId=${form.customerId}&entityId=${form.entityId}`);if(n!==revision.current)return;setState(data);setLines(allocateOldest(data.obligations,parse(latest.current.amount)));key.current=null;}
@@ -85,15 +87,15 @@ export default function ReceivePaymentPage({customerData}){
  useEffect(()=>{if(confirm!==null && confirm!==reviewed)setConfirm(null);},[confirm,reviewed]);
  const submit=async()=>{
   if(flight.current || !ready || confirm!==reviewed)return;
-  flight.current=true;setBusy(true);setError('');key.current ||= window.crypto.randomUUID();
+  flight.current=true;setBusy(true);setError('');setFailure(null);key.current ||= window.crypto.randomUUID();
   try{const response=await receiptCall('/receipts','post',{...form,customerId:Number(form.customerId),ledgerFingerprint:state.ledgerFingerprint,allocations:entries.map(([obligationId,amount])=>({obligationId,amount}))},key.current);setResult(response);setConfirm(null);setState(null);setLines({});setForm(f=>({...f,amount:'',reference:'',reason:'',duplicateReason:''}));key.current=null;await load();}
   // A lost connection or server failure keeps the confirmation open so Record payment retries with the same key;
   // a refusal (for example, the open invoices changed) closes it so the allocations can be refreshed.
-  catch(e){setError(receiptError(e));if(!(e?.isAxiosError && (!e.response || e.response.status>=500)))setConfirm(null);}finally{flight.current=false;setBusy(false);}
+  catch(e){const retryable=Boolean(e?.isAxiosError && (!e.response || e.response.status>=500));setError(receiptError(e));setFailure(retryable?'retry':'refused');if(!retryable)setConfirm(null);}finally{flight.current=false;setBusy(false);}
  };
  return <Stack spacing={2} sx={{p:3,maxWidth:1150}}>
   <PageHeader title='Receive payment' subtitle='Enter the check once. Apply it to open invoices, oldest first. Any remainder stays as credit for this business and is used at the next billing.'/>
-  {error && !confirmOpen && <Alert severity='error'>{error}<Button onClick={load} disabled={busy}>Refresh open invoices</Button></Alert>}
+  {error && !confirmOpen && <Alert severity='error'>{error}{failure==='retry' && ' The payment may already have been recorded. Check Payment receipts before entering it again.'}<Button onClick={load} disabled={busy}>Refresh open invoices</Button></Alert>}
   {entitiesError && <Alert severity='error' action={<Button color='inherit' size='small' onClick={()=>setEntitiesAttempt(n=>n+1)}>Try again</Button>}>The businesses could not be loaded, so the payment cannot be reviewed. {entitiesError}</Alert>}
   {result && <Alert severity='success'>Receipt #{result.receipt.receipt_id} saved. Applied ${result.applied}; credit ${result.remainingCredit}. <Link to={`/payments/receipts/${result.receipt.receipt_id}`}>View receipt</Link></Alert>}
   <SummaryCard label='Receipt details'>
@@ -150,7 +152,7 @@ export default function ReceivePaymentPage({customerData}){
   {error.toLowerCase().includes('duplicate') && <TextField label='Reason to record a similar receipt' value={form.duplicateReason} onChange={e=>change('duplicateReason',e.target.value)} disabled={busy}/>}
   {state && validation && form.amount && <Alert severity='info'>{validation}</Alert>}
   {state && !validation && !checking && !named && <Alert severity='info'>Waiting for the client and business names before review.</Alert>}
-  <Button variant='contained' disabled={busy || loading || !ready} onClick={()=>setConfirm(reviewed)}>Review payment</Button>
-  <Dialog aria-labelledby='receive-payment-confirmation' open={confirmOpen} onClose={()=>{if(!busy)setConfirm(null);}} fullWidth><DialogTitle id='receive-payment-confirmation'>Confirm received payment</DialogTitle><DialogContent>{error && <Alert severity='error' sx={{mb:1}}>{error} Record payment again to retry; the check will not be recorded twice.</Alert>}<Typography>{[clientName,businessName,methodLabel(form.method)].filter(Boolean).join(' · ')}</Typography><Typography>Received {money(received)} · Applied {money(applied)} · Remaining credit {money(remaining)}</Typography>{state?.obligations.filter(o=>lines[o.obligation_id]).map(o=><Typography key={o.obligation_id}>{o.invoice_number}: {money(o.openCents)} → {money(o.openCents-parse(lines[o.obligation_id]))}</Typography>)}</DialogContent><DialogActions><Button disabled={busy} onClick={()=>setConfirm(null)}>Cancel</Button><Button variant='contained' disabled={busy} onClick={submit}>{busy?'Saving…':'Record payment'}</Button></DialogActions></Dialog>
+  <Button variant='contained' disabled={busy || loading || !ready || failure==='refused'} onClick={()=>setConfirm(reviewed)}>Review payment</Button>
+  <Dialog aria-labelledby='receive-payment-confirmation' open={confirmOpen} onClose={()=>{if(!busy)setConfirm(null);}} fullWidth><DialogTitle id='receive-payment-confirmation'>Confirm received payment</DialogTitle><DialogContent>{error && failure==='retry' && <Alert severity='error' sx={{mb:1}}>{error} Record payment again to retry; the check will not be recorded twice.</Alert>}<Typography>{[clientName,businessName,methodLabel(form.method)].filter(Boolean).join(' · ')}</Typography><Typography>Received {money(received)} · Applied {money(applied)} · Remaining credit {money(remaining)}</Typography>{state?.obligations.filter(o=>lines[o.obligation_id]).map(o=><Typography key={o.obligation_id}>{o.invoice_number}: {money(o.openCents)} → {money(o.openCents-parse(lines[o.obligation_id]))}</Typography>)}</DialogContent><DialogActions><Button disabled={busy} onClick={()=>setConfirm(null)}>Cancel</Button><Button variant='contained' disabled={busy} onClick={submit}>{busy?'Saving…':'Record payment'}</Button></DialogActions></Dialog>
  </Stack>;
 }
