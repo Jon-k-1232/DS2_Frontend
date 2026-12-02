@@ -149,7 +149,7 @@ test('a failed client lookup offers a retry and keeps cancelling closed until th
    fireEvent.change(screen.getByLabelText('Reason for correction'), { target: { value: 'Entered twice' } });
    expect(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' })).toBeDisabled();
 
-   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
    expect(await screen.findByText('Former Client · Tax')).toBeVisible();
    expect(screen.queryByText('Client lookup failed.')).not.toBeInTheDocument();
    expect(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' })).toBeEnabled();

@@ -1,5 +1,6 @@
+import { SectionSkeleton, LoadError } from '../../../../Components/Design/AsyncState';
 import React, { useState, useEffect, useContext, useRef } from 'react';
-import { Box, Typography, CircularProgress, Button, Stack } from '@mui/material';
+import { Box, Button, Stack } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import { context } from '../../../../App';
 import { fetchPaymentFilePreview } from '../../../../Services/ApiCalls/PendingPaymentsCalls';
@@ -10,6 +11,7 @@ export default function PaymentPdfPreview({ fileName }) {
    const [pdfUrl, setPdfUrl] = useState(null);
    const [loading, setLoading] = useState(true);
    const [error, setError] = useState(null);
+   const [attempt, setAttempt] = useState(0);
    const objectUrlRef = useRef(null);
 
    useEffect(() => {
@@ -49,23 +51,10 @@ export default function PaymentPdfPreview({ fileName }) {
             objectUrlRef.current = null;
          }
       };
-   }, [fileName, accountID, userID, token]);
+   }, [fileName, accountID, userID, token, attempt]);
 
-   if (loading) {
-      return (
-         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: 400 }}>
-            <CircularProgress />
-         </Box>
-      );
-   }
-
-   if (error) {
-      return (
-         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: 400 }}>
-            <Typography color='error'>{error}</Typography>
-         </Box>
-      );
-   }
+   if (loading) return <SectionSkeleton label='Loading PDF preview' />;
+   if (error) return <LoadError message={error} onRetry={() => setAttempt(n => n + 1)} />;
 
    const handleDownload = () => {
       const link = document.createElement('a');

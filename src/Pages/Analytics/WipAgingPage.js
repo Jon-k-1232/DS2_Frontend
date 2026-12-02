@@ -1,15 +1,17 @@
+import { gridLocaleText } from '../../Components/DataGrids/presentationColumns';
+import { formatMoney } from '../../Components/Design/gridFormatters';
+import { SectionSkeleton } from '../../Components/Design/AsyncState';
 import ReportHistoryFilter from '../../Components/Workspace/ReportHistoryFilter';
 import ReportingBasis from './ReportingBasis';
 import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup, dateColumn, formatQuantity, hoursColumn, moneyColumn } from '../../Components/Design';
 import React, { useState, useEffect, useContext, useMemo } from 'react';
-import { Box, Stack, TextField, Chip, CircularProgress } from '@mui/material';
+import { Box, Stack, TextField, Chip, LinearProgress } from '@mui/material';
 import LoadError from '../../Components/LoadError';
 import { DataGrid } from '@mui/x-data-grid';
 import { context } from '../../App';
 import { fetchWipAging } from '../../Services/ApiCalls/AnalyticsCalls';
 import useExcludedCustomers from './useExcludedCustomers';
 
-const fmtMoney = v => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
 /**
  * WIP / Unbilled Aging — billable work that was performed but never made it
@@ -35,7 +37,6 @@ export default function WipAgingPage() {
       let cancelled = false;
       const load = async () => {
          setLoading(true);
-         setData(null);
          setError(null);
          try {
             const res = await fetchWipAging(accountID, userID, { exclude: excludedIds, entityId, asOf, recordedThrough });
@@ -58,7 +59,7 @@ export default function WipAgingPage() {
    const rows = useMemo(() => {
       if (!data) return [];
       const term = search.trim().toLowerCase();
-      return data
+      return (data || [])
          .filter(r => (!activeOnly || r.is_active) && (!term || r.display_name.toLowerCase().includes(term)))
          .map(r => ({ id: r.customer_id, ...r }));
    }, [data, search, activeOnly]);
@@ -107,15 +108,15 @@ export default function WipAgingPage() {
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
          {/* The tiles show exactly when the grid below does. */}
-         {!(!ready && exclusionsError) && !loading && !error && (
+         {!(!ready && exclusionsError) && data && !error && (
             <StatTileGroup>
-               <StatTile title='Total Unbilled' value={fmtMoney(summary.unbilled)}
+               <StatTile title='Total Unbilled' value={formatMoney(summary.unbilled)}
                   explanation='Unbilled value across the clients shown.' />
                <StatTile title='Total Hours' value={formatQuantity(summary.hours)}
                   explanation='Unbilled hours across the clients shown.' />
                <StatTile title='Clients' value={rows.length.toLocaleString('en-US')}
                   explanation='Number of rows shown, including clients with only held or future-dated work and any "Unassigned tracker work" row.' />
-               <StatTile title='Over 90 Days' value={fmtMoney(summary.over90)} note='Oldest unbilled work'
+               <StatTile title='Over 90 Days' value={formatMoney(summary.over90)} note='Oldest unbilled work'
                   explanation='Unbilled value aged more than 90 days from the transaction date.' />
             </StatTileGroup>
          )}
@@ -134,16 +135,16 @@ export default function WipAgingPage() {
          <ReportingBasis kind="wip" />
 
          {exclusionsError}
+         {loading && data && <LinearProgress aria-label='Refreshing WIP aging' />}
 
-         {!ready && exclusionsError ? null : loading ? (
-            <Stack alignItems='center' justifyContent='center' sx={{ height: 300 }}>
-               <CircularProgress />
-            </Stack>
+         {!ready && exclusionsError ? null : loading && !data ? (
+            <SectionSkeleton label='Loading WIP aging' />
          ) : error ? (
             <LoadError message={error} onRetry={() => setAttempt(n => n + 1)} />
          ) : (
             <Box sx={{ height: 640, width: '100%' }}>
                <DataGrid
+                  localeText={gridLocaleText()}
                   rows={rows}
                   columns={columns}
                   density='compact'

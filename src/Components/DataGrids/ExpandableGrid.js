@@ -10,7 +10,7 @@ import CustomToolbar from './CustomToolbar';
 import { filterGridByColumnName } from '../../Services/SharedFunctions';
 import getDynamicColumnWidths from './DynamicColumnSizing';
 import useColumnVisibility from './useColumnVisibility';
-import { formatColumn } from './presentationColumns';
+import { presentationColumns, gridLocaleText } from './presentationColumns';
 import gridHeight from './gridHeight';
 import isRowOpenKey from './rowOpenKey';
 
@@ -57,6 +57,7 @@ const ExpandableGrid = ({
    const { columnVisibility, columnVisibilityModel, defaultExportIds } = useColumnVisibility(columns, initiallyHiddenColumns);
 
    const gridProps = {
+      localeText: gridLocaleText(),
       density: 'compact',
       // Toolbar must stay a stable component reference (see PaginationGrid.js
       // for the full explanation) — an inline arrow function here remounts
@@ -119,13 +120,15 @@ const ExpandableGrid = ({
       return flattened;
    }, [rows, expandedRows, idField]);
 
-   const dynamicColumns = useMemo(() => {
-      // The configured expand column has always displayed its raw value.
-      const formatted = columns.map(column => column.field === expandColumn
-         ? { ...column, renderCell: params => params.value }
-         : formatColumn({ ...column, ...columnOverrides?.[column.field] }));
-      return withSentLockColumn(getDynamicColumnWidths(flattenedData, formatted), flattenedData);
-   }, [columns, columnOverrides, expandColumn, flattenedData]);
+   const formattedColumns = useMemo(() => presentationColumns(columns.map(column => {
+      // Keep a caller's raw expand label when it supplies a custom value formatter.
+      if (column.field === expandColumn && column.valueFormatter) return { ...column, renderCell: params => params.value };
+      return { ...column, ...columnOverrides?.[column.field] };
+   }), rows), [columns, rows, columnOverrides, expandColumn]);
+
+   const dynamicColumns = useMemo(() =>
+      withSentLockColumn(getDynamicColumnWidths(flattenedData, formattedColumns), flattenedData),
+   [formattedColumns, flattenedData]);
 
    const visibleColumns = dynamicColumns.filter(column => columnVisibilityModel[column.field] !== false);
    const expanderField = visibleColumns.find(column => column.field === expandColumn)?.field

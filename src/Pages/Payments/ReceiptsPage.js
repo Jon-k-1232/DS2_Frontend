@@ -1,6 +1,7 @@
+import { LoadError, SectionSkeleton } from '../../Components/Design/AsyncState';
 import React,{useEffect,useMemo,useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
-import {Alert,Box,Button,Stack,TextField,Typography} from '@mui/material';
+import {LinearProgress,Box,Button,Stack,TextField,Typography} from '@mui/material';
 import {DataGrid} from '@mui/x-data-grid';
 import {BusinessScopePicker,FilterToolbar,PageHeader,dateColumn,moneyColumn} from '../../Components/Design';
 import CustomToolbar from '../../Components/DataGrids/CustomToolbar';
@@ -55,8 +56,8 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
   receiptCall(receiptsPath(browsePage+1,paging.pageSize,scope)).then(data=>{
    if(!live)return;
    setTotal({scope,count:Number(data.totalCount) || 0});
-   setResult({key:requestKey,rows:(data.receipts || []).map(toRow),error:''});
-  }).catch(e=>{if(live)setResult({key:requestKey,rows:NO_ROWS,error:receiptError(e)});});
+   setResult({key:requestKey,scope,rows:(data.receipts || []).map(toRow),error:''});
+  }).catch(e=>{if(live)setResult({key:requestKey,scope,rows:NO_ROWS,error:receiptError(e)});});
   return()=>{live=false;};
  },[scope,browsePage,paging.pageSize,requestKey]);
 
@@ -108,7 +109,7 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
  const browseLoading=result.key!==requestKey;
  const busy=searching?!current.done:browseLoading;
  const error=searching?current.error:browseLoading?'':result.error;
- const rows=searching?matched:browseLoading?NO_ROWS:result.rows;
+ const rows=searching?matched:result.scope===scope?result.rows:NO_ROWS;
  // Kept while a page loads or fails, so the pager can still reach the other pages.
  const totalCount=total.scope===scope?total.count:0;
  // The client links depend on the default business, which can arrive after the rows.
@@ -131,19 +132,18 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
  return <Stack spacing={2}>
   {customerId?<Typography component='h2' variant='h6'>Payment receipts</Typography>:<PageHeader title='Payment receipts' actions={<Button variant='outlined' component={Link} to='/payments/receipts/legacy'>Legacy payments & applications</Button>}/>}
   {filters}
-  {error && <Alert severity='error'>{error}{searching && ' The search is incomplete.'}<Button onClick={()=>searching?setSearchRetry(n=>n+1):setRetry(n=>n+1)}>Try again</Button></Alert>}
-  {busy && <Typography role='status'>{searching?'Searching all receipts…':'Loading receipts…'}</Typography>}
-  {!busy && !error && !rows.length && <Alert severity='info'>{searching?'No receipts match this search.':customerId?'No receipts match this business.':'No receipts match this business. Receive a payment to record one.'}</Alert>}
+  {error && <LoadError message={error+(searching?' The search is incomplete.':'')} onRetry={()=>searching?setSearchRetry(n=>n+1):setRetry(n=>n+1)} />}
+  {busy && (rows.length || (!searching && result.scope===scope && !result.error) ? <LinearProgress aria-label='Refreshing receipts' /> : <SectionSkeleton label={searching?'Searching all receipts':'Loading receipts'} />)}
   <Typography variant='caption'>Search covers every receipt for the selected business and client. Sorting, filters and export cover {searching?'all loaded matches':'the receipts on the page shown'}.</Typography>
-  <Box sx={{...sx,width:'100%'}}>
+  {(!busy || rows.length>0) && <Box sx={{...sx,width:'100%'}}>
    <DataGrid rows={rows} columns={gridColumns} autoHeight={autoHeight} density='compact' disableRowSelectionOnClick
     slots={{toolbar:CustomToolbar}} slotProps={{toolbar:{showQuickFilter:false}}}
     paginationMode={searching?'client':'server'} rowCount={searching?undefined:totalCount}
     paginationModel={paginationModel} onPaginationModelChange={changePage} pageSizeOptions={[5,10,20,25,50,100]}
-    loading={busy && !rows.length} localeText={{noRowsLabel:error?'Receipts could not be loaded.':'No records to show for this selection.',noResultsOverlayLabel:'No records match these filters.'}}
+    localeText={{noRowsLabel:error?'Receipts could not be loaded.':searching?'No receipts match this search.':customerId?'No receipts match this business.':'No receipts match this business. Receive a payment to record one.',noResultsOverlayLabel:'No records match these filters.'}}
     onRowClick={openReceipt} onCellKeyDown={(params,event)=>{
      if(isRowOpenKey(event)){event.preventDefault();openReceipt(params);}
     }}/>
-  </Box>
+  </Box>}
  </Stack>;
 }

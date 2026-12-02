@@ -1,5 +1,6 @@
+import { LoadError, SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import React, { useMemo, useState } from 'react';
-import { Stack, Alert, Button, Dialog, DialogTitle, DialogContent, DialogActions, IconButton } from '@mui/material';
+import { Stack, LinearProgress, Button, Dialog, DialogTitle, DialogContent, DialogActions, IconButton } from '@mui/material';
 import { ThemeProvider, useTheme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import { DataGrid } from '@mui/x-data-grid';
@@ -34,8 +35,9 @@ export default function AllPaymentsTab() {
 
    return (
       <Stack spacing={2}>
-         {error && <Alert severity='error' action={<Button variant='outlined' onClick={loadData}>Reload payments</Button>}>{error}</Alert>}
-         {!error && <ThemeProvider theme={gridTheme}><DataGrid
+         {error && <LoadError message={error} onRetry={loadData} />}
+         {loading && (rows ? <LinearProgress aria-label='Refreshing payments' /> : <SectionSkeleton label='Loading payments' />)}
+         {!error && rows && <ThemeProvider theme={gridTheme}><DataGrid
             localeText={{noRowsLabel: 'No imported payments. Use Upload to add a payment file.', noResultsOverlayLabel: 'No payments match these filters.'}}
             rows={rows}
             columns={columns}
@@ -45,7 +47,6 @@ export default function AllPaymentsTab() {
             pageSizeOptions={[10, 20, 50]}
             rowCount={totalCount}
             paginationMode='server'
-            loading={loading}
             slotProps={{ pagination: { ActionsComponent: OutlinedPaginationActions } }}
             autoHeight
          /></ThemeProvider>}

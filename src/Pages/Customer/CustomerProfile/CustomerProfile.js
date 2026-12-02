@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, Chip, Collapse, Skeleton, Stack, Typography } from '@mui/material';
+import { Box, Button, Chip, Collapse, Skeleton, Stack, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { context } from '../../../App';
 import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
@@ -7,11 +7,10 @@ import LoadError from '../../../Components/LoadError';
 import { sameEntity } from '../../../Components/BillingEntities/EntityPicker';
 import { DetailRows, DetailSection } from '../../../Components/Design/DetailSection';
 import { StatTile, StatTileGroup, SummaryCard } from '../../../Components/Design/SummaryCard';
-import { formatDate } from '../../../Components/Design/gridFormatters';
+import { formatDate, formatMoney } from '../../../Components/Design/gridFormatters';
 import useRecurringPlans from './useRecurringPlans';
 
-const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-const money = (value, sign = 1) => String(value ?? '').trim() && Number.isFinite(Number(value)) ? dollars.format(Number(value) * sign || 0) : '—';
+const money = (value, sign = 1) => formatMoney(String(value ?? '').trim() ? Number(value) * sign : null);
 // Statement and plan dates are DATE columns: their calendar day, or a dash for a day that does not exist.
 const date = value => formatDate(value, { calendarDate: true });
 // An original statement has no parent or is its own. A later snapshot keeps the issue date and names the original.
@@ -57,6 +56,7 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
    const { loggedInUser: { accountID, userID, token } } = useContext(context);
    const customerData = profileData?.customerData?.customerData;
    const contact = customerData || heldContact;
+   const [attempt, setAttempt] = useState(0);
    const [preview, setPreview] = useState(null);
    const [detailsOpen, setDetailsOpen] = useState(() => sessionStorage.getItem(detailsKey) !== 'false');
    const toggleDetails = () => {
@@ -82,7 +82,7 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
       };
       load();
       return () => { live = false; };
-   }, [accountID, userID, token, customerData, entityId]);
+   }, [accountID, userID, token, customerData, entityId, attempt]);
 
    const current = preview?.customerData === customerData && preview?.entityId === entityId ? preview : null;
    const balance = current?.balance;
@@ -228,7 +228,7 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
                   {loadingRecurring ? <RowSkeletons label='Loading recurring plan' /> : <>
                      <DetailRows rows={[['Recurring client', plans ? (plans.length ? 'Yes' : 'No') : '—']]} />
                      {(plans?.length ? plans : [null]).map(plan => {
-                        const empty = plans ? 'N/A' : '—';
+                        const empty = '—';
                         return <DetailRows key={plan?.recurring_customer_id ?? 'empty'} rows={[
                            ['Recurring frequency', plan?.subscription_frequency ?? empty], ['Billing day', plan?.bill_on_date ?? empty],
                            ['Recurring amount', plan ? money(plan.recurring_bill_amount) : empty],
@@ -240,7 +240,7 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
             </Box>
          </Collapse>
          {recurringFailure && <LoadError message={`Recurring plans could not be loaded. ${recurringFailure}`} onRetry={retryRecurring} />}
-         {current?.error && <Alert severity='error'>{current.error}</Alert>}
+         {current?.error && <LoadError message={current.error} onRetry={() => { setPreview(null); setAttempt(n => n + 1); }} />}
       </SummaryCard>
    );
 }

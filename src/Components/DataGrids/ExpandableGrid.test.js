@@ -1,7 +1,13 @@
 import { useState } from 'react';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ExpandableGrid from './ExpandableGrid';
+
+// jsdom does not lay out the grid, so render the hidden ID when the Columns menu enables it.
+jest.mock('@mui/x-data-grid', () => {
+   const actual = jest.requireActual('@mui/x-data-grid');
+   return { ...actual, DataGrid: props => <actual.DataGrid {...props} disableVirtualization /> };
+});
 
 // getDynamicColumnWidths measures text on a canvas 2D context, which jsdom
 // doesn't implement.
@@ -122,4 +128,46 @@ describe('ExpandableGrid — toolbar stays mounted across parent re-renders', ()
 
       expect(screen.getByPlaceholderText('Search…')).toHaveValue('partial search');
    });
+});
+
+test('a tree shows Client headers and Yes/No, and exports the checked row with its hidden ID', async () => {
+   const treeGrid = {
+      columns: [{ field: 'customer_job_id' }, { field: 'label', headerName: 'Customer ACH PO' }, { field: 'active' }],
+      rows: [{ customer_job_id: 81, label: 'Alpha', active: true }, { customer_job_id: 82, label: 'Beta', active: false }]
+   };
+   const select = jest.fn();
+   const table = rows => <MemoryRouter><ExpandableGrid tableData={{ treeGrid: { ...treeGrid, rows }, activeInvoices: rows }}
+      idField='customer_job_id' checkboxSelection setArrayOfSelectedRows={select} /></MemoryRouter>;
+   const view = render(table([]));
+   expect(screen.getByText('No records to show for this selection.')).toBeInTheDocument();
+   view.rerender(table(treeGrid.rows));
+   expect(screen.getByRole('columnheader', { name: 'Client ACH PO' })).toBeVisible();
+   expect(screen.getByRole('cell', { name: 'Yes' })).toBeVisible();
+   const row = screen.getByRole('row', { name: /Beta No/ });
+   fireEvent.click(within(row).getByRole('checkbox'));
+   expect(select).toHaveBeenLastCalledWith([treeGrid.rows[1]]);
+   expect(screen.queryByRole('columnheader', { name: 'Client job ID' })).not.toBeInTheDocument();
+
+   window.URL.createObjectURL = jest.fn(() => 'blob:tree');
+   window.URL.revokeObjectURL = jest.fn();
+   const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+   try {
+      fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Download as CSV' }));
+      await waitFor(() => expect(window.URL.createObjectURL).toHaveBeenCalled());
+      const csv = await new Promise(resolve => {
+         const reader = new FileReader();
+         reader.onload = () => resolve(reader.result);
+         reader.readAsText(window.URL.createObjectURL.mock.calls[0][0]);
+      });
+      expect(csv.trim().split(/\r?\n/)).toEqual(['Client ACH PO,Active,Client job ID', 'Beta,No,82']);
+   } finally {
+      click.mockRestore();
+   }
+
+   fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
+   const toggle = screen.getByRole('checkbox', { name: 'Client job ID' });
+   expect(toggle).not.toBeChecked();
+   fireEvent.click(toggle);
+   expect(await screen.findByRole('columnheader', { name: 'Client job ID' })).toBeVisible();
 });

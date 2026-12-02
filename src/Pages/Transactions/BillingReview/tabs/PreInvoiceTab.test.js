@@ -17,6 +17,16 @@ test('billed hours show up to four decimals and money two', async () => {
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
    }
    fireEvent.click(screen.getByRole('button', { name: 'Run check' }));
+   expect(screen.getByRole('status', { name: 'Loading invoice review' })).toBeVisible();
    expect(await screen.findByText('0.1667')).toBeInTheDocument();
    expect(screen.getByText('$8.34')).toBeInTheDocument();
+
+   fetchPreInvoiceReview.mockResolvedValueOnce({ error: 'Offline' }).mockResolvedValueOnce({ transactions: [] });
+   fireEvent.click(screen.getByRole('button', { name: 'Run check' }));
+   expect(screen.getByRole('progressbar')).toBeVisible();
+   expect(screen.getByText('Payroll')).toBeVisible();
+   expect(await screen.findByRole('alert')).toHaveTextContent('Offline');
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+   expect(await screen.findByText('No transactions in this period.')).toBeVisible();
+   expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });

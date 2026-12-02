@@ -4,13 +4,13 @@ import {fetchPendingPayments} from '../../../Services/ApiCalls/PendingPaymentsCa
 
 export default function usePendingPaymentList({status,paginationModel,month,year}) {
  const {loggedInUser:{accountID,userID,token}}=useContext(context);
- const [rows,setRows]=useState([]),[totalCount,setTotalCount]=useState(0),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [rows,setRows]=useState(null),[totalCount,setTotalCount]=useState(0),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const revision=useRef(0),{page,pageSize}=paginationModel;
  const loadData=useCallback(async()=>{
   const current=++revision.current;
   // Keep the last count while loading so the grid does not reset a later page.
-  setRows([]);setError('');
-  if(!accountID || !userID || !token || (status==='processed' && (!month || !year))){setLoading(false);return;}
+  setError('');
+  if(!accountID || !userID || !token || (status==='processed' && (!month || !year))){setRows([]);setLoading(false);return;}
   setLoading(true);
   try {
    const response=await fetchPendingPayments(accountID,userID,token,{page:page+1,limit:pageSize,status,...(month?{month,year}:{})});

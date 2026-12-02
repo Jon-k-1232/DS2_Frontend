@@ -1,26 +1,21 @@
 import CustomerPicker from '../../../../Components/Lookups/CustomerPicker';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, Checkbox, CircularProgress, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, TableSortLabel, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, LinearProgress, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TablePagination, TableRow, TableSortLabel, TextField, Tooltip, Typography } from '@mui/material';
 import { context } from '../../../../App';
 import { fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities, triggerReprocess } from '../../../../Services/ApiCalls/BillingReviewCalls';
 import HoldReasonBadge from '../components/HoldReasonBadge';
 import ReviewBillingDialog from '../components/ReviewBillingDialog';
 import NoMatchingJobSuggestions from '../components/NoMatchingJobSuggestions';
 import LoadError from '../../../../Components/LoadError';
-import { SectionSkeleton } from '../../../../Components/Design/AsyncState';
+import { EmptyState, SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import FilterToolbar from '../../../../Components/Design/FilterToolbar';
 import { StatTile, StatTileGroup } from '../../../../Components/Design/SummaryCard';
 import { formatDate, formatQuantity } from '../../../../Components/Design/gridFormatters';
 
-const NA = 'Not Available';
+const NA = '—';
 
 // The first ten characters are the calendar day; a timestamp is not moved into local time.
-const _formatDay = d => {
-   if (!d) return NA;
-   const day = d instanceof Date ? d : String(d).slice(0, 10);
-   const shown = formatDate(day, { calendarDate: true });
-   return shown === '—' ? NA : shown;
-};
+const _formatDay = d => formatDate(d, { calendarDate: true });
 
 const _trim = (s, max = 80) => {
    if (!s) return '';
@@ -405,7 +400,6 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
             </StatTileGroup>
          )}
          <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' justifyContent='flex-end' gap={1}>
-            {loading && hasLoadedOnce && <CircularProgress size={14} thickness={5} />}
             {/* Selected rows can be run without the pending count; only "pending" depends on it. */}
             {!loadError && (
                <>
@@ -558,8 +552,9 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                All filters combine (AND). Free-text fields debounce by 300ms.
             </Typography>
          </Box>
+         {loading && hasLoadedOnce && <LinearProgress aria-label="Refreshing held entries" />}
          {loadError ? null : rows.length === 0 ? (
-            !loading && <Alert severity='success'>0 rows match the current filters. Either everything's been applied or the filters are too narrow.</Alert>
+            !loading && <EmptyState title='0 rows match the current filters.' hint="Either everything's been applied or the filters are too narrow." />
          ) : (
             <Box sx={{ overflow: 'auto', maxWidth: '100%' }}>
                <Table size='small' stickyHeader sx={{ minWidth: 1700, fontVariantNumeric: 'tabular-nums', '& th, & td': { px: 1.25, py: 0.75 } }}>
@@ -637,7 +632,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                                        </span>
                                     </Tooltip>
                                  ) : (
-                                    <em style={{ color: '#888' }}>(empty)</em>
+                                    <em style={{ color: '#888' }}>—</em>
                                  )}
                               </TableCell>
                               <TableCell>

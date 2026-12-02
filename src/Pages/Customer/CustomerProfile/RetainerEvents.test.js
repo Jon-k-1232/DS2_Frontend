@@ -19,7 +19,16 @@ it('requires confirmation and records actor-attributed refund fields then refres
 it('does not submit unavailable funds and invalidates confirmation when amount changes',async()=>{draw();await fill();fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.change(screen.getByLabelText('Amount'),{target:{value:'81'}});expect(screen.queryByRole('button',{name:'Confirm record event'})).not.toBeInTheDocument();expect(screen.getByRole('button',{name:'Review event'})).toBeDisabled();expect(screen.getByText(/amount exceeds available credit/)).toBeInTheDocument();});
 it('supports increasing an exhausted chain without refund evidence',async()=>{retainerEventsCall.mockResolvedValue({...data,available:0});draw();await screen.findByText('Available credit: $0.00');fireEvent.mouseDown(screen.getByLabelText('Event type'));fireEvent.click(screen.getByRole('option',{name:'Adjustment'}));fireEvent.mouseDown(screen.getByLabelText('Direction'));fireEvent.click(screen.getByRole('option',{name:'Increase credit'}));fireEvent.change(screen.getByLabelText('Amount'),{target:{value:'50'}});fireEvent.change(screen.getByLabelText(/^Reason/),{target:{value:'Restore credit'}});expect(screen.getByText(/Available after event: \$50.00/)).toBeInTheDocument();expect(screen.getByRole('button',{name:'Review event'})).not.toBeDisabled();});
 it('keeps failed submissions reviewable and shows load failures',async()=>{retainerEventsCall.mockImplementation(a=>Promise.resolve(a.body?{status:409,message:'Credit changed; retry'}:data));draw();await fill();fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));expect(await screen.findByText('Credit changed; retry')).toBeInTheDocument();expect(screen.getByLabelText('Amount')).toHaveValue('30');});
-it('shows read errors and empty retainer guidance',async()=>{retainerEventsCall.mockResolvedValue({status:500,message:'Unable to load'});const result=draw();expect(await screen.findByText('Unable to load')).toBeInTheDocument();result.unmount();draw({rows:[]});expect(screen.getByText(/Record a retainer receipt/)).toBeInTheDocument();});
+it('shows read errors and empty retainer guidance',async()=>{
+ retainerEventsCall.mockResolvedValueOnce({status:500,message:'Unable to load'}).mockResolvedValue({...data,events:[]});
+ const result=draw();
+ expect(screen.getByRole('status',{name:'Loading retainer events'})).toBeVisible();
+ expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load');
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+ expect(await screen.findByText('No retainer events recorded.')).toBeVisible();
+ expect(screen.queryByRole('table')).not.toBeInTheDocument();
+ result.unmount();draw({rows:[]});expect(screen.getByText(/Record a retainer receipt/)).toBeInTheDocument();
+});
 it('selects newly loaded roots and replaces a selection when the customer changes',async()=>{
  const view=rows=><context.Provider value={{loggedInUser:{accountID:1,userID:2,accessLevel:'admin'}}}><RetainerEvents rows={rows}/></context.Provider>;
  const result=render(view([]));expect(retainerEventsCall).not.toHaveBeenCalled();
@@ -54,4 +63,9 @@ it('Cancel in the confirmation records nothing and keeps the draft',async()=>{
  expect(screen.getByLabelText('Amount')).toHaveValue('30');
 });
 
-it('shows the named actor in retainer history',async()=>{draw();expect(await screen.findByText('Ada Admin')).toBeVisible();expect(screen.queryByText(/User 2/)).not.toBeInTheDocument();});
+it('shows the named actor and local recording time in retainer history',async()=>{
+ draw();
+ expect(await screen.findByText('Ada Admin')).toBeVisible();
+ expect(screen.queryByText(/User 2/)).not.toBeInTheDocument();
+ expect(screen.getByTitle('September 25, 2026 05:00 AM')).toHaveTextContent('Sep 25, 2026');
+});

@@ -184,7 +184,7 @@ test('shows firm rates and explains each derived client amount', async () => {
    expect(growth).toHaveTextContent('+5.5%');
    for (const [target, definition] of [
       [growth, `The median percentage change in effective rate for clients with a nonzero rate in both of the last two full years; 0% is shown when no client qualifies. Suggested rate = ${formula}`],
-      [screen.getByText('$-15.00'), 'Effective hourly rate minus the agreed hourly rate'],
+      [screen.getByText('-$15.00'), 'Effective hourly rate minus the agreed hourly rate'],
       [screen.getByText('$1,120.00'), 'Net issued for the cohort minus the cost of its labor'],
       [screen.getByText('$125.00'), formula]
    ]) {

@@ -75,7 +75,8 @@ test.each([503, undefined])('keeps the same request on ambiguous failure (%s), t
       expect(axios.post).toHaveBeenNthCalledWith(2, ...expected);
       expect(axios.get).toHaveBeenLastCalledWith(expect.stringMatching(/\/held-groups\/1\/2$/), { params: { entityId: 900101 } });
       expect(axios.get).toHaveBeenCalledTimes(3);
-      fireEvent.click(await screen.findByRole('button', action));
+      await waitFor(() => expect(screen.getByRole('button', action)).toBeEnabled());
+      fireEvent.click(screen.getByRole('button', action));
       fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: 'Verified work' } });
       axios.get.mockResolvedValueOnce({ data: [] });
       fireEvent.click(screen.getByRole('button', { name: 'Confirm posting' }));
@@ -110,7 +111,7 @@ test('a not-processed group never offers to create a job and post', async () => 
 test('loading and a failed group fetch allow a retry', async () => {
    axios.get.mockRejectedValueOnce(new Error('Groups unavailable')).mockResolvedValueOnce({ data: [] });
    mount();
-   expect(screen.getByText('Loading held groups…')).toBeVisible();
+   expect(screen.getByRole('status',{name:'Loading held groups'})).toBeVisible();
    expect(await screen.findByRole('alert')).toHaveTextContent('Groups unavailable');
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
    expect(await screen.findByText('Nothing waiting for review')).toBeVisible();

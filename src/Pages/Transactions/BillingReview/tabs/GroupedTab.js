@@ -1,5 +1,6 @@
+import { EmptyState, LoadError, SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Link, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
+import { LinearProgress, Button, Link, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 import { context } from '../../../../App';
 import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
@@ -28,6 +29,7 @@ function actionLabel(action, count) {
 
 function GroupList({ accountID, userID, entityId }) {
    const [groups, setGroups] = useState(null);
+   const [loading, setLoading] = useState(true);
    const [error, setError] = useState('');
    const [revision, setRevision] = useState(0);
    const [selection, setSelection] = useState(null);
@@ -36,11 +38,12 @@ function GroupList({ accountID, userID, entityId }) {
 
    useEffect(() => {
       let current = true;
-      setGroups(null);
+      setLoading(true);
       setError('');
       fetchHeldGroups(accountID, userID, entityId)
          .then(rows => { if (current) setGroups(rows); })
-         .catch(e => { if (current) setError(e.message); });
+         .catch(e => { if (current) setError(e.message); })
+         .finally(() => { if (current) setLoading(false); });
       return () => { current = false; };
    }, [accountID, userID, entityId, revision]);
 
@@ -57,7 +60,6 @@ function GroupList({ accountID, userID, entityId }) {
          pendingKeys.delete(request);
          setResults(rows);
          setSelection(null);
-         setGroups(null);
          setRevision(v => v + 1);
       } catch (e) {
          if (isAmbiguousFailure(e)) throw new Error(`Could not confirm the result. Retry with the same reason to finish this request. Changing the reason starts a new request. ${e.message}`);
@@ -76,10 +78,10 @@ function GroupList({ accountID, userID, entityId }) {
             {row.transactionId != null && <> <Link component={RouterLink} to={`/work/entries?transactionId=${row.transactionId}`}>Transaction #{row.transactionId}</Link></>}
          </li>)}</ul>
       </Stack>}
-      {error && <Alert severity='error' action={<Button onClick={() => setRevision(v => v + 1)}>Retry</Button>}>{error}</Alert>}
-      {!error && !groups && <Typography role='status'>Loading held groups…</Typography>}
-      {groups?.length === 0 && <Typography role='status'>Nothing waiting for review</Typography>}
-      {groups?.length > 0 && <TableContainer><Table size='small' aria-label='Held work by reason' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+      {error && <LoadError message={error} onRetry={() => setRevision(v => v + 1)} />}
+      {loading && (groups ? <LinearProgress aria-label='Refreshing held groups' /> : <SectionSkeleton label='Loading held groups' />)}
+      {!error && !loading && groups?.length === 0 && <EmptyState title='Nothing waiting for review' />}
+      {!error && groups?.length > 0 && <TableContainer><Table size='small' aria-label='Held work by reason' sx={{ fontVariantNumeric: 'tabular-nums' }}>
          <TableHead><TableRow>{COLUMNS.map(([label, align]) => <TableCell key={label} align={align}>{label}</TableCell>)}</TableRow></TableHead>
          <TableBody>{groups.map(group => {
             const blocked = isNotProcessed(group) && group.suggestedAction?.type === 'create_job_and_post';
@@ -87,9 +89,9 @@ function GroupList({ accountID, userID, entityId }) {
             return <TableRow key={group.key}>
                <TableCell>{group.label}</TableCell>
                <TableCell align='right'>{group.count}</TableCell>
-               <TableCell align='right'>{formatQuantity(group.minutes / 60)}</TableCell>
+               <TableCell align='right'>{formatQuantity(group.minutes == null ? null : group.minutes / 60)}</TableCell>
                <TableCell align='right'>{formatMoney(group.amountEstimate)}</TableCell>
-               <TableCell>{label && group.entryIds.length ? <Button variant='outlined' size='small' onClick={() => setSelection(group)}>{label}</Button> : 'Open one by one in Needs Review.'}</TableCell>
+               <TableCell>{label && group.entryIds.length ? <Button variant='outlined' size='small' disabled={loading} onClick={() => setSelection(group)}>{label}</Button> : 'Open one by one in Needs Review.'}</TableCell>
             </TableRow>;
          })}</TableBody>
       </Table></TableContainer>}

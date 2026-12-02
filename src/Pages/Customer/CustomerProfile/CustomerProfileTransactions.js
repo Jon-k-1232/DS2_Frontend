@@ -1,8 +1,10 @@
+import { SectionSkeleton } from '../../../Components/Design/AsyncState';
 import { Stack } from '@mui/material';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 
 export default function CustomerProfileTransactions({ profileData }) {
+   if (!profileData?.customerTransactionData) return <SectionSkeleton label='Loading transactions' />;
    const customerTransactions = profileData?.customerTransactionData?.grid ?? {};
 
    const arrayOfColumnNames = [

@@ -1,3 +1,6 @@
+import { gridLocaleText } from '../../Components/DataGrids/presentationColumns';
+import { formatMoney } from '../../Components/Design/gridFormatters';
+import { SectionSkeleton, EmptyState } from '../../Components/Design/AsyncState';
 import ReportHistoryFilter from '../../Components/Workspace/ReportHistoryFilter';
 import ReportingBasis from './ReportingBasis';
 import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup } from '../../Components/Design';
@@ -7,11 +10,9 @@ import {
    Stack,
    Typography,
    TextField,
-   Paper,
    Chip,
    Tooltip,
    LinearProgress,
-   CircularProgress
 } from '@mui/material';
 import LoadError from '../../Components/LoadError';
 import { DataGrid } from '@mui/x-data-grid';
@@ -19,7 +20,6 @@ import { context } from '../../App';
 import { fetchJobBudgets } from '../../Services/ApiCalls/AnalyticsCalls';
 import useExcludedCustomers from './useExcludedCustomers';
 
-const fmtMoney = v => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const fmtPct = v => (v == null ? '—' : `${Number(v).toFixed(0)}%`);
 
 const consumedColor = pct => {
@@ -43,7 +43,7 @@ export default function JobBudgetsPage() {
    const [recordedThrough,setRecordedThrough]=useState('');
    const [loading, setLoading] = useState(true);
    const [error, setError] = useState(null);
-   const [data, setData] = useState([]);
+   const [data, setData] = useState(null);
    const [search, setSearch] = useState('');
    const [openOnly, setOpenOnly] = useState(true);
    const [attempt, setAttempt] = useState(0);
@@ -53,7 +53,6 @@ export default function JobBudgetsPage() {
       let cancelled = false;
       const load = async () => {
          setLoading(true);
-         setData([]);
          setError(null);
          try {
             const res = await fetchJobBudgets(accountID, userID, { exclude: excludedIds, entityId, asOf, recordedThrough });
@@ -75,7 +74,7 @@ export default function JobBudgetsPage() {
 
    const rows = useMemo(() => {
       const term = search.trim().toLowerCase();
-      return data
+      return (data || [])
          .filter(
             j =>
                (!openOnly || !j.is_complete) &&
@@ -102,14 +101,14 @@ export default function JobBudgetsPage() {
             headerName: 'Budget',
             width: 120,
             type: 'number',
-            valueFormatter: params => fmtMoney(params.value)
+            valueFormatter: params => formatMoney(params.value)
          },
          {
             field: 'actual',
             headerName: 'Work entered',
             width: 120,
             type: 'number',
-            valueFormatter: params => fmtMoney(params.value)
+            valueFormatter: params => formatMoney(params.value)
          },
          {
             field: 'remaining',
@@ -119,7 +118,7 @@ export default function JobBudgetsPage() {
             renderCell: params => (
                <Tooltip describeChild title='Budget − actual billable work entered.'>
                   <Box component='span' tabIndex={params.tabIndex} sx={{ color: params.value < 0 ? 'error.main' : 'inherit' }}>
-                     {fmtMoney(params.value)}
+                     {formatMoney(params.value)}
                   </Box>
                </Tooltip>
             )
@@ -161,13 +160,13 @@ export default function JobBudgetsPage() {
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
          {/* The tiles show exactly when the grid below does. */}
-         {!(!ready && exclusionsError) && !loading && !error && data.length > 0 && (
+         {!(!ready && exclusionsError) && data && !error && data.length > 0 && (
             <StatTileGroup>
                <StatTile title='Jobs Tracked' value={rows.length.toLocaleString()}
                   explanation='Number of jobs matching the current filters.' />
-               <StatTile title='Total Budget' value={fmtMoney(totals.budget)}
+               <StatTile title='Total Budget' value={formatMoney(totals.budget)}
                   explanation='Sum of the agreed budgets for the jobs shown.' />
-               <StatTile title='Billable work entered' value={fmtMoney(totals.actual)}
+               <StatTile title='Billable work entered' value={formatMoney(totals.actual)}
                   explanation='Billable work entered against the jobs shown, including unissued work.' />
                <StatTile title='Over Budget' value={totals.overBudget.toLocaleString()} note='Jobs past 100% consumed'
                   explanation='Number of jobs where billable work entered exceeds the agreed budget.' />
@@ -188,22 +187,18 @@ export default function JobBudgetsPage() {
          <ReportingBasis kind="budgets" />
 
          {exclusionsError}
+         {loading && data && <LinearProgress aria-label='Refreshing job budgets' />}
 
-         {!ready && exclusionsError ? null : loading ? (
-            <Stack alignItems='center' justifyContent='center' sx={{ height: 300 }}>
-               <CircularProgress />
-            </Stack>
+         {!ready && exclusionsError ? null : loading && !data ? (
+            <SectionSkeleton label='Loading job budgets' />
          ) : error ? (
             <LoadError message={error} onRetry={() => setAttempt(n => n + 1)} />
-         ) : data.length === 0 ? (
-            <Paper variant='outlined' sx={{ p: 3 }}>
-               <Typography variant='body2' color='text.secondary'>
-                  No jobs have an agreed amount yet. Add an agreed job amount on a client job to start tracking budget vs actual.
-               </Typography>
-            </Paper>
+         ) : !data?.length ? (
+            <EmptyState title='No jobs have an agreed amount yet.' hint='Add an agreed job amount on a client job to start tracking budget vs actual.' />
          ) : (
             <Box sx={{ height: 640, width: '100%' }}>
                <DataGrid
+                  localeText={gridLocaleText()}
                   rows={rows}
                   columns={columns}
                   density='compact'

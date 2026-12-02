@@ -1,3 +1,4 @@
+import { EmptyState, SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import useJobSearch from '../../../../Components/Lookups/useJobSearch';
 import useJobChoices from '../../../../Components/Lookups/useJobChoices';
 import CustomerPicker from '../../../../Components/Lookups/CustomerPicker';
@@ -10,7 +11,7 @@ import {
    Button,
    Checkbox,
    Chip,
-   CircularProgress,
+   LinearProgress,
    FormControlLabel,
    MenuItem,
    Stack,
@@ -30,11 +31,11 @@ import { fetchConsolidatedTransactions, fetchDistinctEntities, fetchEarliestUnbi
 import CascadeImpactPanel from '../components/CascadeImpactPanel';
 import AutoCompleteWithDialog from '../../../../Components/Dialogs/AutoCompleteWithDialog';
 import NewJob from '../../../Jobs/JobForms/AddJob/NewJob';
-import { DEFAULT_BILLING_INCREMENT, billingHoursStep, formatBilledHours, hoursToMinutes, incrementHours, minutesToHoursText, priceTimeQuantity } from '../../TransactionForms/AddTransaction/FormSubComponents/TimeTrackingIncrements';
+import { DEFAULT_BILLING_INCREMENT, billingHoursStep, hoursToMinutes, incrementHours, minutesToHoursText, priceTimeQuantity } from '../../TransactionForms/AddTransaction/FormSubComponents/TimeTrackingIncrements';
 import useBillingIncrement, { billingIncrementError } from '../../TransactionForms/AddTransaction/FormSubComponents/useBillingIncrement';
 import { StatTile, StatTileGroup } from '../../../../Components/Design/SummaryCard';
 import FilterToolbar from '../../../../Components/Design/FilterToolbar';
-import { formatMoney } from '../../../../Components/Design/gridFormatters';
+import { formatDate, formatMoney, formatQuantity } from '../../../../Components/Design/gridFormatters';
 
 const _todayISO = (offsetDays = 0) => {
    const d = new Date();
@@ -71,14 +72,8 @@ const _confidenceColor = c => {
    return 'success';
 };
 
-const NA = 'Not Available';
+const NA = '—';
 
-const _formatDateMDY = d => {
-   if (!d) return NA;
-   const iso = typeof d === 'string' ? d.slice(0, 10) : d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
-   return m ? `${m[2]}-${m[3]}-${m[1]}` : NA;
-};
 
 const _trim = (s, max = 90) => {
    if (!s) return '';
@@ -348,7 +343,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
    const shownHours = timeRow ? (typedHours !== null ? typedHours : _savedHoursText(timeRow)) : null;
    const billedHint =
       timeRow && edits.quantity != null && (!durationChanged || rowIncrement) && Number(edits.quantity) !== Number(shownHours)
-         ? `Billed ${formatBilledHours(edits.quantity)} h`
+         ? `Billed ${formatQuantity(edits.quantity)} h`
          : undefined;
 
    // Bills hours that were typed before the increment arrived.
@@ -540,14 +535,15 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                All filters combine (AND). Free-text fields debounce by 300ms.
             </Typography>
          </Box>
-         {(loading || (!startInitialized && !startError)) && <CircularProgress size={20} />}
+         {(loading || (!startInitialized && !startError)) && (hasLoaded ? <LinearProgress aria-label='Refreshing transactions' /> : <SectionSkeleton label='Loading transactions' />)}
          {error && <Alert severity='error'>{error}</Alert>}
          {startError && !startInitialized && <LoadError message={`The earliest unbilled month could not be loaded, so no transactions are shown yet. ${startError}`} onRetry={() => setStartAttempt(n => n + 1)} />}
          {entitiesError && <LoadError message={`Entity choices could not be loaded. ${entitiesError}`} onRetry={loadEntities} />}
          {loadError && <LoadError message={`Transactions could not be loaded. ${loadError}`} onRetry={reload} />}
          {billing.error && <LoadError message={`This business's billing increment could not be loaded, so changed hours cannot be saved yet. ${billing.error}`} onRetry={billing.retry} />}
          <CascadeImpactPanel sideEffects={sideEffects} />
-         {showResults && (<>
+         {showResults && !loading && !rows.length && <EmptyState title='No transactions match these filters.' />}
+         {showResults && rows.length > 0 && (<>
          <Box sx={{ overflow: 'auto', maxWidth: '100%' }}>
             <Table size='small' stickyHeader sx={{ minWidth: 1600, fontVariantNumeric: 'tabular-nums', '& th, & td': { px: 1.25, py: 0.75 } }}>
                <TableHead>
@@ -594,8 +590,8 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                   {filteredRows.map(r => {
                      const isEditing = editingId === r.transaction_id;
                      const hasTrackerOrigin = r.tracker_id != null;
-                     const txnDate = _formatDateMDY(r.transaction_date);
-                     const trackerDate = _formatDateMDY(r.tracker_date);
+                     const txnDate = formatDate(r.transaction_date, { field: 'transaction_date' });
+                     const trackerDate = formatDate(r.tracker_date, { field: 'tracker_date' });
                      const trackerHours = r.tracker_duration_minutes != null ? (Number(r.tracker_duration_minutes) / 60).toFixed(2) : null;
                      const dateMismatch = trackerDate !== NA && trackerDate !== txnDate;
                      const hoursMismatch = trackerHours && Number(trackerHours).toFixed(2) !== Number(r.quantity).toFixed(2);
@@ -711,7 +707,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                        </span>
                                     </Tooltip>
                                  ) : (
-                                    <em style={{ color: '#888' }}>(empty)</em>
+                                    <em style={{ color: '#888' }}>—</em>
                                  )}
                               </TableCell>
                               {/* AI score */}
@@ -764,7 +760,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                        sx={{ width: 90 }}
                                     />
                                  ) : r.quantity != null ? (
-                                    formatBilledHours(r.quantity)
+                                    formatQuantity(r.quantity)
                                  ) : (
                                     NA
                                  )}
@@ -918,7 +914,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                  <TableCell>{NA}</TableCell>
                                  {/* Hours */}
                                  <TableCell align='right' sx={{ color: hoursMismatch ? 'warning.main' : 'text.secondary', fontWeight: hoursMismatch ? 600 : undefined }}>
-                                    {trackerHours != null ? `${trackerHours} h` : NA}
+                                    {trackerHours != null ? `${formatQuantity(Number(r.tracker_duration_minutes) / 60)} h` : NA}
                                  </TableCell>
                                  {/* Total */}
                                  <TableCell align='right'>{NA}</TableCell>

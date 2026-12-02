@@ -7,8 +7,9 @@ const POLL_INTERVAL_MS = 60_000;
 export default function useNotifications() {
    const { accountID, userID, token } = useContext(context).loggedInUser || {};
    const [unreadCount, setUnreadCount] = useState(0);
-   const [items, setItems] = useState([]);
+   const [items, setItems] = useState(null);
    const [loading, setLoading] = useState(false);
+   const [error, setError] = useState('');
    const intervalRef = useRef(null);
 
    const refreshCount = useCallback(async () => {
@@ -20,8 +21,10 @@ export default function useNotifications() {
    const refreshItems = useCallback(async () => {
       if (!accountID || !userID) return;
       setLoading(true);
+      setError('');
       const res = await fetchNotifications(accountID, userID, token);
-      setItems(res?.notifications || []);
+      if (res?.error || !Array.isArray(res?.notifications)) setError(res?.error || 'Notifications could not be loaded.');
+      else setItems(res.notifications);
       setLoading(false);
    }, [accountID, userID, token]);
 
@@ -59,5 +62,5 @@ export default function useNotifications() {
       };
    }, [accountID, userID, refreshCount]);
 
-   return { unreadCount, items, loading, refreshItems, markRead, markAllRead };
+   return { unreadCount, items, loading, error, refreshItems, markRead, markAllRead };
 }

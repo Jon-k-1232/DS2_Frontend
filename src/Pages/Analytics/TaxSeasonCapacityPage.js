@@ -1,3 +1,4 @@
+import { SectionSkeleton, EmptyState } from '../../Components/Design/AsyncState';
 import ReportingBasis from './ReportingBasis';
 import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup, formatQuantity } from '../../Components/Design';
 import React, { useState, useEffect, useContext } from 'react';
@@ -16,7 +17,6 @@ import {
    TableCell,
    TableBody,
    LinearProgress,
-   CircularProgress
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import LoadError from '../../Components/LoadError';
@@ -101,7 +101,6 @@ export default function TaxSeasonCapacityPage() {
       let cancelled = false;
       const load = async () => {
          setLoading(true);
-         setData(null);
          setError(null);
          try {
             const res = await fetchTaxSeasonCapacity(accountID, userID, { year, exclude: excludedIds, entityId });
@@ -153,7 +152,7 @@ export default function TaxSeasonCapacityPage() {
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
          {/* The tiles show exactly when the tables below do. */}
-         {!(!ready && exclusionsError) && !error && !(loading || !data) && (
+         {!(!ready && exclusionsError) && !error && data && (
             <StatTileGroup>
                <StatTile title={`Total Hours ${year}`} value={formatQuantity(totalCurrent)}
                   explanation='Posted time-entry hours dated January 1 through April 15 of the selected year for clients not filtered out, excluding unposted tracker time.' />
@@ -182,15 +181,14 @@ export default function TaxSeasonCapacityPage() {
          <ReportingBasis kind="capacity" />
 
          {exclusionsError}
+         {loading && data && <LinearProgress aria-label='Refreshing tax season capacity' />}
 
          {!ready && exclusionsError ? null : error ? (
             <LoadError message={error} onRetry={() => setAttempt(n => n + 1)} />
-         ) : loading || !data ? (
-            <Stack alignItems='center' justifyContent='center' sx={{ height: 300 }}>
-               <CircularProgress />
-            </Stack>
+         ) : !data ? (
+            <SectionSkeleton label='Loading tax season capacity' />
          ) : (
-            <>
+            !current.length && !prior.length ? <EmptyState title='No hours in these tax seasons.' /> : <>
                <Paper variant='outlined' sx={{ p: 2 }}>
                   <Typography variant='subtitle1' sx={{ mb: 1 }}>
                      All staff by week

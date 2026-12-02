@@ -86,9 +86,8 @@ export function presentationColumns(columns=[],rows){
   return isIdField(field)?first.length+1:first.length;
  };
  return [...columns].sort((a,b)=>order(a.field)-order(b.field)).map(c=>{
-  let text=c.headerName || c.field.replace(/_/g,' ').replace(/\bcustomer(?=s?\b)/gi,'client');
-  if(isIdField(c.field))text=text.replace(/\bcustomer(?=s?\b)/gi,'client');
-  const headerName=labels[c.field] || (text.charAt(0).toUpperCase()+text.slice(1).toLowerCase()).replace(/\b(ar|wip|pdf|csv|ai|id)\b/gi,x=>x.toUpperCase());
+  const text=(c.headerName || c.field.replace(/_/g,' ')).replace(/\bcustomer(?=s?\b)/gi,'client');
+  const headerName=labels[c.field] || (text.charAt(0).toUpperCase()+text.slice(1).toLowerCase()).replace(/\b(ar|wip|nsf|ach|pdf|csv|ai|id|ein|po)\b/gi,x=>x.toUpperCase());
   return formatColumn({...c,headerName},rows);
  });
 }

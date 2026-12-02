@@ -1,16 +1,16 @@
+import { EmptyState, LoadError, SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import { useCallback, useContext, useEffect, useState } from 'react';
-import { Alert, Button, CircularProgress, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Button, LinearProgress, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { context } from '../../../../App';
 import { fetchPreInvoiceReview } from '../../../../Services/ApiCalls/BillingReviewCalls';
-import { formatBilledHours } from '../../TransactionForms/AddTransaction/FormSubComponents/TimeTrackingIncrements';
-import { formatDate } from '../../../../Components/Design/gridFormatters';
+import { formatDate, formatMoney, formatQuantity } from '../../../../Components/Design/gridFormatters';
 
 export default function PreInvoiceTab() {
    const { accountID, userID, token } = useContext(context).loggedInUser;
    const [customerId, setCustomerId] = useState('');
    const [start, setStart] = useState('');
    const [end, setEnd] = useState('');
-   const [data, setData] = useState({ transactions: [], totalSum: 0, anomaly: null });
+   const [data, setData] = useState(null);
    const [loading, setLoading] = useState(false);
    const [error, setError] = useState('');
 
@@ -19,8 +19,10 @@ export default function PreInvoiceTab() {
       setLoading(true);
       setError('');
       const res = await fetchPreInvoiceReview(accountID, userID, token, { customerId, start, end });
-      if (res?.error) setError(res.error);
-      setData({ transactions: res?.transactions || [], totalSum: Number(res?.totalSum || 0), anomaly: res?.anomaly || null });
+      if (res?.error) {
+         setError(res.error);
+         setData(null);
+      } else setData({ transactions: res?.transactions || [], totalSum: Number(res?.totalSum || 0), anomaly: res?.anomaly || null });
       setLoading(false);
    }, [accountID, userID, token, customerId, start, end]);
 
@@ -28,7 +30,7 @@ export default function PreInvoiceTab() {
       // Don't auto-run on mount; user must pick a customer.
    }, []);
 
-   const a = data.anomaly;
+   const a = data?.anomaly;
 
    return (
       <Stack spacing={2}>
@@ -41,21 +43,22 @@ export default function PreInvoiceTab() {
             <TextField label='Period end' size='small' value={end} onChange={e => setEnd(e.target.value)} />
             <Button variant='contained' onClick={run} disabled={loading || !customerId || !start || !end}>Run check</Button>
          </Stack>
-         {loading && <CircularProgress size={20} />}
-         {error && <Alert severity='error'>{error}</Alert>}
+         {loading && (data ? <LinearProgress /> : <SectionSkeleton label="Loading invoice review" />)}
+         {error && <LoadError message={error} onRetry={run} />}
+         {!error && !loading && data?.transactions.length === 0 && <EmptyState title='No transactions in this period.' />}
          {a && a.flagged && (
             <Alert severity='warning'>
-               This invoice ({`$${Number(a.current).toFixed(2)}`}) is {a.ratio.toFixed(2)}× the trailing average ({`$${Number(a.lookbackAvg).toFixed(2)}`}). Reason: {a.reason}.
+               This invoice ({formatMoney(a.current)}) is {a.ratio.toFixed(2)}× the trailing average ({formatMoney(a.lookbackAvg)}). Reason: {a.reason}.
             </Alert>
          )}
          {a && !a.flagged && (
             <Alert severity='success'>
-               Invoice total looks normal: {`$${Number(a.current).toFixed(2)}`} vs. trailing average {`$${Number(a.lookbackAvg).toFixed(2)}`}.
+               Invoice total looks normal: {formatMoney(a.current)} vs. trailing average {formatMoney(a.lookbackAvg)}.
             </Alert>
          )}
-         {data.transactions.length > 0 && (
+         {!error && data?.transactions.length > 0 && (
             <>
-               <Typography variant='subtitle2'>{data.transactions.length} transactions · ${data.totalSum.toFixed(2)} total</Typography>
+               <Typography variant='subtitle2'>{data.transactions.length} transactions · {formatMoney(data.totalSum)} total</Typography>
                <Table size='small'>
                   <TableHead>
                      <TableRow>
@@ -72,8 +75,8 @@ export default function PreInvoiceTab() {
                            <TableCell>{formatDate(r.transaction_date, { field: 'transaction_date' })}</TableCell>
                            <TableCell>{r.general_work_description}</TableCell>
                            <TableCell>{r.logged_for_user_display_name || '—'}</TableCell>
-                           <TableCell align='right'>{formatBilledHours(r.quantity)}</TableCell>
-                           <TableCell align='right'>${Number(r.total_transaction).toFixed(2)}</TableCell>
+                           <TableCell align='right'>{formatQuantity(r.quantity)}</TableCell>
+                           <TableCell align='right'>{formatMoney(r.total_transaction)}</TableCell>
                         </TableRow>
                      ))}
                   </TableBody>

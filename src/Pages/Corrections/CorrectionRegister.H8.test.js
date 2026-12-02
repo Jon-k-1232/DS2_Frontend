@@ -52,13 +52,16 @@ test.each([
   mount(kind);
   expect(await screen.findByText(title)).toBeVisible();
   expect(screen.getByText(hint)).toBeVisible();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   expect(screen.queryByRole('link')).not.toBeInTheDocument();
 });
 test('empty register explains where to start and a failed load offers a working retry', async () => {
   correctionCall.mockRejectedValueOnce(new Error('Records unavailable')).mockResolvedValue({ records: [], totalCount: 0 });
   mount();
+  expect(screen.getByRole('status', { name: 'Loading records' })).toBeVisible();
   expect(await screen.findByText('Records unavailable')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('No credit memos match this business.')).toBeVisible();
   expect(screen.getByText('To issue one, open a finalized invoice from Invoices in the Billing menu.')).toBeVisible();
   await waitFor(() => expect(screen.queryByText('Records unavailable')).not.toBeInTheDocument());
@@ -71,4 +74,15 @@ test('a pending reversal review prevents switching to another memo before balanc
  expect(screen.getByRole('button',{name:'Reverse memo CM-2026-44'})).toBeDisabled();
  await require('@testing-library/react').act(async()=>finish({reversals:[]}));
  expect(await screen.findByLabelText('Memo reversal reason')).toBeVisible();
+});
+
+test('a register page refresh keeps its rows until the next page arrives', async () => {
+  correctionCall.mockResolvedValueOnce({ records: [record], totalCount: 26 })
+    .mockResolvedValueOnce({ records: [{ ...record, memo_id: 26, number: 'CM-26' }], totalCount: 26 });
+  mount();
+  expect(await screen.findByRole('cell', { name: record.number })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
+  expect(screen.getByRole('progressbar', { name: 'Refreshing records' })).toBeVisible();
+  expect(screen.getByRole('cell', { name: record.number })).toBeVisible();
+  expect(await screen.findByRole('cell', { name: 'CM-26' })).toBeVisible();
 });

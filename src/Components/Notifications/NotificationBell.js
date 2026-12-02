@@ -1,5 +1,7 @@
+import { EmptyState, LoadError, SectionSkeleton } from '../Design/AsyncState';
+import { TimestampText } from '../Design/gridFormatters';
 import { useState } from 'react';
-import { Badge, Box, Button, Divider, IconButton, List, ListItemButton, ListItemText, Popover, Stack, Typography } from '@mui/material';
+import { Badge, Box, Button, Divider, IconButton, LinearProgress, List, ListItemButton, ListItemText, Popover, Stack, Typography } from '@mui/material';
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import { useNavigate } from 'react-router-dom';
 import useNotifications from './useNotifications';
@@ -7,7 +9,7 @@ import { routeFor } from './notificationRouting';
 
 export default function NotificationBell() {
    const navigate = useNavigate();
-   const { unreadCount, items, loading, refreshItems, markRead, markAllRead } = useNotifications();
+   const { unreadCount, items, loading, error, refreshItems, markRead, markAllRead } = useNotifications();
    const [anchor, setAnchor] = useState(null);
 
    const handleOpen = e => {
@@ -36,10 +38,11 @@ export default function NotificationBell() {
                   <Button size='small' onClick={markAllRead} disabled={!unreadCount}>Mark all read</Button>
                </Stack>
                <Divider />
-               {loading ? (
-                  <Typography variant='body2' sx={{ p: 2 }}>Loading…</Typography>
-               ) : items.length === 0 ? (
-                  <Typography variant='body2' sx={{ p: 2 }} color='text.secondary'>You're all caught up.</Typography>
+               {loading && items && <LinearProgress aria-label='Refreshing notifications' />}
+               {error ? <LoadError message={error} onRetry={refreshItems} /> : loading && !items ? (
+                  <SectionSkeleton label='Loading notifications' />
+               ) : !items?.length ? (
+                  <EmptyState title="You're all caught up." />
                ) : (
                   <List dense disablePadding>
                      {items.map(item => (
@@ -50,7 +53,7 @@ export default function NotificationBell() {
                                  <Stack>
                                     <Typography variant='caption' color='text.secondary'>{item.body}</Typography>
                                     <Typography variant='caption' color='text.secondary'>
-                                       {new Date(item.created_at).toLocaleString()}
+                                       <TimestampText value={item.created_at} />
                                     </Typography>
                                  </Stack>
                               }

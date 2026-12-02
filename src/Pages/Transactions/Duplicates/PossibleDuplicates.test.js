@@ -45,6 +45,7 @@ it('shows the page title, groups the scan and flag controls, and puts history in
  for(const label of [/^Reason/,'Record ID','Original record ID (optional)','Include resolved reviews'])expect(controls.getByLabelText(label)).toBeInTheDocument();
  expect(screen.getByRole('table',{name:'Possible duplicate reviews'})).toHaveClass('MuiTable-stickyHeader');
  expect(screen.getByRole('heading',{name:'Review history'})).toBeVisible();
+ expect(screen.getByTitle('September 25, 2026 05:00 AM')).toHaveTextContent('Sep 25, 2026');
 });
 
 it('formats amounts and dates, and shows a missing amount as a dash rather than zero',async()=>{
@@ -72,3 +73,15 @@ it('labels the Record kind choices in words and still sends the stored kind',asy
 });
 
 it('shows client and reviewer names instead of raw IDs',async()=>{draw();expect(await screen.findByText('Ada Admin')).toBeVisible();expect(screen.getByText(/Client Nine/)).toBeVisible();expect(screen.queryByText(/User 2/)).not.toBeInTheDocument();});
+
+it('keeps the previous review during refresh and replaces the table after an empty result',async()=>{
+ draw();
+ expect(screen.getByRole('status',{name:'Loading possible duplicates'})).toBeVisible();
+ expect(await screen.findByRole('button',{name:'Review #3'})).toBeVisible();
+ duplicatesCall.mockResolvedValueOnce({status:200,duplicates:[]});
+ fireEvent.click(screen.getByLabelText('Include resolved reviews'));
+ expect(screen.getByRole('progressbar')).toBeVisible();
+ expect(screen.getByRole('button',{name:'Review #3'})).toBeVisible();
+ expect(await screen.findByText('No possible duplicates in this view.')).toBeVisible();
+ expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});

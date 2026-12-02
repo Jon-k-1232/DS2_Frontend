@@ -1,5 +1,6 @@
+import { LoadError } from '../../Components/Design/AsyncState';
 import React, { useState, useEffect, useContext, useMemo, useCallback } from 'react';
-import { Alert, Autocomplete, Button, TextField, Checkbox, Tooltip } from '@mui/material';
+import { Autocomplete, TextField, Checkbox, Tooltip } from '@mui/material';
 import { context } from '../../App';
 import { fetchExclusions } from '../../Services/ApiCalls/AnalyticsCalls';
 
@@ -127,9 +128,7 @@ export default function useExcludedCustomers() {
    const current = loadedAccount === accountID;
    const exclusionsError =
       current && loadWarning ? (
-         <Alert severity='warning' action={<Button color='inherit' size='small' onClick={() => setAttempt(n => n + 1)}>Retry</Button>}>
-            {loadWarning}
-         </Alert>
+         <LoadError message={loadWarning} onRetry={() => setAttempt(n => n + 1)} />
       ) : null;
 
    return { ready: ready && current, excludedIds: current ? excludedIds : [], filter, exclusionsError };

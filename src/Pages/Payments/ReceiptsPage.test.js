@@ -23,7 +23,7 @@ const selectTax=async()=>{
  fireEvent.change(screen.getByRole('combobox',{name:'Billing business'}),{target:{value:'2'}});
 };
 test('loading, empty state and legacy application entry remain distinct',async()=>{
- let finish;receiptCall.mockReturnValue(new Promise(resolve=>finish=resolve));mount();expect(screen.getByText('Loading receipts…')).toHaveAttribute('role','status');await act(async()=>finish({receipts:[],totalCount:0}));expect(screen.getByRole('alert')).toHaveTextContent('No receipts match');expect(screen.getByRole('link',{name:'Legacy payments & applications'})).toHaveAttribute('href','/payments/receipts/legacy');
+ let finish;receiptCall.mockReturnValue(new Promise(resolve=>finish=resolve));mount();expect(screen.getByRole('status',{name:'Loading receipts'})).toBeVisible();await act(async()=>finish({receipts:[],totalCount:0}));expect(screen.getByText(/No receipts match/)).toBeInTheDocument();expect(screen.getByRole('link',{name:'Legacy payments & applications'})).toHaveAttribute('href','/payments/receipts/legacy');
 });
 test('Payment receipts leaves the Receive payment shortcut in the side menu',async()=>{
  receiptCall.mockResolvedValue({receipts:[],totalCount:0});mount();
@@ -33,7 +33,7 @@ test('Payment receipts leaves the Receive payment shortcut in the side menu',asy
  expect(await screen.findByText('No receipts match this business. Receive a payment to record one.')).toBeInTheDocument();
 });
 test('failure is retryable and late business results cannot replace the current list',async()=>{
- let finish;receiptCall.mockRejectedValueOnce(new Error('Offline')).mockImplementationOnce(()=>new Promise(resolve=>finish=resolve)).mockResolvedValue({receipts:[{receipt_id:2,customer_id:7,display_name:'Client Two',amount:20,receipt_date:'2026-09-01'}],totalCount:1});mount();expect(await screen.findByRole('alert')).toHaveTextContent('Offline');fireEvent.click(screen.getByRole('button',{name:'Try again'}));await selectTax();await screen.findByRole('link',{name:'Receipt #2'});await act(async()=>finish({receipts:[],totalCount:0}));expect(screen.getByRole('link',{name:'Client Two'})).toHaveAttribute('href','/clients/7/receipts?entityId=3');expect(screen.queryByText(/No receipts match/)).not.toBeInTheDocument();
+ let finish;receiptCall.mockRejectedValueOnce(new Error('Offline')).mockImplementationOnce(()=>new Promise(resolve=>finish=resolve)).mockResolvedValue({receipts:[{receipt_id:2,customer_id:7,display_name:'Client Two',amount:20,receipt_date:'2026-09-01'}],totalCount:1});mount();expect(await screen.findByRole('alert')).toHaveTextContent('Offline');fireEvent.click(screen.getByRole('button',{name:'Retry'}));await selectTax();await screen.findByRole('link',{name:'Receipt #2'});await act(async()=>finish({receipts:[],totalCount:0}));expect(screen.getByRole('link',{name:'Client Two'})).toHaveAttribute('href','/clients/7/receipts?entityId=3');expect(screen.queryByText(/No receipts match/)).not.toBeInTheDocument();
  expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=2');
 });
 
@@ -91,7 +91,7 @@ test('each server page is shown on its own; a later page that fails leaves the e
  fireEvent.click(screen.getByRole('button',{name:/next page/i}));
  expect(await screen.findByText('Page two is offline')).toBeInTheDocument();
  // Retry reads only the page that failed.
- fireEvent.click(screen.getByRole('button',{name:'Try again'}));
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
  await screen.findByText('Page two is offline');
  expect(receiptCall.mock.calls.map(call=>call[0])).toEqual(['/receipts?page=1&limit=100','/receipts?page=2&limit=100','/receipts?page=2&limit=100']);
  fireEvent.click(screen.getByRole('button',{name:/previous page/i}));
@@ -142,7 +142,7 @@ test('a search covers the selected business, and a failed page can be retried',a
  expect(await screen.findByText(/Page two is offline.*The search is incomplete/,{},{timeout:5000})).toBeInTheDocument();
  expect(screen.queryByText('No receipts match this search.')).not.toBeInTheDocument();
  offline=false;
- fireEvent.click(screen.getByRole('button',{name:'Try again'}));
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
  await waitFor(()=>expect(shown()).toEqual(['Receipt #101']),{timeout:5000});
  expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=2&limit=100&entityId=2');
 },15000);

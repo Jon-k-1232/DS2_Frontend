@@ -243,7 +243,7 @@ test('review waits for the other businesses to answer, and a changed business cl
  const first=deferred();let asked=0;
  serveByBusiness(id=>id!==2?none():asked++?owing():first.promise);
  await enterPaymentFor('7');
- expect(await screen.findByText('Checking the client’s other businesses for open invoices…')).toBeVisible();
+ expect(await screen.findByRole('status',{name:'Checking the client’s other businesses for open invoices'})).toBeVisible();
  await waitFor(()=>expect(asked).toBe(1));
  expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();
  expect(screen.queryByText(/No open invoices/)).not.toBeInTheDocument();
@@ -267,7 +267,7 @@ test('a failed check of another business moves nothing and holds review until a 
  expect(screen.getByText('This client has open invoices in Advisory')).toBeVisible();
  expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();
  fail=false;
- fireEvent.click(screen.getByRole('button',{name:'Check again'}));
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
  expect(await screen.findByLabelText('Apply to INV-1')).toBeVisible();
  expect(screen.getByLabelText('Billing business')).toHaveValue('2');
 });
@@ -279,7 +279,7 @@ test('a failed business list holds review, and the check runs once the list load
  expect(await screen.findByText('No open invoices. The payment will remain as credit.')).toBeVisible();
  expect(lookups()).toEqual(['/open-obligations?customerId=7&entityId=1']);
  expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();
- fireEvent.click(screen.getByRole('button',{name:'Try again'}));
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
  expect(await screen.findByLabelText('Apply to INV-1')).toBeVisible();
  expect(screen.getByLabelText('Billing business')).toHaveValue('2');
 });
