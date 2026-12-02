@@ -60,11 +60,18 @@ it('shows history and download failures',async()=> {
    invoiceExceptionCall.mockResolvedValue({...base,events:[{history_id:1,created_at:'2026-09-24T12:00:00Z',actor_id:90013,event:'exception_reversed',detail:{reason:'NSF',payment_ids:[8],after_balance:500}}]});
    fetchFileDownload.mockRejectedValue(new Error('offline'));
    draw(); expect(await screen.findByText(/Payments 8.*Balance \$500.00/)).toBeInTheDocument();
+   expect(screen.getByTitle('September 24, 2026 05:00 AM')).toHaveTextContent('Sep 24, 2026');
    fireEvent.click(screen.getByRole('button',{name:/Reprint original/}));
    expect(await screen.findByText('Download failed. Please try again.')).toBeInTheDocument();
 });
-it('shows a history load error',async()=> {
-   invoiceExceptionCall.mockResolvedValue({status:500,message:'Unavailable'}); draw(); expect(await screen.findByText('Unavailable')).toBeInTheDocument();
+it('shows a skeleton, retries a failed read, and distinguishes an empty history', async () => {
+   invoiceExceptionCall.mockResolvedValueOnce({status:500,message:'Unavailable'}).mockResolvedValueOnce({...base,revisions:[]});
+   draw();
+   expect(screen.getByRole('status', {name:'Loading invoice history'})).toBeVisible();
+   expect(await screen.findByRole('alert')).toHaveTextContent('Unavailable');
+   expect(screen.queryByText('No invoice history recorded.')).not.toBeInTheDocument();
+   fireEvent.click(screen.getByRole('button', {name:'Retry'}));
+   expect(await screen.findByText('No invoice history recorded.')).toBeVisible();
 });
 it('reports the refreshed current balance after correction and shows cancellation evidence',async()=>{
  const onBalanceChange=jest.fn();

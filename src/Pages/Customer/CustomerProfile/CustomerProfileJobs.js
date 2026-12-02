@@ -1,3 +1,4 @@
+import { SectionSkeleton } from '../../../Components/Design/AsyncState';
 import { Stack } from '@mui/material';
 import ExpandableGrid from '../../../Components/DataGrids/ExpandableGrid';
 import { jobGridColumnOverrides } from '../../Jobs/NonBillableChip';
@@ -6,8 +7,7 @@ export default function CustomerProfileJobs({ profileData }) {
    const { customerJobData = {} } = profileData || {};
 
    if (!profileData || !profileData.customerJobData) {
-      // Render a loading indicator or an empty state here
-      return <div>Loading...</div>;
+      return <SectionSkeleton label='Loading jobs' />;
    }
 
    const displayColumnNames = [

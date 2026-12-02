@@ -1,5 +1,6 @@
+import { SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import React, { useState, useEffect, useContext, useCallback, useRef } from 'react';
-import { Stack, Alert, AlertTitle, Typography, Box, Button, Chip } from '@mui/material';
+import { Stack, LinearProgress, Alert, AlertTitle, Typography, Box, Button, Chip } from '@mui/material';
 import { DataGrid } from '@mui/x-data-grid';
 import dayjs from 'dayjs';
 import { context } from '../../../../App';
@@ -19,7 +20,7 @@ export default function UploadTab({ onCountsChanged }) {
    const [uploading, setUploading] = useState(false);
    const [feedback, setFeedback] = useState(null);
    const [processingNotice, setProcessingNotice] = useState(false);
-   const [files, setFiles] = useState([]);
+   const [files, setFiles] = useState(null);
    const [filesLoading, setFilesLoading] = useState(false);
    const [filesError, setFilesError] = useState('');
    const [pendingDelete, setPendingDelete] = useState(null);
@@ -174,14 +175,15 @@ export default function UploadTab({ onCountsChanged }) {
          {/* Uploaded files list */}
          <Box>
             <Typography variant='subtitle1' sx={{ mb: 1 }}>Uploaded Files</Typography>
+            {filesLoading && files && <LinearProgress aria-label='Refreshing uploaded files' />}
             {filesError ? (
                <LoadError message={filesError} onRetry={loadFiles} />
-            ) : (
+            ) : !files ? <SectionSkeleton label="Loading uploaded files" /> : (
                <DataGrid
                   rows={files}
                   columns={fileColumns}
                   getRowId={row => row.source_file}
-                  loading={filesLoading}
+                  localeText={{noRowsLabel: 'No uploaded files.', noResultsOverlayLabel: 'No files match these filters.'}}
                   pageSizeOptions={[10, 20]}
                   initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
                   autoHeight

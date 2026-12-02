@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { gridFor } from '../../../Services/listViews';
 import CustomerProfilePayments from './CustomerProfilePayments';
+import CustomerProfileJobs from './CustomerProfileJobs';
+import CustomerRetainers from './CustomerRetainers';
 import CustomerProfileTransactions from './CustomerProfileTransactions';
 
 jest.mock('../../Payments/ReceiptsPage', () => () => null);
@@ -48,4 +50,15 @@ test('the Receipts tab offers its hidden payment and client IDs', async () => {
       expect(header(name)).toBeInTheDocument();
    }
    expect(toggle('Billing entity ID')).not.toBeChecked();
+});
+
+test.each([
+   [CustomerProfileJobs, 'Loading jobs'],
+   [CustomerRetainers, 'Loading retainers'],
+   [CustomerProfileTransactions, 'Loading transactions'],
+   [CustomerProfilePayments, 'Loading payment applications']
+])('the profile tab waits for its first data with a named skeleton', (Tab, label) => {
+   mount(<Tab />);
+   expect(screen.getByRole('status', { name: label })).toBeVisible();
+   expect(screen.queryByRole('grid')).not.toBeInTheDocument();
 });

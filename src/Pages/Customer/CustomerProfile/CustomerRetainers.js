@@ -1,8 +1,9 @@
+import { EmptyState, SectionSkeleton } from '../../../Components/Design/AsyncState';
 import { useEffect, useState } from 'react';
 import { entitiesCall } from '../../../Services/ApiCalls/BillingEntitiesCalls';
 import RetainerEvents from './RetainerEvents';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Stack, Typography } from '@mui/material';
+import { Alert, Button, Stack } from '@mui/material';
 import ExpandableGrid from '../../../Components/DataGrids/ExpandableGrid';
 
 function EmptyLedger({ entityId }) {
@@ -16,15 +17,14 @@ function EmptyLedger({ entityId }) {
       return () => { current = false; };
    }, [entityId]);
 
-   return <Typography>No retainers or prepayments recorded for this client{entityId ? ` at ${business || `business #${entityId}`}` : ''}.</Typography>;
+   return <EmptyState title={`No retainers or prepayments recorded for this client${entityId ? ` at ${business || `business #${entityId}`}` : ''}.`} />;
 }
 
 export default function CustomerRetainers({ profileData, onChanged, entityId }) {
    const { customerRetainerData = {} } = profileData || {};
 
    if (!profileData || !profileData.customerRetainerData) {
-      // Render a loading indicator or an empty state here
-      return <div>Loading...</div>;
+      return <SectionSkeleton label='Loading retainers' />;
    }
 
    const displayColumnNames = [

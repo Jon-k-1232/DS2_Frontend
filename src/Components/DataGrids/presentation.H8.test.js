@@ -105,3 +105,8 @@ test.each([
   }
  }finally{spy.mockRestore();}
 });
+
+test('supplied client headers preserve common abbreviations', () => {
+ const [column] = presentationColumns([{field:'reference',headerName:'Customers AR WIP NSF ACH PDF CSV ID EIN PO'}]);
+ expect(column.headerName).toBe('Clients AR WIP NSF ACH PDF CSV ID EIN PO');
+});

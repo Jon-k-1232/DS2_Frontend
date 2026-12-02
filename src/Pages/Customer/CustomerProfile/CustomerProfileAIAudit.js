@@ -1,3 +1,4 @@
+import { EmptyState, SectionSkeleton } from '../../../Components/Design/AsyncState';
 import { Link } from 'react-router-dom';
 import { useEffect, useState, useContext, useCallback, useRef } from 'react';
 import LoadError from '../../../Components/LoadError';
@@ -13,7 +14,7 @@ import {
    TableCell,
    Paper,
    Chip,
-   CircularProgress,
+   LinearProgress,
    Alert
 } from '@mui/material';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
@@ -23,7 +24,7 @@ import AuditDetailDialog from '../../AccountAudit/AuditDetailDialog';
 import { accountAuditRunHint, canAccessAccountAudit } from '../../../Routes/AuditorProtectedAccess';
 import { canOpenPage } from '../../../Routes/SidebarRoutes';
 import { sameEntity } from '../../../Components/BillingEntities/EntityPicker';
-import { fmtDateTime, formatCurrency } from '../../AccountAudit/auditFormatters';
+import { fmtDate, formatCurrency } from '../../AccountAudit/auditFormatters';
 
 export default function CustomerProfileAIAudit({ profileData, entityId, isDefaultBusiness = false }) {
    const { loggedInUser } = useContext(context);
@@ -94,7 +95,8 @@ export default function CustomerProfileAIAudit({ profileData, entityId, isDefaul
 
             {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
 
-            {loadError ? <LoadError message={`Audit history could not be loaded. ${loadError}`} onRetry={load} /> : <Paper variant='outlined'>
+            {loading && loaded && <LinearProgress />}
+            {loadError ? <LoadError message={`Audit history could not be loaded. ${loadError}`} onRetry={load} /> : !loaded ? <SectionSkeleton label='Loading audit history' /> : !businessAudits.length ? <EmptyState title={`No audits yet for this client${entityId ? ' at this business' : ''}.`} /> : <Paper variant='outlined'>
                <Table size='small'>
                   <TableHead>
                      <TableRow>
@@ -107,25 +109,9 @@ export default function CustomerProfileAIAudit({ profileData, entityId, isDefaul
                      </TableRow>
                   </TableHead>
                   <TableBody>
-                     {loading && (
-                        <TableRow>
-                           <TableCell colSpan={6} align='center' sx={{ py: 4 }}>
-                              <CircularProgress size={24} />
-                           </TableCell>
-                        </TableRow>
-                     )}
-                     {!loading && loaded && businessAudits.length === 0 && (
-                        <TableRow>
-                           <TableCell colSpan={6} align='center' sx={{ py: 4, color: 'text.secondary' }}>
-                              No audits yet for this client{entityId ? ' at this business' : ''}.
-                           </TableCell>
-                        </TableRow>
-                     )}
-                     {!loading &&
-                        loaded &&
-                        businessAudits.map(a => (
+                     {businessAudits.map(a => (
                            <TableRow key={a.audit_id} hover>
-                              <TableCell>{fmtDateTime(a.created_at)}</TableCell>
+                              <TableCell>{fmtDate(a.created_at)}</TableCell>
                               <TableCell>{a.run_by_display_name}</TableCell>
                               <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
                                  {a.status === 'completed' ? formatCurrency(a.audit_balance) : '—'}

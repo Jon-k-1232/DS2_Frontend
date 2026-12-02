@@ -45,14 +45,14 @@ test('jump links identify both client grids and the receipt list follows the sel
    // Payments are received on the Payments screens, not from a client profile.
    const expectNoReceivePayment = () => expect(within(receipts).queryByRole('link', { name: 'Receive payment' })).not.toBeInTheDocument();
 
-   expect(await receiptRows().findByRole('link', { name: 'Receipt #31' })).toBeVisible();
+   expect(await within(receipts).findByRole('link', { name: 'Receipt #31' })).toBeVisible();
    expect(receiptRows().queryByRole('link', { name: 'Receipt #42' })).not.toBeInTheDocument();
    expect(within(receipts).queryByText('No receipts match this business.')).not.toBeInTheDocument();
    expectNoReceivePayment();
    expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=3&customerId=7');
 
    rerender(page(4));
-   expect(await receiptRows().findByRole('link', { name: 'Receipt #42' })).toBeVisible();
+   expect(await within(receipts).findByRole('link', { name: 'Receipt #42' })).toBeVisible();
    expect(receiptRows().queryByRole('link', { name: 'Receipt #31' })).not.toBeInTheDocument();
    expectNoReceivePayment();
    expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=4&customerId=7');

@@ -1,3 +1,4 @@
+import { EmptyState, SectionSkeleton } from '../../Components/Design/AsyncState';
 import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, formatDate } from '../../Components/Design';
 import { useEffect, useState, useContext, useCallback, useRef } from 'react';
 import { Link, useInRouterContext, useLocation } from 'react-router-dom';
@@ -101,8 +102,9 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
    const [hideZeroAppBalance, setHideZeroAppBalance] = useState(() => !initial.search);
    const [pageJumpInput, setPageJumpInput] = useState('');
    const [rows, setRows] = useState([]);
+   const [hasLoaded, setHasLoaded] = useState(false);
    const [pagination, setPagination] = useState({ totalPages: 1, totalCount: 0 });
-   const [loading, setLoading] = useState(false);
+   const [loading, setLoading] = useState(true);
    const [error, setError] = useState(null);
    // A failed customer list replaces the results; `error` is for audit runs.
    const [loadError, setLoadError] = useState(null);
@@ -137,6 +139,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
             token
          );
          if (revision !== loadRevision.current) return;
+         setHasLoaded(true);
          setRows(data.customers || []);
          setPagination(data.pagination || { totalPages: 1, totalCount: 0 });
       } catch (e) {
@@ -386,8 +389,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
 
             {/* Progress indicator while audit job runs */}
             {running && jobProgress && (
-               <Alert severity='info' icon={<CircularProgress size={20} />}>
-                  <Stack spacing={0.5}>
+               <Stack role='status' spacing={0.5}>
                      <Typography variant='body2'>
                         Running audits — {jobProgress.done} of {jobProgress.total} complete…
                      </Typography>
@@ -396,14 +398,15 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
                         value={jobProgress.total > 0 ? (jobProgress.done / jobProgress.total) * 100 : 0}
                         sx={{ borderRadius: 1 }}
                      />
-                  </Stack>
-               </Alert>
+               </Stack>
             )}
 
             {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
             {loadError && <LoadError message={loadError} onRetry={load} />}
 
-            {!loadError && (<>
+            {loading && (hasLoaded ? <LinearProgress aria-label='Refreshing clients' /> : <SectionSkeleton label='Loading clients' />)}
+            {!loadError && !loading && !rows.length && <EmptyState title='No clients match.' />}
+            {!loadError && rows.length > 0 && (<>
             <Paper variant='outlined' sx={{ maxHeight: '70vh', overflow: 'auto' }}>
                <Table size='small' stickyHeader>
                   <TableHead>
@@ -435,22 +438,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
                      </TableRow>
                   </TableHead>
                   <TableBody>
-                     {loading && (
-                        <TableRow>
-                           <TableCell colSpan={8} align='center' sx={{ py: 4 }}>
-                              <CircularProgress size={24} />
-                           </TableCell>
-                        </TableRow>
-                     )}
-                     {!loading && rows.length === 0 && (
-                        <TableRow>
-                           <TableCell colSpan={8} align='center' sx={{ py: 4, color: 'text.secondary' }}>
-                              No clients match.
-                           </TableCell>
-                        </TableRow>
-                     )}
-                     {!loading &&
-                        rows.map(r => (
+                     {rows.map(r => (
                            <TableRow key={r.customer_id} hover>
                               <TableCell padding='checkbox'>
                                  <Checkbox disabled={running} checked={selected.has(r.customer_id)} onChange={() => toggleRow(r.customer_id)} />

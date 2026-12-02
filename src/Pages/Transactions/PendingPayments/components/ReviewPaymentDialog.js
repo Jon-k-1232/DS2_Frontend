@@ -1,3 +1,4 @@
+import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import CustomerPicker,{useCustomerChoices} from '../../../../Components/Lookups/CustomerPicker';
 import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
 import React, { useState, useEffect, useContext, useRef } from 'react';
@@ -276,8 +277,8 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                         options={customerInvoices}
                         getOptionLabel={option => {
                            const num = option.invoice_number || `#${option.customer_invoice_id}`;
-                           const bal = Math.abs(option.remaining_balance_on_invoice || 0).toFixed(2);
-                           return `${num} — $${bal} remaining`;
+                           const balance = option.remaining_balance_on_invoice;
+                           return `${num} — ${formatMoney(balance == null ? null : Math.abs(balance))} remaining`;
                         }}
                         isOptionEqualToValue={(option, value) => option.customer_invoice_id === value?.customer_invoice_id}
                         renderInput={params => <TextField {...params} label='Invoice' variant='outlined' size='small' required />}

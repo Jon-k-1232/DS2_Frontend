@@ -1,3 +1,4 @@
+import { EmptyState, SectionSkeleton } from '../../../Components/Design/AsyncState';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, Chip, Container, GlobalStyles, LinearProgress, Link, Paper, Stack, Typography } from '@mui/material';
@@ -56,17 +57,18 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
    const [ackFlag, setAckFlag] = useState(null);
    const [notice, setNotice] = useState('');
    const revision = useRef(0);
+   const scope = JSON.stringify([accountID, userID, customerId, entityId, workThroughDate]);
 
    useEffect(() => {
       if (!allowed || !customerId) return undefined;
       const current = ++revision.current;
-      setExplained({ status: 'loading' });
+      setExplained(previous => ({ status: 'loading', scope, refreshing: previous.scope === scope && !!previous.data, data: previous.scope === scope ? previous.data : undefined }));
       setFlagged({ status: 'loading' });
       fetchAccountExplanation(accountID, userID, customerId, token, { entityId, workThroughDate }).then(result => {
          if (current !== revision.current) return;
          if (!result || result.status !== 200 || !Array.isArray(result.timeline)) {
             setExplained({ status: 'error', message: result?.message || 'Unable to explain this account. Please retry.' });
-         } else setExplained({ status: 'ready', data: result });
+         } else setExplained(previous => ({ status: 'ready', scope, data: result, refreshing: previous.refreshing }));
       });
       fetchIntegrityFlags(accountID, userID, customerId, token, { entityId }).then(result => {
          if (current !== revision.current) return;
@@ -75,7 +77,7 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
          } else setFlagged({ status: 'ready', flags: result.flags });
       });
       return () => { revision.current += 1; };
-   }, [allowed, customerId, entityId, workThroughDate, accountID, userID, token, reload]);
+   }, [allowed, customerId, entityId, workThroughDate, accountID, userID, token, reload, scope]);
 
    if (!allowed) {
       return (
@@ -101,7 +103,8 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
    const explainReady = explained.status === 'ready';
    const flagsReady = flagged.status === 'ready';
    const loading = explained.status === 'loading' || flagged.status === 'loading';
-   const data = explainReady ? explained.data : {};
+   const refreshing = loading && explained.scope === scope && explained.refreshing;
+   const data = explainReady || refreshing ? explained.data : {};
    const { statements, now } = splitTimeline(data.timeline);
    const numbers = Object.fromEntries(statements.filter(s => s.number).map(s => [s.invoiceId, s.number]));
    const showBusiness = new Set(statements.map(s => s.entityName).filter(Boolean)).size > 1;
@@ -138,14 +141,9 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
 
          {notice && <Alert severity='success' onClose={() => setNotice('')}>{notice}</Alert>}
 
-         {loading && (
-            <Stack role='status' aria-live='polite' spacing={1}>
-               <LinearProgress />
-               <Typography variant='body2'>Explaining this account…</Typography>
-            </Stack>
-         )}
+         {loading && (refreshing ? <LinearProgress aria-label='Refreshing explanation' /> : <SectionSkeleton label='Explaining this account' />)}
 
-         {!loading && (
+         {(!loading || refreshing) && (
             <>
                {explained.status === 'error' && <LoadError message={explained.message} onRetry={retry} />}
                {flagged.status === 'error' && <LoadError message={`Integrity flags could not be listed. ${flagged.message}`} onRetry={retry} />}
@@ -178,11 +176,11 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
                   </Paper>
                )}
 
-               {explainReady && (
+               {(explainReady || refreshing) && (
                   <>
                      <Box>
                         <Typography variant='h6'>How the balance came about</Typography>
-                        {!statements.length && <Typography variant='body2'>No statements have been issued for this client{inBusiness} yet.</Typography>}
+                        {!statements.length && <EmptyState title={`No statements have been issued for this client${inBusiness} yet.`} />}
                         <Box component='ol' sx={{ pl: 3, my: 1 }}>
                            {statements.map(entry => (
                               <Typography component='li' variant='body2' key={`${entry.entityId ?? ''}:${entry.invoiceId}`} sx={{ mb: 0.5 }}>
@@ -204,7 +202,7 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
                      <Box>
                         <Typography variant='h6'>What looks wrong</Typography>
                         {!groups.length && flagsReady && !flags.length && (
-                           <Alert severity='success'>Nothing to fix: no problems were found for this client{inBusiness}.</Alert>
+                           <EmptyState title={`Nothing to fix: no problems were found for this client${inBusiness}.`} />
                         )}
                         {!groups.length && flags.length > 0 && (
                            <Typography variant='body2'>No other problems were found, but billing stays blocked by the open flag{flags.length === 1 ? '' : 's'} above.</Typography>
@@ -212,7 +210,7 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
                         {!groups.length && !flags.length && flagged.status === 'error' && (
                            <Typography variant='body2'>No problems were found in the statements, but the integrity flags could not be checked, so this is not an all-clear. Retry above.</Typography>
                         )}
-                        {groups.map(group => (
+                        {!loading && groups.map(group => (
                            <Box key={group.severity} sx={{ mt: 1 }} data-testid={`issues-${group.severity}`}>
                               <Typography variant='subtitle1' fontWeight={600}>{SEVERITY_HEADINGS[group.severity]}</Typography>
                               <Stack spacing={1}>

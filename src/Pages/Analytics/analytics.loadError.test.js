@@ -97,8 +97,8 @@ test.each(reports)('%s: a failed first visit shows all clients, and Retry restor
    expect(screen.queryByText(noDefaults)).not.toBeInTheDocument();
 });
 
-// Billing performance already offers Refresh for a failed report and shows no figures then.
-test.each(reports.filter(([name]) => name !== 'Billing performance'))('%s: a failed report shows no figures, and Retry loads it', async (_, Page, fetch, __, loaded) => {
+// Every failed report can repeat the same read.
+test.each(reports)('%s: a failed report shows no figures, and Retry loads it', async (_, Page, fetch, __, loaded) => {
    api[fetch].mockRejectedValueOnce(new Error('Report unavailable'));
    mount(Page);
    expect(await screen.findByText('Report unavailable')).toBeInTheDocument();
@@ -118,4 +118,14 @@ test('a selection saved in this session still applies when the exclusion list fa
    expect(await screen.findByText('Acme')).toBeInTheDocument();
    expect(screen.getByText('The exclusion list could not be loaded. Your saved exclusions still apply.')).toBeInTheDocument();
    await waitFor(() => expect(api.fetchClientRates).toHaveBeenCalledWith(9001, 90013, expect.objectContaining({ exclude: [9] })));
+});
+
+test.each(reports)('%s uses a section skeleton until the first report arrives', async (_, Page, fetch, response, loaded) => {
+   let finish;
+   api[fetch].mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+   mount(Page);
+   await waitFor(() => expect(finish).toBeDefined());
+   expect(screen.getByRole('status', { name: /^Loading / })).toBeVisible();
+   finish(response);
+   expect(await screen.findByText(loaded)).toBeVisible();
 });

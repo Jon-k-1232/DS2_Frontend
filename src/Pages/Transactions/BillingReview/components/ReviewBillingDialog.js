@@ -1,3 +1,4 @@
+import { SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import useReviewReferences from '../../../../Components/Lookups/useReviewReferences';
 import { useContext, useId, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
@@ -11,18 +12,13 @@ import { applyHeldEntry, reprocessHeldEntryWithOverrides } from '../../../../Ser
 import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromResponse, responseListsUpdate, withResponseLists } from '../../../../Components/BillingRules/BillableBlockedNotice';
 import DialogFormContext, { useFormActionsRegistry } from '../../../../Components/Dialogs/DialogFormContext';
 
-const NA = 'Not Available';
+const NA = '—';
 const ALREADY_APPLIED = 'This held entry has already been applied and cannot be submitted again.';
 const APPLY_PENDING = 'This held entry is being submitted. Wait for that request to finish.';
 
 const NO_BUSINESS_MESSAGE = 'This entry has no billing business, so it cannot be priced or applied manually. Ask an admin to assign one under Business assignments, then refresh this list and open the entry again.';
 
-const _formatDay = d => {
-   if (!d) return NA;
-   const day = d instanceof Date ? d : String(d).slice(0, 10);
-   const shown = formatDate(day, { calendarDate: true });
-   return shown === '—' ? NA : shown;
-};
+const _formatDay = d => formatDate(d, { calendarDate: true });
 
 const HOLD_EXPLANATIONS = {
    no_matching_customer: "AI couldn't find a client in your list matching the tracker's company name (or first + last name).",
@@ -724,7 +720,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                    Two action buttons: Manual submission bypasses AI; Rerun AI processing re-runs the
                    orchestrator with the reviewer's overrides as trusted inputs. */}
                {customerData.referencesError && <Alert severity='warning'>{customerData.referencesError} Choose the client and job in the form to retry.</Alert>}
-               {locked ? <Alert severity='info'>{lockMessage(entry.timesheet_entry_id)}</Alert> :customerData.referencesLoading ? <Typography role='status'>Loading suggested client and jobs…</Typography> : <Time
+               {locked ? <Alert severity='info'>{lockMessage(entry.timesheet_entry_id)}</Alert> :customerData.referencesLoading ? <SectionSkeleton label='Loading suggested client and jobs' /> : <Time
                   key={entry.timesheet_entry_id}
                   customerData={customerData}
                   setCustomerData={setCustomerData}

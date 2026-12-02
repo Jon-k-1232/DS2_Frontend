@@ -45,7 +45,7 @@ test('offers both hidden invoice IDs, with the expand control on the invoice num
    const headers = screen.getAllByRole('columnheader').map(header => header.textContent).filter(Boolean);
    expect(headers).toEqual(['Invoice number']);
    fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
-   const ids = ['Customer invoice id', 'Parent invoice id'];
+   const ids = ['Client invoice ID', 'Parent invoice ID'];
    for (const name of ids) {
       const toggle = screen.getByRole('checkbox', { name });
       expect(toggle).not.toBeChecked();
@@ -53,7 +53,7 @@ test('offers both hidden invoice IDs, with the expand control on the invoice num
       expect(screen.getByRole('checkbox', { name })).toBeChecked();
       expect(screen.getByRole('columnheader', { name })).toBeVisible();
    }
-   fireEvent.keyDown(screen.getByRole('checkbox', { name: 'Parent invoice id' }), { key: 'Escape' });
+   fireEvent.keyDown(screen.getByRole('checkbox', { name: 'Parent invoice ID' }), { key: 'Escape' });
    rerender(statements({ ...profileData, customerInvoiceData: { ...profileData.customerInvoiceData } }));
    for (const name of ids) expect(screen.getByRole('columnheader', { name })).toBeVisible();
    const cell = screen.getByRole('cell', { name: /INV-7/ });
@@ -69,12 +69,12 @@ test('an unlisted ID column is offered in the Columns menu and starts hidden', a
       rows: treeGrid.rows.map(row => ({ ...row, billing_entity_id: 900101 }))
    } } };
    render(<MemoryRouter><CustomerProfileInvoices profileData={withEntity} /></MemoryRouter>);
-   expect(screen.queryByRole('columnheader', { name: 'Billing entity id' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('columnheader', { name: 'Billing entity ID' })).not.toBeInTheDocument();
    fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
-   const toggle = screen.getByRole('checkbox', { name: 'Billing entity id' });
+   const toggle = screen.getByRole('checkbox', { name: 'Billing entity ID' });
    expect(toggle).not.toBeChecked();
    fireEvent.click(toggle);
-   expect(await screen.findByRole('columnheader', { name: 'Billing entity id' })).toBeInTheDocument();
+   expect(await screen.findByRole('columnheader', { name: 'Billing entity ID' })).toBeInTheDocument();
    expect(screen.getByRole('cell', { name: '900101' })).toBeInTheDocument();
 });
 

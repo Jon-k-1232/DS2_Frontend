@@ -324,8 +324,8 @@ const expectJkaLegacyFigures = () => {
       ['Total Hours', '52.50'],
       ['Billable Hours', '40.50'],
       ['Non-Billable Hours', '12.00'],
-      ['Work entered value', '$8,100'],
-      ['Net issued', '$6,450']
+      ['Work entered value', '$8,100.00'],
+      ['Net issued', '$6,450.00']
    ]) {
       expect(cardValue(document.body, label)).toBe(value);
    }
@@ -334,16 +334,16 @@ const expectJkaLegacyFigures = () => {
    // The empty cells hold the hours bars.
    expect(legacyRows('By Work Description')).toEqual([
       ['Work', 'Hours', '', 'Net issued'],
-      ['Tax return preparation', '30.50', '', '$4,900'],
-      ['Bookkeeping', '22.00', '', '$1,550']
+      ['Tax return preparation', '30.50', '', '$4,900.00'],
+      ['Bookkeeping', '22.00', '', '$1,550.00']
    ]);
    expect(legacyRows('By Month')).toEqual([
       ['Jan', '', '29.50'],
       ['Feb', '', '23.00']
    ]);
    expect(legacyRows('Top Clients by Hours')).toEqual([
-      ['Client Gamma (#21)', '33.50', '$5,200'],
-      ['Client Delta (#22)', '19.00', '$1,250']
+      ['Client Gamma (#21)', '33.50', '$5,200.00'],
+      ['Client Delta (#22)', '19.00', '$1,250.00']
    ]);
    expect(legacyRows('Raw Tracker by Category')).toEqual([
       ['Client work', '46.50', ''],

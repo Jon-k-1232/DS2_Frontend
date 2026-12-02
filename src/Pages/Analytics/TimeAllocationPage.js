@@ -1,3 +1,5 @@
+import { formatMoney } from '../../Components/Design/gridFormatters';
+import { SectionSkeleton, EmptyState } from '../../Components/Design/AsyncState';
 import ReportingBasis from './ReportingBasis';
 import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup, formatQuantity, hoursColumn } from '../../Components/Design';
 import React, { useState, useEffect, useContext, useMemo } from 'react';
@@ -16,7 +18,6 @@ import {
    TableCell,
    TableBody,
    LinearProgress,
-   CircularProgress,
    Chip
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
@@ -27,20 +28,18 @@ import useExcludedCustomers from './useExcludedCustomers';
 import LoadError from '../../Components/LoadError';
 import DataGridTable from '../../Components/DataGrids/PaginationGrid';
 
-const fmtMoney = v => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 })}`);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 // Effort figures are exact: hours as the grids show them (so the categories
 // visibly add up to the total) and labor cost in cents.
-const effortMoney = v => (v == null ? '—' : Number(v).toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
 // labor_cost is null only when some of the row's cost is unknown.
-const laborCost = v => (v == null ? 'Unknown' : effortMoney(v));
+const laborCost = v => (v == null ? 'Unknown' : formatMoney(v));
 const share = v => (v == null ? '—' : `${v}%`);
 // Per-row cost labels. A row can mix priced and unpriced work: labor_cost is
 // then Unknown, but known_labor_cost still totals the priced part, which may
 // itself include estimated cost.
-const rowLaborCost = r => (r.labor_cost == null ? 'Unknown' : `${effortMoney(r.labor_cost)}${r.estimated_cost_count > 0 ? ' (estimated)' : ''}`);
-const rowKnownCost = r => `${effortMoney(r.known_labor_cost)}${r.estimated_cost_count > 0 ? ' (incl. estimated)' : ''}`;
+const rowLaborCost = r => (r.labor_cost == null ? 'Unknown' : `${formatMoney(r.labor_cost)}${r.estimated_cost_count > 0 ? ' (estimated)' : ''}`);
+const rowKnownCost = r => `${formatMoney(r.known_labor_cost)}${r.estimated_cost_count > 0 ? ' (incl. estimated)' : ''}`;
 // Names are not unique: the contract keys staff by user_id and clients by
 // customer_id. Shared names show the ID; a tracker name with no matched
 // employee (user_id null) is labelled as such.
@@ -101,8 +100,8 @@ const EffortSummary = ({ effort }) => {
    const definitions = effort.definitions || {};
    const estimated = s.estimated_cost_count > 0;
    const costHint = [
-      estimated ? `${s.estimated_cost_count.toLocaleString()} estimated ${s.estimated_cost_count === 1 ? 'entry' : 'entries'} (${effortMoney(s.estimated_labor_cost)}) priced from a historical rate or quantity-only hours.` : '',
-      s.unknown_cost_count > 0 ? `${s.unknown_cost_count.toLocaleString()} ${s.unknown_cost_count === 1 ? 'entry has' : 'entries have'} no known cost; the rest total ${effortMoney(s.known_labor_cost)}.` : ''
+      estimated ? `${s.estimated_cost_count.toLocaleString()} estimated ${s.estimated_cost_count === 1 ? 'entry' : 'entries'} (${formatMoney(s.estimated_labor_cost)}) priced from a historical rate or quantity-only hours.` : '',
+      s.unknown_cost_count > 0 ? `${s.unknown_cost_count.toLocaleString()} ${s.unknown_cost_count === 1 ? 'entry has' : 'entries have'} no known cost; the rest total ${formatMoney(s.known_labor_cost)}.` : ''
    ]
       .filter(Boolean)
       .join(' ');
@@ -163,7 +162,7 @@ const EffortDetails = ({ effort }) => {
                   <Typography variant='subtitle1' sx={{ mb: 1 }}>
                      Top clients by hours
                   </Typography>
-                  <Table size='small'>
+                  {topClients.length === 0 ? <EmptyState title='No records for this selection.' /> : <Table size='small'>
                      <TableHead>
                         <TableRow>
                            <TableCell>Client</TableCell>
@@ -184,7 +183,7 @@ const EffortDetails = ({ effort }) => {
                            </TableRow>
                         ))}
                      </TableBody>
-                  </Table>
+                  </Table>}
                </Paper>
             </Grid>
             <Grid item xs={12} md={6}>
@@ -192,7 +191,7 @@ const EffortDetails = ({ effort }) => {
                   <Typography variant='subtitle1' sx={{ mb: 1 }}>
                      Top work types by labor cost
                   </Typography>
-                  <Table size='small'>
+                  {!effort.topWorkTypesByCost?.length ? <EmptyState title='No work types for this selection.' /> : <Table size='small'>
                      <TableHead>
                         <TableRow>
                            <TableCell>Work type</TableCell>
@@ -213,7 +212,7 @@ const EffortDetails = ({ effort }) => {
                            </TableRow>
                         ))}
                      </TableBody>
-                  </Table>
+                  </Table>}
                </Paper>
             </Grid>
          </Grid>
@@ -250,7 +249,6 @@ export default function TimeAllocationPage() {
       let cancelled = false;
       const load = async () => {
          setLoading(true);
-         setData(null);
          setError(null);
          setLoadError(null);
          try {
@@ -285,7 +283,7 @@ export default function TimeAllocationPage() {
    const maxMonthHours = Math.max(1, ...(data?.monthly || []).map(r => r.billable_hours + r.nonbillable_hours));
    const maxTrackerHours = Math.max(1, ...(data?.trackerByCategory || []).map(r => r.hours));
    // The report body below shows exactly when this is true (same exclusions, error and loading checks).
-   const reportShown = !(!ready && exclusionsError) && !loadError && !loading && Boolean(data);
+   const reportShown = !(!ready && exclusionsError) && !loadError && Boolean(data);
    const summaryTiles = reportShown && (
       <StatTileGroup>
          <StatTile title='Total Hours' value={formatQuantity(data.summary.total_hours)} note={`${data.summary.entries.toLocaleString()} entries`}
@@ -294,9 +292,9 @@ export default function TimeAllocationPage() {
             explanation='Posted billable hours and their share of total posted hours.' />
          <StatTile title='Non-Billable Hours' value={formatQuantity(data.summary.nonbillable_hours)}
             explanation='Posted hours classified as non-billable.' />
-         <StatTile title='Work entered value' value={fmtMoney(data.summary.work_entered_value)}
+         <StatTile title='Work entered value' value={formatMoney(data.summary.work_entered_value)}
             explanation='Value of work entered, including unissued work.' />
-         <StatTile title='Net issued' value={fmtMoney(data.summary.billed_amount)}
+         <StatTile title='Net issued' value={formatMoney(data.summary.billed_amount)}
             explanation='Net issued amount based on statement and correction dates.' />
       </StatTileGroup>
    );
@@ -341,13 +339,12 @@ export default function TimeAllocationPage() {
 
          {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
          {exclusionsError}
+         {loading && data && <LinearProgress aria-label='Refreshing time allocation' />}
 
          {!ready && exclusionsError ? null : loadError ? (
             <LoadError message={loadError} onRetry={() => setAttempt(n => n + 1)} />
-         ) : loading || !data ? (
-            <Stack alignItems='center' justifyContent='center' sx={{ height: 300 }}>
-               <CircularProgress />
-            </Stack>
+         ) : !data ? (
+            <SectionSkeleton label='Loading time allocation' />
          ) : (
             <>
                {data.effort && <EffortDetails effort={data.effort} />}
@@ -360,7 +357,7 @@ export default function TimeAllocationPage() {
                         <Typography variant='subtitle1' sx={{ mb: 1 }}>
                            By Work Description
                         </Typography>
-                        <Table size='small'>
+                        {data.byWorkDescription.length === 0 ? <EmptyState title='No records for this selection.' /> : <Table size='small'>
                            <TableHead>
                               <TableRow>
                                  <TableCell>Work</TableCell>
@@ -377,11 +374,11 @@ export default function TimeAllocationPage() {
                                     <TableCell>
                                        <HoursBar value={r.hours} max={maxDescHours} />
                                     </TableCell>
-                                    <TableCell align='right'>{fmtMoney(r.billed_amount)}</TableCell>
+                                    <TableCell align='right'>{formatMoney(r.billed_amount)}</TableCell>
                                  </TableRow>
                               ))}
                            </TableBody>
-                        </Table>
+                        </Table>}
                      </Paper>
                   </Grid>
 
@@ -391,7 +388,7 @@ export default function TimeAllocationPage() {
                            <Typography variant='subtitle1' sx={{ mb: 1 }}>
                               By Month
                            </Typography>
-                           <Table size='small'>
+                           {data.monthly.length === 0 ? <EmptyState title='No records for this selection.' /> : <Table size='small'>
                               <TableBody>
                                  {data.monthly.map(r => (
                                     <TableRow key={r.month}>
@@ -403,7 +400,7 @@ export default function TimeAllocationPage() {
                                     </TableRow>
                                  ))}
                               </TableBody>
-                           </Table>
+                           </Table>}
                         </Paper>
                      </Stack>
                   </Grid>
@@ -414,7 +411,7 @@ export default function TimeAllocationPage() {
                         <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 1 }}>
                            Everything logged in the time tracker for {year}, including held/unprocessed rows — may differ from finalized transactions above.
                         </Typography>
-                        <Table size='small'>
+                        {data.trackerByCategory.length === 0 ? <EmptyState title='No records for this selection.' /> : <Table size='small'>
                            <TableBody>
                               {data.trackerByCategory.map(r => (
                                  <TableRow key={r.category}>
@@ -426,7 +423,7 @@ export default function TimeAllocationPage() {
                                  </TableRow>
                               ))}
                            </TableBody>
-                        </Table>
+                        </Table>}
                      </Paper>
                   </Grid>
 
@@ -435,17 +432,17 @@ export default function TimeAllocationPage() {
                         <Typography variant='subtitle1' sx={{ mb: 1 }}>
                            Top Clients by Hours
                         </Typography>
-                        <Table size='small'>
+                        {data.byCustomer.length === 0 ? <EmptyState title='No records for this selection.' /> : <Table size='small'>
                            <TableBody>
                               {data.byCustomer.map(r => (
                                  <TableRow key={r.customer_id}>
                                     <TableCell>{r.customer} (#{r.customer_id})</TableCell>
                                     <TableCell align='right'>{formatQuantity(r.hours)}</TableCell>
-                                    <TableCell align='right'>{fmtMoney(r.billed_amount)}</TableCell>
+                                    <TableCell align='right'>{formatMoney(r.billed_amount)}</TableCell>
                                  </TableRow>
                               ))}
                            </TableBody>
-                        </Table>
+                        </Table>}
                      </Paper>
                   </Grid>
                </Grid>

@@ -1,5 +1,6 @@
+import { LoadError, SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import React, { useState, useContext, useRef } from 'react';
-import { Stack, Alert, Button } from '@mui/material';
+import { Stack, LinearProgress, Alert } from '@mui/material';
 import { DataGrid } from '@mui/x-data-grid';
 import usePendingPaymentList from '../usePendingPaymentList';
 import { context } from '../../../../App';
@@ -74,8 +75,9 @@ export default function NewPaymentsTab({ customerData, setCustomerData, onCounts
       <Stack spacing={2}>
          {feedback && <Alert severity={feedback.type} onClose={() => setFeedback(null)}>{feedback.message}</Alert>}
 
-         {error && <Alert severity='error' action={<Button variant='outlined' onClick={loadData}>Reload payments</Button>}>{error}</Alert>}
-         {!error && <DataGrid
+         {error && <LoadError message={error} onRetry={loadData} />}
+         {loading && (rows ? <LinearProgress aria-label='Refreshing payments' /> : <SectionSkeleton label='Loading payments' />)}
+         {!error && rows && <DataGrid
             localeText={{noRowsLabel: 'No new payments to review. Use Upload to add a payment file.', noResultsOverlayLabel: 'No payments match these filters.'}}
             rows={rows}
             columns={columns}
@@ -85,7 +87,6 @@ export default function NewPaymentsTab({ customerData, setCustomerData, onCounts
             pageSizeOptions={[10, 20, 50]}
             rowCount={totalCount}
             paginationMode='server'
-            loading={loading}
             onRowClick={handleRowClick}
             autoHeight
             sx={{

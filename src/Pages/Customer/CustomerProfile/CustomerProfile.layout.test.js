@@ -237,7 +237,7 @@ describe('the recurring plan section', () => {
       await screen.findByText('$125.00');
       expect(detail('Recurring client')).toBe('Yes');
       expect(screen.getByText('$40.00')).toBeVisible();
-      expect(screen.getAllByRole('definition', { name: 'Recurring end' }).map(end => end.textContent)).toEqual(['N/A', 'Dec 31, 2026']);
+      expect(screen.getAllByRole('definition', { name: 'Recurring end' }).map(end => end.textContent)).toEqual(['—', 'Dec 31, 2026']);
       view.unmount();
 
       renderProfile(5, client, undefined, { isDefault: true });

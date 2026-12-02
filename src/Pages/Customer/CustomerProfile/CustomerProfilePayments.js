@@ -1,3 +1,4 @@
+import { SectionSkeleton } from '../../../Components/Design/AsyncState';
 import ReceiptsPage from '../../Payments/ReceiptsPage';
 import { Link, Stack, Typography } from '@mui/material';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
@@ -32,7 +33,7 @@ export default function CustomerProfilePayments({ profileData, entityId, default
          </Stack>
          <section aria-labelledby='payment-applications'>
             <Typography id='payment-applications' component='h2' variant='h6'>Payment applications and legacy entries</Typography>
-            <DataGridTable tableData={filteredGrid} />
+            {profileData?.customerPaymentData ? <DataGridTable tableData={filteredGrid} /> : <SectionSkeleton label='Loading payment applications' />}
          </section>
          <section id='receipts' aria-label='Receipts'>
             <ReceiptsPage key={`${profileData?.customerData?.customerData?.customer_id}:${entityId || 'all'}`} customerId={profileData?.customerData?.customerData?.customer_id} billingEntityId={entityId} defaultEntityId={defaultEntityId}/>

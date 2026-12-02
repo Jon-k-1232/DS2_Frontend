@@ -139,3 +139,21 @@ The order is always Cancel (text, left) then confirm (contained, right).
 confirmations that destroy nothing, such as 'Finalize' or 'Send invoice'. `busy` disables both buttons while the action
 runs. `confirmDisabled` disables only the confirm button (for example, when a blocker turns up after the dialog
 opened), so Cancel stays usable.
+
+## 7. Async states
+
+Use `SectionSkeleton` on the first read of a page or tab. During a background refresh, keep the previous rows visible
+and place a `LinearProgress` above the table. After a successful read with zero rows, replace the table and its
+pagination with `EmptyState`. A DataGrid can show the empty message through its `localeText` instead.
+Show read failures with `LoadError` and wire Retry to the failed read. Never use an Alert for loading or empty states,
+or `window.alert` for feedback.
+
+## 8. Form feedback
+
+Place form-level Alerts directly above the footer. Keep an error visible until the next edit or submit.
+
+## 9. Value formatting
+
+Use `formatMoney`, `formatDate` and `formatQuantity` from `gridFormatters.js` for values in grids, summaries,
+tables and other read-only text. Pass the DATE column's field name to `formatDate`, or use `{ calendarDate: true }`
+for a calendar day. Show an em dash (—) for a missing value. Keep form inputs and request values in their original format.

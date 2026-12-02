@@ -30,6 +30,7 @@ afterEach(()=>jest.restoreAllMocks());
 
 test.each(cases)('%s import list explains an empty result and uses business labels',async(status,Component,message)=>{
  mount(Component);
+ expect(screen.getByRole('status',{name:'Loading payments'})).toBeVisible();
  expect(await screen.findByText(message)).toBeVisible();
  expect(screen.getByRole('columnheader',{name:'Name on payment'})).toBeVisible();
  expect(screen.getByRole('columnheader',{name:'Matched client'})).toBeVisible();
@@ -41,7 +42,7 @@ test.each(cases)('%s import read failure is not an empty list and reload recover
  expect(await screen.findByRole('alert')).toHaveTextContent('Payments could not be loaded. Reload the list to try again.');
  expect(screen.queryByText(message)).not.toBeInTheDocument();
  expect(screen.queryByRole('grid')).not.toBeInTheDocument();
- fireEvent.click(screen.getByRole('button',{name:'Reload payments'}));
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
  expect(await screen.findByText(message)).toBeVisible();
  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
  expect(fetchPendingPayments).toHaveBeenCalledTimes(2);
@@ -64,6 +65,8 @@ test('loading page two preserves the selected page instead of resetting to page 
  mount(AllPaymentsTab);expect(await screen.findByText('First payer 0')).toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'Go to next page'}));
  await waitFor(()=>expect(fetchPendingPayments).toHaveBeenCalledTimes(2));
+ expect(screen.getByRole('progressbar',{name:'Refreshing payments'})).toBeVisible();
+ expect(screen.getByText('First payer 0')).toBeVisible();
  await act(async()=>finishSecond({payments:[{payment_id:21,customer_name:'Second page payer'}],pagination:{totalItems:21}}));
  expect(await screen.findByText('Second page payer')).toBeVisible();
  expect(screen.queryByText('First payer 0')).not.toBeInTheDocument();

@@ -1,3 +1,6 @@
+import { gridLocaleText } from '../../Components/DataGrids/presentationColumns';
+import { formatMoney, formatQuantity } from '../../Components/Design/gridFormatters';
+import { EmptyState, SectionSkeleton } from '../../Components/Design/AsyncState';
 import ReportingBasis from './ReportingBasis';
 import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup } from '../../Components/Design';
 import React, { useState, useEffect, useContext, useMemo, useRef } from 'react';
@@ -19,7 +22,7 @@ import {
    TableRow,
    TableCell,
    TableBody,
-   CircularProgress,
+   LinearProgress,
    Tooltip
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
@@ -31,8 +34,6 @@ import useExcludedCustomers from './useExcludedCustomers';
 import ConfirmDialog from '../../Components/Dialogs/ConfirmDialog';
 import LoadError from '../../Components/LoadError';
 
-const fmtMoney = v => (v == null ? '—' : `$${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-const fmtRate = v => (v == null ? '—' : `$${Number(v).toFixed(2)}`);
 const fmtPct = v => (v == null ? '—' : `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`);
 
 /**
@@ -67,7 +68,6 @@ export default function ClientRatesPage() {
       let cancelled = false;
       const load = async () => {
          setLoading(true);
-         setData(null);
          setError(null);
          setLoadError(null);
          try {
@@ -91,6 +91,7 @@ export default function ClientRatesPage() {
    const years = useMemo(() => data?.years || [], [data]);
    const firm = data?.firm;
 
+   const detailYears = years.filter(year => detailClient?.years[year]);
    const suggestionFormula = firm?.suggestion_formula;
    const marginDefinition = data?.definitions?.margin || 'Net issued for the cohort minus the cost of its labor. Margin is unavailable when labor cost is unknown.';
 
@@ -120,15 +121,15 @@ export default function ClientRatesPage() {
          headerName: `${y} Rate`,
          width: 110,
          type: 'number',
-         valueFormatter: params => fmtRate(params.value),
+         valueFormatter: params => formatMoney(params.value),
          renderCell: params => {
             const hours = params.row.years[y]?.hours ?? 0;
             const rateText = hours > 0
                ? `, while the rate is the time portion of that year's issued statements divided by their ${hours} supporting hours.`
                : ". The rate is unavailable because that year's issued statements have no supporting hours.";
             return (
-               <Tooltip title={`Billed ${fmtMoney(params.row[`billed_${y}`])} is all net billing dated in the year${rateText}`}>
-                  <span>{fmtRate(params.value)}</span>
+               <Tooltip title={`Billed ${formatMoney(params.row[`billed_${y}`])} is all net billing dated in the year${rateText}`}>
+                  <span>{formatMoney(params.value)}</span>
                </Tooltip>
             );
          }
@@ -148,7 +149,7 @@ export default function ClientRatesPage() {
             headerName: 'Agreed',
             width: 95,
             type: 'number',
-            valueFormatter: params => fmtRate(params.value)
+            valueFormatter: params => formatMoney(params.value)
          },
          {
             field: 'rate_variance_last',
@@ -157,7 +158,7 @@ export default function ClientRatesPage() {
             type: 'number',
             renderCell: params => (
                <Tooltip describeChild title='Effective hourly rate minus the agreed hourly rate for the last full year.'>
-                  <Box component='span' tabIndex={params.tabIndex} sx={{ color: params.value == null ? 'inherit' : params.value < 0 ? 'error.main' : 'success.main' }}>{fmtRate(params.value)}</Box>
+                  <Box component='span' tabIndex={params.tabIndex} sx={{ color: params.value == null ? 'inherit' : params.value < 0 ? 'error.main' : 'success.main' }}>{formatMoney(params.value)}</Box>
                </Tooltip>
             )
          },
@@ -171,7 +172,7 @@ export default function ClientRatesPage() {
             type: 'number',
             renderCell: params => (
                <Tooltip describeChild title={marginDefinition}>
-                  <Box component='span' tabIndex={params.tabIndex} sx={{ color: params.value < 0 ? 'error.main' : 'inherit' }}>{fmtMoney(params.value)}</Box>
+                  <Box component='span' tabIndex={params.tabIndex} sx={{ color: params.value < 0 ? 'error.main' : 'inherit' }}>{formatMoney(params.value)}</Box>
                </Tooltip>
             )
          },
@@ -180,10 +181,10 @@ export default function ClientRatesPage() {
             headerName: `Suggested ${new Date().getFullYear()}`,
             width: 140,
             type: 'number',
-            valueFormatter: params => fmtRate(params.value),
+            valueFormatter: params => formatMoney(params.value),
             renderCell: params => (
                <Tooltip describeChild title={suggestionFormula}>
-                  <span tabIndex={params.tabIndex}>{fmtRate(params.value)}</span>
+                  <span tabIndex={params.tabIndex}>{formatMoney(params.value)}</span>
                </Tooltip>
             )
          }
@@ -224,9 +225,9 @@ export default function ClientRatesPage() {
             subtitle='Issued cohort hourly rate per client and year. Work entered and estimated costs are shown separately.'
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
-         {firm && (
+         {!loadError && firm && (
             <StatTileGroup>
-               <StatTile title={`Firm median rate ${firm.last_full_year}`} value={fmtRate(firm.years?.[firm.last_full_year]?.median_rate)}
+               <StatTile title={`Firm median rate ${firm.last_full_year}`} value={formatMoney(firm.years?.[firm.last_full_year]?.median_rate)}
                   explanation='Median effective hourly rate across clients for the last full year.' />
                <StatTile title='Median YoY rate growth' value={fmtPct(firm.median_yoy_pct)}
                   explanation={['The median percentage change in effective rate for clients with a nonzero rate in both of the last two full years; 0% is shown when no client qualifies.', suggestionFormula && `Suggested rate = ${suggestionFormula}`].filter(Boolean).join(' ')}
@@ -262,17 +263,17 @@ export default function ClientRatesPage() {
 
          {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
          {exclusionsError}
+         {loading && data && <LinearProgress aria-label='Refreshing client rates' />}
 
          {!ready && exclusionsError ? null : loadError ? (
             <LoadError message={loadError} onRetry={() => setReloadTick(t => t + 1)} />
          ) : (
             <Box sx={{ height: 640, width: '100%' }}>
-               {loading ? (
-                  <Stack alignItems='center' justifyContent='center' sx={{ height: '100%' }}>
-                     <CircularProgress />
-                  </Stack>
+               {loading && !data ? (
+                  <SectionSkeleton label='Loading client rates' />
                ) : (
                   <DataGrid
+                     localeText={gridLocaleText()}
                      rows={rows}
                      columns={columns}
                      density='compact'
@@ -289,7 +290,7 @@ export default function ClientRatesPage() {
             <DialogTitle id='client-rate-history-title'>{detailClient?.display_name} — billing history</DialogTitle>
             <DialogContent>
                {agreementError && <Alert severity='error' sx={{ mb: 2 }} onClose={() => setAgreementError(null)}>{agreementError}</Alert>}
-               <Table size='small'>
+               {!detailYears.length ? <EmptyState title='No billing history for this client.' /> : <Table size='small'>
                   <TableHead>
                      <TableRow>
                         <TableCell>Year</TableCell>
@@ -307,32 +308,29 @@ export default function ClientRatesPage() {
                      </TableRow>
                   </TableHead>
                   <TableBody>
-                     {detailClient &&
-                        years
-                           .filter(y => detailClient.years[y])
-                           .map(y => {
+                     {detailYears.map(y => {
                               const r = detailClient.years[y];
                               return (
                                  <TableRow key={y}>
                                     <TableCell>{y}</TableCell>
-                                    <TableCell align='right'>{r.hours}</TableCell>
-                                    <TableCell align='right'>{fmtMoney(r.time_billed)}</TableCell>
-                                    <TableCell align='right'>{fmtMoney(r.charges_billed)}</TableCell>
-                                    <TableCell align='right'>{fmtMoney(r.total_billed)}</TableCell><TableCell align='right'>{fmtMoney(r.work_entered_value)}</TableCell><TableCell>{r.cost_status || 'unknown'} ({r.estimated_cost_count || 0} estimated / {r.unknown_cost_count || 0} unknown)</TableCell>
-                                    <TableCell align='right'>{fmtMoney(r.writeoffs)}</TableCell>
+                                    <TableCell align='right'>{formatQuantity(r.hours)}</TableCell>
+                                    <TableCell align='right'>{formatMoney(r.time_billed)}</TableCell>
+                                    <TableCell align='right'>{formatMoney(r.charges_billed)}</TableCell>
+                                    <TableCell align='right'>{formatMoney(r.total_billed)}</TableCell><TableCell align='right'>{formatMoney(r.work_entered_value)}</TableCell><TableCell>{r.cost_status || 'unknown'} ({r.estimated_cost_count || 0} estimated / {r.unknown_cost_count || 0} unknown)</TableCell>
+                                    <TableCell align='right'>{formatMoney(r.writeoffs)}</TableCell>
                                     <TableCell align='right'>{r.realization_pct == null ? '—' : `${r.realization_pct}%`}</TableCell>
-                                    <TableCell align='right'>{fmtRate(r.effective_rate)}</TableCell>
-                                    <TableCell align='right'>{fmtRate(r.agreed_rate)}</TableCell>
+                                    <TableCell align='right'>{formatMoney(r.effective_rate)}</TableCell>
+                                    <TableCell align='right'>{formatMoney(r.agreed_rate)}</TableCell>
                                     <TableCell align='right' sx={{ color: r.rate_variance == null ? 'inherit' : r.rate_variance < 0 ? 'error.main' : 'success.main' }}>
-                                       {fmtRate(r.rate_variance)}
+                                       {formatMoney(r.rate_variance)}
                                     </TableCell>
-                                    <TableCell align='right' sx={{ color: r.margin != null && r.margin < 0 ? 'error.main' : 'inherit' }}>{fmtMoney(r.margin)}</TableCell>
+                                    <TableCell align='right' sx={{ color: r.margin != null && r.margin < 0 ? 'error.main' : 'inherit' }}>{formatMoney(r.margin)}</TableCell>
                                     <TableCell align='right'>{r.firm_percentile == null ? '—' : `${r.firm_percentile}`}</TableCell>
                                  </TableRow>
                               );
                            })}
                   </TableBody>
-               </Table>
+               </Table>}
                <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>
                   Realization = cohort net issued ÷ the same work’s standard value. Margin uses captured labor rates; estimated and unknown costs are identified. Firm %ile compares this client's issued rate against all
                   clients with ≥1 hour that year.
@@ -387,7 +385,7 @@ export default function ClientRatesPage() {
          {pendingAgreement && (
             <ConfirmDialog
                title='Save agreed rate'
-               description={`Save an agreed rate of ${fmtRate(pendingAgreement.agreedRate)}/hr for ${pendingAgreement.clientName} for ${pendingAgreement.year}?`}
+               description={`Save an agreed rate of ${formatMoney(pendingAgreement.agreedRate)}/hr for ${pendingAgreement.clientName} for ${pendingAgreement.year}?`}
                confirmLabel='Save rate'
                confirmColor='primary'
                busy={savingAgreement}

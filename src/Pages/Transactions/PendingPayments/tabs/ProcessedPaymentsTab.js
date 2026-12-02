@@ -1,5 +1,6 @@
+import { LoadError, SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import React, { useMemo, useState } from 'react';
-import { Stack, Alert, Button, TextField, Autocomplete, Dialog, DialogTitle, DialogContent, DialogActions, IconButton } from '@mui/material';
+import { Stack, LinearProgress, Button, TextField, Autocomplete, Dialog, DialogTitle, DialogContent, DialogActions, IconButton } from '@mui/material';
 import { ThemeProvider, useTheme } from '@mui/material/styles';
 import { FilterToolbar } from '../../../../Components/Design';
 import CloseIcon from '@mui/icons-material/Close';
@@ -69,8 +70,9 @@ export default function ProcessedPaymentsTab() {
             />
          </FilterToolbar>
 
-         {error && <Alert severity='error' action={<Button variant='outlined' onClick={loadData}>Reload payments</Button>}>{error}</Alert>}
-         {!error && <ThemeProvider theme={gridTheme}><DataGrid
+         {error && <LoadError message={error} onRetry={loadData} />}
+         {loading && (rows ? <LinearProgress aria-label='Refreshing payments' /> : <SectionSkeleton label='Loading payments' />)}
+         {!error && rows && <ThemeProvider theme={gridTheme}><DataGrid
             localeText={{noRowsLabel: 'No processed payments for this month. Choose another month to see earlier payments.', noResultsOverlayLabel: 'No payments match these filters.'}}
             rows={rows}
             columns={columns}
@@ -80,7 +82,6 @@ export default function ProcessedPaymentsTab() {
             pageSizeOptions={[10, 20, 50]}
             rowCount={totalCount}
             paginationMode='server'
-            loading={loading}
             slotProps={{ pagination: { ActionsComponent: OutlinedPaginationActions } }}
             autoHeight
          /></ThemeProvider>}

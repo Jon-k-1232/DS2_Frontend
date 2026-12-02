@@ -15,6 +15,8 @@ it('blocks selected audits while replacement data loads and after a failed read'
  await screen.findByText('First client');fireEvent.click(screen.getAllByRole('checkbox')[1]);
  expect(screen.getByRole('button',{name:'Audit selected (1)'})).toBeEnabled();search('Second');
  await waitFor(()=>expect(reject).toBeDefined());expect(screen.getByRole('button',{name:'Audit selected (1)'})).toBeDisabled();
+ expect(screen.getByRole('progressbar',{name:'Refreshing clients'})).toBeVisible();
+ expect(screen.getByText('First client')).toBeVisible();
  await act(async()=>reject(new Error('Cannot load current balances')));
  expect(await screen.findByText('Cannot load current balances')).toBeVisible();expect(screen.getByRole('button',{name:'Audit selected (1)'})).toBeDisabled();
  expect(screen.queryByText('First client')).not.toBeInTheDocument();expect(runAccountAudits).not.toHaveBeenCalled();
@@ -47,7 +49,7 @@ it('formats the filtered client count and explains the audit date and balance di
  expect(await screen.findByRole('group', {name: 'Clients'})).toHaveTextContent('1,200');
  const date = screen.getByText('Jan 3, 2025');
  fireEvent.mouseOver(date);
- expect(await screen.findByRole('tooltip')).toHaveTextContent(new Date(lastAudit).toLocaleString());
+ expect(await screen.findByRole('tooltip')).toHaveTextContent('January 3, 2025 10:25 AM');
  fireEvent.mouseLeave(date);
  await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
  fireEvent.mouseOver(screen.getByText('$5.00'));

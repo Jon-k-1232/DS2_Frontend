@@ -1,3 +1,4 @@
+import { LoadError, SectionSkeleton } from '../../Components/Design/AsyncState';
 import { useEffect, useState, useContext, useRef } from 'react';
 import {
    Dialog,
@@ -26,6 +27,8 @@ export default function AuditDetailDialog({ auditId, open, onClose }) {
    const { accountID, userID, token } = loggedInUser;
    const [audit, setAudit] = useState(null);
    const [loading, setLoading] = useState(false);
+   const [readError, setReadError] = useState('');
+   const [attempt, setAttempt] = useState(0);
    const [error, setError] = useState(null);
    const printRef = useRef(null);
 
@@ -33,18 +36,21 @@ export default function AuditDetailDialog({ auditId, open, onClose }) {
       if (!open || !auditId) return;
       let cancelled = false;
       setLoading(true);
+      setAudit(null);
+      setReadError('');
       setError(null);
       fetchAccountAuditDetail(auditId, accountID, userID, token)
          .then(d => {
             if (cancelled) return;
+            if (!d?.audit) throw new Error(d?.message || 'Failed to load audit.');
             setAudit(d.audit);
          })
-         .catch(e => !cancelled && setError(e.message || 'Failed to load audit.'))
+         .catch(e => !cancelled && setReadError(e.message || 'Failed to load audit.'))
          .finally(() => !cancelled && setLoading(false));
       return () => {
          cancelled = true;
       };
-   }, [auditId, open, accountID, userID, token]);
+   }, [auditId, open, accountID, userID, token, attempt]);
 
    const [pdfDownloading, setPdfDownloading] = useState(false);
    const handleOpenPdf = async () => {
@@ -101,11 +107,8 @@ export default function AuditDetailDialog({ auditId, open, onClose }) {
             </IconButton>
          </DialogTitle>
          <DialogContent dividers>
-            {loading && (
-               <Stack alignItems='center' sx={{ py: 4 }}>
-                  <CircularProgress />
-               </Stack>
-            )}
+            {loading && <SectionSkeleton label='Loading audit' />}
+            {readError && <LoadError message={readError} onRetry={()=>setAttempt(n=>n+1)} />}
             {error && <Typography color='error'>{error}</Typography>}
             {audit && (
                <>
