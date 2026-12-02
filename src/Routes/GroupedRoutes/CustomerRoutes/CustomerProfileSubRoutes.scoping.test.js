@@ -118,7 +118,7 @@ test.each(['', '/overview'])('/clients/7%s opens Statements below the summary an
    expect(screen.getByTestId('where')).toHaveTextContent('/clients/7/statements?entityId=3&keep=1');
    expect(screen.getByLabelText('Statement from')).toBeVisible();
    fireEvent.click(within(card).getByRole('button', { name: 'Edit client' }));
-   expect(await screen.findByRole('button', { name: 'Submit Edit' })).toBeVisible();
+   expect(await screen.findByRole('button', { name: 'Save client' })).toBeVisible();
    expect(within(tabs).getByRole('tab', { selected: true })).toHaveAccessibleName('Edit client');
    expect(card).toBeVisible();
    expect(screen.getByTestId('where')).toHaveTextContent('/clients/7/edit?entityId=3&keep=1');
@@ -233,7 +233,7 @@ test('Edit client keeps the contact draft and submits the recurring record for t
 
    expect(screen.getByTestId('where')).toHaveTextContent(/^\/clients\/7\/edit\?entityId=3$/);
    await waitFor(() => expect(fetchCustomerProfileInformation).toHaveBeenLastCalledWith(9001, 90013, 7, 'local', 3));
-   const submit = screen.getByRole('button', { name: 'Submit Edit' });
+   const submit = screen.getByRole('button', { name: 'Save client' });
    expect(submit).toBeDisabled();
    fireEvent.click(submit);
    expect(putEditCustomer).not.toHaveBeenCalled();

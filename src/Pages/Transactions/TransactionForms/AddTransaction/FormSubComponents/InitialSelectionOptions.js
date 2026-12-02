@@ -190,8 +190,7 @@ export default function InitialSelectionOptions({
 
             {/* Removed customer suggestion pill per requirements */}
 
-            {/* variant: 'outlined' in the picker props takes effect once AutoCompleteWithDialog accepts it; until
-                then the picker renders underlined and editCardFieldsSx (which only targets underlined inputs) outlines it. */}
+            {/* The picker renders outlined; editCardFieldsSx keeps its fixed width inside a narrow card. */}
             <Box sx={editCardFieldsSx}>
                <AutoCompleteWithDialog dialogTitle='New client' dialogOpen={customerDialogOpen} setDialogOpen={setCustomerDialogOpen} autoCompleteProps={customerAutoCompleteProps}>
                   {/* NewCustomer is the child form for adding a new customer */}

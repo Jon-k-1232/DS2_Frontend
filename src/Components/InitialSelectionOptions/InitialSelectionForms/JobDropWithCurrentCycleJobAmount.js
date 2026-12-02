@@ -6,13 +6,13 @@ import useJobChoices from '../../Lookups/useJobChoices';
 
 const cycleLabel = job => job.total_transaction == null ? '' : ` Current Cycle:$${Number(job.total_transaction).toFixed(2)}`;
 
-export default function JobDropWithCurrentCycleJobAmount({ customerData, selectedItems, setSelectedItems, dropDownPlaceholderText, helperText }) {
+export default function JobDropWithCurrentCycleJobAmount({ customerData, selectedItems, setSelectedItems, dropDownPlaceholderText, helperText, variant = 'outlined', size = 'small' }) {
    const { selectedCustomer, selectedJob, entityId } = { ...customerData, ...selectedItems };
    const [search, setSearch, scope] = useJobSearch(selectedCustomer?.customer_id, entityId);
    const choices = useJobChoices(selectedCustomer?.customer_id, entityId, search, 0, selectedJob?.customer_job_id, true);
    return (
       <Autocomplete key={scope}
-         size='small'
+         size={size}
          sx={{ width: '100%', maxWidth: 350 }}
          value={selectedJob || null}
          onChange={(_, value) => setSelectedItems(previous => ({ ...previous, selectedJob: value, selectedInvoice: null }))}
@@ -28,7 +28,7 @@ export default function JobDropWithCurrentCycleJobAmount({ customerData, selecte
          )}
          options={choices.rows}
          noOptionsText={selectedCustomer ? 'No matching jobs. Try a different search.' : 'Select a client first'}
-         renderInput={params => <TextField {...params} label={dropDownPlaceholderText} variant='standard' error={Boolean(choices.error)} helperText={choices.error || helperText} />}
+         renderInput={params => <TextField {...params} label={dropDownPlaceholderText} variant={variant} size={size} error={Boolean(choices.error)} helperText={choices.error || helperText} />}
       />
    );
 }

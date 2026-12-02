@@ -1,10 +1,16 @@
-import { cloneElement, Children, useState } from 'react';
+import { cloneElement, Children, useCallback, useId, useMemo, useState } from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Autocomplete } from '@mui/material';
+import DialogFormContext, { useFormActionsRegistry } from './DialogFormContext';
 
-export default function AutoCompleteWithDialog({ dialogTitle, children, dialogOpen, setDialogOpen, autoCompleteProps, onAdded }) {
+export default function AutoCompleteWithDialog({ dialogTitle, children, dialogOpen, setDialogOpen, autoCompleteProps, onAdded, variant: variantProp, size: sizeProp }) {
    const { autoCompleteLabel, autoCompleteOptionsList, onChangeKey, optionLabelProperty, valueTestProperty, addedOptionLabel, selectedOption, handleAutocompleteChange, onSearch, loading, error, remote, disabled, helperText } = autoCompleteProps;
+   // Direct props win; the nested autoCompleteProps values stay as fallbacks for existing callers.
+   const variant = variantProp ?? autoCompleteProps.variant ?? 'outlined';
+   const size = sizeProp ?? autoCompleteProps.size ?? 'small';
 
+   const titleId = useId();
    const [inputValue, setInputValue] = useState(selectedOption?.[optionLabelProperty] || '');
+   const { hasFormActions, registerFormActions, footerNode, footerRef } = useFormActionsRegistry();
 
    const listWithAddOptions = () => {
       const addOption = {
@@ -14,9 +20,15 @@ export default function AutoCompleteWithDialog({ dialogTitle, children, dialogOp
       return autoCompleteOptionsList && [...autoCompleteOptionsList, addOption];
    };
 
-   const handleDialogClose = () => {
+   const handleDialogClose = useCallback(() => {
       setDialogOpen(false);
-   };
+   }, [setDialogOpen]);
+
+   // The inner create form joins this dialog's footer the same way it would join a GeneralDialog's.
+   const dialogForm = useMemo(
+      () => ({ onCancel: handleDialogClose, registerFormActions, footerNode }),
+      [handleDialogClose, registerFormActions, footerNode]
+   );
 
    const handleChange = (_, value) => {
       if (value?.[valueTestProperty] === 0) {
@@ -51,7 +63,7 @@ export default function AutoCompleteWithDialog({ dialogTitle, children, dialogOp
             filterOptions={remote?x=>x:undefined}
             loading={loading}
             noOptionsText={error || 'No matching records'}
-            size='small'
+            size={size}
             sx={{ width: 350 }}
             value={selectedOption || null}
             onChange={handleChange}
@@ -69,15 +81,23 @@ export default function AutoCompleteWithDialog({ dialogTitle, children, dialogOp
 
                return <li {...props}>{option[optionLabelProperty]}</li>;
             }}
-            renderInput={params => <TextField {...params} label={autoCompleteLabel} variant='standard' error={!!error} helperText={helperText || error}/>}
+            renderInput={params => <TextField {...params} label={autoCompleteLabel} variant={variant} size={size} error={!!error} helperText={helperText || error}/>}
          />
 
-         <Dialog open={dialogOpen} onClose={handleDialogClose} maxWidth='md'>
-            <DialogTitle>{dialogTitle}</DialogTitle>
-            <DialogContent>{enhancedChildren}</DialogContent>
-            <DialogActions>
-               <Button onClick={handleDialogClose}>Cancel</Button>
-            </DialogActions>
+         <Dialog open={dialogOpen} onClose={handleDialogClose} maxWidth='md' aria-labelledby={titleId}>
+            <DialogTitle id={titleId}>{dialogTitle}</DialogTitle>
+            <DialogContent>
+               <DialogFormContext.Provider value={dialogForm}>{enhancedChildren}</DialogFormContext.Provider>
+            </DialogContent>
+            {hasFormActions ? (
+               // A registered FormActions renders its row in here.
+               <DialogActions ref={footerRef} sx={{ px: 3, pb: 2 }} />
+            ) : (
+               // Legacy footer for forms that do not render FormActions yet.
+               <DialogActions>
+                  <Button onClick={handleDialogClose}>Cancel</Button>
+               </DialogActions>
+            )}
          </Dialog>
       </>
    );

@@ -125,8 +125,8 @@ test.each([
 });
 
 test.each([
-   [Customers, 'Add client', 'Add client'], [Transactions, 'New charge', 'New Charge'],
-   [WriteOffs, 'New write-off', 'New Write Off'], [Users, 'Add user', 'New user']
+   [Customers, 'Add client', 'Add client'], [Transactions, 'Add charge', 'Add charge'],
+   [WriteOffs, 'Add write-off', 'Add write-off'], [Users, 'Add user', 'Add user']
 ])('%p shows its add action with a visible label and icon', async (Grid, label, dialogTitle) => {
    mountPage(<Grid customerData={data} setCustomerData={jest.fn()} />);
    const button = await screen.findByRole('button', { name: label });

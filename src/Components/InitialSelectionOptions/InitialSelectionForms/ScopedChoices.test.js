@@ -51,6 +51,26 @@ test('a new client or business clears both the visible job text and the old serv
  expect(screen.getByRole('combobox')).toHaveValue('');expect(useJobChoices).toHaveBeenLastCalledWith(8,10,'',0,undefined,true);
 });
 
+describe.each([
+   ['current-cycle job', JobChoices, 'Cycle job', {}],
+   ['prior invoice', InvoiceChoices, 'Prior invoice', { entityId: null }]
+])('the %s picker', (_name, Picker, label, scope) => {
+   const mount = extra => render(<Picker selectedItems={{ ...initial, selectedInvoice: null, ...scope }} setSelectedItems={jest.fn()} dropDownPlaceholderText={label} helperText='Pick one' {...extra} />, { wrapper });
+   const inputRoot = () => screen.getByRole('combobox', { name: label }).closest('.MuiInputBase-root');
+
+   test('renders a small outlined input', () => {
+      mount();
+      expect(inputRoot()).toHaveClass('MuiOutlinedInput-root', 'MuiInputBase-sizeSmall');
+      expect(inputRoot()).not.toHaveClass('MuiInput-underline');
+   });
+
+   test('uses an explicit variant', () => {
+      mount({ variant: 'standard' });
+      expect(inputRoot()).toHaveClass('MuiInput-root');
+      expect(inputRoot()).not.toHaveClass('MuiOutlinedInput-root');
+   });
+});
+
 test('without a business the prior invoice picker explains the empty list and skips the lookup', () => {
    render(<Invoices entityId={null}/>, {wrapper});
    expect(screen.getByRole('combobox')).toHaveAccessibleDescription('Choose a billing business first');

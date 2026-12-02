@@ -24,9 +24,9 @@ const jobs = range(250, id => ({ customer_job_id: id, customer_id: id }));
 const jobsPage = ({ page, limit }) => ({ data: { accountJobsList: { activeJobData: { activeJobs: jobs.slice((page - 1) * limit, page * limit), pagination: { totalItems: jobs.length } } } } });
 
 describe.each([
-   ['category', 'categoryId', <DeleteJobCategory customerData={{}} jobCategoryData={{ customer_job_category_id: 1, customer_job_category: 'Tax' }} />],
-   ['job type', 'jobTypeId', <DeleteJobTypes customerData={{}} jobTypeData={{ job_type_id: 1, job_description: 'Return' }} />]
-])('linked jobs on the %s screen', (_, kind, page) => {
+   ['category', 'categoryId', <DeleteJobCategory customerData={{}} jobCategoryData={{ customer_job_category_id: 1, customer_job_category: 'Tax' }} />, 'Delete job category “Tax”'],
+   ['job type', 'jobTypeId', <DeleteJobTypes customerData={{}} jobTypeData={{ job_type_id: 1, job_description: 'Return' }} />, 'Delete job type “Return”']
+])('linked jobs on the %s screen', (_, kind, page, confirmTitle) => {
    test('load past the first 100 until all are listed', async () => {
       axios.get.mockImplementation(async (_url, options) => jobsPage(options.params));
       mount(page);
@@ -127,7 +127,7 @@ describe.each([
       axios.get.mockImplementation(() => new Promise(resolve => (finish = resolve)));
       mount(page);
       fireEvent.click(deleteButton());
-      const confirm = within(screen.getByRole('dialog', { name: /^Delete job (category|type)$/ })).getByRole('button', { name: /^Delete job (category|type)$/ });
+      const confirm = within(screen.getByRole('dialog', { name: confirmTitle })).getByRole('button', { name: /^Delete job (category|type)$/ });
       expect(confirm).toBeEnabled();
       await act(async () => finish(answer));
       return confirm;

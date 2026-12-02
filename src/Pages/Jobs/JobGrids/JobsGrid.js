@@ -15,8 +15,8 @@ export default function JobsGrid({customerData,setCustomerData}) {
          tooltipText: 'Add client job',
          // The toolbar button is contained; the icon takes its text colour.
          icon: () => <AddIcon />,
-         // This toolbar dialog shows the form directly, so the form's footer goes in the dialog's footer.
-         component: () => <NewJob hostFooter customerData={customerData} setCustomerData={data => setCustomerData(data)} />
+         // The form's footer goes in this toolbar dialog's footer.
+         component: () => <NewJob customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       }
    ];
 

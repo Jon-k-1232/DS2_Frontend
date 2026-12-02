@@ -5,16 +5,12 @@ import React, { useState, useContext, useEffect, useId } from 'react';
 import {
   Box,
   Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  DialogContentText,
   Paper,
   Alert,
   Divider,
   Typography
 } from '@mui/material';
+import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
 import { formatDate, recordDate } from '../../../../Components/Design/gridFormatters';
@@ -31,7 +27,6 @@ const initialState = {
 export default function DeleteJobCategory({ customerData, setCustomerData, jobCategoryData }) {
   const navigate = useNavigate();
   const linkedHeadingId = useId();
-  const confirmTitleId = useId();
   const { loggedInUser } = useContext(context);
   const { accountID, userID } = loggedInUser;
 
@@ -133,19 +128,17 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
           </Paper>
         )}
 
-        {/* Not ConfirmDialog: the confirm alone is disabled if the lookup reports links after this opens. */}
-        <Dialog open={isConfirmationOpen} onClose={handleCancel} aria-labelledby={confirmTitleId} maxWidth='sm' fullWidth>
-          <DialogTitle id={confirmTitleId}>Delete job category</DialogTitle>
-          <DialogContent>
-            <DialogContentText>{`Delete the job category “${selectedNewJobCategory || 'this job category'}”?`}</DialogContentText>
-          </DialogContent>
-          <DialogActions>
-            <Button autoFocus variant='text' onClick={handleCancel}>Cancel</Button>
-            <Button variant='contained' color='error' disabled={hasLinkedJobs} onClick={handleConfirmation}>
-              Delete job category
-            </Button>
-          </DialogActions>
-        </Dialog>
+        {/* The confirm alone is disabled if the lookup reports links after this opens. */}
+        {isConfirmationOpen && (
+          <ConfirmDialog
+            title={`Delete job category “${selectedNewJobCategory || 'this job category'}”`}
+            description={`Delete the job category “${selectedNewJobCategory || 'this job category'}”?`}
+            confirmLabel='Delete job category'
+            confirmDisabled={hasLinkedJobs}
+            onCancel={handleCancel}
+            onConfirm={handleConfirmation}
+          />
+        )}
       </Box>
     </>
   );

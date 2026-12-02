@@ -58,6 +58,11 @@ test('added from another dialog (Add time), Save job sits in the active job dial
    expect(within(outer).getByRole('button', { name: 'Cancel', hidden: true })).toBeInTheDocument();
    const save = within(inner).getByRole('button', { name: 'Save job' });
    expect(within(inner).getByRole('button', { name: 'Cancel' })).toBeEnabled();
+   // One footer, Cancel then Save job, in the job dialog's DialogActions.
+   const innerActions = inner.querySelector('.MuiDialogActions-root');
+   expect(within(innerActions).getAllByRole('button').map(button => button.textContent)).toEqual(['Cancel', 'Save job']);
+   expect(innerActions).toContainElement(save);
+   expect(inner.querySelector('.MuiDialogContent-root')).not.toContainElement(save);
 
    choose(inner, 'Filter Job Types By Category', 'Tax');
    choose(inner, 'Type Of Job', 'Audit');
@@ -76,7 +81,7 @@ test('shown directly by a host dialog, the footer is the host footer and Cancel 
    const close = jest.fn();
    render(withUser(
       <GeneralDialog dialogTitle='Add client job' openDialogWindow onClose={close}>
-         <NewJob hostFooter customerData={customerData} setCustomerData={() => {}} />
+         <NewJob customerData={customerData} setCustomerData={() => {}} />
       </GeneralDialog>
    ));
    const dialog = await screen.findByRole('dialog', { name: 'Add client job' });

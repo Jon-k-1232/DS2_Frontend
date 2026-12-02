@@ -1,7 +1,8 @@
 jest.mock('axios', () => ({}));
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import NewCustomer from './NewCustomer';
+import AutoCompleteWithDialog from '../../../../Components/Dialogs/AutoCompleteWithDialog';
 import { context } from '../../../../App';
 import { postNewCustomer } from '../../../../Services/ApiCalls/PostCalls';
 
@@ -107,6 +108,33 @@ test('onSuccess is called once after a saved client and not after a refused one'
    expect(onSuccess).not.toHaveBeenCalled();
    fireEvent.click(screen.getByRole('button', { name: 'Save client', exact: true }));
    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+});
+
+test('added from a client picker, the footer is the picker dialog\'s, shown once, and Save client saves and closes it', async () => {
+   postNewCustomer.mockResolvedValueOnce(success);
+   const onAdded = jest.fn();
+   function Picker() {
+      const [dialogOpen, setDialogOpen] = React.useState(true);
+      return (
+         <AutoCompleteWithDialog dialogTitle='Add client' dialogOpen={dialogOpen} setDialogOpen={setDialogOpen} onAdded={onAdded}
+            autoCompleteProps={{ autoCompleteLabel: 'Select Client', autoCompleteOptionsList: [], optionLabelProperty: 'display_name', valueTestProperty: 'customer_id', addedOptionLabel: 'Add New Client', selectedOption: null, handleAutocompleteChange: () => {} }}>
+            <NewCustomer customerData={{}} setCustomerData={() => {}} />
+         </AutoCompleteWithDialog>
+      );
+   }
+   render(<context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}><Picker /></context.Provider>);
+   const dialog = await screen.findByRole('dialog', { name: 'Add client' });
+   const actions = dialog.querySelector('.MuiDialogActions-root');
+   expect(within(actions).getAllByRole('button').map(button => button.textContent)).toEqual(['Cancel', 'Save client']);
+   expect(within(dialog).getAllByRole('button', { name: 'Save client' })).toHaveLength(1);
+   expect(within(dialog).getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
+
+   fireEvent.change(within(dialog).getByLabelText('First Name'), { target: { value: 'Mary Ann' } });
+   fireEvent.change(within(dialog).getByLabelText('Last Name'), { target: { value: 'Van Buren' } });
+   fireEvent.click(within(actions).getByRole('button', { name: 'Save client' }));
+   await waitFor(() => expect(onAdded).toHaveBeenCalledWith(success));
+   expect(postNewCustomer).toHaveBeenCalledTimes(1);
+   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add client' })).not.toBeInTheDocument());
 });
 
 test('Zip accepts ZIP+4 as text and State stays free text with USPS suggestions', () => {

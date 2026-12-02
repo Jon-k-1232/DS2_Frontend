@@ -171,6 +171,26 @@ describe('ConfirmDialog', () => {
       expect(confirm).not.toHaveBeenCalled();
    });
 
+   it('confirmDisabled disables only the confirm; Cancel and Escape still cancel', () => {
+      const cancel = jest.fn();
+      const confirm = jest.fn();
+      render(<ConfirmDialog {...props} confirmDisabled onCancel={cancel} onConfirm={confirm} />);
+      const confirmButton = screen.getByRole('button', { name: 'Delete payment' });
+      expect(confirmButton).toBeDisabled();
+      expect(confirmButton).not.toHaveAttribute('aria-busy');
+      fireEvent.click(confirmButton);
+      expect(confirm).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      expect(cancel).toHaveBeenCalledTimes(2);
+   });
+
+   it('busy still disables both buttons when confirmDisabled is false', () => {
+      render(<ConfirmDialog {...props} busy confirmDisabled={false} onCancel={() => {}} onConfirm={() => {}} />);
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Delete payment' })).toBeDisabled();
+   });
+
    it('calls back from both buttons when not busy', () => {
       const cancel = jest.fn();
       const confirm = jest.fn();

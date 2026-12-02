@@ -6,8 +6,9 @@ import { Button, Dialog, DialogActions, DialogContent, DialogContentText, Dialog
  * confirmation is pending; both callbacks should clear that pending state.
  * confirmColor stays 'error' for destructive actions; pass 'primary' for the rest.
  * While busy (the confirmed action is running) neither button, Escape nor the backdrop responds.
+ * confirmDisabled disables only the confirm button (e.g. a blocker found after the dialog opened); Cancel still works.
  */
-export default function ConfirmDialog({ title, description, confirmLabel = 'Confirm', confirmColor = 'error', busy = false, onCancel, onConfirm }) {
+export default function ConfirmDialog({ title, description, confirmLabel = 'Confirm', confirmColor = 'error', busy = false, confirmDisabled = false, onCancel, onConfirm }) {
    const titleId = useId();
    const descriptionId = useId();
 
@@ -21,7 +22,7 @@ export default function ConfirmDialog({ title, description, confirmLabel = 'Conf
             <Button autoFocus variant='text' onClick={onCancel} disabled={busy}>
                Cancel
             </Button>
-            <Button variant='contained' color={confirmColor} onClick={onConfirm} disabled={busy} aria-busy={busy || undefined}>
+            <Button variant='contained' color={confirmColor} onClick={onConfirm} disabled={busy || confirmDisabled} aria-busy={busy || undefined}>
                {confirmLabel}
             </Button>
          </DialogActions>

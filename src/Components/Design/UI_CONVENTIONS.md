@@ -137,4 +137,5 @@ The order is always Cancel (text, left) then confirm (contained, right).
 
 `confirmColor` defaults to `'error'`, which is right for destructive actions. Pass `confirmColor='primary'` for
 confirmations that destroy nothing, such as 'Finalize' or 'Send invoice'. `busy` disables both buttons while the action
-runs.
+runs. `confirmDisabled` disables only the confirm button (for example, when a blocker turns up after the dialog
+opened), so Cancel stays usable.

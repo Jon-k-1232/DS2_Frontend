@@ -236,7 +236,6 @@ export default function Customers({ customerData, setCustomerData }) {
                <AddClientAction>
                   {close => (
                      <NewCustomer
-                        hostFooter
                         customerData={customerData}
                         setCustomerData={data => setCustomerData(data)}
                         onSuccess={() => {

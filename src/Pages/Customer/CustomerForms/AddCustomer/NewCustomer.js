@@ -1,7 +1,6 @@
 import React, { useState, useContext, useRef } from 'react';
 import { Stack, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
-import DialogFormContext, { useDialogForm } from '../../../../Components/Dialogs/DialogFormContext';
 import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 import NameForm from './FormSubComponents/NameForm';
 import AddressForm from './FormSubComponents/AddressForm';
@@ -50,8 +49,7 @@ export const nameErrors = ({ isCommercialCustomer, customerBusinessName, custome
    return errors;
 };
 
-export default function NewCustomer({ customerData, setCustomerData, onSuccess, hostFooter = false }) {
-   const dialogForm = useDialogForm();
+export default function NewCustomer({ customerData, setCustomerData, onSuccess }) {
    const {
       loggedInUser: { accountID, userID }
    } = useContext(context);
@@ -124,12 +122,9 @@ export default function NewCustomer({ customerData, setCustomerData, onSuccess, 
 
             {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
          </Stack>
-         {/* Only a host that shows this form directly (hostFooter) gets the footer. Embedded in another dialog's picker,
-             the footer stays inside this form so Save is never rendered behind the active dialog. A pending save
-             disables Save only; Cancel stays available so the dialog can be closed and reopened. */}
-         <DialogFormContext.Provider value={hostFooter ? dialogForm : null}>
-            <FormActions primaryLabel='Save client' primaryType='button' onPrimary={handleSubmit} primaryDisabled={submitting} />
-         </DialogFormContext.Provider>
+         {/* Renders in the nearest dialog's footer: the host's, or the picker's own dialog when added from a picker.
+             A pending save disables Save only; Cancel stays available so the dialog can be closed and reopened. */}
+         <FormActions primaryLabel='Save client' primaryType='button' onPrimary={handleSubmit} primaryDisabled={submitting} />
       </>
    );
 }

@@ -2,7 +2,6 @@ import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
 import React, { useState, useRef } from 'react';
 import { Alert, Box } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
-import DialogFormContext, { useDialogForm } from '../../../../Components/Dialogs/DialogFormContext';
 import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 import { formObjectForJobPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postNewCustomerJob } from '../../../../Services/ApiCalls/PostCalls';
@@ -20,8 +19,7 @@ const initialState = {
    isBillable: true
 };
 
-export default function NewJob({ customerData, setCustomerData, onSuccess, defaultCustomer = null, hostFooter = false }) {
-   const dialogForm = useDialogForm();
+export default function NewJob({ customerData, setCustomerData, onSuccess, defaultCustomer = null }) {
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = useContext(context).loggedInUser;
 
@@ -68,12 +66,9 @@ export default function NewJob({ customerData, setCustomerData, onSuccess, defau
 
             {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
          </Box>
-         {/* Only a host that shows this form directly (hostFooter) gets the footer. Embedded in another dialog's picker,
-             the footer stays inside this form so Save is never rendered behind the active dialog. A pending save
-             disables Save only; Cancel stays available. */}
-         <DialogFormContext.Provider value={hostFooter ? dialogForm : null}>
-            <FormActions primaryLabel='Save job' primaryType='button' onPrimary={handleSubmit} primaryDisabled={busy} />
-         </DialogFormContext.Provider>
+         {/* Renders in the nearest dialog's footer: the host's, or the picker's own dialog when added from a picker.
+             A pending save disables Save only; Cancel stays available. */}
+         <FormActions primaryLabel='Save job' primaryType='button' onPrimary={handleSubmit} primaryDisabled={busy} />
       </>
    );
 }
