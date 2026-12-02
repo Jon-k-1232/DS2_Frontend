@@ -9,6 +9,7 @@ import { fetchCustomers } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
 import { FilterToolbar, PageHeader } from '../../../Components/Design';
+import DialogFormContext, { useFormActionsRegistry } from '../../../Components/Dialogs/DialogFormContext';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -30,19 +31,29 @@ function AddClientAction({ children }) {
    const closeSession = id => () => {
       if (sessionRef.current === id) setOpen(false);
    };
+   const close = useCallback(() => setOpen(false), []);
+   // A host like GeneralDialog: a form that renders FormActions gets its footer here, with this Cancel.
+   const { hasFormActions, registerFormActions, footerNode, footerRef } = useFormActionsRegistry();
+   const dialogForm = useMemo(() => ({ onCancel: close, registerFormActions, footerNode }), [close, registerFormActions, footerNode]);
    return (
       <>
          <Button size='small' variant='contained' startIcon={<AddIcon />} onClick={openDialog}>
             Add client
          </Button>
-         <Dialog aria-labelledby={titleId} maxWidth='md' fullWidth open={open} onClose={() => setOpen(false)}>
+         <Dialog aria-labelledby={titleId} maxWidth='md' fullWidth open={open} onClose={close}>
             <DialogTitle id={titleId}>Add client</DialogTitle>
             <DialogContent>
-               <Fragment key={session}>{typeof children === 'function' ? children(closeSession(session)) : children}</Fragment>
+               <DialogFormContext.Provider value={dialogForm}>
+                  <Fragment key={session}>{typeof children === 'function' ? children(closeSession(session)) : children}</Fragment>
+               </DialogFormContext.Provider>
             </DialogContent>
-            <DialogActions>
-               <Button onClick={() => setOpen(false)}>Cancel</Button>
-            </DialogActions>
+            {hasFormActions ? (
+               <DialogActions ref={footerRef} sx={{ px: 3, pb: 2 }} />
+            ) : (
+               <DialogActions>
+                  <Button variant='text' onClick={close}>Cancel</Button>
+               </DialogActions>
+            )}
          </Dialog>
       </>
    );
@@ -225,6 +236,7 @@ export default function Customers({ customerData, setCustomerData }) {
                <AddClientAction>
                   {close => (
                      <NewCustomer
+                        hostFooter
                         customerData={customerData}
                         setCustomerData={data => setCustomerData(data)}
                         onSuccess={() => {

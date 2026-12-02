@@ -21,10 +21,10 @@ test('the page is "Account settings" with Profile, Address and Logo cards', asyn
    expect(screen.getByRole('heading', { level: 1, name: 'Account settings' })).toBeInTheDocument();
    const profile = within(screen.getByRole('region', { name: 'Profile' }));
    expect(await profile.findByLabelText('Business Name')).toHaveValue('TEST FIXTURE ACCOUNT');
-   expect(profile.getByRole('button', { name: 'Submit' })).toBeEnabled();
+   expect(profile.getByRole('button', { name: 'Save profile' })).toBeEnabled();
    const address = within(screen.getByRole('region', { name: 'Address' }));
    expect(await address.findByDisplayValue('1 Test Street')).toBeInTheDocument();
-   expect(address.getByRole('button', { name: 'Submit' })).toBeEnabled();
+   expect(address.getByRole('button', { name: 'Save address' })).toBeEnabled();
    const logo = within(screen.getByRole('region', { name: 'Logo' }));
    await waitFor(() => expect(logo.getByRole('img', { name: 'Company Logo' })).toHaveAttribute('src', 'data:image/png;base64,aGk='));
 });
@@ -50,7 +50,7 @@ test('a failed account request shows a logo error instead of an empty logo statu
    expect(logo.queryByRole('img')).not.toBeInTheDocument();
 });
 
-test('the six Address fields are small outlined inputs that keep their types and are what Submit sends', async () => {
+test('the six Address fields are small outlined inputs that keep their types and are what Save address sends', async () => {
    fetchAccountInformation.mockResolvedValue({
       status: 200,
       account: {
@@ -88,7 +88,7 @@ test('the six Address fields are small outlined inputs that keep their types and
       fireEvent.change(input, { target: { value: typed } });
       expect(input.value).toBe(typed);
    }
-   fireEvent.click(address.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(address.getByRole('button', { name: 'Save address' }));
 
    expect(await address.findByText('Address was not saved.')).toBeInTheDocument();
    expect(putUpdateAccountAddress).toHaveBeenCalledTimes(1);
@@ -122,17 +122,18 @@ test('a saved address keeps its values, disables Save while saving and takes ZIP
    fireEvent.change(zip, { target: { value: '12345-6789' } });
    const state = address.getByLabelText('State');
    fireEvent.change(state, { target: { value: 'Ontario' } });
-   const save = address.getByRole('button', { name: 'Submit' });
+   const save = address.getByRole('button', { name: 'Save address' });
    fireEvent.click(save);
    fireEvent.click(save);
    expect(putUpdateAccountAddress).toHaveBeenCalledTimes(1);
-   expect(address.getByRole('button', { name: 'Saving...' })).toBeDisabled();
+   expect(save).toBeDisabled();
+   expect(save).toHaveAttribute('aria-busy', 'true');
    finish({ status: 200, message: 'Address saved.' });
    expect(await address.findByText('Address saved.')).toBeInTheDocument();
    expect(address.getByLabelText('Street Address')).toHaveValue('1 Test Street');
    expect(address.getByLabelText('Zip')).toHaveValue('12345-6789');
    expect(state).toHaveValue('Ontario');
-   expect(address.getByRole('button', { name: 'Submit' })).toBeEnabled();
+   expect(address.getByRole('button', { name: 'Save address' })).toBeEnabled();
 });
 
 test('the first save\'s confirmation timer does not erase the error of a later failed save', async () => {
@@ -146,9 +147,9 @@ test('the first save\'s confirmation timer does not erase the error of a later f
       const address = within(screen.getByRole('region', { name: 'Address' }));
       await address.findByDisplayValue('1 Test Street');
 
-      fireEvent.click(address.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(address.getByRole('button', { name: 'Save address' }));
       expect(await address.findByText('Address saved.')).toBeInTheDocument();
-      fireEvent.click(address.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(address.getByRole('button', { name: 'Save address' }));
       expect(await address.findByText('Network Error')).toBeInTheDocument();
 
       act(() => {
@@ -166,8 +167,8 @@ test('a failed address save shows the error and re-enables Save', async () => {
    render(<AccountSettings />);
    const address = within(screen.getByRole('region', { name: 'Address' }));
    await address.findByDisplayValue('1 Test Street');
-   fireEvent.click(address.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(address.getByRole('button', { name: 'Save address' }));
    expect(await address.findByText('Network Error')).toBeInTheDocument();
-   expect(address.getByRole('button', { name: 'Submit' })).toBeEnabled();
+   expect(address.getByRole('button', { name: 'Save address' })).toBeEnabled();
    expect(address.getByLabelText('Street Address')).toHaveValue('1 Test Street');
 });

@@ -37,7 +37,7 @@ afterEach(() => jest.restoreAllMocks());
 
 test('before the team list arrives the titled page shows a loading skeleton', () => {
    mount({});
-   expect(screen.getByRole('heading', { level: 1, name: 'Users' })).toBeInTheDocument();
+   expect(screen.getByRole('heading', { level: 1, name: 'Account users' })).toBeInTheDocument();
    expect(screen.getByRole('status', { name: 'Loading users' })).toBeInTheDocument();
    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
 });
@@ -45,10 +45,11 @@ test('before the team list arrives the titled page shows a loading skeleton', ()
 test('the loaded list keeps its add action and shows both rates as money', async () => {
    mountUsers(users);
 
-   expect(screen.getByRole('heading', { level: 1, name: 'Users' })).toBeInTheDocument();
+   expect(screen.getByRole('heading', { level: 1, name: 'Account users' })).toBeInTheDocument();
    expect(await screen.findByRole('cell', { name: '$75.50' })).toBeInTheDocument();
    expect(screen.getByRole('cell', { name: '$150.00' })).toBeInTheDocument();
-   expect(screen.getByRole('button', { name: 'Add user' })).toBeInTheDocument();
+   fireEvent.click(screen.getByRole('button', { name: 'Add user' }));
+   expect(await screen.findByRole('dialog', { name: 'Add user' })).toBeVisible();
 });
 
 test('a rate column keeps its text filter, which matches the raw value', async () => {

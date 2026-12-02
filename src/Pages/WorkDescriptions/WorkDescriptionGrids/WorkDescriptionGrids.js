@@ -44,7 +44,7 @@ export default function WorkDescriptionsGrid({ customerData, setCustomerData }) 
          <Stack spacing={3}>
             <BusinessRulesBar
                rules={rules} noun='work types' title='Work descriptions'
-               addLabel='Add Work Description' dialogTitle='Add Work Description'
+               addLabel='Add work description' dialogTitle='Add work description'
                addForm={<AddWorkDescription customerData={customerData} setCustomerData={setDataAndRefreshRules} />}
             >
                {rules.canEdit && <RecheckUnbilled key={rules.selectedId} entityId={rules.selectedId} name={rules.selectedEntity?.name} disabled={!rules.actionsEnabled} />}

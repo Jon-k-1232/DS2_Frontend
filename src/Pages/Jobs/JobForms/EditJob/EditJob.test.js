@@ -23,7 +23,7 @@ beforeEach(() => postEditCustomerJob.mockReset());
 
 test('submitting with no job type shows the message and makes no API call', async () => {
    renderJob({ customer_job_id: 9, customer_id: 1 });
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a job type.');
    expect(postEditCustomerJob).not.toHaveBeenCalled();
 });
@@ -31,7 +31,7 @@ test('submitting with no job type shows the message and makes no API call', asyn
 test('a saved job type that is no longer active is kept and saved unchanged', async () => {
    postEditCustomerJob.mockResolvedValue({ status: 200, message: 'Saved.' });
    renderJob({ customer_job_id: 9, customer_id: 1, job_type_id: 404, job_description: 'Old Audit', customer_job_category_id: 5 });
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
    await waitFor(() => expect(postEditCustomerJob).toHaveBeenCalled());
    expect(postEditCustomerJob.mock.calls[0][0].jobTypeID).toBe(404);
 });

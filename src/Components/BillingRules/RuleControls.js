@@ -84,7 +84,7 @@ export function BusinessRulesBar({ rules, noun, title, addLabel, dialogTitle, ad
                   </Tooltip>
                </Stack>
             }
-            actions={<Button size='small' startIcon={<AddIcon />} onClick={() => setAdding(true)}>{addLabel}</Button>}
+            actions={<Button variant='contained' size='small' startIcon={<AddIcon />} onClick={() => setAdding(true)}>{addLabel}</Button>}
          />
          {adding && (
             <GeneralDialog dialogTitle={dialogTitle} openDialogWindow onClose={() => setAdding(false)}>

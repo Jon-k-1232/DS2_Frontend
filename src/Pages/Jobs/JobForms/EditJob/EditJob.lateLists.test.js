@@ -37,7 +37,7 @@ test('lookup lists that arrive after the job show the saved type as active, and 
    expect(screen.getByLabelText('Type Of Job')).toHaveValue('Alpha Return');
    expect(screen.getByLabelText('Filter Job Types By Category')).toHaveValue('Tax');
    expect(screen.getByLabelText('Job Notes')).toHaveValue('edited note');
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
    await waitFor(() => expect(postEditCustomerJob).toHaveBeenCalled());
    expect(postEditCustomerJob.mock.calls[0][0].jobTypeID).toBe(1);
    expect(postEditCustomerJob.mock.calls[0][0].notes).toBe('edited note');
@@ -64,7 +64,7 @@ test('a job record without a category id takes the category from the type loaded
    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Tax' }));
 
    expect(screen.getByLabelText('Type Of Job')).toHaveValue('Alpha Return');
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
    await waitFor(() => expect(postEditCustomerJob).toHaveBeenCalled());
    expect(postEditCustomerJob.mock.calls[0][0].jobTypeID).toBe(1);
 });

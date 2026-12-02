@@ -9,7 +9,8 @@ export default function NewJobCategorySelections({ customerData, selectedItems, 
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
           <TextField
             sx={{ width: '350px' }}
-            variant='standard'
+            variant='outlined'
+            size='small'
             label='New Job Category'
             value={selectedNewJobCategory}
             onChange={e => setSelectedItems(otherItems => ({ ...otherItems, selectedNewJobCategory: e.target.value }))}

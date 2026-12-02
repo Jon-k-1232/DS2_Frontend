@@ -209,10 +209,16 @@ export default function AiMonitoringPage() {
             subtitle='How often tracker rows post automatically, how often reviewers correct them, and how the judge model and Bedrock are doing.'
             businessPicker={<EntityPicker toolbar all allowInactive value={entityId} onChange={setEntityId} />}
          />
+         {/* Page order: header, figures, filters, content. The filters stay below whether or not figures loaded. */}
+         {totals && (
+            <StatTileGroup columns={3} role='group' aria-label='Key figures' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+               {cards.map(([label, value, hint]) => <StatTile key={label} title={label} value={value} explanation={hint} />)}
+            </StatTileGroup>
+         )}
          <FilterToolbar>
             <TextField type='date' size='small' label='From' value={from} onChange={e => setFrom(e.target.value)} InputLabelProps={{ shrink: true }} inputProps={{ max: to || today }} />
             <TextField type='date' size='small' label='To' value={to} onChange={e => setTo(e.target.value)} InputLabelProps={{ shrink: true }} inputProps={{ max: today, 'aria-describedby': 'ai-range-limit' }} />
-            <Button onClick={() => setReload(n => n + 1)} disabled={loading || Boolean(rangeError)}>Refresh</Button>
+            <Button variant='outlined' onClick={() => setReload(n => n + 1)} disabled={loading || Boolean(rangeError)}>Refresh</Button>
             <Typography id='ai-range-limit' variant='caption' color='text.secondary'>Up to {MAX_DAYS} days.</Typography>
          </FilterToolbar>
          {rangeError && <Alert severity='error'>{rangeError}</Alert>}
@@ -224,9 +230,6 @@ export default function AiMonitoringPage() {
          {totals && (
             <>
                {!num(totals.processed) && <Alert severity='info'>No tracker rows were processed in this period.</Alert>}
-               <StatTileGroup columns={3} role='group' aria-label='Key figures' sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {cards.map(([label, value, hint]) => <StatTile key={label} title={label} value={value} explanation={hint} />)}
-               </StatTileGroup>
                {Object.keys(totals.heldByReason || {}).length > 0 && (
                   <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }} aria-label='Held by reason'>
                      {Object.entries(totals.heldByReason).map(([reason, count]) => <Chip key={reason} size='small' label={`Held – ${reasonText(reason, reason.replace(/_/g, ' '))}: ${count}`} />)}

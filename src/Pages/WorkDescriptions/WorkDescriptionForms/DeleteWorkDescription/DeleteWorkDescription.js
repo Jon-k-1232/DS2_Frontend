@@ -1,14 +1,7 @@
 import ActorName from '../../../../Components/Workspace/ActorName';
 import React, { useState, useContext, useEffect } from 'react';
-import {
-  Box,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Alert
-} from '@mui/material';
+import { Box, Button, Alert } from '@mui/material';
+import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
 import { formatDate, recordDate } from '../../../../Components/Design/gridFormatters';
@@ -95,21 +88,20 @@ export default function DeleteWorkDescription({ customerData, setCustomerData, w
           ]} />
         </SummaryCard>
 
-        <Box style={{ margin: '10px', textAlign: 'center' }}>
-          <Button onClick={handleSubmit}>Delete Work Description</Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+          <Button variant='outlined' color='error' onClick={handleSubmit}>Delete work description</Button>
         </Box>
 
-        <Dialog open={isConfirmationOpen} onClose={handleCancel}>
-          <DialogTitle>Confirmation</DialogTitle>
-          <DialogContent>Are you sure you want to delete this work description?</DialogContent>
-          <DialogActions>
-            <Button onClick={handleCancel}>Cancel</Button>
-            <Button onClick={handleConfirmation} color='error'>
-              Delete
-            </Button>
-          </DialogActions>
-        </Dialog>
+        {isConfirmationOpen && (
+          <ConfirmDialog
+            title='Delete work description'
+            description={`Delete the work description “${selectedItems.generalWorkDescription || 'this work description'}”?`}
+            confirmLabel='Delete work description'
+            onCancel={handleCancel}
+            onConfirm={handleConfirmation}
+          />
+        )}
       </Box>
     </>
   );

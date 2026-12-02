@@ -35,7 +35,7 @@ test('Billable is on by default, explains itself, and is sent without asking for
    expect(billable).toBeChecked();
    expect(billable).toHaveAccessibleDescription('Turn off for pro bono, internal or flat-fee jobs: time on this job comes in non-billable.');
 
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
 
    expect(await screen.findByText('Job saved.')).toBeInTheDocument();
    const sent = postNewCustomerJob.mock.calls[0][0];
@@ -43,22 +43,22 @@ test('Billable is on by default, explains itself, and is sent without asking for
    expect(sent).not.toHaveProperty('reason');
 });
 
-test('a 409 rejection shows the server message and leaves Submit enabled', async () => {
+test('a 409 rejection shows the server message and leaves Save job enabled', async () => {
    await mount();
    postNewCustomerJob.mockRejectedValueOnce(Object.assign(new Error('Request failed with status code 409'), { response: { status: 409, data: { status: 409, message: 'Duplicate job' } } }));
 
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
 
    expect(await screen.findByText('Duplicate job')).toBeInTheDocument();
    expect(screen.queryByText(/Request failed/)).not.toBeInTheDocument();
-   expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Save job' })).toBeEnabled();
 });
 
 test('a rejection with no server answer shows the fallback, not the raw error', async () => {
    await mount();
    postNewCustomerJob.mockRejectedValueOnce(new Error('Network Error'));
 
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
 
    expect(await screen.findByText('Unable to save job. Check the list before retrying.')).toBeInTheDocument();
    expect(screen.queryByText('Network Error')).not.toBeInTheDocument();
@@ -68,7 +68,7 @@ test('a 200 response with body status 500 still shows its message', async () => 
    await mount();
    postNewCustomerJob.mockResolvedValueOnce({ status: 500, message: 'Job could not be saved.' });
 
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
 
    expect(await screen.findByText('Job could not be saved.')).toBeInTheDocument();
 });
@@ -78,7 +78,7 @@ test('a job created with Billable off sends false, and the switch returns to on 
    fireEvent.click(screen.getByLabelText('Billable'));
    expect(screen.queryByRole('textbox', { name: /Reason for change/ })).not.toBeInTheDocument();
 
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
 
    expect(await screen.findByText('Job saved.')).toBeInTheDocument();
    expect(postNewCustomerJob.mock.calls[0][0].isBillable).toBe(false);

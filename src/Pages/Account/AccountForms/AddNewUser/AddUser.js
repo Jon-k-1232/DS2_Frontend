@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Stack, Button, Alert, Box } from '@mui/material';
+import { Stack, Alert } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
+import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 import TeamMemberName from './FormSubComponents/TeamMemberNameForm';
 import AccessSelections from './FormSubComponents/AccessSelections';
 import RateSelections from './FormSubComponents/RateSelections';
@@ -37,16 +39,15 @@ export default function AddUser({ customerData, setCustomerData }) {
 
   return (
     <>
-      <Stack spacing={3}>
+      {/* The fields are small outlined inputs; editCardFieldsSx keeps their fixed widths inside a narrow dialog. */}
+      <Stack spacing={3} sx={{ pt: 1, ...editCardFieldsSx }}>
         <TeamMemberName selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
         <RateSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
         <AccessSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
 
-        <Box style={{ textAlign: 'center' }}>
-          <Button onClick={handleSubmit}>Submit</Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-        </Box>
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Stack>
+      <FormActions primaryLabel='Save user' primaryType='button' onPrimary={handleSubmit} />
     </>
   );
 }

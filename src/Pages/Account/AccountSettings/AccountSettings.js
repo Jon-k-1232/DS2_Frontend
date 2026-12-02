@@ -34,7 +34,7 @@ export default function AccountSettings({ customerData, setCustomerData }) {
    }, []);
 
    return (
-      <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1400 }}>
+      <Box sx={{ maxWidth: 1400 }}>
          <PageHeader title='Account settings' />
          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }, alignItems: 'start', gap: 2 }}>
             <SettingsCard title='Profile'>

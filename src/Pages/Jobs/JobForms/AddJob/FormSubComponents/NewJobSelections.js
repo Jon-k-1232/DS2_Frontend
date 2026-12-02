@@ -63,7 +63,8 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
             <CustomerPicker customerData={customerData} label='Select Client' value={selectedCustomer} onChange={value=>setSelectedItems(items=>({...items,selectedCustomer:value}))} size='small' sx={{width:350}}/>
             <TextField
                sx={{ width: '350px' }}
-               variant='standard'
+               variant='outlined'
+               size='small'
                type='number'
                label='Job Quote Amount'
                value={quoteAmount}
@@ -78,12 +79,13 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
                getOptionLabel={option => option.customer_job_category || ''}
                isOptionEqualToValue={(option, value) => option.customer_job_category_id === value.customer_job_category_id}
                options={categoryOptions}
-               renderInput={params => <TextField {...params} label='Filter Job Types By Category' variant='standard' />}
+               renderInput={params => <TextField {...params} label='Filter Job Types By Category' variant='outlined' size='small' />}
             />
 
             <TextField
                sx={{ width: 350 }}
-               variant='standard'
+               variant='outlined'
+               size='small'
                type='number'
                label='Agreed Job Amount'
                value={agreedJobAmount}
@@ -99,10 +101,10 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
                isOptionEqualToValue={(option, value) => option.job_type_id === value.job_type_id}
                options={jobTypeOptions}
                noOptionsText={selectedJobCategory ? 'No options' : 'Choose a category first'}
-               renderInput={params => <TextField {...params} label='Type Of Job' variant='standard' />}
+               renderInput={params => <TextField {...params} label='Type Of Job' variant='outlined' size='small' />}
             />
 
-            <TextField sx={{ width: '350px' }} variant='standard' label='Job Notes' value={notes} onChange={e => setSelectedItems(otherItems => ({ ...otherItems, notes: e.target.value }))} />
+            <TextField sx={{ width: '350px' }} variant='outlined' size='small' label='Job Notes' value={notes} onChange={e => setSelectedItems(otherItems => ({ ...otherItems, notes: e.target.value }))} />
 
             <Box>
                <FormControlLabel control={<Checkbox checked={isQuote} onChange={e => setSelectedItems(otherItems => ({ ...otherItems, isQuote: e.target.checked }))} />} label='Is this a quote?' />

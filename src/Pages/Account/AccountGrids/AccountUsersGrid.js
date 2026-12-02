@@ -1,46 +1,46 @@
-import { Box, Paper } from '@mui/material';
+import { useState } from 'react';
+import { Button, Paper } from '@mui/material';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import AddIcon from '@mui/icons-material/Add';
-import palette from '../../../Theme/palette';
+import GeneralDialog from '../../../Components/Dialogs/GeneralDialog';
 import AddUser from '../AccountForms/AddNewUser/AddUser';
 import { PageHeader, SectionSkeleton } from '../../../Components/Design';
 
-const pageSx = { p: { xs: 2, md: 3 } };
+const title = 'Account users';
 
 export default function AccountUsersGrid({ customerData, setCustomerData }) {
+   const [adding, setAdding] = useState(false);
    const activeUserData = customerData?.teamMembersList?.activeUserData;
 
    if (!activeUserData) {
       return (
-         <Box sx={pageSx}>
-            <PageHeader title='Users' />
+         <>
+            <PageHeader title={title} />
             <SectionSkeleton label='Loading users' />
-         </Box>
+         </>
       );
    }
 
-   const gridButtons = [
-      {
-         dialogTitle: 'New user',
-         tooltipText: 'Add user',
-         icon: () => <AddIcon style={{ color: palette.primary.main }} />,
-         component: () => <AddUser activeUsers={activeUserData.activeUsers} customerData={customerData} setCustomerData={data => setCustomerData(data)} />
-      }
-   ];
-
    return (
-      <Box sx={pageSx}>
-         <PageHeader title='Users' />
+      <>
+         <PageHeader
+            title={title}
+            actions={<Button variant='contained' size='small' startIcon={<AddIcon />} onClick={() => setAdding(true)}>Add user</Button>}
+         />
+         {adding && (
+            <GeneralDialog dialogTitle='Add user' openDialogWindow onClose={() => setAdding(false)}>
+               <AddUser activeUsers={activeUserData.activeUsers} customerData={customerData} setCustomerData={data => setCustomerData(data)} />
+            </GeneralDialog>
+         )}
          <Paper variant='outlined' sx={{ p: 1, borderRadius: 2 }}>
             <DataGridTable
                tableData={activeUserData.grid}
                checkboxSelection={false}
-               arrayOfButtons={gridButtons}
                enableSingleRowClick
                rowSelectionOnly
                routeToPass={'/settings/users/editUser'}
             />
          </Paper>
-      </Box>
+      </>
    );
 }

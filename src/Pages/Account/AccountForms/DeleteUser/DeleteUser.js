@@ -1,13 +1,6 @@
 import React, { useState, useContext, useEffect } from 'react';
-import {
-  Box,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Alert
-} from '@mui/material';
+import { Box, Button, Alert } from '@mui/material';
+import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
 import { formatDate, formatMoney, recordDate } from '../../../../Components/Design/gridFormatters';
@@ -90,24 +83,28 @@ export default function DeleteUser({ customerData, setCustomerData, userData }) 
             ['Access Level:', selectedUser.accessLevel || 'N/A']
           ]} />
         </SummaryCard>
-        <Box style={{ margin: '10px', textAlign: 'center' }}>
-          <Button disabled={submitting} onClick={handleSubmit}>Delete User</Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
+          <Button variant='outlined' color='error' disabled={submitting} onClick={handleSubmit}>Delete user</Button>
         </Box>
 
-        <Dialog aria-labelledby='delete-user-confirmation' open={isConfirmationOpen} onClose={handleCancel}>
-          <DialogTitle id='delete-user-confirmation'>Delete user</DialogTitle>
-          <DialogContent style={{ color: 'red', fontWeight: 'bold' }}>
-            Caution: If the user has entered any data, it is recommended to deactivate the user rather than delete them.
-          </DialogContent>
-          <DialogContent sx={{ alignSelf: 'center' }}>Are you sure you want to delete this user?</DialogContent>
-          <DialogActions>
-            <Button onClick={handleCancel}>Cancel</Button>
-            <Button disabled={submitting} onClick={handleConfirmation} color='error'>
-              Delete
-            </Button>
-          </DialogActions>
-        </Dialog>
+        {isConfirmationOpen && (
+          <ConfirmDialog
+            title='Delete user'
+            description={
+              <>
+                <Box component='span' sx={{ display: 'block', color: 'error.main', fontWeight: 'bold', mb: 1 }}>
+                  Caution: If the user has entered any data, it is recommended to deactivate the user rather than delete them.
+                </Box>
+                {`Delete ${selectedUser.userDisplayName || 'this user'}?`}
+              </>
+            }
+            confirmLabel='Delete user'
+            busy={submitting}
+            onCancel={handleCancel}
+            onConfirm={handleConfirmation}
+          />
+        )}
       </Box>
     </>
   );

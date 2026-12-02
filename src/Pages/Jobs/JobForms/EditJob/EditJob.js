@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useContext, useRef } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { Button, Alert, Box, Link, TextField, Typography } from '@mui/material';
+import { Alert, Box, Link, TextField, Typography } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import { formObjectForJobPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postEditCustomerJob } from '../../../../Services/ApiCalls/PutCalls';
 import { context } from '../../../../App';
@@ -165,12 +166,11 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
                   />
                )}
 
-               <Box style={{ textAlign: 'center', marginTop: '18px', width: '100%', maxWidth: '350px' }}>
-                  <Button disabled={busy} onClick={handleSubmit}>Submit</Button>
+               <Box sx={{ mt: 2, width: '100%', maxWidth: '350px' }}>
                   {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                   {postStatus?.warning && <Alert severity='warning'>{postStatus.warning}</Alert>}
                   {unbilledCount > 0 && (
-                     <Alert severity='warning' sx={{ mt: 1, textAlign: 'left' }}>
+                     <Alert severity='warning' sx={{ mt: 1 }}>
                         <Typography variant='body2'>
                            {unbilledCount === 1 ? '1 unbilled line on this job is still billable.' : `${unbilledCount} unbilled lines on this job are still billable.`}
                         </Typography>
@@ -186,6 +186,7 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
                   )}
                </Box>
             </Box>
+            <FormActions primaryLabel='Save job' primaryType='button' onPrimary={handleSubmit} busy={busy} />
          </SummaryCard>
       </>
    );

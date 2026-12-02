@@ -17,18 +17,22 @@ const mount = page => render(
    </MemoryRouter>
 );
 
-// The shared components ask for underlined inputs; the card around them draws the compact outline.
+// The shared fields are MUI small outlined inputs themselves; the card does not have to draw an outline for them.
 const expectOutlined = (role, name) => {
    const field = screen.getByRole(role, { name });
-   const box = field.closest('.MuiInput-root');
-   expect(box).toHaveStyle({ minHeight: '40px', borderStyle: 'solid' });
+   const box = field.closest('.MuiInputBase-root');
+   expect(box).toHaveClass('MuiOutlinedInput-root');
+   expect(box).toHaveClass('MuiInputBase-sizeSmall');
+   expect(box).not.toHaveClass('MuiInput-root');
+   expect(box).not.toHaveClass('MuiInput-underline');
+   expect(box.querySelector('fieldset.MuiOutlinedInput-notchedOutline')).not.toBeNull();
    act(() => field.focus());
    expect(box).toHaveClass('Mui-focused');
-   expect(window.getComputedStyle(box).getPropertyValue('box-shadow')).toContain('0 0 0 1px');
    const label = screen.getByText(name, { selector: 'label' });
+   expect(label).toHaveClass('MuiInputLabel-outlined');
    expect(label).toHaveClass('MuiInputLabel-shrink');
-   expect(label).toHaveStyle({ backgroundColor: '#fff' });
    act(() => field.blur());
+   expect(box).not.toHaveClass('Mui-focused');
 };
 
 test('the user editor outlines its shared text field and autocomplete', () => {
@@ -59,6 +63,20 @@ test('the work description editor lets its fixed-width fields shrink to a narrow
    expect(emittedCss()).toMatch(/\.MuiFormControl-root:not\(\.MuiFormControl-fullWidth\),[^{}]*\.MuiAutocomplete-root\{max-width:min\(100%,350px\);/);
 });
 
+test('an outlined field in error keeps its own error outline inside an edit card', () => {
+   render(
+      <SummaryCard label='Edit card' sx={editCardFieldsSx}>
+         <TextField variant='outlined' size='small' label='Amount' error />
+      </SummaryCard>
+   );
+   const field = screen.getByRole('textbox', { name: 'Amount' });
+   expect(field).toBeInvalid();
+   const box = field.closest('.MuiInputBase-root');
+   expect(box).toHaveClass('MuiOutlinedInput-root', 'MuiInputBase-sizeSmall', 'Mui-error');
+   expect(box.querySelector('fieldset.MuiOutlinedInput-notchedOutline')).not.toBeNull();
+});
+
+// Transactions' edit pages still pass underlined fields through editCardFieldsSx; the card outlines them.
 test('a field in error keeps an error outline', () => {
    render(
       <SummaryCard label='Edit card' sx={editCardFieldsSx}>

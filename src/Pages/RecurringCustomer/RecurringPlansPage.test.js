@@ -48,7 +48,7 @@ test('the list has its title and New action, without a link back to itself', asy
  mount();
  await screen.findByRole('link', { name: 'Test Client' });
  expect(screen.getByRole('heading', { level: 1, name: 'Recurring plans' })).toBeVisible();
- expect(screen.getByRole('link', { name: 'New recurring plan' })).toHaveAttribute('href', '/billing/recurring/new');
+ expect(screen.getByRole('link', { name: 'Add recurring plan' })).toHaveAttribute('href', '/billing/recurring/new');
  expect(screen.queryByRole('link', { name: 'All recurring plans' })).not.toBeInTheDocument();
 });
 

@@ -11,7 +11,8 @@ export default function CustomerNameForm({ selectedItems, setSelectedItems, erro
           <Stack>
             <TextField
               sx={{ width: 350 }}
-              variant='standard'
+              variant='outlined'
+              size='small'
               label='Business Name'
               value={customerBusinessName}
               error={Boolean(errors.customerBusinessName)}
@@ -24,7 +25,8 @@ export default function CustomerNameForm({ selectedItems, setSelectedItems, erro
         <Stack direction='row' spacing={{ xs: 1, sm: 2 }}>
           <TextField
             sx={{ width: 350, marginRight: '10px' }}
-            variant='standard'
+            variant='outlined'
+            size='small'
             label='First Name'
             value={customerFirstName}
             error={Boolean(errors.customerFirstName)}
@@ -34,7 +36,8 @@ export default function CustomerNameForm({ selectedItems, setSelectedItems, erro
 
           <TextField
             sx={{ width: 350, marginLeft: '10px' }}
-            variant='standard'
+            variant='outlined'
+            size='small'
             label='Last Name'
             value={customerLastName}
             error={Boolean(errors.customerLastName)}

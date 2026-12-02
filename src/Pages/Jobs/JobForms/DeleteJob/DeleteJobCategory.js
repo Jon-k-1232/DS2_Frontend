@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  DialogContentText,
   Paper,
   Alert,
   Divider,
@@ -30,6 +31,7 @@ const initialState = {
 export default function DeleteJobCategory({ customerData, setCustomerData, jobCategoryData }) {
   const navigate = useNavigate();
   const linkedHeadingId = useId();
+  const confirmTitleId = useId();
   const { loggedInUser } = useContext(context);
   const { accountID, userID } = loggedInUser;
 
@@ -100,11 +102,11 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
             ]} />
           </SummaryCard>
 
-          <Box style={{ margin: '10px', textAlign: 'center' }}>
-            <Button disabled={hasLinkedJobs} onClick={handleSubmit}>
-              Delete Job Category
+          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', my: 2 }}>
+            <Button variant='outlined' color='error' disabled={hasLinkedJobs} onClick={handleSubmit}>
+              Delete job category
             </Button>
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
           </Box>
         </Box>
 
@@ -131,13 +133,16 @@ export default function DeleteJobCategory({ customerData, setCustomerData, jobCa
           </Paper>
         )}
 
-        <Dialog open={isConfirmationOpen} onClose={handleCancel}>
-          <DialogTitle>Confirmation</DialogTitle>
-          <DialogContent>Are you sure you want to delete this job category?</DialogContent>
+        {/* Not ConfirmDialog: the confirm alone is disabled if the lookup reports links after this opens. */}
+        <Dialog open={isConfirmationOpen} onClose={handleCancel} aria-labelledby={confirmTitleId} maxWidth='sm' fullWidth>
+          <DialogTitle id={confirmTitleId}>Delete job category</DialogTitle>
+          <DialogContent>
+            <DialogContentText>{`Delete the job category “${selectedNewJobCategory || 'this job category'}”?`}</DialogContentText>
+          </DialogContent>
           <DialogActions>
-            <Button onClick={handleCancel}>Cancel</Button>
-            <Button disabled={hasLinkedJobs} onClick={handleConfirmation} color='error'>
-              Delete
+            <Button autoFocus variant='text' onClick={handleCancel}>Cancel</Button>
+            <Button variant='contained' color='error' disabled={hasLinkedJobs} onClick={handleConfirmation}>
+              Delete job category
             </Button>
           </DialogActions>
         </Dialog>

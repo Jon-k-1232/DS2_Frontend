@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Stack, Button, Alert, Box } from '@mui/material';
+import { Stack, Alert, Box } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import { formObjectForJobTypePost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postEditJobType } from '../../../../Services/ApiCalls/PutCalls';
 import { useContext } from 'react';
@@ -102,11 +103,9 @@ export default function EditJobTypes({ customerData, setCustomerData, jobTypeDat
             />
           </Stack>
 
-          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
-            <Button onClick={handleSubmit}>Submit</Button>
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-          </Box>
+          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
         </Box>
+        <FormActions primaryLabel='Save job type' primaryType='button' onPrimary={handleSubmit} />
       </SummaryCard>
     </>
   );

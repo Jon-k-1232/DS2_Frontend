@@ -32,7 +32,7 @@ export default function RecurringOptions({ customerData, selectedItems, setSelec
       getOptionLabel={option => option.display_name || option || ''}
       isOptionEqualToValue={(option, value) => option.user_id === value.user_id}
       options={options || []}
-      renderInput={params => <TextField {...params} label={label} variant='standard' />}
+      renderInput={params => <TextField {...params} label={label} variant='outlined' size='small' />}
     />
   );
 
@@ -45,7 +45,8 @@ export default function RecurringOptions({ customerData, selectedItems, setSelec
 
         <TextField
           sx={{ width: 350 }}
-          variant='standard'
+          variant='outlined'
+          size='small'
           type='number'
           label='Recurring Amount'
           value={recurringAmount}
@@ -54,12 +55,11 @@ export default function RecurringOptions({ customerData, selectedItems, setSelec
 
         <DatePicker
           sx={{ width: 350 }}
-          className='myDatePicker'
           required
           label='Select Start Date'
           value={selectedStartDate || dayjs()}
           onChange={newValue => setSelectedItems(prevItems => ({ ...prevItems, ...startDatePatch(newValue) }))}
-          renderInput={params => <TextField {...params} />}
+          slotProps={{ textField: { variant: 'outlined', size: 'small' } }}
         />
       </Stack>
     </LocalizationProvider>

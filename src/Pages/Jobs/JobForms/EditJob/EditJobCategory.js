@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Stack, Button, Alert, Box, FormControlLabel, Checkbox } from '@mui/material';
+import { Stack, Alert, FormControlLabel, Checkbox } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import { postEditJobCategory } from '../../../../Services/ApiCalls/PutCalls';
 import { useContext } from 'react';
 import { context } from '../../../../App';
@@ -77,11 +78,9 @@ export default function EditJobCategory({ customerData, setCustomerData, jobCate
             />
           </Stack>
 
-          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
-            <Button onClick={handleSubmit}>Submit</Button>
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-          </Box>
+          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
         </Stack>
+        <FormActions primaryLabel='Save job category' primaryType='button' onPrimary={handleSubmit} />
       </SummaryCard>
     </>
   );

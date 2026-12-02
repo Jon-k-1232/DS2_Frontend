@@ -4,7 +4,6 @@ import { Stack } from '@mui/material';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import AddRecurringCustomer from '../RecurringCustomerForms/AddCustomer/AddRecurringCustomer';
 import AddIcon from '@mui/icons-material/Add';
-import palette from '../../../Theme/palette';
 
 export default function RecurringCustomers({ customerData, setCustomerData }) {
    const [entityId,setEntityId]=useState(null);
@@ -19,9 +18,10 @@ export default function RecurringCustomers({ customerData, setCustomerData }) {
 
    const gridButtons = [
       {
-         dialogTitle: 'New Recurring Client',
-         tooltipText: 'Add New Recurring Client',
-         icon: () => <AddIcon style={{ color: palette.primary.main }} />,
+         dialogTitle: 'Add recurring client',
+         tooltipText: 'Add recurring client',
+         // The toolbar button is contained; the icon takes its text colour.
+         icon: () => <AddIcon />,
          component: () => <AddRecurringCustomer customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       }
    ];

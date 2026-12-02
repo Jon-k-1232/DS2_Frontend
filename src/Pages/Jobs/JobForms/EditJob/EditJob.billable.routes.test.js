@@ -56,7 +56,7 @@ const switchOff = async () => {
    await screen.findByDisplayValue('Audit');
    fireEvent.click(screen.getByLabelText('Billable'));
    fireEvent.change(screen.getByRole('textbox', { name: /Reason for change/ }), { target: { value: 'Pro bono' } });
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
    await screen.findByText('3 unbilled lines on this job are still billable.');
 };
 
@@ -83,7 +83,7 @@ test('the saved billability survives opening Delete Job and returning to Edit Jo
    await switchOff();
 
    fireEvent.click(screen.getByRole('tab', { name: 'Delete Job' }));
-   expect(await screen.findByRole('button', { name: 'Delete Job' })).toBeInTheDocument();
+   expect(await screen.findByRole('button', { name: 'Delete job' })).toBeInTheDocument();
    expect(screen.getByText('Non-billable')).toBeInTheDocument();
 
    fireEvent.click(screen.getByRole('tab', { name: 'Edit Job' }));

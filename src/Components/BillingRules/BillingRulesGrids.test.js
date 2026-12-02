@@ -298,7 +298,8 @@ test('a new work type added from the grid dialog gets its Billable control strai
       const base = rulesFor(id ?? 1);
       return { ...base, workDescriptions: [...base.workDescriptions, { id: 3, label: 'Payroll', active: true, rule: null, effective: true }] };
    });
-   fireEvent.click(screen.getByRole('button', { name: 'Add Work Description' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Add work description' }));
+   expect(await screen.findByRole('dialog', { name: 'Add work description' })).toBeVisible();
    fireEvent.click(screen.getByText('Save new work type'));
    // The add dialog is still open (the rest of the page is aria-hidden behind it).
    const payroll = await screen.findByRole('checkbox', { name: 'Billable: Payroll', hidden: true });

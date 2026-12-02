@@ -209,7 +209,7 @@ const AccountAutomations = () => {
    );
 
    return (
-      <Stack spacing={2} sx={{ p: { xs: 2, md: 3 } }}>
+      <Stack spacing={2}>
          {/* The header carries its own bottom margin; the stack supplies the spacing here. */}
          <Box sx={{ '& > div': { mb: 0 } }}>
             <PageHeader title='Automations' />

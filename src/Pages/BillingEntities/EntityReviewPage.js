@@ -25,7 +25,7 @@ export default function EntityReviewPage(){
   ['Date',formatDate(String(row.source.transaction_date || row.source.date || '').slice(0,10),{calendarDate:true})],
   ['Description',row.source.detailed_work_description || row.source.notes || 'No description']
  ];
- return <Stack spacing={2} sx={{p:{xs:2,md:3},maxWidth:1100}}>
+ return <Stack spacing={2} sx={{maxWidth:1100}}>
   <PageHeader title='Business assignments'/>
   {loading && <SectionSkeleton tiles={1} label='Loading business assignments'/>}
   {loaded && <StatTileGroup columns={3}>

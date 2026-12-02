@@ -79,6 +79,57 @@ test('a failed available-credit lookup keeps the transfer form, and Retry loads 
    expect(entitiesCall.mock.calls.filter(([path]) => path === '/transfers')).toHaveLength(1);
 });
 
+test('the retainer transfer form ends with its footer, which keeps its disabled rules, pending label and submit', async () => {
+   Object.defineProperty(window, 'crypto', { configurable: true, value: { randomUUID: () => '10000000-0000-4000-8000-000000000002' } });
+   let finishPost;
+   entitiesCall.mockImplementation(async (path, method) => {
+      if (path === '/transfers') return method === 'post' ? new Promise(resolve => { finishPost = resolve; }) : { transfers: [] };
+      return { entities: [{ billing_entity_id: 1, name: 'Tax', active: true }, { billing_entity_id: 2, name: 'Advisory', active: true }] };
+   });
+   const retainer = { retainer_id: 5, billing_entity_id: 1, display_name: 'Deposit', current_amount: -80, is_retainer_active: true, created_at: '2026-01-01' };
+   fetchCustomerProfileInformation.mockResolvedValue({ status: 200, customerRetainersData: { customerRetainers: [retainer] } });
+   const customerData = { customersList: { activeCustomerData: { activeCustomers: [{ customer_id: 7, display_name: 'Client One' }] } } };
+   mount(<CreditTransferPage customerData={customerData} />, 'admin');
+   const card = within(screen.getByRole('region', { name: 'Retainer credit transfer' }));
+   await screen.findAllByRole('option', { name: 'Tax' });
+
+   const transfer = card.getByRole('button', { name: 'Transfer credit' });
+   expect(transfer).toHaveAttribute('type', 'submit');
+   expect(transfer).toHaveClass('MuiButton-contained');
+   expect(transfer.closest('form').lastElementChild).toContainElement(transfer);
+   expect(transfer).toBeDisabled();
+
+   fireEvent.change(screen.getByLabelText(/^Client/), { target: { value: '7' } });
+   fireEvent.change(screen.getByLabelText(/^From business/), { target: { value: '1' } });
+   await screen.findByRole('option', { name: 'Deposit — $80.00 available' });
+   fireEvent.change(screen.getByLabelText(/Available credit/), { target: { value: '5' } });
+   fireEvent.change(screen.getByLabelText(/Amount to transfer/), { target: { value: '20' } });
+   fireEvent.change(screen.getByLabelText(/Reason for transfer/), { target: { value: 'Move deposit' } });
+   expect(transfer).toBeDisabled();
+   fireEvent.change(screen.getByLabelText(/^To business/), { target: { value: '1' } });
+   expect(transfer).toBeDisabled();
+   fireEvent.change(screen.getByLabelText(/^To business/), { target: { value: '2' } });
+   expect(transfer).toBeEnabled();
+
+   fireEvent.click(transfer);
+
+   const pending = card.getByRole('button', { name: 'Transferring…' });
+   expect(pending).toBeDisabled();
+   expect(pending).toHaveAttribute('aria-busy', 'true');
+   expect(entitiesCall).toHaveBeenCalledWith(
+      '/transfers',
+      'post',
+      expect.objectContaining({ customerId: '7', retainerId: '5', amount: '20', reason: 'Move deposit', expectedSnapshotId: 5 }),
+      { headers: { 'Idempotency-Key': '10000000-0000-4000-8000-000000000002' } }
+   );
+
+   finishPost({ message: 'Credit transferred.' });
+
+   expect(await card.findByText('Credit transferred.')).toBeInTheDocument();
+   expect(card.getByRole('button', { name: 'Transfer credit' })).toBeDisabled();
+   expect(entitiesCall.mock.calls.filter(([path, method]) => path === '/transfers' && method === 'post')).toHaveLength(1);
+});
+
 test('a failed receipt credit history is not an empty history, and Retry shows the records', async () => {
    entitiesCall.mockResolvedValue({ transfers: [] });
    creditCall.mockRejectedValueOnce(new Error('Receipt history unavailable')).mockResolvedValue({ transfers: [{ ...transfer, event_id: 2, origin_receipt_id: 9 }] });
