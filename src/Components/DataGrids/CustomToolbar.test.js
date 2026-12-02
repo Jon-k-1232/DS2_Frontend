@@ -38,7 +38,10 @@ it('keeps the legacy Cancel row for a form without FormActions', async () => {
    const dialog = openAddDialog();
    expect(within(dialog).getByText('Plain form')).toBeInTheDocument();
    expect(dialogButtons(dialog)).toEqual(['Cancel']);
-   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+   const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+   expect(cancel.closest('.MuiDialogActions-root')).not.toBeNull();
+   expect(cancel).toHaveClass('MuiButton-text');
+   fireEvent.click(cancel);
    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
 

@@ -11,8 +11,8 @@ export default function DashboardRoutes({ setPageTitle }) {
    }, []);
 
    return (
-      <Page style={{ paddingTop: 0 }}>
-         <Stack style={{ padding: '20px' }}>
+      <Page>
+         <Stack>
             <Routes>
                <Route path='/' element={<Dashboard />} />
             </Routes>

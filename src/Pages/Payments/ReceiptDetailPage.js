@@ -8,14 +8,17 @@ import ConfirmDialog from '../../Components/Dialogs/ConfirmDialog';
 import {useCustomerName} from '../../Components/Lookups/CustomerPicker';
 import {PageHeader,SummaryCard,DetailRows,StatTile,StatTileGroup,TimestampText,formatMoney,formatDate} from '../../Components/Design';
 import {methodLabel} from './paymentMethods';
-// Receipt actions that are confirmed before they are posted. color: the confirm button's colour
-// (left out for destructive actions, which keep ConfirmDialog's error default).
+// Receipt actions that are confirmed before they are posted. describe: worded from the receipt's own
+// description when shown. color: the confirm button's colour (left out for destructive actions, which
+// keep ConfirmDialog's error default).
 const confirmations={
- flag:{title:'Flag receipt as bounced?',description:'This flags the complete receipt as bounced.',label:'Flag receipt',path:'exceptions',body:{condition:'bounced_check'}},
- reverse:{title:'Reverse complete receipt?',description:'Reversing this receipt restores every invoice application and cancels its remaining credit.',label:'Reverse receipt',path:'reversals',body:{}},
- rollForward:{title:'Roll correction into next statement?',description:'This resolves the reversed receipt by carrying the correction into the next statement.',label:'Roll forward',path:'resolve',body:{action:'roll_forward'},color:'primary'},
- revision:{title:'Create statement revisions?',description:'This resolves the reversed receipt by creating statement revisions.',label:'Create revisions',path:'resolve',body:{action:'revision'},color:'primary'}
+ flag:{title:'Flag receipt as bounced',describe:r=>`Flag the complete ${r} as bounced.`,label:'Flag receipt',path:'exceptions',body:{condition:'bounced_check'}},
+ reverse:{title:'Reverse complete receipt',describe:r=>`Reverse the complete ${r}. This restores every invoice application and cancels its remaining credit.`,label:'Reverse receipt',path:'reversals',body:{}},
+ rollForward:{title:'Roll correction into next statement',describe:r=>`Resolve the reversed ${r} by carrying the correction into the next statement.`,label:'Roll forward',path:'resolve',body:{action:'roll_forward'},color:'primary'},
+ revision:{title:'Create statement revisions',describe:r=>`Resolve the reversed ${r} by creating statement revisions.`,label:'Create revisions',path:'resolve',body:{action:'revision'},color:'primary'}
 };
+// A right-aligned row of receipt actions.
+const ActionRow=({children})=><Stack direction='row' useFlexGap flexWrap='wrap' justifyContent='flex-end' gap={1}>{children}</Stack>;
 function HistoricalReceiptNotice({ receipt }) {
    const payment = /^legacy-payment\/(\d+)$/.exec(receipt.source_key);
    const retainer = /^legacy-retainer\/(\d+)$/.exec(receipt.source_key);
@@ -58,6 +61,10 @@ export default function ReceiptDetailPage({customerData}){
  const retryNames=()=>{if(client.error)client.retry();if(businessError)setEntitiesAttempt(n=>n+1);};
  // Worded when shown, so the client name is the one known now; cancelling waits for it.
  const cancelText=data && `Cancel receipt #${receiptId} from ${clientName} for ${formatMoney(data.receipt.amount)}. This reverses every application.`;
+ // The other confirmations name the client by ID until its name arrives, and say when the date is missing.
+ const receiptText=data && [`receipt #${receiptId}`,`from ${clientName || `Client #${data.receipt.customer_id}`}`,`for ${formatMoney(data.receipt.amount)}`,
+  data.receipt.receipt_date && `received ${formatDate(data.receipt.receipt_date,{calendarDate:true})}`].filter(Boolean).join(' ');
+ const dateNote=data && !data.receipt.receipt_date?' Payment date unavailable.':'';
  const askCancel=()=>setPending({title:'Cancel unissued receipt?',label:'Yes, cancel receipt',path:'cancellations',body:{},cancel:true});
  const askCorrect=()=>{
   const from=applications.find(a=>String(a.application_id)===applicationId),to=open.find(o=>String(o.obligation_id)===obligationId);
@@ -92,9 +99,11 @@ export default function ReceiptDetailPage({customerData}){
    </Table></TableContainer>
    {data.receipt.source_kind!=='manual'?<HistoricalReceiptNotice receipt={data.receipt}/>:!admin?<Alert severity='info'>Only admins can correct applications or apply a bounced-check exception.</Alert>:<>
   <TextField variant='outlined' size='small' label='Reason for correction' multiline value={reason} onChange={e=>{key.current=null;setReason(e.target.value);}} disabled={busy}/>
-  {!flag && !reversed && <><Typography variant='h6'>Correct one application</Typography><Typography>Before finalization, move an application to the correct invoice without changing the received amount. Finalized applications are locked.</Typography><TextField variant='outlined' size='small' select SelectProps={{native:true}} InputLabelProps={{shrink:true}} label='Application to correct' value={applicationId} onChange={e=>{key.current=null;setApplicationId(e.target.value);}}><option value=''>Choose application</option>{applications.map(a=><option key={a.application_id} value={a.application_id}>{a.invoice_number || 'Historical opening balance'} · ${Number(a.amount).toFixed(2)}</option>)}</TextField><TextField variant='outlined' size='small' select SelectProps={{native:true}} InputLabelProps={{shrink:true}} label='Correct open invoice' value={obligationId} onChange={e=>{key.current=null;setObligationId(e.target.value);}}><option value=''>Choose invoice</option>{open.map(o=><option key={o.obligation_id} value={o.obligation_id}>{o.invoice_number} · ${(o.openCents/100).toFixed(2)}</option>)}</TextField><Button variant='contained' disabled={busy || !reason.trim() || !applicationId || !obligationId} onClick={askCorrect}>Correct application</Button><Button variant='outlined' color='error' disabled={busy || !reason.trim() || data.applications.some(a=>a.finalized) || !clientName} onClick={askCancel}>Cancel unissued receipt entered in error</Button>{data.receipt.method==='check' && <Button variant='outlined' disabled={busy || !reason.trim()} onClick={()=>setPending(confirmations.flag)}>Flag complete receipt as bounced</Button>}</>}
-  {flag && !reversed && <><Alert severity='warning'>Reversing this receipt restores every invoice application and cancels its remaining credit.</Alert><Button disabled={busy || !reason.trim()} color='error' variant='outlined' onClick={()=>setPending(confirmations.reverse)}>Reverse complete receipt</Button></>}
-  {reversed && flag && !resolved && <><Alert severity='info'>The whole receipt is reversed. Resolve its statement correction.</Alert><Button variant='outlined' disabled={busy || !reason.trim()} onClick={()=>setPending(confirmations.rollForward)}>Roll correction into next statement</Button><Button variant='outlined' disabled={busy || !reason.trim()} onClick={()=>setPending(confirmations.revision)}>Create statement revisions</Button></>}
+  {!flag && !reversed && <><Typography variant='h6'>Correct one application</Typography><Typography>Before finalization, move an application to the correct invoice without changing the received amount. Finalized applications are locked.</Typography><TextField variant='outlined' size='small' select SelectProps={{native:true}} InputLabelProps={{shrink:true}} label='Application to correct' value={applicationId} onChange={e=>{key.current=null;setApplicationId(e.target.value);}}><option value=''>Choose application</option>{applications.map(a=><option key={a.application_id} value={a.application_id}>{a.invoice_number || 'Historical opening balance'} · ${Number(a.amount).toFixed(2)}</option>)}</TextField><TextField variant='outlined' size='small' select SelectProps={{native:true}} InputLabelProps={{shrink:true}} label='Correct open invoice' value={obligationId} onChange={e=>{key.current=null;setObligationId(e.target.value);}}><option value=''>Choose invoice</option>{open.map(o=><option key={o.obligation_id} value={o.obligation_id}>{o.invoice_number} · ${(o.openCents/100).toFixed(2)}</option>)}</TextField>
+   <ActionRow><Button variant='contained' disabled={busy || !reason.trim() || !applicationId || !obligationId} onClick={askCorrect}>Correct application</Button></ActionRow>
+   <ActionRow>{data.receipt.method==='check' && <Button variant='outlined' color='error' disabled={busy || !reason.trim()} onClick={()=>setPending(confirmations.flag)}>Flag complete receipt as bounced</Button>}<Button variant='outlined' color='error' disabled={busy || !reason.trim() || data.applications.some(a=>a.finalized) || !clientName} onClick={askCancel}>Cancel unissued receipt entered in error</Button></ActionRow></>}
+  {flag && !reversed && <><Alert severity='warning'>Reversing this receipt restores every invoice application and cancels its remaining credit.</Alert><ActionRow><Button disabled={busy || !reason.trim()} color='error' variant='outlined' onClick={()=>setPending(confirmations.reverse)}>Reverse complete receipt</Button></ActionRow></>}
+  {reversed && flag && !resolved && <><Alert severity='info'>The whole receipt is reversed. Resolve its statement correction.</Alert><ActionRow><Button variant='outlined' disabled={busy || !reason.trim()} onClick={()=>setPending(confirmations.rollForward)}>Roll correction into next statement</Button><Button variant='outlined' disabled={busy || !reason.trim()} onClick={()=>setPending(confirmations.revision)}>Create statement revisions</Button></ActionRow></>}
  </>}
    <Typography component='h2' variant='h6'>Remaining receipt credit</Typography>
    {data.credits?.length?<TableContainer><Table size='small' aria-label='Remaining receipt credit'>
@@ -112,5 +121,5 @@ export default function ReceiptDetailPage({customerData}){
     </TableRow>)}</TableBody>
    </Table></TableContainer>
   </>}
-  {pending && <ConfirmDialog title={pending.title} description={pending.cancel?cancelText:pending.description} confirmLabel={pending.label} confirmColor={pending.color} onCancel={()=>setPending(null)} onConfirm={()=>{setPending(null);submit(pending.path,pending.body);}}/>}</Stack>;
+  {pending && <ConfirmDialog title={pending.title} description={pending.cancel?cancelText:pending.describe?pending.describe(receiptText)+dateNote:pending.description} confirmLabel={pending.label} confirmColor={pending.color} onCancel={()=>setPending(null)} onConfirm={()=>{setPending(null);submit(pending.path,pending.body);}}/>}</Stack>;
 }

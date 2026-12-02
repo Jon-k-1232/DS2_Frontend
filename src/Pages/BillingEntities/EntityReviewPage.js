@@ -36,8 +36,8 @@ export default function EntityReviewPage(){
   {loadError && <LoadError message={`Business assignments could not be loaded. ${loadError}`} onRetry={load}/>}
   {loaded && !error && !rows.length && <Alert severity='success'>No business assignments need review.</Alert>}
   {!loadError && <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={2}>
-   <Button disabled={loading || busy || offset===0} onClick={()=>setOffset(v=>Math.max(0,v-25))}>Previous</Button>
-   <Button disabled={loading || busy || offset+25>=total} onClick={()=>setOffset(v=>v+25)}>Next</Button>
+   <Button variant='outlined' disabled={loading || busy || offset===0} onClick={()=>setOffset(v=>Math.max(0,v-25))}>Previous</Button>
+   <Button variant='outlined' disabled={loading || busy || offset+25>=total} onClick={()=>setOffset(v=>v+25)}>Next</Button>
    {loaded && total>0 && <Typography variant='body2' color='text.secondary'>Showing {offset+1}–{Math.min(offset+25,total)}.</Typography>}
   </Stack>}
   {rows.map(row=><Paper key={row.review_id} variant='outlined' sx={{p:2.5,borderRadius:2}}>
@@ -48,7 +48,7 @@ export default function EntityReviewPage(){
      <EntityPicker value={drafts[row.review_id]?.entityId} autoSelect={false} label='Assign billing business' onChange={v=>choose(row,'entityId',v)}/>
      <TextField label='Reason for assignment' size='small' multiline value={drafts[row.review_id]?.reason || ''} onChange={e=>choose(row,'reason',e.target.value)} inputProps={{maxLength:2000}} sx={{flex:1,minWidth:0}}/>
     </Stack>
-    <Button disabled={loading || busy || !drafts[row.review_id]?.entityId || !drafts[row.review_id]?.reason?.trim()} onClick={()=>resolve(row)} variant='contained' sx={{alignSelf:'flex-start'}}>Save assignment</Button>
+    <Button disabled={loading || busy || !drafts[row.review_id]?.entityId || !drafts[row.review_id]?.reason?.trim()} onClick={()=>resolve(row)} variant='contained' sx={{alignSelf:'flex-end'}}>Save assignment</Button>
    </Stack>
   </Paper>)}
  </Stack>;

@@ -32,11 +32,11 @@ const mount = props => render(
 );
 
 test.each([
-   ['Flag complete receipt as bounced', [], 'Flag receipt as bounced?', 'Flag receipt', 'exceptions', { condition: 'bounced_check' }],
+   ['Flag complete receipt as bounced', [], 'Flag receipt as bounced', 'Flag receipt', 'exceptions', { condition: 'bounced_check' }],
    ['Cancel unissued receipt entered in error', [], 'Cancel unissued receipt?', 'Yes, cancel receipt', 'cancellations', {}],
-   ['Reverse complete receipt', [flagged], 'Reverse complete receipt?', 'Reverse receipt', 'reversals', {}],
-   ['Roll correction into next statement', [flagged, reversed], 'Roll correction into next statement?', 'Roll forward', 'resolve', { action: 'roll_forward' }],
-   ['Create statement revisions', [flagged, reversed], 'Create statement revisions?', 'Create revisions', 'resolve', { action: 'revision' }]
+   ['Reverse complete receipt', [flagged], 'Reverse complete receipt', 'Reverse receipt', 'reversals', {}],
+   ['Roll correction into next statement', [flagged, reversed], 'Roll correction into next statement', 'Roll forward', 'resolve', { action: 'roll_forward' }],
+   ['Create statement revisions', [flagged, reversed], 'Create statement revisions', 'Create revisions', 'resolve', { action: 'revision' }]
 ])('"%s" asks first; Cancel posts nothing and Confirm posts once', async (button, events, title, confirmLabel, path, body) => {
    serve({ detail: { events } });
    mount({ customerData: clients });
@@ -58,6 +58,21 @@ test.each([
    expect(posts()).toHaveLength(1);
    expect(posts()[0][0]).toBe(`/receipts/9/${path}`);
    expect(posts()[0][2]).toEqual({ ...body, reason: 'Returned by bank', ledgerFingerprint: 'v' });
+});
+
+test.each([
+   ['Flag complete receipt as bounced', [], 'Flag receipt as bounced', 'Flag the complete receipt #9 from Client One for $1,000.00 received Sep 1, 2026 as bounced.'],
+   ['Reverse complete receipt', [flagged], 'Reverse complete receipt', 'Reverse the complete receipt #9 from Client One for $1,000.00 received Sep 1, 2026. This restores every invoice application and cancels its remaining credit.'],
+   ['Roll correction into next statement', [flagged, reversed], 'Roll correction into next statement', 'Resolve the reversed receipt #9 from Client One for $1,000.00 received Sep 1, 2026 by carrying the correction into the next statement.'],
+   ['Create statement revisions', [flagged, reversed], 'Create statement revisions', 'Resolve the reversed receipt #9 from Client One for $1,000.00 received Sep 1, 2026 by creating statement revisions.']
+])('"%s" confirmation names the receipt number, client, amount and date', async (button, events, title, description) => {
+   serve({ detail: { events, receipt: { ...receipt, receipt_date: '2026-09-01' } } });
+   mount({ customerData: clients });
+   await screen.findByText('Receipt history');
+   fireEvent.change(screen.getByLabelText('Reason for correction'), { target: { value: 'Returned by bank' } });
+   fireEvent.click(screen.getByRole('button', { name: button }));
+   expect(screen.getByRole('dialog', { name: title })).toHaveTextContent(description);
+   expect(posts()).toHaveLength(0);
 });
 
 test('cancelling an unissued receipt still needs a reason, and the confirmation names the receipt, client and amount', async () => {
@@ -138,4 +153,32 @@ test('a failed client lookup offers a retry and keeps cancelling closed until th
    expect(await screen.findByText('Former Client · Tax')).toBeVisible();
    expect(screen.queryByText('Client lookup failed.')).not.toBeInTheDocument();
    expect(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' })).toBeEnabled();
+});
+
+test('while the client name is being looked up, confirmations name the client by ID and say the date is unavailable', async () => {
+   entitiesCall.mockResolvedValue({ entities: [{ billing_entity_id: 1, name: 'Tax', active: true }] });
+   axios.get.mockReturnValue(new Promise(() => {}));
+   serve({ detail: { receipt: { ...receipt, customer_id: 70 } } });
+   mount({ customerData: clients });
+   await screen.findByText('Receipt history');
+   fireEvent.change(screen.getByLabelText('Reason for correction'), { target: { value: 'Returned by bank' } });
+   expect(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' })).toBeDisabled();
+   fireEvent.click(screen.getByRole('button', { name: 'Flag complete receipt as bounced' }));
+   expect(screen.getByRole('dialog', { name: 'Flag receipt as bounced' })).toHaveTextContent('Flag the complete receipt #9 from Client #70 for $1,000.00 as bounced. Payment date unavailable.');
+   expect(posts()).toHaveLength(0);
+});
+
+test.each([
+   ['Reverse complete receipt', [flagged], 'Reverse complete receipt', 'Reverse the complete receipt #9 from Client #70 for $1,000.00. This restores every invoice application and cancels its remaining credit. Payment date unavailable.'],
+   ['Roll correction into next statement', [flagged, reversed], 'Roll correction into next statement', 'Resolve the reversed receipt #9 from Client #70 for $1,000.00 by carrying the correction into the next statement. Payment date unavailable.'],
+   ['Create statement revisions', [flagged, reversed], 'Create statement revisions', 'Resolve the reversed receipt #9 from Client #70 for $1,000.00 by creating statement revisions. Payment date unavailable.']
+])('after a failed client lookup, "%s" still names the client by ID and says the date is unavailable', async (button, events, title, description) => {
+   axios.get.mockRejectedValue(new Error('Client lookup failed.'));
+   serve({ detail: { events, receipt: { ...receipt, customer_id: 70, billing_entity_name: 'Tax' } } });
+   mount({ customerData: clients });
+   expect(await screen.findByText('Client lookup failed.')).toBeVisible();
+   fireEvent.change(screen.getByLabelText('Reason for correction'), { target: { value: 'Returned by bank' } });
+   fireEvent.click(screen.getByRole('button', { name: button }));
+   expect(screen.getByRole('dialog', { name: title })).toHaveTextContent(description);
+   expect(posts()).toHaveLength(0);
 });
