@@ -36,6 +36,16 @@ test('shows the held, AI-eligible and selected tiles', async () => {
    expect(tile('Selected').getByText('1')).toBeInTheDocument();
 });
 
+test('keeps the remaining columns in order with one cell per header', async () => {
+   mount();
+   const notes = await screen.findByRole('cell', { name: 'Dated work' });
+   const headers = screen.getAllByRole('columnheader').map(header => header.textContent);
+   expect(headers).toEqual(['', 'Date', 'Entity', 'Client', 'Work Description', 'Notes', 'Hold reason', 'Hours', 'Employee', 'Time tracker', '']);
+   const cells = within(notes.closest('tr')).getAllByRole('cell');
+   expect(cells).toHaveLength(headers.length);
+   expect(cells[headers.indexOf('Notes')]).toBe(notes);
+});
+
 test('shows the entry’s calendar day as "MMM D, YYYY"', async () => {
    mount();
    expect(await screen.findByRole('cell', { name: 'Nov 19, 2026' })).toBeInTheDocument();

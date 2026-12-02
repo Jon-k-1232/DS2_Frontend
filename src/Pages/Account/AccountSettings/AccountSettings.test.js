@@ -17,6 +17,7 @@ test('the page is "Account settings" with Profile, Address and Logo cards', asyn
    });
    render(<AccountSettings />);
 
+   expect(screen.queryByText('No logo uploaded')).not.toBeInTheDocument();
    expect(screen.getByRole('heading', { level: 1, name: 'Account settings' })).toBeInTheDocument();
    const profile = within(screen.getByRole('region', { name: 'Profile' }));
    expect(await profile.findByLabelText('Business Name')).toHaveValue('TEST FIXTURE ACCOUNT');
@@ -26,6 +27,27 @@ test('the page is "Account settings" with Profile, Address and Logo cards', asyn
    expect(address.getByRole('button', { name: 'Submit' })).toBeEnabled();
    const logo = within(screen.getByRole('region', { name: 'Logo' }));
    await waitFor(() => expect(logo.getByRole('img', { name: 'Company Logo' })).toHaveAttribute('src', 'data:image/png;base64,aGk='));
+});
+
+test('an account without a logo shows the letterhead guidance and has no upload control', async () => {
+   fetchAccountInformation.mockResolvedValue({ status: 200, account: { accountData: { account_name: 'TEST FIXTURE ACCOUNT' } } });
+   render(<AccountSettings />);
+   await screen.findByDisplayValue('TEST FIXTURE ACCOUNT');
+
+   const logo = within(screen.getByRole('region', { name: 'Logo' }));
+   expect(logo.getByText('No logo uploaded')).toBeInTheDocument();
+   expect(logo.getByText('Letterhead logos are managed per business under Settings > Billing businesses.')).toBeInTheDocument();
+   expect(logo.queryByRole('img')).not.toBeInTheDocument();
+   expect(screen.queryByText('Upload Logo')).not.toBeInTheDocument();
+});
+
+test('a failed account request shows a logo error instead of an empty logo status', async () => {
+   fetchAccountInformation.mockResolvedValue([]);
+   render(<AccountSettings />);
+   const logo = within(screen.getByRole('region', { name: 'Logo' }));
+   expect(await logo.findByText('Could not load logo')).toBeVisible();
+   expect(logo.queryByText('No logo uploaded')).not.toBeInTheDocument();
+   expect(logo.queryByRole('img')).not.toBeInTheDocument();
 });
 
 test('the six Address fields are small outlined inputs that keep their types and are what Submit sends', async () => {
