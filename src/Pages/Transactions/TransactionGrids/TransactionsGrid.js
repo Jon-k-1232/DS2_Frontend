@@ -235,8 +235,9 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
    }, [accountID, userID, token, searchTerm,entityId]);
 
    const renderExportComponent = useCallback(
-      () => (
+      fields => (
          <ServerExportMenu
+            fields={fields}
             onExportAll={handleExportAllTransactions}
             exportingAll={exportingAll}
             labels={{ exportAll: 'Export All Transactions', exportFiltered: 'Export Available', print: 'Print' }}

@@ -54,8 +54,7 @@ const ExpandableGrid = ({
       // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [treeGrid, displayColumnNames && displayColumnNames.join(','), oneBusiness]);
 
-   // Listed columns, unlisted IDs and post-June ID columns start hidden.
-   const columnVisibility = useColumnVisibility(columns, initiallyHiddenColumns);
+   const { columnVisibility, defaultExportIds } = useColumnVisibility(columns, initiallyHiddenColumns);
 
    const gridProps = {
       density: 'compact',
@@ -68,6 +67,7 @@ const ExpandableGrid = ({
       },
       componentsProps: {
          toolbar: {
+            defaultExportIds,
             hideGridTools,
             showGridTools: !hideGridTools,
             arrayOfButtons,
@@ -102,44 +102,6 @@ const ExpandableGrid = ({
       getRowId: row => row[idField]
    };
 
-   const handleExpandClick = (e, rowId) => {
-      e.stopPropagation();
-      const newExpandedRows = new Set(expandedRows);
-      if (expandedRows.has(rowId)) {
-         newExpandedRows.delete(rowId);
-      } else {
-         newExpandedRows.add(rowId);
-      }
-      setExpandedRows(newExpandedRows);
-   };
-
-   // Modify the columns to include the expandable icon
-   const modifiedColumns = useMemo(() => columns.map(column => {
-      if (column.field === expandColumn) {
-         return {
-            ...column,
-            renderCell: params => {
-               const isParent = params.row.children && params.row.children.length > 0;
-               const isChild = params.row[parentColumnName] !== null && params.row[parentColumnName] !== params.row[idField];
-               const rowId = params.row[idField];
-
-               return (
-                  <div style={{ display: 'flex', alignItems: 'center' }}>
-                     {isParent && (
-                        <IconButton size='small' color={expandedRows.has(rowId) ? 'primary' : 'default'} aria-label={expandedRows.has(rowId) ? 'Collapse row' : 'Expand row'} aria-expanded={expandedRows.has(rowId)} onClick={e => handleExpandClick(e, rowId)}>
-                           {expandedRows.has(rowId) ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-                        </IconButton>
-                     )}
-                     <div style={{ paddingLeft: isChild ? '35px' : '0px' }}>{params.value}</div>
-                  </div>
-               );
-            }
-         };
-      }
-      return formatColumn({ ...column, ...columnOverrides?.[column.field] });
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-   }), [columns, expandedRows, idField, expandColumn, parentColumnName, columnOverrides]);
-
    // Flatten the tree for DataGrid.  For expanded parents, sort children descending
    // by ID (most recent first) and insert them immediately below the parent.
    // Use a copy for sorting so we never mutate the shared children array on the row.
@@ -157,16 +119,61 @@ const ExpandableGrid = ({
       return flattened;
    }, [rows, expandedRows, idField]);
 
-   const dynamicColumns = useMemo(
-      () => getDynamicColumnWidths(flattenedData, modifiedColumns),
-      [flattenedData, modifiedColumns]
-   );
+   const dynamicColumns = useMemo(() => {
+      // The configured expand column has always displayed its raw value.
+      const formatted = columns.map(column => column.field === expandColumn
+         ? { ...column, renderCell: params => params.value }
+         : formatColumn({ ...column, ...columnOverrides?.[column.field] }));
+      return withSentLockColumn(getDynamicColumnWidths(flattenedData, formatted), flattenedData);
+   }, [columns, columnOverrides, expandColumn, flattenedData]);
+
+   const visibleColumns = dynamicColumns.filter(column => columnVisibility.columnVisibilityModel[column.field] !== false);
+   const expanderField = visibleColumns.find(column => column.field === expandColumn)?.field
+      ?? visibleColumns[0]?.field;
+
+   const handleExpandClick = (e, rowId) => {
+      e.stopPropagation();
+      const newExpandedRows = new Set(expandedRows);
+      if (expandedRows.has(rowId)) {
+         newExpandedRows.delete(rowId);
+      } else {
+         newExpandedRows.add(rowId);
+      }
+      setExpandedRows(newExpandedRows);
+   };
+
+   // Modify the columns to include the expandable icon
+   const modifiedColumns = useMemo(() => dynamicColumns.map(column => {
+      if (column.field === expanderField) {
+         return {
+            ...column,
+            renderCell: params => {
+               const isParent = params.row.children && params.row.children.length > 0;
+               const isChild = params.row[parentColumnName] !== null && params.row[parentColumnName] !== params.row[idField];
+               const rowId = params.row[idField];
+
+               return (
+                  <div style={{ display: 'flex', alignItems: 'center' }}>
+                     {isParent && (
+                        <IconButton size='small' color={expandedRows.has(rowId) ? 'primary' : 'default'} aria-label={expandedRows.has(rowId) ? 'Collapse row' : 'Expand row'} aria-expanded={expandedRows.has(rowId)} onClick={e => handleExpandClick(e, rowId)}>
+                           {expandedRows.has(rowId) ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                        </IconButton>
+                     )}
+                     <div style={{ paddingLeft: isChild ? '35px' : '0px' }}>{column.renderCell ? column.renderCell(params) : params.formattedValue ?? params.value}</div>
+                  </div>
+               );
+            }
+         };
+      }
+      return column;
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+   }), [dynamicColumns, expandedRows, idField, expanderField, parentColumnName]);
 
    const { autoHeight, sx } = gridHeight(passedHeight);
 
    return (
       <Box sx={{ ...sx, width: 1 }}>
-         <DataGrid rows={flattenedData ? flattenedData : []} columns={withSentLockColumn(columns ? dynamicColumns : [], flattenedData || [])} autoHeight={autoHeight} {...columnVisibility} {...gridProps} />
+         <DataGrid rows={flattenedData ? flattenedData : []} columns={modifiedColumns} autoHeight={autoHeight} {...columnVisibility} {...gridProps} />
       </Box>
    );
 };

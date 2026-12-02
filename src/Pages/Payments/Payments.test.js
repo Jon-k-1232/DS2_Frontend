@@ -45,7 +45,7 @@ const failFirstPost=async error=>{
  receiptCall.mockImplementation((path,method)=>method==='post'?Promise.reject(error):Promise.resolve({obligations,ledgerFingerprint:'v1'}));
  fireEvent.click(screen.getByRole('button',{name:'Review payment'}));fireEvent.click(screen.getByRole('button',{name:'Record payment'}));
 };
-const axiosError=(message,status)=>Object.assign(new Error(message),{isAxiosError:true,response:{status}});
+const axiosError=(message,status)=>Object.assign(new Error(message),{isAxiosError:true,response:status===undefined?undefined:{status}});
 test('a server 503 keeps the confirmation open and Record payment retries with the first key',async()=>{
  await failFirstPost(axiosError('Service Unavailable',503));
  const dialog=await screen.findByRole('dialog',{name:'Confirm received payment'});

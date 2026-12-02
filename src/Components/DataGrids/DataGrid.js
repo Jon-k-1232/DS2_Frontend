@@ -35,13 +35,15 @@ const DataGridTable = ({
 
    const matchingField = (array, field) => array.find(column => column.field === field);
 
+   const { columnVisibility, defaultExportIds } = useColumnVisibility(columns, initiallyHiddenColumns);
+
    const gridProps = {
       density: 'compact',
       localeText: gridLocaleText(),
       components: {
          Toolbar: CustomToolbar
       },
-      componentsProps: { toolbar: { hideGridTools, showGridTools: !hideGridTools, arrayOfButtons, title, hideTitle, dialogSize } },
+      componentsProps: { toolbar: { defaultExportIds, hideGridTools, showGridTools: !hideGridTools, arrayOfButtons, title, hideTitle, dialogSize } },
       checkboxSelection: checkboxSelection,
       onRowSelectionModelChange: newSelection => {
          if (checkboxSelection && !rowSelectionOnly) {
@@ -98,9 +100,6 @@ const DataGridTable = ({
    // Recompute widths only when the data changes (canvas-measures every cell).
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const dynamicColumns = useMemo(() => rows && columns && getDynamicColumnWidths(rows, presentationColumns(columns, rows)),[rows, columns]);
-
-   // Listed columns and post-June ID columns start hidden.
-   const columnVisibility = useColumnVisibility(columns, initiallyHiddenColumns);
 
    const { autoHeight, sx } = gridHeight(passedHeight);
 

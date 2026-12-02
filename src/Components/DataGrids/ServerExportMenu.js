@@ -23,7 +23,7 @@ export const pageRowsToExport = ({ apiRef }) => {
  * @param {object} [props.labels] override default menu labels.
  * @param {Function} [props.getRowsToExport] chooses the rows for "Export this page" and "Print".
  */
-const ServerExportMenu = ({ onExportAll, exportingAll = false, labels, getRowsToExport }) => {
+const ServerExportMenu = ({ onExportAll, exportingAll = false, labels, getRowsToExport, fields }) => {
    const apiRef = useGridApiContext();
    const mergedLabels = {
       exportAll: 'Export All',
@@ -37,12 +37,12 @@ const ServerExportMenu = ({ onExportAll, exportingAll = false, labels, getRowsTo
    }
 
    const handleExportFiltered = useCallback(() => {
-      apiRef.current?.exportDataAsCsv(...(getRowsToExport ? [{ getRowsToExport }] : []));
-   }, [apiRef, getRowsToExport]);
+      apiRef.current?.exportDataAsCsv({ fields, getRowsToExport });
+   }, [apiRef, fields, getRowsToExport]);
 
    const handlePrint = useCallback(() => {
-      apiRef.current?.exportDataAsPrint(...(getRowsToExport ? [{ getRowsToExport }] : []));
-   }, [apiRef, getRowsToExport]);
+      apiRef.current?.exportDataAsPrint({ fields, getRowsToExport });
+   }, [apiRef, fields, getRowsToExport]);
 
    return (
       <GridToolbarExportContainer>
@@ -51,7 +51,7 @@ const ServerExportMenu = ({ onExportAll, exportingAll = false, labels, getRowsTo
                label={mergedLabels.exportAll}
                busyLabel={mergedLabels.exporting}
                exporting={exportingAll}
-               onClick={() => onExportAll(apiRef)}
+               onClick={() => onExportAll(apiRef, fields)}
             />
          ) : null}
          <ExportFilteredMenuItem label={mergedLabels.exportFiltered} onClick={handleExportFiltered} />

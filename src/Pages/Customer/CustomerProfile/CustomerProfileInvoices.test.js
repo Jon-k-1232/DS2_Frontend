@@ -38,14 +38,21 @@ jest.mock('@mui/x-data-grid', () => {
 beforeEach(() => jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) }));
 afterEach(() => jest.restoreAllMocks());
 
-test('shows both invoice IDs after the names, with the expand control on the invoice number', () => {
+test('offers both hidden invoice IDs, with the expand control on the invoice number', () => {
    mount();
    // The first header is the checkbox column and has no text.
    const headers = screen.getAllByRole('columnheader').map(header => header.textContent).filter(Boolean);
-   expect(headers).toEqual(['Invoice number', 'Customer invoice id', 'Parent invoice id']);
-   const cell = screen.getByRole('button', { name: 'Expand row' }).closest('[data-field]');
+   expect(headers).toEqual(['Invoice number']);
+   fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
+   for (const name of ['Customer invoice id', 'Parent invoice id']) {
+      const toggle = screen.getByRole('checkbox', { name });
+      expect(toggle).not.toBeChecked();
+      fireEvent.click(toggle);
+   }
+   fireEvent.keyDown(screen.getByRole('checkbox', { name: 'Parent invoice id' }), { key: 'Escape' });
+   const cell = screen.getByRole('cell', { name: /INV-7/ });
    expect(cell).toHaveAttribute('data-field', 'invoice_number');
-   fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
+   fireEvent.click(within(cell).getByRole('button', { name: 'Expand row' }));
    expect(screen.getByRole('cell', { name: '19' })).toBeInTheDocument();
 });
 

@@ -20,10 +20,32 @@ const rows = [
 const mount = () => render(<CreateInvoiceGridTable gridData={{ columns, rows }} setSelectedRowsToInvoice={jest.fn()} />);
 const row = name => within(screen.getByRole('row', { name }));
 
+test('Manage columns can show an internal ID while row selection keeps the client ID', async () => {
+   const gridData = {
+      columns: [...columns, { field: 'customer_id', headerName: 'Client ID' }, { field: 'billing_entity_id', headerName: 'Business ID' }],
+      rows: rows.map(client => ({ ...client, billing_entity_id: 42 }))
+   };
+   const onSelect = jest.fn();
+   render(<CreateInvoiceGridTable gridData={gridData} setSelectedRowsToInvoice={onSelect} />);
+   expect(screen.queryByRole('columnheader', { name: 'Client ID' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('columnheader', { name: 'Business ID' })).not.toBeInTheDocument();
+   const header = screen.getByRole('columnheader', { name: 'display_name' });
+   fireEvent.click(within(header).getByLabelText('Menu'));
+   fireEvent.click(await screen.findByRole('menuitem', { name: 'Manage columns' }));
+   const toggle = await screen.findByRole('checkbox', { name: 'Business ID' });
+   expect(screen.queryByRole('checkbox', { name: 'Client ID' })).not.toBeInTheDocument();
+   expect(toggle).not.toBeChecked();
+   fireEvent.click(toggle);
+   expect(row(/Debit client/).getByRole('cell', { name: '42' })).toBeInTheDocument();
+   fireEvent.keyDown(toggle, { key: 'Escape' });
+   fireEvent.click(row(/Debit client/).getByRole('checkbox', { name: 'Select row' }));
+   expect(onSelect.mock.calls.at(-1)[0].map(client => client.customer_id)).toEqual([1]);
+});
+
 test('money columns are formatted and right-aligned; a missing amount shows a dash', () => {
    mount();
    for (const text of ['$1,000.00', '$284.56', '$50.00', '$1,234.56']) {
-      expect(row(/Debit client/).getByText(text).closest('.MuiDataGrid-cell')).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');
+      expect(row(/Debit client/).getByRole('cell', { name: text })).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');
    }
    expect(row(/Credit client/).getAllByText('-$25.00')).toHaveLength(2);
    expect(row(/Credit client/).getByText('—')).toBeInTheDocument();
