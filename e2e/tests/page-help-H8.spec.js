@@ -17,15 +17,15 @@ test('AR uses plain labels and keeps report history collapsed at 1280px',async({
  await page.goto('/receivables/aging');await expect(page.getByRole('cell').filter({hasText:/^Example client/}).last()).toBeVisible();
  await capture(page,info,'ar-1280');
  await expect(page.getByRole('columnheader',{name:'Our business',exact:true})).toBeVisible();
- await expect(page.getByRole('columnheader',{name:'Client company',exact:true})).toBeVisible();
+ await expect(page.getByRole('columnheader',{name:'Client',exact:true})).toBeVisible();
  await expect(page.getByLabel('Include records saved through')).toBeHidden();
  await page.getByRole('button',{name:'Advanced: reproduce an earlier report'}).click();
  await expect(page.getByLabel('Include records saved through')).toBeVisible();
  await expect(page.getByText('Reconstructed legacy')).toHaveCount(0);
  const client=page.getByRole('row').filter({hasText:'Example client company'});
- await expect(client.getByRole('cell').nth(8)).not.toContainText('Estimated');
+ await expect(client.locator(`td[headers="${await page.getByRole('columnheader',{name:'Unknown age'}).getAttribute('id')}"]`)).not.toContainText('Estimated');
  await expect(page.getByLabel('Estimated from historical records')).toBeVisible();
- const total=page.getByRole('row').filter({hasText:'Page totals'}).getByRole('cell').nth(4);
+ const total=page.getByRole('row').filter({hasText:'Page totals'}).locator(`td[headers="${await page.getByRole('columnheader',{name:'> 90 days',exact:true}).getAttribute('id')}"]`);
  expect(await total.evaluate(n=>getComputedStyle(n).color)).not.toBe('rgb(255, 72, 66)');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
