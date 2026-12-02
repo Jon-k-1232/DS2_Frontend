@@ -66,12 +66,13 @@ test('a 409 closes the confirmation and Review payment stays disabled until the 
  await waitFor(()=>expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled());
 });
 test('cancelling after a retryable failure warns the payment may already be recorded',async()=>{
- await failFirstPost(axiosError('Network Error'));
+ const lost=Object.assign(new Error('Network Error'),{isAxiosError:true});
+ await failFirstPost(lost);
  const dialog=await screen.findByRole('dialog',{name:'Confirm received payment'});
- await within(dialog).findByText(/will not be recorded twice/);
+ expect(await within(dialog).findByText(/Record payment again to retry; the check will not be recorded twice\./)).toBeVisible();
  fireEvent.click(within(dialog).getByRole('button',{name:'Cancel'}));
  await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
- expect(screen.getByText(/may already have been recorded.*Payment receipts/)).toBeVisible();
+ expect(screen.getByText(/The payment may already have been recorded\. Check Payment receipts before entering it again\./)).toBeVisible();
  expect(screen.getByRole('button',{name:'Refresh open invoices'})).toBeVisible();
 });
 test('shows the oldest-first allocation and the $350 remainder in the receipt summary',async()=>{
