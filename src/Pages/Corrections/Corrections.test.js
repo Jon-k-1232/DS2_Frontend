@@ -89,8 +89,8 @@ test('keyboard: Review refund keeps its button, focuses the refund summary, and 
  const review=screen.getByRole('button',{name:'Review refund'});
  review.focus();
  userEvent.keyboard('{enter}');
+ const summary=(await screen.findByText(/Invoice debt stays unchanged/)).closest('[role="alert"]');
  expect(screen.getByRole('button',{name:'Review refund'})).toBe(review);
- const summary=screen.getByText(/Invoice debt stays unchanged/).closest('[role="alert"]');
  await waitFor(()=>expect(summary).toHaveFocus());
  userEvent.tab();
  const record=screen.getByRole('button',{name:'Record refund',exact:true});
