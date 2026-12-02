@@ -22,7 +22,7 @@ export const preferredPaymentEntity = (invoiceRows, invoiceReference) => {
    }
    // "Open" is judged business by business: each has its own newest statement.
    const businesses = [...new Set(rows.map(row => Number(row.billing_entity_id)))];
-   const open = businesses.filter(id => getOpenInvoicesForPayment(rows.filter(row => Number(row.billing_entity_id) === id)).length);
+   const open = businesses.filter(id => getOpenInvoicesForPayment(rows, id).length);
    return open.length === 1 ? open[0] : null;
 };
 

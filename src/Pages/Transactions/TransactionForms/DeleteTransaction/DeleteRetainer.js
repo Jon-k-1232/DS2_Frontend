@@ -1,5 +1,6 @@
 import ActorName from '../../../../Components/Workspace/ActorName';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
+import deleteConfirmation from './deleteConfirmation';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext, useEffect, useId } from 'react';
 import { Box, Alert, Button, CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions, Paper, Typography, Divider } from '@mui/material';
@@ -8,6 +9,7 @@ import { DetailRows } from '../../../../Components/Design/DetailSection';
 import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import { deleteRetainer } from '../../../../Services/ApiCalls/DeleteCalls';
 import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/FetchCalls';
+import { entitiesCall } from '../../../../Services/ApiCalls/BillingEntitiesCalls';
 import { gridFor } from '../../../../Services/listViews';
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
@@ -103,6 +105,19 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
       // eslint-disable-next-line
    }, [retainerData, readOnly]);
 
+   // Retainer records carry billing_entity_id only, so the business name comes from the account's list.
+   const billingEntityId = retainerData?.billing_entity_id;
+   const [billingBusinessName, setBillingBusinessName] = useState(null);
+   useEffect(() => {
+      setBillingBusinessName(null);
+      if (!billingEntityId) return undefined;
+      let current = true;
+      entitiesCall().then(({ entities }) => {
+         if (current) setBillingBusinessName(entities?.find(entity => Number(entity.billing_entity_id) === Number(billingEntityId))?.name || null);
+      }).catch(() => {}); // An unresolved business shows as "—".
+      return () => { current = false; };
+   }, [billingEntityId]);
+
    const handleSubmit = () => {
       setIsConfirmationOpen(true);
    };
@@ -129,17 +144,23 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
    // The View tab and a sent retainer are read-only: the same record and links, with no delete controls.
    const canDelete = !readOnly && !sentLocked;
 
+   const creator = retainerData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u => u.user_id === createdByUserID)?.display_name;
+
    const details = (
       <SummaryCard label='Retainer details'>
          <DetailRows rows={[
-            ['Client:', selectedCustomer ? selectedCustomer.display_name : 'N/A'],
-            ['Type of Hold:', typeOfHold || 'N/A'],
-            ['Starting Amount:', startingAmount != null ? formatMoney(startingAmount) : 'N/A'],
-            ['Current Amount:', currentAmount != null ? formatMoney(currentAmount) : 'N/A'],
-            ['Form of Payment:', formOfPayment || 'N/A'],
-            ['Payment Reference Number:', paymentReferenceNumber || 'N/A'],
-            ['Is Retainer Active:', isRetainerActive !== null ? String(isRetainerActive) : 'N/A'],
-            ['Created by:', <ActorName id={createdByUserID} name={retainerData?.created_by_user_name || customerData?.teamMembersList?.activeUserData?.activeUsers?.find(u=>u.user_id===createdByUserID)?.display_name}/>]
+            ['Client:', selectedCustomer?.display_name || '—'],
+            ['Billing business:', billingBusinessName || '—'],
+            ['Team member:', creator || '—'],
+            ['Label:', retainerData?.display_name || '—'],
+            ['Note:', note || '—'],
+            ['Type of Hold:', typeOfHold || '—'],
+            ['Starting Amount:', formatMoney(startingAmount)],
+            ['Current Amount:', formatMoney(currentAmount)],
+            ['Form of Payment:', formOfPayment || '—'],
+            ['Payment Reference Number:', paymentReferenceNumber || '—'],
+            ['Is Retainer Active:', isRetainerActive == null ? '—' : isRetainerActive ? 'Yes' : 'No'],
+            ['Created by:', creator || createdByUserID ? <ActorName id={createdByUserID} name={creator}/> : '—']
          ]} />
       </SummaryCard>
    );
@@ -200,7 +221,7 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
 
             <Dialog open={isConfirmationOpen} onClose={handleCancel}>
                <DialogTitle>Confirmation</DialogTitle>
-               <DialogContent>Are you sure you want to delete?</DialogContent>
+               <DialogContent>{deleteConfirmation('retainer', retainerID, selectedCustomer?.display_name, customer_id, startingAmount)}</DialogContent>
                <DialogActions>
                   <Button onClick={handleCancel}>Cancel</Button>
                   <Button onClick={handleConfirmation} disabled={submitting} color='error'>

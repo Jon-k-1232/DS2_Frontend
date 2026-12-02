@@ -45,7 +45,7 @@ export default function EntityReviewPage(){
     <Typography variant='h6' component='h2' sx={{overflowWrap:'anywhere'}}>{row.raw_entity || 'No verified tracker business'}</Typography>
     <Box sx={{maxWidth:640}}><DetailRows rows={cardRows(row)}/></Box>
     <Stack direction={{xs:'column',md:'row'}} spacing={2} alignItems={{xs:'stretch',md:'flex-start'}}>
-     <EntityPicker value={drafts[row.review_id]?.entityId} all label='Assign billing business' onChange={v=>choose(row,'entityId',v)}/>
+     <EntityPicker value={drafts[row.review_id]?.entityId} autoSelect={false} label='Assign billing business' onChange={v=>choose(row,'entityId',v)}/>
      <TextField label='Reason for assignment' size='small' multiline value={drafts[row.review_id]?.reason || ''} onChange={e=>choose(row,'reason',e.target.value)} inputProps={{maxLength:2000}} sx={{flex:1,minWidth:0}}/>
     </Stack>
     <Button disabled={loading || busy || !drafts[row.review_id]?.entityId || !drafts[row.review_id]?.reason?.trim()} onClick={()=>resolve(row)} variant='contained' sx={{alignSelf:'flex-start'}}>Save assignment</Button>

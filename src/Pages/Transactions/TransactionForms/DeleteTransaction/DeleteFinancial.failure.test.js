@@ -1,4 +1,5 @@
-import {render,screen,fireEvent,act,waitFor} from '@testing-library/react';
+import {render,screen,fireEvent,waitFor,act} from '@testing-library/react';
+import {entitiesCall} from '../../../../Services/ApiCalls/BillingEntitiesCalls';
 import {MemoryRouter} from 'react-router-dom';
 import {context} from '../../../../App';
 import DeletePayment from './DeletePayment';
@@ -9,24 +10,27 @@ import {fetchCustomerProfileInformation} from '../../../../Services/ApiCalls/Fet
 jest.mock('../../../../App',()=>({context:require('react').createContext({})}));
 jest.mock('../../../../Services/ApiCalls/DeleteCalls',()=>({deletePayment:jest.fn(),deleteWriteOff:jest.fn(),deleteRetainer:jest.fn()}));
 jest.mock('../../../../Services/ApiCalls/FetchCalls',()=>({fetchCustomerProfileInformation:jest.fn()}));
+jest.mock('../../../../Services/ApiCalls/BillingEntitiesCalls',()=>({entitiesCall:jest.fn()}));
 jest.mock('../../../../Components/DataGrids/DataGrid',()=>({title,tableData})=><div>{`${title}: ${tableData.rows.length} rows`}</div>);
 const cases=[
- ['payment',DeletePayment,'paymentData',{payment_id:2,payment_amount:-5,payment_date:'2026-08-31'},deletePayment,'Delete Payment'],
- ['write-off',DeleteWriteOff,'writeOffData',{writeoff_id:3,writeoff_amount:-2,writeoff_date:'2026-08-31'},deleteWriteOff,'Delete Write-off'],
- ['retainer',DeleteRetainer,'retainerData',{retainer_id:4,starting_amount:-25,current_amount:-25},deleteRetainer,'Delete Retainer']
+ ['payment',DeletePayment,'paymentData',{payment_id:2,payment_amount:-5,payment_date:'2026-08-31'},deletePayment,'Delete Payment','Delete payment #2 for Local client, $5.00?'],
+ ['write-off',DeleteWriteOff,'writeOffData',{writeoff_id:3,writeoff_amount:-2,writeoff_date:'2026-08-31'},deleteWriteOff,'Delete Write-off','Delete write-off #3 for Local client, $2.00?'],
+ ['retainer',DeleteRetainer,'retainerData',{retainer_id:4,starting_amount:-25,current_amount:-25},deleteRetainer,'Delete Retainer','Delete retainer #4 for Local client, $25.00?']
 ];
 function mount(Component,prop,row){
  const changed=jest.fn();
  render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:'admin'}}}><Component {...{[prop]:{...row,customer_id:17,customer_name:'Local client'},customerData:{},setCustomerData:changed}} /></context.Provider></MemoryRouter>);
  return changed;
 }
-beforeEach(()=>{jest.clearAllMocks();fetchCustomerProfileInformation.mockResolvedValue({status:200,customerPaymentData:{grid:{rows:[],columns:[]}}});});
-for(const status of [409,500])test.each(cases)('%s delete displays an HTTP '+status+' refusal without clearing the record',async(_,Component,prop,row,remove,label)=>{
+beforeEach(()=>{jest.clearAllMocks();entitiesCall.mockResolvedValue({entities:[{billing_entity_id:1,name:'Tax'},{billing_entity_id:2,name:'Advisory'}]});fetchCustomerProfileInformation.mockResolvedValue({status:200,customerPaymentData:{grid:{rows:[],columns:[]}}});});
+for(const status of [409,500])test.each(cases)('%s delete displays an HTTP '+status+' refusal without clearing the record',async(_,Component,prop,row,remove,label,confirmation)=>{
  remove.mockRejectedValue({response:{status,data:{message:status===409?'This invoice is sent and locked.':'Unable to delete this record.'}}});
  const changed=mount(Component,prop,row);
  await waitFor(()=>expect(screen.getByRole('button',{name:label,exact:true})).toBeEnabled());
  fireEvent.click(screen.getByRole('button',{name:label,exact:true}));
- await act(async()=>fireEvent.click(screen.getByRole('button',{name:'Delete',exact:true})));
+ expect(screen.getByRole('dialog')).toHaveTextContent(confirmation);
+ expect(screen.getByRole('button',{name:'Cancel'})).toBeEnabled();
+ fireEvent.click(screen.getByRole('button',{name:'Delete',exact:true}));
  expect(await screen.findByRole('alert')).toHaveTextContent(status===409?'sent and locked':'Unable to delete');
  expect(await screen.findByRole('button',{name:label,exact:true})).toBeEnabled();
  expect(changed).not.toHaveBeenCalled();
@@ -59,4 +63,22 @@ test('a retainer root with a linked payment explains the dependency and disables
  expect(await screen.findByText('Before deletion, please remove the following items:')).toBeInTheDocument();
  expect(screen.getByRole('button',{name:'Delete Retainer',exact:true})).toBeDisabled();
  expect(deleteRetainer).not.toHaveBeenCalled();
+});
+
+test.each([
+ [true, {billing_entity_id:2,created_by_user_name:'Saved name',created_by_user_id:8,display_name:'Fall deposit',note:'For September',is_retainer_active:true}, ['Advisory','Saved name','Fall deposit','For September','Yes']],
+ [false, {billing_entity_id:9,created_by_user_id:8,is_retainer_active:false}, ['—','Active user','—','—','No']],
+ [false, {}, ['—','—','—','—','—']]
+])('retainer details display the saved fields and activity flag (readOnly=%s)',async(readOnly,fields,values)=>{
+ const customerData = {teamMembersList:{activeUserData:{activeUsers:[{user_id:8,display_name:'Active user'}]}}};
+ render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:1,userID:2}}}><DeleteRetainer readOnly={readOnly} retainerData={{retainer_id:7,customer_id:1,...fields}} customerData={customerData}/></context.Provider></MemoryRouter>);
+ await waitFor(()=>expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
+ if(fields.billing_entity_id){
+  await waitFor(()=>expect(entitiesCall).toHaveBeenCalledTimes(1));
+  await act(async()=>{await Promise.resolve();});
+ }else expect(entitiesCall).not.toHaveBeenCalled();
+ await waitFor(()=>expect(screen.getByRole('definition',{name:'Billing business:'})).toHaveTextContent(values[0]));
+ ['Billing business:', 'Team member:', 'Label:', 'Note:', 'Is Retainer Active:'].forEach((name,i)=>{
+  expect(screen.getByRole('definition',{name})).toHaveTextContent(values[i]);
+ });
 });

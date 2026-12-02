@@ -1,8 +1,8 @@
 import useJobSearch from '../../../../../Components/Lookups/useJobSearch';
 import useJobChoices from '../../../../../Components/Lookups/useJobChoices';
 import {useCustomerChoices} from '../../../../../Components/Lookups/CustomerPicker';
-import EntityPicker, {sameEntity} from '../../../../../Components/BillingEntities/EntityPicker';
-import React, { useState, useEffect } from 'react';
+import EntityPicker from '../../../../../Components/BillingEntities/EntityPicker';
+import React, { useState, useEffect, useRef } from 'react';
 import { Box, Stack, Tooltip, IconButton, TextField, Autocomplete } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
@@ -13,6 +13,7 @@ import NewJob from '../../../../Jobs/JobForms/AddJob/NewJob';
 import NewCustomer from '../../../../Customer/CustomerForms/AddCustomer/NewCustomer';
 import { getOpenInvoicesForPayment } from '../../../../../Services/SharedFunctions';
 import './Transactions.css';
+import { formatMoney } from '../../../../../Components/Design/gridFormatters';
 import SplitOptionLabel from '../../../../../Components/SplitOptionLabel';
 
 export default function InitialSelectionOptions({
@@ -36,10 +37,11 @@ export default function InitialSelectionOptions({
    const { selectedCustomer, selectedJob, selectedTeamMember, selectedDate, selectedInvoice } = combinedData;
 
    const activeUsers = combinedData.teamMembersList?.activeUserData?.activeUsers || [];
-   const customerInvoiceData = (combinedData?.customerInvoiceData?.customerInvoices || []).filter(r=>sameEntity(r,selectedItems.entityId));
+   const customerInvoiceData = combinedData.customerInvoiceData?.customerInvoices || [];
 
 
    const [jobSearch,setJobSearch,jobScope]=useJobSearch(selectedCustomer?.customer_id,selectedItems.entityId);
+   const manualEntityId = useRef(null);
    const [customerSearch,setCustomerSearch]=useState('');
    const clients=useCustomerChoices(customerData,customerSearch,selectedCustomer?.customer_id);
    const [customerDialogOpen, setCustomerDialogOpen] = useState(false);
@@ -82,10 +84,11 @@ export default function InitialSelectionOptions({
       // If the user picks a new customer, only reset specific fields if desired.
       // For instance, reset 'selectedJob', but keep 'minutes', 'selectedDate', etc.
       if (key === 'selectedCustomer') {
+         const chosenEntityId = manualEntityId.current;
          setSelectedItems(prev => ({
             ...prev,
             [key]: value,
-            entityId:prev.entityLocked?prev.entityId:null,
+            entityId: prev.entityLocked || prev.entityId === chosenEntityId ? prev.entityId : null,
             customerInvoicesID:null,
             selectedJob: null,
             // An invoice belongs to one customer — carrying the selection across
@@ -112,6 +115,15 @@ export default function InitialSelectionOptions({
       setSelectedItems(prev => ({ ...prev, [key]: value }));
    };
 
+   const handleEntityChange = (entityId, chosenBusiness) => {
+      manualEntityId.current = chosenBusiness ? entityId : null;
+      setSelectedItems(prev => ({
+         ...prev,
+         entityId,
+         ...(prev.entityId && prev.entityId !== entityId ? { selectedJob: null, selectedInvoice: null, selectedRetainer: null, foundInvoiceID: null, customerInvoicesID: null } : {})
+      }));
+   };
+
    const [externalJobBump,setExternalJobBump]=useState(0);
    const jobChoices=useJobChoices(page==='Retainer'||page==='WriteOff'?undefined:selectedCustomer?.customer_id,selectedItems.entityId,jobSearch,externalJobBump,selectedJob?.customer_job_id);
    const customerJobs=jobChoices.rows,refreshingJobsLocal=jobChoices.loading;
@@ -120,6 +132,8 @@ export default function InitialSelectionOptions({
 
    const jobAutoCompleteProps = {
       autoCompleteLabel: 'Select Job',
+      disabled: !selectedCustomer,
+      helperText: !selectedCustomer ? 'Choose a client first' : undefined,
       autoCompleteOptionsList: customerJobs,
       onSearch:setJobSearch,loading:jobChoices.loading,error:jobChoices.error,remote:true,
       onChangeKey: 'selectedJob',
@@ -145,17 +159,18 @@ export default function InitialSelectionOptions({
    // Open invoices a payment may target — current chain(s) only. Older chains
    // were absorbed into the newest invoice's beginning balance; offering them
    // here is how payments used to vanish from future bills.
-   const openInvoices = page === 'Payment' && !invoicePickerDisabled ? getOpenInvoicesForPayment(customerInvoiceData) : [];
+   const openInvoices = page === 'Payment' && !invoicePickerDisabled ? getOpenInvoicesForPayment(customerInvoiceData, selectedItems.entityId) : [];
 
    let invoiceEmptyText = 'No matching invoice';
-   if (!selectedCustomer) invoiceEmptyText = 'Select a client first';
+   if (!selectedItems.entityId) invoiceEmptyText = 'Choose a billing business first';
+   else if (!selectedCustomer) invoiceEmptyText = 'Select a client first';
    else if (!invoicePickerDisabled && !openInvoices.length) {
       invoiceEmptyText = 'No open invoice — the current statement shows $0 due. Record the funds as a retainer/prepayment, or audit the account.';
    }
 
    return (
       <>
-         <EntityPicker disabled={selectedItems.entityLocked} value={selectedItems.entityId} preferredId={preferredEntityId || selectedItems.selectedJob?.billing_entity_id} awaitingPreference={awaitingPreferredEntity} ignoreSaved={page==='Payment'} customerId={selectedItems.selectedCustomer?.customer_id} onChange={entityId=>setSelectedItems(prev=>({...prev,entityId,...(prev.entityId && prev.entityId!==entityId?{selectedJob:null,selectedInvoice:null,selectedRetainer:null,foundInvoiceID:null,customerInvoicesID:null}:{})}))} />
+         <EntityPicker disabled={selectedItems.entityLocked} value={selectedItems.entityId} preferredId={preferredEntityId || selectedItems.selectedJob?.billing_entity_id} awaitingPreference={awaitingPreferredEntity} ignoreSaved={page==='Payment'} customerId={selectedItems.selectedCustomer?.customer_id} onChange={handleEntityChange} />
          <LocalizationProvider dateAdapter={AdapterDayjs}>
             {/* Use local dateValue for DatePicker */}
             <DatePicker
@@ -204,6 +219,7 @@ export default function InitialSelectionOptions({
                      <span>
                         <IconButton
                            size='small'
+                           aria-label='Reload jobs for this client'
                            onClick={fetchJobsForCustomer}
                            disabled={!selectedCustomer || refreshingJobsLocal}
                            sx={{ alignSelf: 'flex-end', mb: 0.5 }}
@@ -226,17 +242,18 @@ export default function InitialSelectionOptions({
                      size='small'
                      sx={{ width: '100%', maxWidth: 350 }}
                      disabled={invoicePickerDisabled}
-                     value={selectedInvoice}
+                     value={selectedInvoice || null}
+                     isOptionEqualToValue={(option, value) => Number(option.customer_invoice_id) === Number(value.customer_invoice_id)}
                      onChange={(event, value) => handleAutocompleteChange('selectedInvoice', value)}
-                     getOptionLabel={option => `${option.invoice_number} Remaining:$${Number(option.remaining_balance_on_invoice).toFixed(2)}`}
+                     getOptionLabel={option => `${option.invoice_number} Remaining: ${formatMoney(option.remaining_balance_on_invoice)}`}
                      renderOption={(props, option) => (
                         <li {...props}>
-                           <SplitOptionLabel alignLeft={option.invoice_number} alignRight={`Remaining:$${Number(option.remaining_balance_on_invoice).toFixed(2)}`} />
+                           <SplitOptionLabel alignLeft={option.invoice_number} alignRight={`Remaining: ${formatMoney(option.remaining_balance_on_invoice)}`} />
                         </li>
                      )}
                      options={openInvoices}
                      noOptionsText={invoiceEmptyText}
-                     renderInput={params => <TextField {...params} label='Select Invoice For Invoice Payment' variant='standard' helperText={invoicePickerHint} />}
+                     renderInput={params => <TextField {...params} label='Select Invoice For Invoice Payment' variant='standard' helperText={selectedItems.entityId ? invoicePickerHint : invoiceEmptyText} />}
                   />
 
                   <Autocomplete
@@ -244,6 +261,7 @@ export default function InitialSelectionOptions({
                      sx={{ width: '100%', maxWidth: 350, marginTop: '15px' }}
                      key={jobScope}
                      value={selectedJob}
+                     disabled={!selectedCustomer}
                      onChange={(event, value) => handleAutocompleteChange('selectedJob', value)}
                      getOptionLabel={option => option.job_description}
                      // Jobs for the selected customer (same source as the "Select Job"
@@ -260,7 +278,7 @@ export default function InitialSelectionOptions({
                            {...params}
                            label='(Optional) Select Job for Invoice Payment'
                            variant='standard'
-                           helperText='Optionally select a job on the selected invoice to make a job-specific payment'
+                           helperText={selectedCustomer ? 'Optionally select a job on the selected invoice to make a job-specific payment' : 'Choose a client first'}
                         />
                      )}
                   />

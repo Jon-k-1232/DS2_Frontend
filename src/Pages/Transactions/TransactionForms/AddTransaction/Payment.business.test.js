@@ -103,7 +103,7 @@ test('an ambiguous client with no default business waits for the user', async ()
    entitiesCall.mockResolvedValue(businesses(null));
    answer([invoice(5, 1), invoice(6, 2)]);
    await selectClient();
-   expect(await screen.findByText('Select a billing business to load invoices.')).toBeInTheDocument();
+   expect(await screen.findByText('Choose a billing business first')).toBeInTheDocument();
    await waitFor(() => expect(picker()).toBeEnabled());
    expect(picker()).toHaveValue('');
    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();

@@ -9,6 +9,7 @@ import dayjs from 'dayjs';
 import { context } from '../../../../App';
 
 const initialState = {
+   entityId: null,
    selectedCustomer: null,
    selectedTeamMember: null,
    detailedJobDescription: '',

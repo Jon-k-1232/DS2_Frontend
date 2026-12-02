@@ -39,8 +39,8 @@ export default function ReceiptCreditTransfer({customerData}){
   {admin && <Stack spacing={2}>
    <CustomerPicker native customerData={customerData}   InputLabelProps={{shrink:true}} label='Receipt credit client' value={form.customerId} onChange={value=>change('customerId',value)} />
    <Stack direction={{xs:'column',sm:'row'}} spacing={2}>
-    <EntityPicker label='Receipt credit from business' all value={form.sourceEntityId} onChange={v=>change('sourceEntityId',v)}/>
-    <EntityPicker label='Receipt credit to business' all value={form.destinationEntityId} onChange={v=>change('destinationEntityId',v)}/>
+    <EntityPicker label='Receipt credit from business' autoSelect={false} value={form.sourceEntityId} helperText='Business the credit comes from' onChange={v=>change('sourceEntityId',v)}/>
+    <EntityPicker label='Receipt credit to business' autoSelect={false} value={form.destinationEntityId} helperText={form.sourceEntityId && form.sourceEntityId===form.destinationEntityId ? 'Choose two different businesses' : 'Business that receives the credit'} onChange={v=>change('destinationEntityId',v)}/>
    </Stack>
    <TextField select SelectProps={{native:true}} InputLabelProps={{shrink:true}} label='Unused receipt credit' value={form.creditId} onChange={e=>change('creditId',e.target.value)}><option value=''>Choose credit</option>{state?.credits.filter(c=>c.kind==='held_receipt' && !c.receiptBlocked && c.availableCents>0).map(c=><option key={c.credit_id} value={c.credit_id}>Receipt #{c.origin_receipt_id} · ${(c.availableCents/100).toFixed(2)} available</option>)}</TextField>
    <TextField label='Receipt credit transfer amount' value={form.amount} onChange={e=>change('amount',e.target.value)}/>

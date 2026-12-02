@@ -1,5 +1,6 @@
 import AdminAdjustment from '../../../../Components/AdminAdjustment';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
+import deleteConfirmation from './deleteConfirmation';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext, useEffect } from 'react';
 import { Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, Alert } from '@mui/material';
@@ -100,7 +101,7 @@ function DeleteWriteOffForm({ customerData, setCustomerData, writeOffData }) {
 
             <Dialog open={isConfirmationOpen} onClose={handleCancel}>
                <DialogTitle>Confirmation</DialogTitle>
-               <DialogContent>Are you sure you want to delete this write-off?</DialogContent>
+               <DialogContent>{deleteConfirmation('write-off', writeoffID, customerID?.display_name, customer_id, writeoffAmount)}</DialogContent>
                <DialogActions>
                   <Button onClick={handleCancel}>Cancel</Button>
                   <Button onClick={handleConfirmation} disabled={submitting} color='error'>

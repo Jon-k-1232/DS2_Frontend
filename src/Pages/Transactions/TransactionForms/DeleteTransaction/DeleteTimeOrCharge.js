@@ -1,5 +1,6 @@
 import RecurringWorkNotice from '../../../../Components/RecurringWorkNotice';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
+import deleteConfirmation from './deleteConfirmation';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext, useEffect } from 'react';
 import { Box, Alert, Button, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
@@ -167,7 +168,7 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
 
             <Dialog open={isConfirmationOpen} onClose={handleCancel}>
                <DialogTitle>Confirmation</DialogTitle>
-               <DialogContent>Are you sure you want to delete?</DialogContent>
+               <DialogContent>{deleteConfirmation(transactionType?.toLowerCase() || 'transaction', transaction_id, selectedCustomer?.display_name, customer_id, totalTransaction)}</DialogContent>
                <DialogActions>
                   <Button onClick={handleCancel}>Cancel</Button>
                   <Button onClick={handleConfirmation} disabled={submitting} color='error'>

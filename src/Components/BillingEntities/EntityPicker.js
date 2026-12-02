@@ -10,7 +10,7 @@ export const filterEntityGrid=(grid,entityId)=>({...grid,rows:(grid?.rows || [])
 // compact is a small selector for a page header: no helper text or blank choice, and the caller always supplies the value.
 // toolbar is a narrow selector without helper text that keeps the automatic choice.
 // renderControl({entities,choose}) may return another control to show instead of the select, or null.
-export default function EntityPicker({value,onChange,all=false,allowInactive=false,disabled=false,customerId,preferredId,awaitingPreference=false,ignoreSaved=false,label='Billing business',compact=false,onDefaultIdChange,toolbar=false,renderControl}) {
+export default function EntityPicker({value,onChange,all=false,autoSelect=!all,helperText,allowInactive=false,disabled=false,customerId,preferredId,awaitingPreference=false,ignoreSaved=false,label='Billing business',compact=false,onDefaultIdChange,toolbar=false,renderControl}) {
  const {loggedInUser}=useContext(context);const accountId=loggedInUser?.accountID;
  const [entities,setEntities]=useState([]),[error,setError]=useState('');
  const [retryCount,setRetryCount]=useState(0);
@@ -29,13 +29,13 @@ export default function EntityPicker({value,onChange,all=false,allowInactive=fal
     });
     return ()=>{live=false;};
  },[accountId,retryCount,onDefaultIdChange]);
- useEffect(()=>{if(all || compact || value || disabled || awaitingPreference || !entities.length)return;const saved=ignoreSaved?null:sessionStorage.getItem(`ds2.business.${accountId}.${customerId || 'account'}`);const selected=entities.find(e=>e.active && Number(e.billing_entity_id)===Number(preferredId || saved)) || entities.find(e=>e.active && e.is_default);if(selected)onChange(selected.billing_entity_id);},[all,compact,value,disabled,awaitingPreference,ignoreSaved,entities,accountId,customerId,preferredId,onChange]);
+ useEffect(()=>{if(!autoSelect || compact || value || disabled || awaitingPreference || !entities.length)return;const saved=ignoreSaved?null:sessionStorage.getItem(`ds2.business.${accountId}.${customerId || 'account'}`);const selected=entities.find(e=>e.active && Number(e.billing_entity_id)===Number(preferredId || saved)) || entities.find(e=>e.active && e.is_default);if(selected)onChange(selected.billing_entity_id);},[autoSelect,compact,value,disabled,awaitingPreference,ignoreSaved,entities,accountId,customerId,preferredId,onChange]);
  // A manual choice also passes the chosen business, so a page that allows inactive ones can tell them apart.
  const choose=v=>{if(v)sessionStorage.setItem(`ds2.business.${accountId}.${customerId || 'account'}`,String(v));onChange(v,entities.find(x=>Number(x.billing_entity_id)===v));};
  const change=e=>choose(e.target.value?Number(e.target.value):null);
  const custom=renderControl?.({entities,choose});
  const sizing=toolbar?{width:260,maxWidth:'100%'}:compact?{width:280,maxWidth:'100%'}:{minWidth:220};
- return <Box sx={sizing}>{error && <LoadError message={error} onRetry={()=>setRetryCount(count=>count+1)}/>}{custom || <TextField select SelectProps={{native:true}} fullWidth size='small' label={label} value={value || ''} onChange={change} disabled={disabled || !entities.length} required={!all && !compact} InputLabelProps={{shrink:true}} helperText={compact || toolbar?undefined:all?'Balances are kept separately for each business.':disabled?'This record keeps its original business.':'Choose the business receiving this work or payment.'}>
+ return <Box sx={sizing}>{error && <LoadError message={error} onRetry={()=>setRetryCount(count=>count+1)}/>}{custom || <TextField select SelectProps={{native:true}} fullWidth size='small' label={label} value={value || ''} onChange={change} disabled={disabled || !entities.length} required={!all && !compact} InputLabelProps={{shrink:true}} helperText={helperText || (compact || toolbar?undefined:all?'Balances are kept separately for each business.':disabled?'This record keeps its original business.':'Choose the business receiving this work or payment.')}>
  {!compact && <option value=''>{all?'All businesses':'Choose a business'}</option>}{entities.filter(e=>allowInactive || e.active || Number(e.billing_entity_id)===Number(value)).map(e=><option key={e.billing_entity_id} value={e.billing_entity_id} disabled={!e.active && !allowInactive}>{e.name}{e.active?'':' (inactive)'}</option>)}
  </TextField>}</Box>;
 }
