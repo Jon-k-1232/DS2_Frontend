@@ -23,7 +23,7 @@ test.describe('Customer profile', () => {
     await finalize(page, customer);
     const [invoice] = rows(`SELECT invoice_number, billing_entity_id FROM customer_invoices WHERE account_id=9001 AND customer_id=${customer.id} AND parent_invoice_id IS NULL`);
 
-    let d = await openForm(page, routes.payments, 'New Payment');
+    let d = await openForm(page, routes.payments, 'Add payment');
     await choose(page, d, 'Select Client', customer.name);
     await d.getByRole('combobox', { name: 'Select Invoice For Invoice Payment', exact: true }).fill(invoice.invoice_number);
     await page.getByRole('option').filter({ hasText: invoice.invoice_number }).click();
@@ -34,7 +34,7 @@ test.describe('Customer profile', () => {
     await submit(page, d, '/payments/createPayment/');
     await closeForm(page);
 
-    d = await openForm(page, routes.retainers, 'New Retainer');
+    d = await openForm(page, routes.retainers, 'Add retainer');
     await choose(page, d, 'Select Client', customer.name);
     await choose(page, d, 'Form Of Payment', 'Cash');
     await d.getByLabel('Payment Amount', { exact: true }).fill('15');

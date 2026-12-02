@@ -34,7 +34,7 @@ test.describe('404 page', () => {
     await expect(page.getByText('Sorry, page not found!', { exact: true })).toBeVisible();
     // Page404.js's Button uses component={RouterLink}, which renders a plain
     // <a href> — MUI doesn't override its inherent ARIA role to "button".
-    await expect(page.getByRole('link', { name: 'Go to Home', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to home page', exact: true })).toBeVisible();
   });
 });
 

@@ -50,7 +50,7 @@ test.describe.serial('Pass 3 owner decisions on the local screens', () => {
     expect(await (await download).failure()).toBeNull();
   });
   test('retainer refund requires complete fields, refuses overdraft and leaves $20 credit with debt unchanged', async ({ page }) => {
-    const d = await openForm(page, routes.retainers, 'New Retainer');
+    const d = await openForm(page, routes.retainers, 'Add retainer');
     await choose(page, d, 'Select Client', customer.name);
     await choose(page, d, 'Form Of Payment', 'Cash');
     await d.getByLabel('Payment Amount', { exact: true }).fill('25');

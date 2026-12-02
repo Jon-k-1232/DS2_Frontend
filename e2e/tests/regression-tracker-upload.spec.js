@@ -16,7 +16,7 @@ async function openUpload(page) {
 }
 async function chooseFile(page, prefix, buffer) {
   await page.locator('input[type=file]').setInputFiles({name:`${prefix}.xlsx`,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer});
-  const button = page.getByRole('button',{name:`Submit ${prefix}.xlsx`,exact:true});
+  const button = page.getByRole('button',{name:`Upload ${prefix}.xlsx`,exact:true});
   await expect(button).toBeEnabled();
   return button;
 }

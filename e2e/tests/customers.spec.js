@@ -7,7 +7,7 @@ test('create, open profile, edit and preserve a multi-word customer name', async
   await page.getByRole('tab', {name:'Edit client',exact:true}).click();
   await expect(page.getByLabel('City',{exact:true})).toHaveValue('Phoenix');
   await page.getByLabel('City',{exact:true}).fill('Scottsdale');
-  await submit(page,page,'/customer/updateCustomer/', 'Submit Edit');
+  await submit(page,page,'/customer/updateCustomer/', 'Save client');
   await page.goto(routes.customers);
   await page.getByPlaceholder('Search clients').fill(prefix);
   await expect(page.getByRole('row').filter({hasText:c.name})).toContainText('Scottsdale');
@@ -43,7 +43,7 @@ test('a customer transport failure keeps the draft and an explicit retry sends o
   for(const [label,value] of Object.entries({'Street Address':'123 Sandbox Lane',City:'Phoenix',State:'AZ',Zip:'85001',Phone:'6025550100',Email:`${prefix.toLowerCase()}@example.com`}))await dialog.getByLabel(label,{exact:true}).fill(value);
   const pattern='**/customer/createCustomer/9001/90013';
   await page.route(pattern,route=>route.abort('failed'));
-  await dialog.getByRole('button',{name:'Submit',exact:true}).click();
+  await dialog.getByRole('button',{name:'Save client',exact:true}).click();
   await expect(dialog.getByRole('alert')).toContainText(/check the client list/i);
   await expect(dialog.getByLabel('First Name',{exact:true})).toHaveValue(`${prefix} Mary Ann`);
   await expect(dialog.getByLabel('Last Name',{exact:true})).toHaveValue('Van Buren');
@@ -54,8 +54,9 @@ test('a customer transport failure keeps the draft and an explicit retry sends o
   await page.route(pattern,async route=>{requests++;await gate;await route.continue();});
   const response=page.waitForResponse(r=>r.url().includes('/customer/createCustomer/') && r.request().method()==='POST');
   try {
-    await dialog.getByRole('button',{name:'Submit',exact:true}).evaluate(button=>{button.click();button.click();});
-    await expect(dialog.getByRole('button',{name:'Saving...',exact:true})).toBeDisabled();
+    await dialog.getByRole('button',{name:'Save client',exact:true}).evaluate(button=>{button.click();button.click();});
+    // A pending save keeps the name and disables Save client.
+    await expect(dialog.getByRole('button',{name:'Save client',exact:true})).toBeDisabled();
     await expect.poll(()=>requests).toBe(1);
   } finally { release(); }
   const result=await response;

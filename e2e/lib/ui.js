@@ -20,9 +20,13 @@ async function choose(page, scope, label, text) {
   // match is always this suite's own canonical fixture.
   await page.getByRole('option', { name: text, exact: true }).first().click();
 }
-async function submit(page, scope, endpoint, button = 'Submit') {
+// Clicks the form's primary footer action. By default that is the one
+// 'Save <noun>' button of an add/edit form (UI_CONVENTIONS.md); pass an exact
+// name for any other primary ('Create CSV', 'Delete client', ...).
+const primaryAction = (scope, button = /^Save /) => scope.getByRole('button', typeof button === 'string' ? { name: button, exact: true } : { name: button });
+async function submit(page, scope, endpoint, button) {
   const response = page.waitForResponse(r => r.url().includes(endpoint) && ['POST','PUT','PATCH','DELETE'].includes(r.request().method()));
-  await scope.getByRole('button', { name: button, exact: true }).click();
+  await primaryAction(scope, button).click();
   const r = await response;
   const body = await r.json();
   expect(r.ok(), JSON.stringify(body)).toBeTruthy();
@@ -63,7 +67,7 @@ async function createCustomer(page, prefix) {
 // entityId: file under this billing business instead of the form's own choice.
 const chooseBusiness = async (dialog, entityId) => { if (entityId) await dialog.getByRole('combobox',{name:/Billing business/}).selectOption(String(entityId)); };
 async function createJob(page, customer, {entityId} = {}) {
-  const d = await openForm(page, routes.jobs, 'Add New Client Job');
+  const d = await openForm(page, routes.jobs, 'Add client job');
   await choose(page,d,'Select Client',customer.name);
   await chooseBusiness(d,entityId);
   await choose(page,d,'Filter Job Types By Category','Tax Compliance');
@@ -73,7 +77,7 @@ async function createJob(page, customer, {entityId} = {}) {
   await closeForm(page);
 }
 async function addTransaction(page, customer, type='Time', {entityId} = {}) {
-  const d = await openForm(page, routes.transactions, type === 'Time' ? 'Add Time' : 'New charge');
+  const d = await openForm(page, routes.transactions, type === 'Time' ? 'Add time' : 'Add charge');
   await choose(page,d,'Select Client',customer.name);
   await chooseBusiness(d,entityId);
   await choose(page,d,'Select Job','1040 Individual Return');
@@ -160,10 +164,10 @@ async function finalize(page, customer, { duplicate=false, testInfo,entityId,exp
   await selectInvoiceRow(page, row);
   await page.getByLabel('Create CSV Only').uncheck();
   await page.getByLabel('Lock And Finalize Selected Invoices').check();
-  await page.getByRole('button',{name:'Submit',exact:true}).click();
+  await page.getByRole('button',{name:'Finalize invoices',exact:true}).click();
   const responsePromise = page.waitForResponse(r => r.url().includes('/invoices/create') && r.request().method() === 'POST');
   const downloadPromise = duplicate ? null : page.waitForEvent('download');
-  await page.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Finalize',exact:true}).click();
   const response = await responsePromise;
   const body = await response.json();
   if (body.fileLocation) rememberObject(customer.prefix,body.fileLocation);
@@ -180,7 +184,7 @@ async function finalize(page, customer, { duplicate=false, testInfo,entityId,exp
   }
   return body;
 }
-module.exports = { expectGridValue, expectGridValueInRow, invoicePreview, deleteCustomer, routes, workThroughToday, billingToday, choose, submit, openForm, closeForm, fillQuickFilter, createCustomer, createJob, addTransaction, billedCustomer, finalize };
+module.exports = { expectGridValue, expectGridValueInRow, invoicePreview, deleteCustomer, routes, workThroughToday, billingToday, choose, primaryAction, submit, openForm, closeForm, fillQuickFilter, createCustomer, createJob, addTransaction, billedCustomer, finalize };
 
 // Scroll the real MUI grid horizontally to materialize a virtualized column.
 // data-field is the public MUI grid column identifier, not a generated class.
@@ -224,7 +228,7 @@ async function invoicePreview(page, customer, testInfo, {entityId,expectedTotal=
   await selectInvoiceRow(page, row);
   await expect(page.getByLabel('Create CSV Only')).toBeChecked();
   const downloadPromise = page.waitForEvent('download');
-  const body = await submit(page,page,'/invoices/createInvoice/');
+  const body = await submit(page,page,'/invoices/createInvoice/','Create CSV');
   rememberObject(customer.prefix,body.fileLocation);
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.zip$/i);
@@ -240,8 +244,8 @@ async function deleteCustomer(page, customer) {
   await page.getByRole('row').filter({hasText:customer.name}).click();
   await page.getByRole('tab',{name:'Edit client'}).click();
   await expect(page.getByLabel('First Name',{exact:true})).not.toHaveValue('');
-  await page.getByRole('button',{name:'Delete Client',exact:true}).click();
-  await submit(page,page.getByRole('dialog',{name:'Delete client?'}),'/customer/deleteCustomer/','Delete client');
+  await page.getByRole('button',{name:'Delete client',exact:true}).click();
+  await submit(page,page.getByRole('dialog',{name:'Delete client'}),'/customer/deleteCustomer/','Delete client');
   await expect(page).toHaveURL(/clients$/);
   await page.getByPlaceholder('Search clients').fill(customer.prefix);
   await expect(page.getByRole('row').filter({hasText:customer.name})).toHaveCount(0);

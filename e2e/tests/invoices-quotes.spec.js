@@ -8,7 +8,7 @@ test.describe('Invoice detail', () => {
     await finalize(page, customer);
     const [invoice] = rows(`SELECT customer_invoice_id,invoice_number FROM customer_invoices WHERE account_id=9001 AND customer_id=${customer.id} AND parent_invoice_id IS NULL`);
 
-    let d = await openForm(page, routes.payments, 'New Payment');
+    let d = await openForm(page, routes.payments, 'Add payment');
     await choose(page, d, 'Select Client', customer.name);
     await d.getByRole('combobox', { name: 'Select Invoice For Invoice Payment', exact: true }).fill(invoice.invoice_number);
     await page.getByRole('option').filter({ hasText: invoice.invoice_number }).click();
@@ -19,7 +19,7 @@ test.describe('Invoice detail', () => {
     await submit(page, d, '/payments/createPayment/');
     await closeForm(page);
 
-    d = await openForm(page, routes.writeoffs, 'New write-off');
+    d = await openForm(page, routes.writeoffs, 'Add write-off');
     await choose(page, d, 'Select Client', customer.name);
     await d.getByRole('combobox', { name: 'Select Prior Invoice' }).fill(invoice.invoice_number);
     await page.getByRole('option').filter({ hasText: invoice.invoice_number }).click();

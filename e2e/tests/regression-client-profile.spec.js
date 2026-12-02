@@ -331,7 +331,7 @@ test('Credits & retainers shows the empty ledger message, then the ledger as the
   expect((await empty.boundingBox()).y).toBeLessThan((await credits.boundingBox()).y);
   await expect(page.getByRole('grid')).toHaveCount(0);
 
-  const dialog = await openForm(page,routes.retainers,'New Retainer');
+  const dialog = await openForm(page,routes.retainers,'Add retainer');
   await choose(page,dialog,'Select Client',customer.name);
   await choose(page,dialog,'Form Of Payment','Cash');
   await dialog.getByLabel('Payment Amount',{exact:true}).fill('15');
@@ -371,7 +371,7 @@ test('Receipts has both section links, and saving Edit client returns to Stateme
   const city = page.getByLabel('City',{exact:true});
   await expect(city).toHaveValue('Phoenix');
   await city.fill('Scottsdale');
-  await submit(page,page,'/customer/updateCustomer/','Submit Edit');
+  await submit(page,page,'/customer/updateCustomer/','Save client');
   await expect(page).toHaveURL(new RegExp(`/clients/${customer.id}/statements\\?entityId=${business.billing_entity_id}$`));
   await expectSelected(page,business);
   await expect(valueOf(section(page,'Contact'),'Billing address')).toContainText('Scottsdale');

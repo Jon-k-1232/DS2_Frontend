@@ -6,7 +6,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   const c = await billedCustomer(page,prefix);
   await finalize(page,c);
   const [invoice] = rows(`SELECT invoice_number FROM customer_invoices WHERE account_id=9001 AND customer_id=${c.id} AND parent_invoice_id IS NULL`);
-  let d = await openForm(page,routes.payments,'New Payment');
+  let d = await openForm(page,routes.payments,'Add payment');
   await choose(page,d,'Select Client',c.name);
   await d.getByRole('combobox',{name:'Select Invoice For Invoice Payment',exact:true}).fill(invoice.invoice_number);
   await page.getByRole('option').filter({hasText:invoice.invoice_number}).click();
@@ -22,7 +22,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   const [payment] = rows(`SELECT payment_id,payment_amount FROM customer_payments WHERE account_id=9001 AND customer_id=${c.id}`);
   expect(Number(payment.payment_amount)).toBe(-5);
 
-  d = await openForm(page,routes.writeoffs,'New write-off');
+  d = await openForm(page,routes.writeoffs,'Add write-off');
   await choose(page,d,'Select Client',c.name);
   await d.getByRole('combobox',{name:'Select Prior Invoice'}).fill(invoice.invoice_number);
   await page.getByRole('option').filter({hasText:invoice.invoice_number}).click();
@@ -38,7 +38,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   await page.getByRole('row').filter({hasText:prefix}).click();
   await page.getByRole('tab',{name:'Reverse Payment (NSF)',exact:true}).click();
   await page.getByLabel('Reason',{exact:true}).fill(`${prefix} NSF returned check`);
-  await submit(page,page,'/payments/reversePayment/','Reverse Payment');
+  await submit(page,page,'/payments/reversePayment/','Reverse payment');
   await expect(page).toHaveURL(/receipts\/legacy$/);
   await page.getByPlaceholder('Search payments').fill(prefix);
   const reversal = rows(`SELECT payment_id,payment_amount FROM customer_payments WHERE account_id=9001 AND customer_id=${c.id} AND payment_amount>0`);
@@ -50,15 +50,15 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   const original = page.locator(`[role="row"][data-id="${payment.payment_id}"]`);
   await original.click();
   await page.getByRole('tab', { name: 'Delete Payment' }).click();
-  await page.getByRole('button',{name:'Delete Payment',exact:true}).click();
+  await page.getByRole('button',{name:'Delete payment',exact:true}).click();
   const refusalPromise = page.waitForResponse(r => r.url().includes('/payments/deletePayment/') && r.request().method()==='DELETE');
-  await page.getByRole('dialog').getByRole('button',{name:'Delete',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Delete payment',exact:true}).click();
   const refusal = await (await refusalPromise).json();
   expect(refusal.status).not.toBe(200);
   expect(refusal.message).toMatch(/newer|revers|billed|latest/i);
   await expect(page.getByRole('alert')).toContainText(refusal.message);
   await expect(page.getByRole('progressbar')).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Delete Payment',exact:true})).toBeEnabled();
+  await expect(page.getByRole('button',{name:'Delete payment',exact:true})).toBeEnabled();
   expect(rows(`SELECT payment_id FROM customer_payments WHERE account_id=9001 AND payment_id=${payment.payment_id}`)).toHaveLength(1);
   // Original issue remains $22.50. Live debt is $22.50 - $5 - $2 + $5 = $20.50.
   const [parent] = rows(`SELECT customer_invoice_id,remaining_balance_on_invoice FROM customer_invoices WHERE account_id=9001 AND customer_id=${c.id} AND parent_invoice_id IS NULL`);
@@ -74,7 +74,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
 
 test('create a negative retainer credit and delete it through the UI', async ({page,prefix}) => {
   const c = await createCustomer(page,prefix);
-  const d = await openForm(page,routes.retainers,'New Retainer');
+  const d = await openForm(page,routes.retainers,'Add retainer');
   await choose(page,d,'Select Client',c.name);
   await choose(page,d,'Form Of Payment','Cash');
   await d.getByLabel('Payment Amount',{exact:true}).fill('25');
@@ -90,8 +90,8 @@ test('create a negative retainer credit and delete it through the UI', async ({p
   expect(Number(retainer.current_amount)).toBe(-25);
   await row.click();
   await page.getByRole('tab', { name: /Delete Retainer/i }).click();
-  await page.getByRole('button',{name:/Delete Retainer/i}).click();
-  await submit(page,page.getByRole('dialog'),'/retainers/delete','Delete');
+  await page.getByRole('button',{name:'Delete retainer',exact:true}).click();
+  await submit(page,page.getByRole('dialog'),'/retainers/delete','Delete retainer');
   await expect(page).toHaveURL(/retainers$/);
   await fillQuickFilter(page, prefix);
   await expect(page.getByRole('row').filter({hasText:prefix})).toHaveCount(0);
@@ -107,7 +107,7 @@ test('current-cycle write-off jobs search on demand, recover from a failed looku
     if(fail && new URL(route.request().url()).searchParams.get('currentCycle')==='true')return route.fulfill({status:500,json:{status:500,message:'Temporary current-cycle lookup failure'}});
     return route.continue();
   });
-  const d=await openForm(page,routes.writeoffs,'New write-off');
+  const d=await openForm(page,routes.writeoffs,'Add write-off');
   const invoiceLoad=page.waitForResponse(r=>r.url().includes(`/customer/activeCustomers/customerByID/9001/90013/${c.id}`)&&new URL(r.url()).searchParams.get('section')==='invoices');
   await choose(page,d,'Select Client',c.name);
   expect(Object.keys(await (await invoiceLoad).json()).sort()).toEqual(['customerInvoiceData','status']);
