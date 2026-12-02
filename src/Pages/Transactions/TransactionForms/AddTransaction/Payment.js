@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { Box, Typography, Alert, Stack, TextField, Checkbox, FormControlLabel } from '@mui/material';
+import { Grid, Box, Typography, Alert, Stack, TextField, Checkbox, FormControlLabel } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import dayjs from 'dayjs';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
@@ -12,7 +12,7 @@ import { context } from '../../../../App';
 import LoadError from '../../../../Components/LoadError';
 import InvoiceConfirmation from './FormSubComponents/InvoiceConfirmation';
 import InformationDialog from '../../../../Components/Dialogs/InformationDialog';
-import { formatTotal } from '../../../../Services/SharedFunctions';
+import { formatMoney } from '../../../../Components/Design/gridFormatters';
 
 const initialState = {
    selectedCustomer: null,
@@ -107,7 +107,7 @@ export default function Payment({ customerData, setCustomerData }) {
          setPostStatus(postedItem);
 
          if (postedItem.status === 200) {
-            setTimeout(() => setPostStatus(null), 6000);
+            setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 6000);
             setSelectedItems(initialState);
             setCustomerData({ ...customerData, paymentsList: postedItem.paymentsList, invoicesList: postedItem.invoicesList, accountRetainersList: postedItem.accountRetainersList });
             try {
@@ -125,89 +125,88 @@ export default function Payment({ customerData, setCustomerData }) {
 
    return (
       <>
-         <Box sx={{ display: 'flex' }}>
-            <Box sx={{ flex: '1', marginRight: '20px' }}>
-               <InformationDialog dialogText={helpText} dialogTitle='Payment help' toolTipText={'Info'} buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
+         <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
+            <InformationDialog dialogText={helpText} dialogTitle='Payment help' toolTipText={'Info'} buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
 
-               <InitialSelectionOptions
-                  customerData={customerData}
-                  selectedItems={selectedItems}
-                  setSelectedItems={data => setSelectedItems(data)}
-                  customerProfileData={customerProfileData}
-                  initialState={initialState}
-                  invoicePickerDisabled={invoicesUnavailable}
-                  invoicePickerHint={invoicesUnavailable && !currentLookup?.error ? 'Loading invoices…' : undefined}
-                  preferredEntityId={business.preferredId}
-                  awaitingPreferredEntity={business.pending || Boolean(business.error)}
-                  page='Payment'
-               >
-                  {business.error && !entityId && (
+            <InitialSelectionOptions
+               customerData={customerData}
+               selectedItems={selectedItems}
+               setSelectedItems={data => setSelectedItems(data)}
+               customerProfileData={customerProfileData}
+               initialState={initialState}
+               invoicePickerDisabled={invoicesUnavailable}
+               invoicePickerHint={invoicesUnavailable && !currentLookup?.error ? 'Loading invoices…' : undefined}
+               preferredEntityId={business.preferredId}
+               awaitingPreferredEntity={business.pending || Boolean(business.error)}
+               page='Payment'
+            >
+               {business.error && !entityId && (
+                  <Grid item xs={12}>
                      <LoadError
                         message={`The billing business for ${selectedCustomer?.display_name || 'this client'} could not be worked out. ${business.error} Retry, or choose the billing business.`}
                         onRetry={business.retry}
                      />
-                  )}
-                  {currentLookup?.error && (
+                  </Grid>
+               )}
+               {currentLookup?.error && (
+                  <Grid item xs={12}>
                      <LoadError
                         message={`Invoices for ${selectedCustomer.display_name || 'this client'} could not be loaded. ${currentLookup.error}`}
                         onRetry={() => setInvoiceAttempt(n => n + 1)}
                      />
-                  )}
-               </InitialSelectionOptions>
+                  </Grid>
+               )}
+            </InitialSelectionOptions>
 
-               <InvoiceConfirmation customerProfileData={customerProfileData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+            <InvoiceConfirmation customerProfileData={customerProfileData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-               <PaymentOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+            <PaymentOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-               {customerProfileData && !selectedItems.selectedInvoice && (
+            {customerProfileData && !selectedItems.selectedInvoice && (
+               <FormControlLabel
+                  control={
+                     <Checkbox
+                        checked={selectedItems.holdAsPrepayment}
+                        onChange={e => setSelectedItems(prev => ({ ...prev, holdAsPrepayment: e.target.checked }))}
+                     />
+                  }
+                  label='Hold this payment as a prepayment retainer'
+               />
+            )}
+
+            {overpays && (
+               <Stack spacing={1}>
+                  <Alert severity={selectedItems.captureOverpayment ? 'info' : 'warning'}>
+                     Amount exceeds the invoice remaining (${selectedRemaining.toFixed(2)}).
+                     {selectedItems.captureOverpayment
+                        ? ` $${(amountEntered - selectedRemaining).toFixed(2)} will be held as a prepayment retainer.`
+                        : ' Check the box below to bank the excess, or lower the amount.'}
+                  </Alert>
                   <FormControlLabel
                      control={
                         <Checkbox
-                           checked={selectedItems.holdAsPrepayment}
-                           onChange={e => setSelectedItems(prev => ({ ...prev, holdAsPrepayment: e.target.checked }))}
+                           checked={selectedItems.captureOverpayment}
+                           onChange={e => setSelectedItems(prev => ({ ...prev, captureOverpayment: e.target.checked }))}
                         />
                      }
-                     label='Hold this payment as a prepayment retainer'
+                     label='Apply the remaining balance and hold the excess as a prepayment'
                   />
-               )}
-
-               {overpays && (
-                  <Stack spacing={1} sx={{ maxWidth: 350 }}>
-                     <Alert severity={selectedItems.captureOverpayment ? 'info' : 'warning'}>
-                        Amount exceeds the invoice remaining (${selectedRemaining.toFixed(2)}).
-                        {selectedItems.captureOverpayment
-                           ? ` $${(amountEntered - selectedRemaining).toFixed(2)} will be held as a prepayment retainer.`
-                           : ' Check the box below to bank the excess, or lower the amount.'}
-                     </Alert>
-                     <FormControlLabel
-                        control={
-                           <Checkbox
-                              checked={selectedItems.captureOverpayment}
-                              onChange={e => setSelectedItems(prev => ({ ...prev, captureOverpayment: e.target.checked }))}
-                           />
-                        }
-                        label='Apply the remaining balance and hold the excess as a prepayment'
-                     />
-                  </Stack>
-               )}
-
-               <Stack>
-                  <TextField sx={{ width: '100%', maxWidth: '350px' }} value={note} variant='outlined' size='small' label='Optional Note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
                </Stack>
+            )}
 
-               <Stack spacing={2}>
-                  <Typography>Total: {formatTotal(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
-               </Stack>
+            <Grid container spacing={2}>
+               <Grid item xs={12}>
+                  <TextField fullWidth value={note} variant='outlined' size='small' label='Optional Note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
+               </Grid>
+            </Grid>
 
-               <Box sx={{ mt: 2 }}>
-                  <FormActions primaryLabel='Save payment' primaryType='button' onPrimary={handleSubmit} primaryDisabled={invoicesUnavailable} busy={submitting} />
+            <Stack spacing={2}>
+               <Typography>Total: {formatMoney(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
+            </Stack>
 
-                  {postStatus && (
-                     <Box>
-                        <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>
-                     </Box>
-                  )}
-               </Box>
+            <Box sx={{ mt: 2 }}>
+               {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+               <FormActions primaryLabel='Save payment' primaryType='button' onPrimary={handleSubmit} primaryDisabled={invoicesUnavailable} busy={submitting} />
             </Box>
          </Box>
       </>

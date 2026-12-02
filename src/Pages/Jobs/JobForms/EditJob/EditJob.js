@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useContext, useRef } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { Alert, Box, Link, TextField, Typography } from '@mui/material';
+import { Grid, Alert, Box, Link, TextField, Typography } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { formObjectForJobPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postEditCustomerJob } from '../../../../Services/ApiCalls/PutCalls';
@@ -8,7 +8,6 @@ import { context } from '../../../../App';
 import NewJobSelections from '../AddJob/FormSubComponents/NewJobSelections';
 import NonBillableChip from '../../NonBillableChip';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
-import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 import { REASON_MAX, SETTINGS_REASON_MIN, canEditBillingRules, reasonValid, trimmedReason } from '../../../../Components/BillingRules/ruleHelpers';
 
 const initialState = {
@@ -130,7 +129,7 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
 
       if (postedItem.status === 200) {
          setCustomerData({ ...customerData, accountJobsList: postedItem.accountJobsList });
-         statusTimer.current = setTimeout(() => setPostStatus(null), 2000);
+         statusTimer.current = setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
          const stillBillable = billableChanged && !isBillable ? Number(postedItem.changed?.jobs?.[0]?.unbilledBillableLineCount) || 0 : 0;
          setUnbilledCount(stillBillable);
          if (billableChanged) {
@@ -147,26 +146,28 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
 
    return (
       <>
-         <SummaryCard label='Edit job' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
-            {/* Also caps the shared Billable block, a fixed-width box that is not a form control. */}
-            <Box sx={{ '& > div > div': { maxWidth: '100%' } }}>
+         <SummaryCard label='Edit job' sx={{ maxWidth: 720 }}>
+            <Box sx={{ display: 'grid', gap: 2 }}>
                <NonBillableChip isBillable={savedBillable} sx={{ mb: 1 }} />
                <NewJobSelections customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} pageName='editJob' />
                {billableChanged && (
-                  <TextField
-                     sx={{ width: 350, mt: 1 }}
-                     size='small'
-                     required
-                     multiline
-                     label='Reason for change'
-                     value={billableReason}
-                     onChange={e => setBillableReason(e.target.value)}
-                     inputProps={{ maxLength: REASON_MAX }}
-                     helperText={`Enter ${SETTINGS_REASON_MIN}–${REASON_MAX} characters.`}
-                  />
+                  <Grid container spacing={2}>
+                     <Grid item xs={12}>
+                        <TextField fullWidth variant='outlined' sx={{ mt: 1 }}
+                           size='small'
+                           required
+                           multiline
+                           label='Reason for change'
+                           value={billableReason}
+                           onChange={e => setBillableReason(e.target.value)}
+                           inputProps={{ maxLength: REASON_MAX }}
+                           helperText={`Enter ${SETTINGS_REASON_MIN}–${REASON_MAX} characters.`}
+                        />
+                     </Grid>
+                  </Grid>
                )}
 
-               <Box sx={{ mt: 2, width: '100%', maxWidth: '350px' }}>
+               <Box sx={{ mt: 2 }}>
                   {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                   {postStatus?.warning && <Alert severity='warning'>{postStatus.warning}</Alert>}
                   {unbilledCount > 0 && (
@@ -186,7 +187,7 @@ export default function EditJob({ customerData, setCustomerData, jobData }) {
                   )}
                </Box>
             </Box>
-            <FormActions primaryLabel='Save job' primaryType='button' onPrimary={handleSubmit} busy={busy} />
+            <FormActions onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/work/jobs')} primaryLabel='Save job' primaryType='button' onPrimary={handleSubmit} busy={busy} />
          </SummaryCard>
       </>
    );

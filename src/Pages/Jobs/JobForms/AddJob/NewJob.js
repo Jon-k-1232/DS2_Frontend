@@ -1,8 +1,7 @@
 import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
 import React, { useState, useRef } from 'react';
-import { Alert, Box } from '@mui/material';
+import { Alert, Grid } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
-import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 import { formObjectForJobPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postNewCustomerJob } from '../../../../Services/ApiCalls/PostCalls';
 import { useContext } from 'react';
@@ -50,22 +49,22 @@ export default function NewJob({ customerData, setCustomerData, onSuccess, defau
    };
 
    const resetState = postedItem => {
-      setTimeout(() => setPostStatus(null), 2000);
+      setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
       setSelectedItems(initialState);
       setCustomerData({ ...customerData, accountJobsList: postedItem.accountJobsList });
    };
 
    return (
       <>
-      <EntityPicker value={selectedItems.entityId} customerId={selectedItems.selectedCustomer?.customer_id} onChange={entityId=>setSelectedItems(prev=>({...prev,entityId}))} />
-         <Box>
-            {/* The fields are small outlined inputs; editCardFieldsSx keeps their fixed widths inside a narrow dialog. */}
-            <Box sx={editCardFieldsSx}>
-               <NewJobSelections customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} pageName='newJob' />
-            </Box>
-
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
-         </Box>
+         <Grid container spacing={2}>
+           <Grid item xs={12} sm={6}>
+             <EntityPicker value={selectedItems.entityId} customerId={selectedItems.selectedCustomer?.customer_id} onChange={entityId=>setSelectedItems(prev=>({...prev,entityId}))} />
+           </Grid>
+           <Grid item xs={12}>
+             <NewJobSelections customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} pageName='newJob' />
+           </Grid>
+         </Grid>
+         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
          {/* Renders in the nearest dialog's footer: the host's, or the picker's own dialog when added from a picker.
              A pending save disables Save only; Cancel stays available. */}
          <FormActions primaryLabel='Save job' primaryType='button' onPrimary={handleSubmit} primaryDisabled={busy} />

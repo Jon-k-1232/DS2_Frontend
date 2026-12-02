@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Stack, Alert, Box } from '@mui/material';
+import { Alert, Box } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { formObjectForJobTypePost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postEditJobType } from '../../../../Services/ApiCalls/PutCalls';
@@ -8,7 +8,6 @@ import { useContext } from 'react';
 import { context } from '../../../../App';
 import NewJobDescriptionSelections from '../AddJob/FormSubComponents/NewJobDescriptionSelections';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
-import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 const initialState = {
   jobDescription: '',
@@ -32,6 +31,7 @@ export default function EditJobTypes({ customerData, setCustomerData, jobTypeDat
   const { loggedInUser } = useContext(context);
   const { accountID, userID } = useContext(context).loggedInUser;
 
+  const [saving, setSaving] = useState(false);
   const [postStatus, setPostStatus] = useState(null);
   const [selectedItems, setSelectedItems] = useState(initialState);
 
@@ -75,17 +75,20 @@ export default function EditJobTypes({ customerData, setCustomerData, jobTypeDat
       return;
     }
     let postedItem;
+    setSaving(true);
     try {
       postedItem = await postEditJobType(dataToPost, accountID, userID);
     } catch (error) {
       setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to save job type. Check the list before retrying.' });
       return;
+    } finally {
+      setSaving(false);
     }
 
     setPostStatus(postedItem);
     if (postedItem.status === 200) {
       setCustomerData({ ...customerData, jobTypesList: postedItem.jobTypesList });
-      setTimeout(() => setPostStatus(null), 2000);
+      setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
       navigate('/settings/job-types');
       setSelectedItems(initialState);
     }
@@ -93,19 +96,17 @@ export default function EditJobTypes({ customerData, setCustomerData, jobTypeDat
 
   return (
     <>
-      <SummaryCard label='Edit job type' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
+      <SummaryCard label='Edit job type' sx={{ maxWidth: 720 }}>
         <Box>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
-            <NewJobDescriptionSelections
-              customerData={customerData}
-              selectedItems={selectedItems}
-              setSelectedItems={data => setSelectedItems(data)}
-            />
-          </Stack>
+          <NewJobDescriptionSelections
+            customerData={customerData}
+            selectedItems={selectedItems}
+            setSelectedItems={data => setSelectedItems(data)}
+          />
 
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
         </Box>
-        <FormActions primaryLabel='Save job type' primaryType='button' onPrimary={handleSubmit} />
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
+        <FormActions busy={saving} onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/settings/job-types')} primaryLabel='Save job type' primaryType='button' onPrimary={handleSubmit} />
       </SummaryCard>
     </>
   );

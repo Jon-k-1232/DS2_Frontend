@@ -1,4 +1,4 @@
-import { Stack, TextField, Autocomplete } from '@mui/material';
+import { Grid, TextField, Autocomplete } from '@mui/material';
 import RetainerSelection from './RetainerSelection';
 
 // Amounts are typed as positive numbers; the server stores payments and retainers as negative credits.
@@ -32,64 +32,59 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
    };
 
    return (
-      <>
-         <Stack spacing={1}>
-            <Stack style={{ margin: '5px 0px' }}>
-               <Autocomplete
-                  required
-                  size='small'
-                  sx={{ width: '100%', maxWidth: 350 }}
-                  value={formOfPayment}
-                  onChange={handleAutocompleteChange('formOfPayment')}
-                  getOptionLabel={option => (option ? option.toString() : undefined)}
-                  options={paymentForms}
-                  renderInput={params => <TextField {...params} label='Form Of Payment' variant='outlined' />}
-               />
-            </Stack>
-
-            {formOfPayment !== 'Retainer' && formOfPayment !== 'Prepayment' && (
-               <Stack style={{ margin: '5px 0px' }}>
-                  <TextField
-                     sx={{ width: '100%', maxWidth: 350 }}
-                     variant='outlined'
-                     size='small'
-                     type='string'
-                     label='Payment Reference Number'
-                     value={paymentReferenceNumber}
-                     onChange={handleFieldChange('paymentReferenceNumber')}
-                  />
-               </Stack>
-            )}
-
-            {(formOfPayment === 'Retainer' || formOfPayment === 'Prepayment') && (
-               <Stack style={{ margin: '5px 0px' }}>
-                  <RetainerSelection selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
-               </Stack>
-            )}
-
-            <Stack style={{ marginTop: '15px' }}>
+      <Grid container spacing={2}>
+         <Grid item xs={12} sm={6}>
+            <Autocomplete
+               fullWidth
+               required
+               size='small'
+               value={formOfPayment}
+               onChange={handleAutocompleteChange('formOfPayment')}
+               getOptionLabel={option => (option ? option.toString() : undefined)}
+               options={paymentForms}
+               renderInput={params => <TextField {...params} fullWidth size='small' label='Form Of Payment' variant='outlined' />}
+            />
+         </Grid>
+         {(formOfPayment !== 'Retainer' && formOfPayment !== 'Prepayment') && (
+            <Grid item xs={12} sm={6}>
                <TextField
-                  sx={{ width: '100%', maxWidth: 350 }}
+                  fullWidth
+                  variant='outlined'
+                  size='small'
+                  type='string'
+                  label='Payment Reference Number'
+                  value={paymentReferenceNumber}
+                  onChange={handleFieldChange('paymentReferenceNumber')}
+               />
+            </Grid>
+         )}
+         {(formOfPayment === 'Retainer' || formOfPayment === 'Prepayment') && (
+            <RetainerSelection inGrid selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+         )}
+         <Grid item xs={12} sm={6}>
+            <TextField
+               fullWidth
+               variant='outlined'
+               size='small'
+               type='number'
+               label={page === 'editRetainer' ? 'Starting Amount' : 'Payment Amount'}
+               value={shownAmount(unitCost)}
+               onChange={e => setSelectedItems(prevItems => ({ ...prevItems, unitCost: stripSign(e.target.value) }))}
+            />
+         </Grid>
+         {page === 'editRetainer' && (
+            <Grid item xs={12} sm={6}>
+               <TextField
+                  fullWidth
                   variant='outlined'
                   size='small'
                   type='number'
-                  label={page === 'editRetainer' ? 'Starting Amount' : 'Payment Amount'}
-                  value={shownAmount(unitCost)}
-                  onChange={e => setSelectedItems(prevItems => ({ ...prevItems, unitCost: stripSign(e.target.value) }))}
+                  label='Remaining Amount'
+                  value={shownAmount(currentAmount)}
+                  onChange={e => setSelectedItems(prevItems => ({ ...prevItems, currentAmount: stripSign(e.target.value) }))}
                />
-               {page === 'editRetainer' && (
-                  <TextField
-                     sx={{ width: '100%', maxWidth: 350, marginTop: '15px' }}
-                     variant='outlined'
-                     size='small'
-                     type='number'
-                     label='Remaining Amount'
-                     value={shownAmount(currentAmount)}
-                     onChange={e => setSelectedItems(prevItems => ({ ...prevItems, currentAmount: stripSign(e.target.value) }))}
-                  />
-               )}
-            </Stack>
-         </Stack>
-      </>
+            </Grid>
+         )}
+      </Grid>
    );
 }

@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { Stack, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
-import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 import TeamMemberName from './FormSubComponents/TeamMemberNameForm';
 import AccessSelections from './FormSubComponents/AccessSelections';
 import RateSelections from './FormSubComponents/RateSelections';
@@ -48,20 +47,19 @@ export default function AddUser({ customerData, setCustomerData }) {
     if (postedItem.status === 200) {
       setCustomerData({ ...customerData, teamMembersList: postedItem.teamMembersList });
       setSelectedItems(initialState);
-      setTimeout(() => setPostStatus(null), 2000);
+      setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
     }
   };
 
   return (
     <>
-      {/* The fields are small outlined inputs; editCardFieldsSx keeps their fixed widths inside a narrow dialog. */}
-      <Stack spacing={3} sx={{ pt: 1, ...editCardFieldsSx }}>
+      <Stack useFlexGap spacing={3} sx={{ pt: 1 }}>
         <TeamMemberName selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
         <RateSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
         <AccessSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
 
-        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Stack>
+      {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       <FormActions primaryLabel='Save user' primaryType='button' onPrimary={handleSubmit} busy={busy} />
     </>
   );

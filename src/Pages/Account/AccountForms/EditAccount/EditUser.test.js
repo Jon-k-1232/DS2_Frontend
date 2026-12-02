@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { BrowserRouter, Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { context } from '../../../../App';
 import EditUser from './EditUser';
 
@@ -35,4 +35,20 @@ test('a refresh of the same user keeps what is being typed', () => {
    fireEvent.change(screen.getByLabelText('Display Name'), { target: { value: 'Ada L.' } });
    rerender(page({ ...user(1, 'Ada'), billing_rate: 25 }));
    expect(screen.getByLabelText('Display Name')).toHaveValue('Ada L.');
+});
+
+test('Cancel returns to the page that opened the user editor', async () => {
+   render(
+      <BrowserRouter>
+         <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+            <Routes>
+               <Route path='/' element={<Link to='/edit'>Edit Ada</Link>} />
+               <Route path='/edit' element={<EditUser customerData={{}} userData={user(1, 'Ada')} />} />
+            </Routes>
+         </context.Provider>
+      </BrowserRouter>
+   );
+   fireEvent.click(screen.getByRole('link', { name: 'Edit Ada' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+   expect(await screen.findByRole('link', { name: 'Edit Ada' })).toBeVisible();
 });

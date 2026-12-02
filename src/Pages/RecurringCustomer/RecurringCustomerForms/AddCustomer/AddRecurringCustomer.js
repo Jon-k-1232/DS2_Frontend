@@ -1,6 +1,6 @@
 import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
 import React, { useState } from 'react';
-import { Alert, Box } from '@mui/material';
+import { Alert, Grid } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { formObjectForNewRecurringCustomerPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postNewRecurringCustomer } from '../../../../Services/ApiCalls/PostCalls';
@@ -30,7 +30,7 @@ export default function AddRecurringCustomer({ customerData, setCustomerData }) 
 
     setPostStatus(postedItem);
     if (postedItem.status === 200) {
-      setTimeout(() => setPostStatus(null), 2000);
+      setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
       setCustomerData({ ...customerData, recurringCustomersList: postedItem.recurringCustomersList });
       setSelectedItems(initialState);
     }
@@ -38,12 +38,15 @@ export default function AddRecurringCustomer({ customerData, setCustomerData }) 
 
   return (
     <>
-      <EntityPicker value={selectedItems.entityId} customerId={selectedItems.selectedCustomer?.customer_id} onChange={entityId=>setSelectedItems(prev=>({...prev,entityId}))} />
-      <Box sx={{ display: 'grid', gap: 3 }}>
-        <RecurringOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
-
-        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-      </Box>
+      <Grid container spacing={2}>
+        <Grid item xs={12} sm={6}>
+          <EntityPicker value={selectedItems.entityId} customerId={selectedItems.selectedCustomer?.customer_id} onChange={entityId=>setSelectedItems(prev=>({...prev,entityId}))} />
+        </Grid>
+        <Grid item xs={12}>
+          <RecurringOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+        </Grid>
+      </Grid>
+      {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       <FormActions primaryLabel='Save recurring client' primaryType='button' onPrimary={handleSubmit} />
     </>
   );

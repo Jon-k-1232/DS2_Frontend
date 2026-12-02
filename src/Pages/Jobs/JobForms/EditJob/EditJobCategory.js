@@ -7,7 +7,6 @@ import { useContext } from 'react';
 import { context } from '../../../../App';
 import NewJobCategorySelections from '../AddJob/FormSubComponents/NewJobCategory';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
-import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 const initialState = {
   selectedNewJobCategory: '',
@@ -18,6 +17,7 @@ export default function EditJobCategory({ customerData, setCustomerData, jobCate
   const navigate = useNavigate();
   const { accountID, userID } = useContext(context).loggedInUser;
 
+  const [saving, setSaving] = useState(false);
   const [postStatus, setPostStatus] = useState(null);
   const [selectedItems, setSelectedItems] = useState(initialState);
 
@@ -41,17 +41,20 @@ export default function EditJobCategory({ customerData, setCustomerData, jobCate
 
   const handleSubmit = async () => {
     let postedItem;
+    setSaving(true);
     try {
       postedItem = await postEditJobCategory(selectedItems, accountID, userID);
     } catch (error) {
       setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to save job category. Check the list before retrying.' });
       return;
+    } finally {
+      setSaving(false);
     }
 
     setPostStatus(postedItem);
     if (postedItem.status === 200) {
       setCustomerData({ ...customerData, jobCategoriesList: postedItem.jobCategoriesList });
-      setTimeout(() => setPostStatus(null), 2000);
+      setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
       navigate('/settings/job-categories');
       setSelectedItems(initialState);
     }
@@ -59,9 +62,9 @@ export default function EditJobCategory({ customerData, setCustomerData, jobCate
 
   return (
     <>
-      <SummaryCard label='Edit job category' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
+      <SummaryCard label='Edit job category' sx={{ maxWidth: 720 }}>
         <Stack spacing={3}>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
+          <Stack useFlexGap spacing={2}>
             <NewJobCategorySelections
               customerData={customerData}
               selectedItems={selectedItems}
@@ -78,9 +81,9 @@ export default function EditJobCategory({ customerData, setCustomerData, jobCate
             />
           </Stack>
 
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
         </Stack>
-        <FormActions primaryLabel='Save job category' primaryType='button' onPrimary={handleSubmit} />
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+        <FormActions busy={saving} onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/settings/job-categories')} primaryLabel='Save job category' primaryType='button' onPrimary={handleSubmit} />
       </SummaryCard>
     </>
   );

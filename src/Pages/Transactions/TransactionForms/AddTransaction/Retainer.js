@@ -1,6 +1,7 @@
+import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import useFinancialSubmit, { validateFinancialForm } from './FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext } from 'react';
-import { Box, Typography, Alert, Stack, Autocomplete, TextField } from '@mui/material';
+import { Grid, Box, Typography, Alert, Stack, Autocomplete, TextField } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
 import { postNewRetainer } from '../../../../Services/ApiCalls/PostCalls';
@@ -45,13 +46,6 @@ export default function Retainer({ customerData, setCustomerData }) {
       }
    }, validateFinancialForm(selectedItems, 'Retainer'));
 
-   const formatTotal = value => {
-      return value
-         .toFixed(2)
-         .toString()
-         .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-   };
-
    return (
       <>
          <Box sx={{ display: 'grid', gap: 3 }}>
@@ -59,40 +53,42 @@ export default function Retainer({ customerData, setCustomerData }) {
 
             <PaymentOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} page='NewRetainer' />
 
-            <TextField
-               sx={{ width: '100%', maxWidth: 350 }}
-               variant='outlined'
-               size='small'
-               type='string'
-               label='Label of Retainer Or Payment'
-               value={selectedItems.displayName}
-               onChange={e => setSelectedItems({ ...selectedItems, displayName: e.target.value })}
-            />
-
-            <Stack style={{ margin: '5px 0px' }}>
-               <Autocomplete
-                  required
-                  size='small'
-                  sx={{ width: '100%', maxWidth: 350 }}
-                  value={selectedItems.typeOfHold}
-                  onChange={(e, value) => setSelectedItems({ ...selectedItems, typeOfHold: value })}
-                  getOptionLabel={option => (option ? option.toString() : undefined)}
-                  options={['Retainer', 'Prepayment']}
-                  renderInput={params => <TextField {...params} label='Type of Hold' variant='outlined' />}
-               />
-            </Stack>
-
-            <Stack style={{ margin: '5px 0px' }}>
-               <TextField sx={{ width: '100%', maxWidth: 350 }} variant='outlined' size='small' type='string' label='Note' value={selectedItems.note} onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
-            </Stack>
+            <Grid container spacing={2}>
+               <Grid item xs={12} sm={6}>
+                  <TextField
+                     fullWidth
+                     variant='outlined'
+                     size='small'
+                     type='string'
+                     label='Label of Retainer Or Payment'
+                     value={selectedItems.displayName}
+                     onChange={e => setSelectedItems({ ...selectedItems, displayName: e.target.value })}
+                  />
+               </Grid>
+               <Grid item xs={12} sm={6}>
+                  <Autocomplete
+                     fullWidth
+                     required
+                     size='small'
+                     value={selectedItems.typeOfHold}
+                     onChange={(e, value) => setSelectedItems({ ...selectedItems, typeOfHold: value })}
+                     getOptionLabel={option => (option ? option.toString() : undefined)}
+                     options={['Retainer', 'Prepayment']}
+                     renderInput={params => <TextField {...params} fullWidth size='small' label='Type of Hold' variant='outlined' />}
+                  />
+               </Grid>
+               <Grid item xs={12}>
+                  <TextField fullWidth variant='outlined' size='small' type='string' label='Note' value={selectedItems.note} onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
+               </Grid>
+            </Grid>
 
             <Stack spacing={2}>
-               <Typography>Total: {formatTotal(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
+               <Typography>Total: {formatMoney(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
             </Stack>
 
             <Box>
-               <FormActions primaryLabel='Save retainer' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+               <FormActions primaryLabel='Save retainer' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
             </Box>
          </Box>
       </>

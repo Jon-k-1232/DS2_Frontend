@@ -8,17 +8,18 @@ export const USPS_STATE_CODES = [
    'OR', 'PA', 'PR', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VI', 'VA', 'WA', 'WV', 'WI', 'WY', 'AA', 'AE', 'AP'
 ];
 
-export default function StateField({ value, onChange, variant = 'standard', size, sx, fullWidth }) {
+export default function StateField({ value, onChange, variant = 'outlined', size = 'small', sx, fullWidth = true }) {
    const text = value ?? '';
    return (
       <Autocomplete
+         size={size}
          freeSolo
          options={USPS_STATE_CODES}
          inputValue={text}
          onInputChange={(_event, next) => onChange(next)}
          sx={sx}
          fullWidth={fullWidth}
-         renderInput={params => <TextField {...params} variant={variant} size={size} label='State' />}
+         renderInput={params => <TextField {...params} fullWidth variant={variant} size={size} label='State' />}
       />
    );
 }

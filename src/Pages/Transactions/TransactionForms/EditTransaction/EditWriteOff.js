@@ -3,7 +3,7 @@ import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import WriteOffDetails from '../DeleteTransaction/WriteOffDetails';
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Typography, Alert } from '@mui/material';
+import { Grid, Box, Typography, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import useFinancialSubmit, { writeOffDateError } from '../AddTransaction/FormSubComponents/useFinancialSubmit';
@@ -13,11 +13,10 @@ import { formObjectForWriteOffPost } from '../../../../Services/SharedPostObject
 import dayjs from 'dayjs';
 import { savedDay } from '../../../../Components/Design/gridFormatters';
 import { context } from '../../../../App';
-import { formatTotal } from '../../../../Services/SharedFunctions';
+import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import InvoiceDropWithInvoiceAmounts from '../../../../Components/InitialSelectionOptions/InitialSelectionForms/InvoiceDropWithInvoiceAmounts';
 import JobDropWithCurrentCycleJobAmount from '../../../../Components/InitialSelectionOptions/InitialSelectionForms/JobDropWithCurrentCycleJobAmount';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
-import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 const initialState = {
    selectedCustomer: null,
@@ -77,7 +76,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
       setPostStatus(postedItem);
 
       if (postedItem.status === 200) {
-         setTimeout(() => setPostStatus(null), 2000);
+         setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
          setSelectedItems(initialState);
          setCustomerData({ ...customerData, writeOffsList: postedItem.writeOffsList, invoicesList: postedItem.invoicesList });
          navigate('/receivables/write-offs');
@@ -104,7 +103,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
 
    return (
       <>
-         <SummaryCard label='Edit write-off' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
+         <SummaryCard label='Edit write-off' sx={{ maxWidth: 720 }}>
             <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 3 }}>
                <InitialSelectionOptions
                   customerData={customerData}
@@ -115,31 +114,35 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
                   page='WriteOff'
                   showTeamMember={false}
                >
-                  <InvoiceDropWithInvoiceAmounts
-                     variant='outlined'
-                     customerData={customerData}
-                     selectedItems={selectedItems}
-                     setSelectedItems={data => setSelectedItems(data)}
-                     dropDownPlaceholderText={'Select Prior Invoice'}
-                     helperText={'For previously invoiced amounts, select an invoice with an outstanding invoice.'}
-                  />
-                  <JobDropWithCurrentCycleJobAmount
-                     variant='outlined'
-                     customerData={customerData}
-                     selectedItems={selectedItems}
-                     setSelectedItems={data => setSelectedItems(data)}
-                     dropDownPlaceholderText={'Select Current Cycle Job'}
-                     helperText={'For not yet invoiced amounts, select a job with an outstanding invoice.'}
-                  />
+                  <Grid item xs={12} sm={6}>
+                     <InvoiceDropWithInvoiceAmounts
+                        variant='outlined'
+                        customerData={customerData}
+                        selectedItems={selectedItems}
+                        setSelectedItems={data => setSelectedItems(data)}
+                        dropDownPlaceholderText={'Select Prior Invoice'}
+                        helperText={'For previously invoiced amounts, select an invoice with an outstanding invoice.'}
+                     />
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                     <JobDropWithCurrentCycleJobAmount
+                        variant='outlined'
+                        customerData={customerData}
+                        selectedItems={selectedItems}
+                        setSelectedItems={data => setSelectedItems(data)}
+                        dropDownPlaceholderText={'Select Current Cycle Job'}
+                        helperText={'For not yet invoiced amounts, select a job with an outstanding invoice.'}
+                     />
+                  </Grid>
                </InitialSelectionOptions>
 
                <WriteOffOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-               <Typography>Total: {formatTotal(quantity * unitCost)}</Typography>
+               <Typography>Total: {formatMoney(quantity * unitCost)}</Typography>
 
                <Box>
-                  <FormActions primaryLabel='Save write-off' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
                   {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+                  <FormActions onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/receivables/write-offs')} primaryLabel='Save write-off' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
                </Box>
             </Box>
          </SummaryCard>

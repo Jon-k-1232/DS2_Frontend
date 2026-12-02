@@ -71,7 +71,7 @@ test('a saved credit keeps the same sign in the total and the post before and af
 
    const amount = screen.getByLabelText('Payment Amount');
    expect(amount.value).toBe('100.00');
-   expect(screen.getByText('Total: 100.00')).toBeInTheDocument();
+   expect(screen.getByText('Total: $100.00')).toBeInTheDocument();
 
    fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
    expect(await screen.findByText('Held for test.')).toBeVisible();
@@ -80,7 +80,7 @@ test('a saved credit keeps the same sign in the total and the post before and af
    fireEvent.change(amount, { target: { value: '' } });
    fireEvent.change(amount, { target: { value: '100.00' } });
    expect(amount.value).toBe('100.00');
-   expect(screen.getByText('Total: 100.00')).toBeInTheDocument();
+   expect(screen.getByText('Total: $100.00')).toBeInTheDocument();
 
    fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
    expect(await screen.findByText('Held for test.')).toBeVisible();

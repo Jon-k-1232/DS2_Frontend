@@ -1,7 +1,6 @@
 import React, { useState, useContext, useRef } from 'react';
 import { Stack, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
-import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 import NameForm from './FormSubComponents/NameForm';
 import AddressForm from './FormSubComponents/AddressForm';
 import CustomerSettings from './FormSubComponents/CustomerSettings';
@@ -68,9 +67,7 @@ export default function NewCustomer({ customerData, setCustomerData, onSuccess }
    const errors = attempted ? nameErrors(selectedItems) : {};
 
    const createForm = Component => (
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2 }}>
-         <Component selectedItems={selectedItems} setSelectedItems={setSelectedItems} />
-      </Stack>
+      <Component selectedItems={selectedItems} setSelectedItems={setSelectedItems} />
    );
 
    const handleSubmit = async () => {
@@ -88,7 +85,7 @@ export default function NewCustomer({ customerData, setCustomerData, onSuccess }
          const postedItem = await postNewCustomer(dataToPost, accountID, userID);
          setPostStatus(postedItem);
          if (postedItem.status === 200) {
-            setTimeout(() => setPostStatus(null), 2000);
+            setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
             setSelectedItems(initialState);
             setAttempted(false);
             setCustomerData({
@@ -112,19 +109,16 @@ export default function NewCustomer({ customerData, setCustomerData, onSuccess }
 
    return (
       <>
-         {/* The fields are small outlined inputs; editCardFieldsSx keeps their fixed widths inside a narrow dialog. */}
-         <Stack spacing={3} sx={{ pt: 1, ...editCardFieldsSx }}>
+         <Stack useFlexGap spacing={3} sx={{ pt: 1 }}>
             {createForm(CustomerEntityType)}
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2 }}>
-               <NameForm selectedItems={selectedItems} setSelectedItems={setSelectedItems} errors={errors} />
-            </Stack>
+            <NameForm selectedItems={selectedItems} setSelectedItems={setSelectedItems} errors={errors} />
             {createForm(AddressTypeSelections)}
             {createForm(AddressForm)}
             {createForm(CustomerSettings)}
             {isCustomerRecurring && createForm(RecurringCustomerForm)}
 
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
          </Stack>
+         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
          {/* Renders in the nearest dialog's footer: the host's, or the picker's own dialog when added from a picker.
              A pending save disables Save only; Cancel stays available so the dialog can be closed and reopened. */}
          <FormActions primaryLabel='Save client' primaryType='button' onPrimary={handleSubmit} primaryDisabled={submitting} />

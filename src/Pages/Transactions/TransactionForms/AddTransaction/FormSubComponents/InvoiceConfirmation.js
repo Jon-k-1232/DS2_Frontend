@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Stack, TextField } from '@mui/material';
+import { Grid, TextField } from '@mui/material';
 
 export default function InvoiceConfirmation({ selectedItems, setSelectedItems, customerProfileData, invoiceConfirmationOverride }) {
   const [invoiceConfirmation, setInvoiceConfirmation] = useState('');
@@ -34,33 +34,31 @@ export default function InvoiceConfirmation({ selectedItems, setSelectedItems, c
   }, [foundInvoiceID]);
 
   return (
-    <>
-      <Stack spacing={2}>
-        <Stack>
-          <TextField
-            sx={{ width: '100%', maxWidth: 350 }}
-            variant='outlined'
-            size='small'
-            label='Invoice Number'
-            value={invoiceNumber}
-            InputProps={{ readOnly: true }}
-            error={!invoicesMatch || !invoiceExists}
-            helperText={!invoicesMatch ? 'Invoice numbers do not match' : !invoiceExists ? 'Invoice number not found in records' : ''}
-          />
-        </Stack>
-        <Stack>
-          <TextField
-            sx={{ width: '100%', maxWidth: 350 }}
-            variant='outlined'
-            size='small'
-            label='Confirm Invoice Number'
-            value={invoiceConfirmationOverride ? invoiceNumber : invoiceConfirmation}
-            onChange={e => setInvoiceConfirmation(e.target.value)}
-            error={!invoicesMatch}
-            helperText={!invoicesMatch ? 'Invoice numbers do not match' : ''}
-          />
-        </Stack>
-      </Stack>
-    </>
+    <Grid container spacing={2}>
+      <Grid item xs={12} sm={6}>
+        <TextField
+          fullWidth
+          variant='outlined'
+          size='small'
+          label='Invoice Number'
+          value={invoiceNumber}
+          InputProps={{ readOnly: true }}
+          error={!invoicesMatch || !invoiceExists}
+          helperText={!invoicesMatch ? 'Invoice numbers do not match' : !invoiceExists ? 'Invoice number not found in records' : ''}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <TextField
+          fullWidth
+          variant='outlined'
+          size='small'
+          label='Confirm Invoice Number'
+          value={invoiceConfirmationOverride ? invoiceNumber : invoiceConfirmation}
+          onChange={e => setInvoiceConfirmation(e.target.value)}
+          error={!invoicesMatch}
+          helperText={!invoicesMatch ? 'Invoice numbers do not match' : ''}
+        />
+      </Grid>
+    </Grid>
   );
 }

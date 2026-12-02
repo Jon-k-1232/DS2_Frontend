@@ -8,7 +8,7 @@ import WorkEntryDetails from '../DeleteTransaction/WorkEntryDetails';
 import React, { useState, useContext, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { context } from '../../../../App';
-import { TextField, Autocomplete, Box, Alert } from '@mui/material';
+import { Grid, TextField, Autocomplete, Box, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import ChargeOptions from '../AddTransaction/FormSubComponents/ChargeOptions';
@@ -19,7 +19,6 @@ import { formObjectForTransactionPost } from '../../../../Services/SharedPostObj
 import TransactionTotal from '../AddTransaction/FormSubComponents/TransactionTotal';
 import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromRejection, blockedFromResponse, responseListsUpdate } from '../../../../Components/BillingRules/BillableBlockedNotice';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
-import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 import dayjs from 'dayjs';
 import { savedDay } from '../../../../Components/Design/gridFormatters';
@@ -91,6 +90,8 @@ const keepsSavedTotal = (items, saved) =>
 
 export default function EditTransaction({ customerData, setCustomerData, transactionData }) {
    const navigate = useNavigate();
+   const redirectTimer = useRef(null);
+   useEffect(() => () => clearTimeout(redirectTimer.current), []);
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = loggedInUser;
 
@@ -246,6 +247,7 @@ export default function EditTransaction({ customerData, setCustomerData, transac
 
    const handleSubmit = () => {
       if (writeLock.current) return;
+      clearTimeout(redirectTimer.current);
       setRejected(null);
       return submit(async () => {
          writeLock.current = true;
@@ -355,12 +357,11 @@ export default function EditTransaction({ customerData, setCustomerData, transac
          // below used to yank the user to the list view in the same tick,
          // before they could ever see it.
          if (postedItem.warning) {
-            setTimeout(() => {
-               setPostStatus(null);
+            redirectTimer.current = setTimeout(() => {
                navigate('/work/entries');
             }, 4000);
          } else {
-            setTimeout(() => setPostStatus(null), 2000);
+            setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
             navigate('/work/entries');
          }
       }
@@ -395,24 +396,33 @@ export default function EditTransaction({ customerData, setCustomerData, transac
 
    return (
       <>
-         <SummaryCard label='Edit work entry' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
-            <Box>
+         <SummaryCard label='Edit work entry' sx={{ maxWidth: 720 }}>
+            <Box sx={{ display: 'grid', gap: 2 }}>
                <ReclassifyWork transactionId={transaction_id} jobs={activeJobs} onChanged={()=>navigate('/work/entries')} />
-               {employeeChanged && selectedEmployeeId !== null && <TextField fullWidth required size='small' sx={{ my: 1 }} label='Reason for employee change' value={costChangeReason} onChange={e => setReasonDraft({ employeeId: selectedEmployeeId, text: e.target.value })} helperText='Captures the selected employee’s cost rate for this unissued work.' />}
+               {employeeChanged && selectedEmployeeId !== null && (
+                  <Grid container spacing={2}>
+                     <Grid item xs={12}>
+                        <TextField variant='outlined' fullWidth required size='small' sx={{ my: 1 }} label='Reason for employee change' value={costChangeReason} onChange={e => setReasonDraft({ employeeId: selectedEmployeeId, text: e.target.value })} helperText='Captures the selected employee’s cost rate for this unissued work.' />
+                     </Grid>
+                  </Grid>
+               )}
                <InitialSelectionOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-               <Autocomplete
-                  size='small'
-                  sx={{ width: '100%', maxWidth: 350, marginTop: '10px' }}
-                  options={['Time', 'Charge']}
-                  getOptionLabel={option => option || ''}
-                  value={transactionType}
-                  isOptionEqualToValue={(option, value) => option === value || value === ''}
-                  onChange={(e, value) => setSelectedItems({ ...selectedItems, transactionType: value })}
-                  renderInput={params => <TextField {...params} label='Transaction Type' variant='outlined' />}
-               />
-
-               <RetainerSelection selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+               <Grid container spacing={2}>
+                  <Grid item xs={12} sm={6}>
+                     <Autocomplete
+                        fullWidth
+                        size='small'
+                        options={['Time', 'Charge']}
+                        getOptionLabel={option => option || ''}
+                        value={transactionType}
+                        isOptionEqualToValue={(option, value) => option === value || value === ''}
+                        onChange={(e, value) => setSelectedItems({ ...selectedItems, transactionType: value })}
+                        renderInput={params => <TextField {...params} fullWidth size='small' label='Transaction Type' variant='outlined' />}
+                     />
+                  </Grid>
+                  <RetainerSelection inGrid selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+               </Grid>
 
                {transactionType.toUpperCase() === 'CHARGE' && <ChargeOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />}
 
@@ -425,8 +435,6 @@ export default function EditTransaction({ customerData, setCustomerData, transac
                />
 
                <Box style={{ margin: '10px' }}>
-                  <FormActions primaryLabel={isTime ? 'Save time entry' : 'Save charge'} primaryType='button' onPrimary={handleSubmit} primaryDisabled={overriding} busy={submitting} />
-                  {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                   {postStatus?.warning && (
                      <Alert severity='info' sx={{ mt: 1 }}>
                         {postStatus.warning}
@@ -453,6 +461,8 @@ export default function EditTransaction({ customerData, setCustomerData, transac
                         announceTransactionsUpdated();
                      }}
                   />
+                  {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+                  <FormActions onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/work/entries')} primaryLabel={isTime ? 'Save time entry' : 'Save charge'} primaryType='button' onPrimary={handleSubmit} primaryDisabled={overriding} busy={submitting} />
                </Box>
             </Box>
          </SummaryCard>

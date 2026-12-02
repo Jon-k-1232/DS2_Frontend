@@ -77,7 +77,7 @@ export default function Charge({ customerData, setCustomerData }) {
    };
 
    return (
-      <>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
          <InitialSelectionOptions
             customerData={customerData}
             setCustomerData={data => setCustomerData(data)}
@@ -93,8 +93,6 @@ export default function Charge({ customerData, setCustomerData }) {
          <TransactionTotal amount={priceQuantity(quantity, unitCost)} billable={selectedItems.isTransactionBillable} />
 
          <Box>
-            <FormActions primaryLabel='Save charge' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
             <BillableBlockedNotice blocked={rejected} />
             <BillableBlockedNotice
                key={blocked?.saved?.transaction_id || 'none'}
@@ -111,7 +109,9 @@ export default function Charge({ customerData, setCustomerData }) {
                   announceTransactionsUpdated();
                }}
             />
+            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+            <FormActions primaryLabel='Save charge' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
          </Box>
-      </>
+      </Box>
    );
 }

@@ -1,7 +1,7 @@
 // TimeOptions.jsx
 
 import { useEffect, useState } from 'react';
-import { Box, TextField, Checkbox, FormControlLabel, Radio, RadioGroup, FormControl, Typography, Autocomplete, MenuItem } from '@mui/material';
+import { Grid, TextField, Checkbox, FormControlLabel, Radio, RadioGroup, FormControl, Typography, Autocomplete, MenuItem } from '@mui/material';
 import dayjs from 'dayjs';
 import { handleTimeCalculation, useRecurringBillability } from './SharedTransactionsFunctions';
 import { billingHoursStep, billingIncrement, billingMinuteChoices, hoursToMinutes, incrementHours, minutesToHoursText } from './TimeTrackingIncrements';
@@ -104,84 +104,93 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
    const teamMemberHint = selectedTeamMember ? timeError : 'Select a team member first';
 
    return (
-      <Box sx={{ display: 'grid', gap: 2 }}>
-         <Autocomplete
-            required
-            size='small'
-            sx={{ width: '100%', maxWidth: 350, marginTop: '10px' }}
-            value={selectedGeneralWorkDescription}
-            onChange={(e, value) => updateSelectedItems('selectedGeneralWorkDescription', value)}
-            getOptionLabel={option => (option ? option.general_work_description : '') || ''}
-            options={workDescriptions}
-            renderInput={params => <TextField {...params} label='General Work Description' variant='outlined' />}
-         />
-
-         {/* Removed Suggested notes input per requirements; keep detailed description as-is */}
-         <TextField
-            sx={{ width: '100%', maxWidth: 350, marginTop: '10px' }}
-            variant='outlined'
-            size='small'
-            label='Work Completed On Job'
-            value={detailedJobDescription}
-            onChange={e => updateSelectedItems('detailedJobDescription', e.target.value)}
-         />
-
-         {incrementError && <LoadError message={`This business's billing increment could not be loaded, so new or changed time cannot be saved yet. ${incrementError}`} onRetry={retryIncrement} />}
-
-         <TextField
-            variant='outlined'
-            size='small'
-            sx={{ width: '100%', maxWidth: 350 }}
-            type='number'
-            label='Time (hours)'
-            helperText={teamMemberHint || `Decimal hours from your tracker (e.g. 0.25 = 15 min, 1.05 = 1h 3m). ${incrementPending ? "Loading this business's billing increment…" : `Rounded up to the next ${incrementHours(previewIncrement, previewIncrement)} hour (${previewIncrement}-minute increments).`}`}
-            inputProps={{ step: String(billingHoursStep(previewIncrement)), min: '0' }}
-            value={hoursInput}
-            disabled={!selectedTeamMember}
-            onChange={e => {
-               const hoursStr = e.target.value;
-               const hoursNum = Number(hoursStr);
-               // Fractions of a minute are kept: rounding first would bill 0.09 h
-               // (5.4 min) at a five-minute business as 5 minutes, not 10.
-               enterDuration(hoursStr, Number.isFinite(hoursNum) ? hoursToMinutes(hoursNum) : '');
-            }}
-         />
-
-         <TextField
-            select
-            variant='outlined'
-            size='small'
-            sx={{ width: '100%', maxWidth: 350 }}
-            label='Minutes (quick choice)'
-            helperText={teamMemberHint || undefined}
-            value={chosenMinutes}
-            disabled={!selectedTeamMember || incrementPending}
-            onChange={e => {
-               const minutesValue = Number(e.target.value);
-               // Full hours, not the four-decimal billed ones: 0.0833 sits below
-               // the 5-minute step, so one spinner step up gave 5 minutes again.
-               enterDuration(String(minutesValue / 60), minutesValue);
-            }}
-         >
-            {minuteChoices.map(choice => <MenuItem key={choice} value={choice}>{`${choice} min (${incrementHours(choice, previewIncrement)} h)`}</MenuItem>)}
-         </TextField>
-
-         <FormControlLabel control={<Checkbox checked={isTransactionBillable} onChange={e => updateSelectedItems('isTransactionBillable', e.target.checked)} />} label='Billable' />
-
-         {covered && (
-            <FormControl style={{ width: '100%', maxWidth: '350px' }} component='fieldset'>
-               <Typography variant='body1'>Is this in addition to the client's recurring base fee?</Typography>
-               <RadioGroup
-                  row
-                  name='isInAdditionToMonthlyCharge'
-                  value={isInAdditionToMonthlyCharge ? 'true' : 'false'}
-                  onChange={e => updateSelectedItems('isInAdditionToMonthlyCharge', e.target.value === 'true')}
-               >
-                  <FormControlLabel value={true} control={<Radio />} label='Yes' />
-                  <FormControlLabel value={false} control={<Radio />} label='No' />
-               </RadioGroup>
-            </FormControl>
+      <Grid container spacing={2}>
+         <Grid item xs={12} sm={6}>
+            <Autocomplete
+               fullWidth
+               required
+               size='small'
+               value={selectedGeneralWorkDescription}
+               onChange={(e, value) => updateSelectedItems('selectedGeneralWorkDescription', value)}
+               getOptionLabel={option => (option ? option.general_work_description : '') || ''}
+               options={workDescriptions}
+               renderInput={params => <TextField {...params} fullWidth size='small' label='General Work Description' variant='outlined' />}
+            />
+         </Grid>
+         <Grid item xs={12}>
+            <TextField
+               fullWidth
+               variant='outlined'
+               size='small'
+               label='Work Completed On Job'
+               value={detailedJobDescription}
+               onChange={e => updateSelectedItems('detailedJobDescription', e.target.value)}
+            />
+         </Grid>
+         {incrementError && (
+            <Grid item xs={12}>
+               <LoadError message={`This business's billing increment could not be loaded, so new or changed time cannot be saved yet. ${incrementError}`} onRetry={retryIncrement} />
+            </Grid>
          )}
-      </Box>
+         <Grid item xs={12} sm={6}>
+            <TextField
+               fullWidth
+               variant='outlined'
+               size='small'
+               type='number'
+               label='Time (hours)'
+               helperText={teamMemberHint || `Decimal hours from your tracker (e.g. 0.25 = 15 min, 1.05 = 1h 3m). ${incrementPending ? "Loading this business's billing increment…" : `Rounded up to the next ${incrementHours(previewIncrement, previewIncrement)} hour (${previewIncrement}-minute increments).`}`}
+               inputProps={{ step: String(billingHoursStep(previewIncrement)), min: '0' }}
+               value={hoursInput}
+               disabled={!selectedTeamMember}
+               onChange={e => {
+                  const hoursStr = e.target.value;
+                  const hoursNum = Number(hoursStr);
+                  // Fractions of a minute are kept: rounding first would bill 0.09 h
+                  // (5.4 min) at a five-minute business as 5 minutes, not 10.
+                  enterDuration(hoursStr, Number.isFinite(hoursNum) ? hoursToMinutes(hoursNum) : '');
+               }}
+            />
+         </Grid>
+         <Grid item xs={12} sm={6}>
+            <TextField
+               fullWidth
+               select
+               variant='outlined'
+               size='small'
+               label='Minutes (quick choice)'
+               helperText={teamMemberHint || undefined}
+               value={chosenMinutes}
+               disabled={!selectedTeamMember || incrementPending}
+               onChange={e => {
+                  const minutesValue = Number(e.target.value);
+                  // Full hours, not the four-decimal billed ones: 0.0833 sits below
+                  // the 5-minute step, so one spinner step up gave 5 minutes again.
+                  enterDuration(String(minutesValue / 60), minutesValue);
+               }}
+            >
+               {minuteChoices.map(choice => <MenuItem key={choice} value={choice}>{`${choice} min (${incrementHours(choice, previewIncrement)} h)`}</MenuItem>)}
+            </TextField>
+         </Grid>
+         <Grid item xs={12} sm={6}>
+            <FormControlLabel control={<Checkbox checked={isTransactionBillable} onChange={e => updateSelectedItems('isTransactionBillable', e.target.checked)} />} label='Billable' />
+         </Grid>
+         {covered && (
+            <Grid item xs={12} sm={6}>
+               <FormControl component='fieldset'>
+                  <Typography variant='body1'>Is this in addition to the client's recurring base fee?</Typography>
+                  <RadioGroup
+                     row
+                     name='isInAdditionToMonthlyCharge'
+                     value={isInAdditionToMonthlyCharge ? 'true' : 'false'}
+                     onChange={e => updateSelectedItems('isInAdditionToMonthlyCharge', e.target.value === 'true')}
+                  >
+                     <FormControlLabel value={true} control={<Radio />} label='Yes' />
+                     <FormControlLabel value={false} control={<Radio />} label='No' />
+                  </RadioGroup>
+               </FormControl>
+            </Grid>
+         )}
+      </Grid>
    );
 }

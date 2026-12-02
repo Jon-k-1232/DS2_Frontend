@@ -16,45 +16,6 @@ const initialState = {
   isGeneralWorkDescriptionActive: true
 };
 
-const input = '& .MuiInput-root.MuiInputBase-root';
-const label = '& .MuiInputLabel-standard.MuiInputLabel-root';
-const datePicker = '& .myDatePicker.myDatePicker';
-const ring = color => theme => `0 0 0 1px ${theme.palette[color].main}`;
-
-// `sx` for the edit cards. The fields in this area are small outlined inputs already; this keeps their fixed
-// widths inside narrow cards and dialogs. The `.MuiInput-root` and `.myDatePicker` rules still draw an outline
-// for the underlined Transactions fields shown in EditTransaction and EditWriteOff, which also use this `sx`.
-export const editCardFieldsSx = {
-  // The shared fields have a fixed 350px width, wider than a card on a narrow phone. Full-width fields
-  // already follow their container.
-  '& .MuiFormControl-root:not(.MuiFormControl-fullWidth), & .MuiAutocomplete-root': { maxWidth: 'min(100%, 350px)' },
-  // Lets a row or column nested in a flex row shrink below the width of its fields.
-  '& .MuiStack-root > .MuiBox-root, & .MuiStack-root > .MuiStack-root': { minWidth: 0 },
-  [input]: { minHeight: 40, boxSizing: 'border-box', paddingLeft: '12px', paddingRight: '12px', borderStyle: 'solid', borderWidth: '1px', borderColor: 'grey.400', borderRadius: 1 },
-  // Removes the underline.
-  [`${input}:before, ${input}:after`]: { content: 'none' },
-  [`${input}:hover`]: { borderColor: 'text.primary' },
-  [`${input}.Mui-focused`]: { borderColor: 'primary.main', boxShadow: ring('primary') },
-  [`${input}.Mui-error`]: { borderColor: 'error.main' },
-  [`${input}.Mui-error.Mui-focused`]: { boxShadow: ring('error') },
-  [`${input}.Mui-disabled`]: { borderColor: 'action.disabledBackground' },
-  '& label + .MuiInput-root.MuiInputBase-root': { marginTop: '8px' },
-  // Room for the clear and open buttons.
-  '& .MuiAutocomplete-root .MuiAutocomplete-inputRoot.MuiInput-root.MuiInputBase-root': { paddingRight: '64px' },
-  '& .MuiAutocomplete-root .MuiInput-root .MuiAutocomplete-endAdornment': { right: '8px' },
-  '& .MuiInput-root .MuiSelect-icon': { right: '8px' },
-  '& .MuiInput-root + .MuiFormHelperText-root': { marginLeft: '14px', marginRight: '14px' },
-  [label]: { transform: 'translate(12px, 17px) scale(1)', maxWidth: 'calc(100% - 24px)', zIndex: 1, pointerEvents: 'none' },
-  [`${label}.MuiInputLabel-shrink`]: { transform: 'translate(10px, -1px) scale(0.75)', maxWidth: 'calc(133% - 32px)', padding: '0 4px', backgroundColor: 'background.paper', pointerEvents: 'auto' },
-  // Fields that are already outlined but full size.
-  '& .MuiOutlinedInput-root:not(.MuiInputBase-sizeSmall):not(.MuiInputBase-multiline) > .MuiOutlinedInput-input': { paddingTop: '8.5px', paddingBottom: '8.5px' },
-  '& .MuiInputLabel-outlined.MuiInputLabel-root:not(.MuiInputLabel-shrink)': { transform: 'translate(14px, 9px) scale(1)' },
-  // The shared date picker's stylesheet leaves it underlined.
-  [`${datePicker} fieldset.MuiOutlinedInput-notchedOutline`]: { borderStyle: 'solid', borderWidth: '1px', borderColor: 'grey.400', borderRadius: 1 },
-  [`${datePicker} .Mui-focused fieldset.MuiOutlinedInput-notchedOutline`]: { borderWidth: '2px', borderColor: 'primary.main', borderRadius: 1 },
-  [`${datePicker} .Mui-error fieldset.MuiOutlinedInput-notchedOutline`]: { borderColor: 'error.main' }
-};
-
 export default function EditWorkDescription({ customerData, setCustomerData, workDescriptionData }) {
   const navigate = useNavigate();
   const { loggedInUser } = useContext(context);
@@ -112,7 +73,7 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
     setPostStatus(postedItem);
     if (postedItem.status === 200) {
       setCustomerData({ ...customerData, workDescriptionsList: postedItem.workDescriptionsList });
-      setTimeout(() => setPostStatus(null), 2000);
+      setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
       navigate('/settings/work-descriptions');
       setSelectedItems(initialState);
     }
@@ -129,14 +90,10 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
           ]} />
         </SummaryCard>
 
-        <SummaryCard label='Edit work description' sx={editCardFieldsSx}>
-          {/* The shared fields sit in a grid whose column must be able to shrink below their width. */}
-          <Box sx={{ '& > .MuiBox-root': { gridTemplateColumns: 'minmax(0, 1fr)' } }}>
-            <WorkDescriptionOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
-
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
-          </Box>
-          <FormActions primaryLabel='Save work description' primaryType='button' onPrimary={handleSubmit} busy={busy} />
+        <SummaryCard label='Edit work description'>
+          <WorkDescriptionOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
+          <FormActions onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/settings/work-descriptions')} primaryLabel='Save work description' primaryType='button' onPrimary={handleSubmit} busy={busy} />
         </SummaryCard>
       </Box>
     </>

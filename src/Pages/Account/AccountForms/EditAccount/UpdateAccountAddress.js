@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Stack, Alert, TextField } from '@mui/material';
+import { Grid, Stack, Alert, TextField } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { putUpdateAccountAddress } from '../../../../Services/ApiCalls/PutCalls';
 import { fetchAccountInformation } from '../../../../Services/ApiCalls/FetchCalls';
@@ -31,6 +31,7 @@ export default function UpdateAccountAddress() {
    const [postStatus, setPostStatus] = useState(null);
    const [selectedItems, setSelectedItems] = useState(initialState);
    const [submitting, setSubmitting] = useState(false);
+   const savedAddress = useRef(initialState);
    const statusTimer = useRef(null);
 
    useEffect(() => () => clearTimeout(statusTimer.current), []);
@@ -46,8 +47,8 @@ export default function UpdateAccountAddress() {
          const response = await fetchAccountInformation(accountID, userID, token);
          const accountData = response?.account?.accountData;
          if (cancelled || !accountData) return;
-         setSelectedItems(prev => ({
-            ...prev,
+         const saved = {
+            ...initialState,
             accountInfoID: accountData.account_info_id,
             customerStreet: accountData.account_street || '',
             customerCity: accountData.account_city || '',
@@ -59,7 +60,9 @@ export default function UpdateAccountAddress() {
             isCustomerPhysicalAddress: accountData.is_account_physical_address ?? true,
             isCustomerBillingAddress: accountData.is_account_billing_address ?? true,
             isCustomerMailingAddress: accountData.is_account_mailing_address ?? true
-         }));
+         };
+         savedAddress.current = saved;
+         setSelectedItems(saved);
       };
       loadCurrentAddress();
       return () => {
@@ -84,7 +87,10 @@ export default function UpdateAccountAddress() {
 
          setPostStatus(postedItem);
          // The saved values stay in the inputs; only the confirmation is timed.
-         if (postedItem.status === 200) statusTimer.current = setTimeout(() => setPostStatus(null), 4000);
+         if (postedItem.status === 200) {
+            savedAddress.current = selectedItems;
+            statusTimer.current = setTimeout(() => setPostStatus(null), 4000);
+         }
       } catch (error) {
          const message = error?.response?.data?.message || error?.message || 'Unable to save the address.';
          setPostStatus({ status: error?.response?.status || 500, message });
@@ -108,11 +114,15 @@ export default function UpdateAccountAddress() {
 
    return (
       <>
-         <Stack spacing={3}>
-            <Stack spacing={2}>
-               {addressField('customerStreet', 'Street Address')}
-               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+         <Stack useFlexGap spacing={3}>
+            <Grid container spacing={2}>
+               <Grid item xs={12} sm={6}>
+                  {addressField('customerStreet', 'Street Address')}
+               </Grid>
+               <Grid item xs={12} sm={6}>
                   {addressField('customerCity', 'City')}
+               </Grid>
+               <Grid item xs={12} sm={6}>
                   <StateField
                      fullWidth
                      size='small'
@@ -120,19 +130,23 @@ export default function UpdateAccountAddress() {
                      value={selectedItems.customerState}
                      onChange={next => setSelectedItems(otherItems => ({ ...otherItems, customerState: next }))}
                   />
+               </Grid>
+               <Grid item xs={12} sm={6}>
                   {addressField('customerZip', 'Zip', 'text', { inputMode: 'numeric', maxLength: 10 })}
-               </Stack>
-               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+               </Grid>
+               <Grid item xs={12} sm={6}>
                   {addressField('customerPhone', 'Phone', 'tel')}
+               </Grid>
+               <Grid item xs={12} sm={6}>
                   {addressField('customerEmail', 'Email', 'email')}
-               </Stack>
-            </Stack>
+               </Grid>
+            </Grid>
             <Stack>
                <AddressTypeSelections selectedItems={selectedItems} setSelectedItems={setSelectedItems} />
             </Stack>
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
          </Stack>
-         <FormActions primaryLabel='Save address' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
+         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+         <FormActions onCancel={() => { setSelectedItems(savedAddress.current); setPostStatus(null); }} primaryLabel='Save address' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
       </>
    );
 }

@@ -1,6 +1,6 @@
 import {sameEntity} from '../../../../../Components/BillingEntities/EntityPicker';
 import { useState, useEffect, useContext } from 'react';
-import { TextField, Autocomplete, Box, Typography } from '@mui/material';
+import { TextField, Autocomplete, Grid, Typography } from '@mui/material';
 import LoadError from '../../../../../Components/LoadError';
 import { entitiesCall } from '../../../../../Services/ApiCalls/BillingEntitiesCalls';
 import { fetchCustomerRetainerAndPrepaymentList } from '../../../../../Services/ApiCalls/FetchCalls';
@@ -16,7 +16,7 @@ export const remainingLabel = amount => {
 
 const describeRetainer = option => [option.display_name, option.type_of_hold, formatDate(option.created_at)].filter(Boolean).join(' · ');
 
-export default function RetainerSelection({ selectedItems, setSelectedItems }) {
+export default function RetainerSelection({ selectedItems, setSelectedItems, inGrid = false }) {
    const { selectedCustomer, selectedRetainer } = selectedItems;
 
    const { accountID, userID, token } = useContext(context).loggedInUser;
@@ -78,17 +78,16 @@ export default function RetainerSelection({ selectedItems, setSelectedItems }) {
       // eslint-disable-next-line
    }, [selectedCustomer, attempt]);
 
-   return (
-      <>
+   if (!loadError && !customerRetainersAndPrePayments.length) return null;
+   const field = (
+      <Grid item xs={12} sm={6}>
          {loadError && (
-            <Box sx={{ width: '100%', maxWidth: 350, marginTop: '15px' }}>
-               <LoadError message={`Retainers and prepayments for ${selectedCustomer.display_name || 'this client'} could not be checked. ${loadError}`} onRetry={() => setAttempt(n => n + 1)} />
-            </Box>
+            <LoadError message={`Retainers and prepayments for ${selectedCustomer.display_name || 'this client'} could not be checked. ${loadError}`} onRetry={() => setAttempt(n => n + 1)} />
          )}
          {customerRetainersAndPrePayments.length > 0 && (
             <Autocomplete
+               fullWidth
                size='small'
-               sx={{ width: '100%', maxWidth: 350, marginTop: '15px' }}
                value={selectedRetainer || null}
                isOptionEqualToValue={(option, value) => Number(option.retainer_id) === Number(value.retainer_id)}
                onChange={(event, value) => setSelectedItems({ ...selectedItems, selectedRetainer: value })}
@@ -102,7 +101,7 @@ export default function RetainerSelection({ selectedItems, setSelectedItems }) {
                noOptionsText={entityId ? 'No options' : 'Choose a billing business first'}
                renderInput={params => (
                   <TextField
-                     {...params}
+                     {...params} fullWidth size='small'
                      label='Apply Retainer or Pre-Payment'
                      variant='outlined'
                      helperText="If a prepayment has been made or there is a retainer for this client's job, select the prepayment or retainer that should apply."
@@ -115,6 +114,7 @@ export default function RetainerSelection({ selectedItems, setSelectedItems }) {
                This client also has retainers under {[...new Set(otherBusinessNames)].join(', ')}.
             </Typography>
          )}
-      </>
+      </Grid>
    );
+   return inGrid ? field : <Grid container spacing={2}>{field}</Grid>;
 }

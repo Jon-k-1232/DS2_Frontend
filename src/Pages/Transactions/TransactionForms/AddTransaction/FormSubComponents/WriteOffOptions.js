@@ -1,14 +1,14 @@
 import React from 'react';
-import { Box, TextField } from '@mui/material';
+import { Grid, TextField } from '@mui/material';
 
 export default function WriteOffOptions({ selectedItems, setSelectedItems }) {
   const { unitCost, writeoffReason } = selectedItems;
 
   return (
-    <>
-      <Box sx={{ display: 'grid', gap: 3 }}>
+    <Grid container spacing={2}>
+      <Grid item xs={12}>
         <TextField
-          sx={{ width: '100%', maxWidth: 350 }}
+          fullWidth
           variant='outlined'
           size='small'
           type='string'
@@ -16,9 +16,10 @@ export default function WriteOffOptions({ selectedItems, setSelectedItems }) {
           value={writeoffReason}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, writeoffReason: e.target.value }))}
         />
-
+      </Grid>
+      <Grid item xs={12} sm={6}>
         <TextField
-          sx={{ width: '100%', maxWidth: 350 }}
+          fullWidth
           variant='outlined'
           size='small'
           type='number'
@@ -26,7 +27,7 @@ export default function WriteOffOptions({ selectedItems, setSelectedItems }) {
           value={unitCost}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, unitCost: e.target.value }))}
         />
-      </Box>
-    </>
+      </Grid>
+    </Grid>
   );
 }

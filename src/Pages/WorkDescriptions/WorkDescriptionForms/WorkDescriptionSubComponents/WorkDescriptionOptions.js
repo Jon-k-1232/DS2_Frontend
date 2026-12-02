@@ -1,4 +1,4 @@
-import { Box, TextField, Checkbox, FormControlLabel } from '@mui/material';
+import { Grid, TextField, Checkbox, FormControlLabel } from '@mui/material';
 export default function WorkDescriptionOptions({ selectedItems, setSelectedItems }) {
   const { estimatedTime, generalWorkDescription, isGeneralWorkDescriptionActive } = selectedItems;
 
@@ -7,18 +7,20 @@ export default function WorkDescriptionOptions({ selectedItems, setSelectedItems
   };
 
   return (
-    <>
-      <Box sx={{ display: 'grid', gap: 2 }}>
+    <Grid container spacing={2}>
+      <Grid item xs={12}>
         <TextField
-          sx={{ width: 350, marginTop: '10px' }}
+          fullWidth
           variant='outlined'
           size='small'
           label='Generalized Work Description'
           value={generalWorkDescription}
           onChange={e => updateSelectedItems('generalWorkDescription', e.target.value)}
         />
+      </Grid>
+      <Grid item xs={12} sm={6}>
         <TextField
-          sx={{ width: 350, marginTop: '10px' }}
+          fullWidth
           variant='outlined'
           size='small'
           type='number'
@@ -26,6 +28,8 @@ export default function WorkDescriptionOptions({ selectedItems, setSelectedItems
           value={estimatedTime}
           onChange={e => updateSelectedItems('estimatedTime', e.target.value)}
         />
+      </Grid>
+      <Grid item xs={12} sm={6}>
         <FormControlLabel
           control={
             <Checkbox
@@ -35,7 +39,7 @@ export default function WorkDescriptionOptions({ selectedItems, setSelectedItems
           }
           label='Active'
         />
-      </Box>
-    </>
+      </Grid>
+    </Grid>
   );
 }

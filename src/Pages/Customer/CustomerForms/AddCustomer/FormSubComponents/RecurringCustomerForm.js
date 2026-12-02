@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import EntityPicker from '../../../../../Components/BillingEntities/EntityPicker';
-import { Stack, TextField, FormControl, FormLabel, RadioGroup, FormControlLabel, Radio, Autocomplete } from '@mui/material';
+import { Grid, TextField, FormControl, FormLabel, RadioGroup, FormControlLabel, Radio, Autocomplete } from '@mui/material';
 import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
@@ -41,61 +41,69 @@ export default function RecurringCustomerForm({ selectedItems, setSelectedItems,
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
-      <Stack spacing={2}>
-        {showBusinessPicker && <EntityPicker value={selectedItems.entityId} onChange={entityId=>setSelectedItems(v=>({...v,entityId}))} />}
-        <DatePicker
-          sx={{ width: 350 }}
-          required
-          label='Select Start Date'
-          value={selectedStartDate || dayjs()}
-          onChange={newValue => setSelectedItems(otherItems => ({ ...otherItems, ...startDatePatch(newValue) }))}
-          slotProps={{ textField: { variant: 'outlined', size: 'small' } }}
-        />
-
-        <Autocomplete
-          required
-          size='small'
-          sx={{ width: 350 }}
-          value={matchedFrequency || subscriptionFrequency || null}
-          onChange={(event, newValue) => {
-            setSelectedItems(otherItems => ({
-              ...otherItems,
-              subscriptionFrequency: newValue
-            }));
-          }}
-          options={frequencyOptions}
-          renderInput={params => <TextField {...params} label={'Subscription Frequency'} variant='outlined' size='small' />}
-        />
-
-        <FormControl>
-          <FormLabel id='recurring-bill-day-label'>Bill on</FormLabel>
-          <RadioGroup
-            aria-labelledby='recurring-bill-day-label'
-            style={{ display: 'flex', flexDirection: 'row' }}
-            value={savedBillDay}
-            onChange={e => setSelectedItems(otherItems => ({ ...otherItems, billingCycle: e.target.value }))}
-          >
-            <FormControlLabel value='1' control={<Radio size='small' />} label='First of the Month' />
-            <FormControlLabel value='15' control={<Radio size='small' />} label='Fifteenth of the Month' />
-            {extraBillDay && <FormControlLabel value={extraBillDay} control={<Radio size='small' />} label={`Day ${extraBillDay} (current)`} />}
-          </RadioGroup>
-        </FormControl>
-
-        <TextField
-          sx={{ width: 350, marginLeft: '10px' }}
-          variant='outlined'
-          size='small'
-          type={'number'}
-          label='Recurring Amount'
-          value={recurringAmount}
-          onChange={e =>
-            setSelectedItems(otherItems => ({
-              ...otherItems,
-              recurringAmount: Number(e.target.value)
-            }))
-          }
-        />
-      </Stack>
+      <Grid container spacing={2}>
+        {showBusinessPicker && (
+          <Grid item xs={12} sm={6}>
+            <EntityPicker value={selectedItems.entityId} onChange={entityId=>setSelectedItems(v=>({...v,entityId}))} />
+          </Grid>
+        )}
+        <Grid item xs={12} sm={6}>
+          <DatePicker
+            required
+            label='Select Start Date'
+            value={selectedStartDate || dayjs()}
+            onChange={newValue => setSelectedItems(otherItems => ({ ...otherItems, ...startDatePatch(newValue) }))}
+            slotProps={{ textField: { variant: 'outlined', size: 'small', fullWidth: true } }}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <Autocomplete
+            fullWidth
+            required
+            size='small'
+            value={matchedFrequency || subscriptionFrequency || null}
+            onChange={(event, newValue) => {
+              setSelectedItems(otherItems => ({
+                ...otherItems,
+                subscriptionFrequency: newValue
+              }));
+            }}
+            options={frequencyOptions}
+            renderInput={params => <TextField {...params} fullWidth label={'Subscription Frequency'} variant='outlined' size='small' />}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <FormControl>
+            <FormLabel id='recurring-bill-day-label'>Bill on</FormLabel>
+            <RadioGroup
+              aria-labelledby='recurring-bill-day-label'
+              style={{ display: 'flex', flexDirection: 'row' }}
+              value={savedBillDay}
+              onChange={e => setSelectedItems(otherItems => ({ ...otherItems, billingCycle: e.target.value }))}
+            >
+              <FormControlLabel value='1' control={<Radio size='small' />} label='First of the Month' />
+              <FormControlLabel value='15' control={<Radio size='small' />} label='Fifteenth of the Month' />
+              {extraBillDay && <FormControlLabel value={extraBillDay} control={<Radio size='small' />} label={`Day ${extraBillDay} (current)`} />}
+            </RadioGroup>
+          </FormControl>
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField
+            fullWidth
+            variant='outlined'
+            size='small'
+            type={'number'}
+            label='Recurring Amount'
+            value={recurringAmount}
+            onChange={e =>
+              setSelectedItems(otherItems => ({
+                ...otherItems,
+                recurringAmount: Number(e.target.value)
+              }))
+            }
+          />
+        </Grid>
+      </Grid>
     </LocalizationProvider>
   );
 }
