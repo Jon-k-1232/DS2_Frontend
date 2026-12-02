@@ -28,7 +28,7 @@ test('a pending save disables submission and rapid clicks send one customer', as
    let finish;
    postNewCustomer.mockReturnValue(new Promise(resolve => { finish = resolve; }));
    const update = setup();
-   const button = screen.getByRole('button', { name: 'Submit', exact: true });
+   const button = screen.getByRole('button', { name: 'Save client', exact: true });
    fireEvent.click(button); fireEvent.click(button);
    expect(postNewCustomer).toHaveBeenCalledTimes(1);
    expect(button).toBeDisabled();
@@ -41,12 +41,12 @@ test('a pending save disables submission and rapid clicks send one customer', as
 test('lost confirmation is visible, retains the draft and permits an explicit retry', async () => {
    postNewCustomer.mockRejectedValueOnce(new Error('Network Error')).mockResolvedValueOnce(success);
    const update = setup();
-   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save client', exact: true }));
    expect(await screen.findByRole('alert')).toHaveTextContent(/Network Error.*check the client list/i);
    expect(screen.getByLabelText('First Name')).toHaveValue('Mary Ann');
    expect(screen.getByLabelText('Last Name')).toHaveValue('Van Buren');
    expect(update).not.toHaveBeenCalled();
-   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save client', exact: true }));
    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
    expect(postNewCustomer).toHaveBeenCalledTimes(2);
 });
@@ -54,27 +54,27 @@ test('lost confirmation is visible, retains the draft and permits an explicit re
 test('a transport error with a server refusal retains the draft and displays the server message', async () => {
    postNewCustomer.mockRejectedValueOnce({ response: { status: 403, data: { message: 'Not authorized to create this client.' } } });
    const update = setup();
-   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save client', exact: true }));
    expect(await screen.findByRole('alert')).toHaveTextContent('Not authorized to create this client.');
    expect(screen.getByRole('alert')).not.toHaveTextContent('Check the client list');
    expect(screen.getByLabelText('First Name')).toHaveValue('Mary Ann');
-   expect(screen.getByRole('button', { name: 'Submit', exact: true })).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Save client', exact: true })).toBeEnabled();
    expect(update).not.toHaveBeenCalled();
 });
 
 test('a body-status refusal retains the draft and allows correction', async () => {
    postNewCustomer.mockResolvedValueOnce({ status: 400, message: 'A client name is required.' });
    const update = setup();
-   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save client', exact: true }));
    expect(await screen.findByRole('alert')).toHaveTextContent('A client name is required.');
    expect(screen.getByLabelText('First Name')).toHaveValue('Mary Ann');
-   expect(screen.getByRole('button', { name: 'Submit', exact: true })).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Save client', exact: true })).toBeEnabled();
    expect(update).not.toHaveBeenCalled();
 });
 
-test('Submit with every field blank is blocked with First Name and Last Name errors', () => {
+test('Save client with every field blank is blocked with First Name and Last Name errors', () => {
    mount();
-   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save client', exact: true }));
    expect(postNewCustomer).not.toHaveBeenCalled();
    expect(screen.getByLabelText('First Name')).toBeInvalid();
    expect(screen.getByText('First name is required.')).toBeInTheDocument();
@@ -89,11 +89,11 @@ test('a business needs its company name, not a first and last name', async () =>
    postNewCustomer.mockResolvedValueOnce(success);
    const update = mount();
    fireEvent.click(screen.getByLabelText('Business'));
-   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save client', exact: true }));
    expect(postNewCustomer).not.toHaveBeenCalled();
    expect(screen.getByText('Business name is required.')).toBeInTheDocument();
    fireEvent.change(screen.getByLabelText('Business Name'), { target: { value: 'Acme Ltd' } });
-   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save client', exact: true }));
    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
    expect(postNewCustomer).toHaveBeenCalledTimes(1);
 });
@@ -102,10 +102,10 @@ test('onSuccess is called once after a saved client and not after a refused one'
    const onSuccess = jest.fn();
    postNewCustomer.mockResolvedValueOnce({ status: 400, message: 'No.' }).mockResolvedValueOnce(success);
    setup({ onSuccess });
-   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save client', exact: true }));
    expect(await screen.findByRole('alert')).toHaveTextContent('No.');
    expect(onSuccess).not.toHaveBeenCalled();
-   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save client', exact: true }));
    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
 });
 

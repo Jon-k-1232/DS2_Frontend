@@ -83,14 +83,15 @@ export default function RecheckUnbilled({ entityId, name, disabled }) {
                </>}
                {!finished && eligible > 0 && <>
                   <Typography>Applying checks the current rules and unbilled lines again. The eligible lines may have changed since this preview.</Typography>
-                  <TextField required multiline label='Reason for change' value={reason} onChange={e => setReason(e.target.value)}
+                  <TextField required multiline size='small' label='Reason for change' value={reason} onChange={e => setReason(e.target.value)}
                      inputProps={{ maxLength: REASON_MAX }} helperText='Enter 3–500 characters.' disabled={busy} />
                </>}
             </>}
          </Stack></DialogContent>
          <DialogActions>
-            <Button disabled={busy} onClick={() => setOpen(false)}>Close</Button>
-            {error && <Button disabled={busy || disabled} onClick={() => run(true)}>Preview again</Button>}
+            {/* The secondary action sits at the far left; Close then the primary on the right. */}
+            {error && <Button variant='outlined' sx={{ mr: 'auto' }} disabled={busy || disabled} onClick={() => run(true)}>Preview again</Button>}
+            <Button variant='text' disabled={busy} onClick={() => setOpen(false)}>Close</Button>
             {!finished && eligible > 0 && <Button variant='contained' disabled={busy || disabled || !valid} onClick={() => run(false)}>Mark these {eligible} not billable</Button>}
          </DialogActions>
       </Dialog>

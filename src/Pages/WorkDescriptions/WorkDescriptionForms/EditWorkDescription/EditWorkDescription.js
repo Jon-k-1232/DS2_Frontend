@@ -1,6 +1,7 @@
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, Alert } from '@mui/material';
+import { Box, Alert } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
 import { formatDate, recordDate } from '../../../../Components/Design/gridFormatters';
@@ -20,8 +21,9 @@ const label = '& .MuiInputLabel-standard.MuiInputLabel-root';
 const datePicker = '& .myDatePicker.myDatePicker';
 const ring = color => theme => `0 0 0 1px ${theme.palette[color].main}`;
 
-// `sx` for the edit cards. Their fields come from shared components that ask for underlined, full-size
-// inputs, so each card restyles them as small outlined ones.
+// `sx` for the edit cards. The fields in this area are small outlined inputs already; this keeps their fixed
+// widths inside narrow cards and dialogs. The `.MuiInput-root` and `.myDatePicker` rules still draw an outline
+// for the underlined Transactions fields shown in EditTransaction and EditWriteOff, which also use this `sx`.
 export const editCardFieldsSx = {
   // The shared fields have a fixed 350px width, wider than a card on a narrow phone. Full-width fields
   // already follow their container.
@@ -117,11 +119,9 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
           <Box sx={{ '& > .MuiBox-root': { gridTemplateColumns: 'minmax(0, 1fr)' } }}>
             <WorkDescriptionOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-            <Box style={{ textAlign: 'center', marginTop: '18px' }}>
-              <Button onClick={handleSubmit}>Submit</Button>
-              {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-            </Box>
+            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
           </Box>
+          <FormActions primaryLabel='Save work description' primaryType='button' onPrimary={handleSubmit} />
         </SummaryCard>
       </Box>
     </>

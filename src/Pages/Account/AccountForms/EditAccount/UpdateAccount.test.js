@@ -35,7 +35,7 @@ test('the form opens with the saved values, not blanks', async () => {
 test('changing only the interest rate sends only the interest rate', async () => {
    render(<UpdateAccount />);
    fireEvent.change(await screen.findByLabelText('Interest Rate On Unpaid Invoices'), { target: { value: '1.5' } });
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save profile' })));
    expect(putUpdateAccount).toHaveBeenCalledTimes(1);
    expect(putUpdateAccount).toHaveBeenCalledWith({ account_invoice_interest_rate: 1.5 }, 't');
    expect(await screen.findByText('Account settings saved.')).toBeInTheDocument();
@@ -44,7 +44,7 @@ test('changing only the interest rate sends only the interest rate', async () =>
 test('nothing changed: nothing is sent', async () => {
    render(<UpdateAccount />);
    await screen.findByLabelText('Business Name');
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save profile' })));
    expect(putUpdateAccount).not.toHaveBeenCalled();
    expect(screen.getByText('Nothing changed, so nothing was saved.')).toBeInTheDocument();
 });
@@ -52,7 +52,7 @@ test('nothing changed: nothing is sent', async () => {
 test('a blank business name is refused before anything is sent', async () => {
    render(<UpdateAccount />);
    fireEvent.change(await screen.findByLabelText('Business Name'), { target: { value: '   ' } });
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save profile' })));
    expect(putUpdateAccount).not.toHaveBeenCalled();
    expect(screen.getByText('Business name is required.')).toBeInTheDocument();
 });
@@ -61,7 +61,7 @@ test('if the saved settings do not load, the form cannot submit', async () => {
    fetchAccountInformation.mockResolvedValue([]);
    render(<UpdateAccount />);
    expect(await screen.findByText(/did not load, so nothing can be saved yet/)).toBeInTheDocument();
-   expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+   expect(screen.queryByRole('button', { name: 'Save profile' })).toBeNull();
 });
 
 test('an emptied picker is never sent as the text "null"', () => {
@@ -94,7 +94,7 @@ test('the editable fields are locked while a save and its reload are pending', a
    fetchAccountInformation.mockImplementation(() => new Promise(resolve => (finishReload = resolve)));
 
    const labels = ['Business Name', 'Account Type', 'Statement To Appear On Invoices', 'Interest Statement To Appear On Invoices', 'Interest Rate On Unpaid Invoices', 'Template'];
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save profile' })));
    labels.forEach(label => expect(screen.getByLabelText(label)).toBeDisabled());
 
    await act(async () => finishSave({ status: 200 }));

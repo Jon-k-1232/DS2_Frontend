@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {act,render,screen,fireEvent,waitFor,within} from '@testing-library/react';
 import RetainerEvents from './RetainerEvents';
 import {context} from '../../../App';
 import {retainerEventsCall} from '../../../Services/ApiCalls/LedgerReviewCalls';
@@ -25,6 +25,33 @@ it('selects newly loaded roots and replaces a selection when the customer change
  const result=render(view([]));expect(retainerEventsCall).not.toHaveBeenCalled();
  result.rerender(view([{retainer_id:7,display_name:'First client'}]));await screen.findByText('Available credit: $80.00');expect(retainerEventsCall).toHaveBeenLastCalledWith(expect.objectContaining({retainerID:7}));
  result.rerender(view([{retainer_id:8,display_name:'Next client'}]));await waitFor(()=>expect(retainerEventsCall).toHaveBeenLastCalledWith(expect.objectContaining({retainerID:8})));
+});
+
+it('confirms in a dialog that names the retainer, amount and balances, and locks both buttons while the event is saved',async()=>{
+ let finish;retainerEventsCall.mockImplementation(a=>a.body?new Promise(resolve=>{finish=resolve;}):Promise.resolve(data));
+ const onChanged=jest.fn();draw({onChanged});await fill();
+ fireEvent.click(screen.getByRole('button',{name:'Review event'}));
+ const dialog=screen.getByRole('dialog',{name:'Record retainer event'});
+ expect(dialog).toHaveAccessibleDescription('Confirm refund of $30.00 on retainer #7 Funds. Availability changes from $80.00 to $50.00. Saved events cannot be edited.');
+ expect(within(dialog).getAllByRole('button').map(b=>b.textContent)).toEqual(['Cancel','Confirm record event']);
+ expect(within(dialog).getByRole('button',{name:'Cancel'})).toHaveClass('MuiButton-text');
+ expect(within(dialog).getByRole('button',{name:'Confirm record event'})).toHaveClass('MuiButton-containedPrimary');
+ fireEvent.click(within(dialog).getByRole('button',{name:'Confirm record event'}));
+ fireEvent.click(within(dialog).getByRole('button',{name:'Confirm record event'}));
+ expect(within(dialog).getByRole('button',{name:'Cancel'})).toBeDisabled();
+ expect(within(dialog).getByRole('button',{name:'Confirm record event'})).toBeDisabled();
+ expect(retainerEventsCall.mock.calls.filter(([a])=>a.body)).toHaveLength(1);
+ await act(async()=>finish({status:200,message:'Recorded'}));
+ await waitFor(()=>expect(onChanged).toHaveBeenCalledTimes(1));
+ expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+it('Cancel in the confirmation records nothing and keeps the draft',async()=>{
+ draw();await fill();
+ fireEvent.click(screen.getByRole('button',{name:'Review event'}));
+ fireEvent.click(within(screen.getByRole('dialog',{name:'Record retainer event'})).getByRole('button',{name:'Cancel'}));
+ expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+ expect(retainerEventsCall.mock.calls.filter(([a])=>a.body)).toHaveLength(0);
+ expect(screen.getByLabelText('Amount')).toHaveValue('30');
 });
 
 it('shows the named actor in retainer history',async()=>{draw();expect(await screen.findByText('Ada Admin')).toBeVisible();expect(screen.queryByText(/User 2/)).not.toBeInTheDocument();});

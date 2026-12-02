@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Stack, Button, Alert, Box } from '@mui/material';
+import { Stack, Alert } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
+import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 import { formObjectForJobTypePost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postNewJobType } from '../../../../Services/ApiCalls/PostCalls';
 import { useContext } from 'react';
@@ -48,7 +50,8 @@ export default function NewJobType({ customerData, setCustomerData }) {
 
   return (
     <>
-      <Stack spacing={3}>
+      {/* The fields are small outlined inputs; editCardFieldsSx keeps their fixed widths inside a narrow dialog. */}
+      <Stack spacing={3} sx={{ pt: 1, ...editCardFieldsSx }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
           <NewJobDescriptionSelections
             customerData={customerData}
@@ -57,11 +60,9 @@ export default function NewJobType({ customerData, setCustomerData }) {
           />
         </Stack>
 
-        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
-          <Button onClick={handleSubmit}>Submit</Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-        </Box>
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Stack>
+      <FormActions primaryLabel='Save job type' primaryType='button' onPrimary={handleSubmit} />
     </>
   );
 }

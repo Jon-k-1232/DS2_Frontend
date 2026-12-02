@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { recurringCall, recurringError, retryKey } from '../../Services/ApiCalls/RecurringCalls';
 import { SummaryCard } from '../../Components/Design/SummaryCard';
@@ -9,6 +9,7 @@ export default function RecurringCharges({ plans = [], onChanged, disabled = fal
   const [edit, setEdit] = useState(null), [amount, setAmount] = useState(''), [description, setDescription] = useState('');
   const [reason, setReason] = useState(''), [action, setAction] = useState('generate'), [periods, setPeriods] = useState([]), [historical, setHistorical] = useState(false);
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), inFlight = useRef(false), key = useRef(null);
+  const titleId = useId();
   const open = (kind, row) => { key.current = null; setEdit({ kind, row }); setAmount(row.amount || row.snapshot_amount || ''); setDescription(row.description?.replace(/ \(\d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2}\)$/, '') || row.snapshot_description || ''); setReason(''); setAction('generate'); setPeriods((row.pending || []).slice(0, 12).map(p => p.periodStart)); setHistorical(false); setError(''); };
   const save = async () => {
     if (inFlight.current) return;
@@ -38,15 +39,15 @@ export default function RecurringCharges({ plans = [], onChanged, disabled = fal
         {o.state === 'generated' && <><Button disabled={disabled || busy} onClick={() => open('edit', o)} aria-label={`Edit recurring charge ${o.occurrence_id}`}>Edit</Button><Button disabled={disabled || busy} onClick={() => open('skip', o)} aria-label={`Skip recurring charge ${o.occurrence_id}`}>Skip</Button></>}
       </TableCell></TableRow>)}
     </TableBody></Table></Box>}
-    <Dialog open={!!edit} onClose={() => !busy && setEdit(null)} maxWidth='sm' fullWidth><DialogTitle>{edit?.kind === 'catchup' ? 'Review recurring catch-up' : edit?.kind === 'skip' ? 'Skip recurring period' : 'Edit recurring charge'}</DialogTitle><DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
+    <Dialog open={!!edit} onClose={() => !busy && setEdit(null)} maxWidth='sm' fullWidth aria-labelledby={titleId}><DialogTitle id={titleId}>{edit?.kind === 'catchup' ? 'Review recurring catch-up' : edit?.kind === 'skip' ? 'Skip recurring period' : 'Edit recurring charge'}</DialogTitle><DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
       {error && <Alert severity='error'>{error}</Alert>}
-      {edit?.kind === 'edit' && <><TextField label='Charge amount' value={amount} onChange={e => setAmount(e.target.value)} inputProps={{ inputMode: 'decimal' }} /><TextField label='Charge description' value={description} onChange={e => setDescription(e.target.value)} /></>}
+      {edit?.kind === 'edit' && <><TextField size='small' label='Charge amount' value={amount} onChange={e => setAmount(e.target.value)} inputProps={{ inputMode: 'decimal' }} /><TextField size='small' label='Charge description' value={description} onChange={e => setDescription(e.target.value)} /></>}
       {edit?.kind === 'skip' && <Alert severity='info'>This period will remain skipped, including when Create Invoice opens again.</Alert>}
       {edit?.kind === 'catchup' && <><Typography>Handle at most 12 periods at a time. Earlier cutover periods may already have been billed manually.</Typography>
-        <TextField label='Period action' select SelectProps={{ native: true }} value={action} onChange={e => setAction(e.target.value)}><option value='generate'>Generate fees</option><option value='skip'>Skip periods</option></TextField>
+        <TextField size='small' label='Period action' select SelectProps={{ native: true }} value={action} onChange={e => setAction(e.target.value)}><option value='generate'>Generate fees</option><option value='skip'>Skip periods</option></TextField>
         <Box sx={{ maxHeight: 240, overflow: 'auto' }}>{[...(edit.row.pending || []), ...(edit.row.excludedPeriods || [])].map(p => <FormControlLabel key={p.periodStart} sx={{ display: 'block' }} label={`${formatDate(p.periodStart, { field: 'period_start' })} (due ${formatDate(p.dueDate, { field: 'due_date' })})`} control={<Checkbox checked={periods.includes(p.periodStart)} onChange={e => setPeriods(prev => e.target.checked ? [...prev, p.periodStart] : prev.filter(v => v !== p.periodStart))} />} />)}</Box>
         <FormControlLabel label='I reviewed earlier periods and confirmed they will not be billed twice' control={<Checkbox checked={historical} onChange={e => setHistorical(e.target.checked)} />} /></>}
-      <TextField required multiline label='Reason' value={reason} onChange={e => setReason(e.target.value)} />
-    </Stack></DialogContent><DialogActions><Button disabled={busy} onClick={() => setEdit(null)}>Cancel</Button><Button disabled={busy} onClick={save}>Save recurring change</Button></DialogActions></Dialog>
+      <TextField size='small' required multiline label='Reason' value={reason} onChange={e => setReason(e.target.value)} />
+    </Stack></DialogContent><DialogActions><Button variant='text' disabled={busy} onClick={() => setEdit(null)}>Cancel</Button><Button variant='contained' disabled={busy} onClick={save}>Save recurring change</Button></DialogActions></Dialog>
   </SummaryCard>;
 }

@@ -1,5 +1,7 @@
 import React, { useState, useContext } from 'react';
-import { Box, Button, Alert } from '@mui/material';
+import { Box, Alert } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
+import { editCardFieldsSx } from '../EditWorkDescription/EditWorkDescription';
 import WorkDescriptionOptions from '../WorkDescriptionSubComponents/WorkDescriptionOptions';
 import { postWorkDescription } from '../../../../Services/ApiCalls/PostCalls';
 import { context } from '../../../../App';
@@ -30,14 +32,13 @@ export default function AddWorkDescription({ customerData, setCustomerData }) {
 
   return (
     <>
-      <Box sx={{ display: 'grid', gap: 3 }}>
+      {/* The fields are small outlined inputs; editCardFieldsSx keeps their fixed widths inside a narrow dialog. */}
+      <Box sx={{ display: 'grid', gap: 3, ...editCardFieldsSx }}>
         <WorkDescriptionOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-        <Box style={{ textAlign: 'center' }}>
-          <Button onClick={handleSubmit}>Submit</Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-        </Box>
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Box>
+      <FormActions primaryLabel='Save work description' primaryType='button' onPrimary={handleSubmit} />
     </>
   );
 }

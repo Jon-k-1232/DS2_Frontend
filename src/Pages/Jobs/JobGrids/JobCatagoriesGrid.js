@@ -36,7 +36,7 @@ export default function JobCatagoriesGrid({ customerData, setCustomerData }) {
          <Stack spacing={3}>
             <BusinessRulesBar
                rules={rules} noun='job categories' title='Job categories'
-               addLabel='Add a New Job Category' dialogTitle='New Job Category'
+               addLabel='Add job category' dialogTitle='Add job category'
                addForm={<NewJobCategory customerData={customerData} setCustomerData={setDataAndRefreshRules} />}
             />
             <DataGridTable

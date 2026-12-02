@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import axios from 'axios';
 import { context } from '../../../../App';
@@ -68,7 +68,7 @@ describe.each([
       expect(screen.getByRole('button', { name: 'Load more linked jobs' })).toBeEnabled();
    });
 
-   const deleteButton = () => screen.getByRole('button', { name: /^Delete Job (Category|Type)$/ });
+   const deleteButton = () => screen.getByRole('button', { name: /^Delete job (category|type)$/ });
    const reply = (activeJobs, totalItems) =>({ data: { accountJobsList: { activeJobData: { activeJobs, pagination: { totalItems } } } } });
 
    test('an empty first page short of its total offers Retry, which reads page 1 again', async () => {
@@ -127,7 +127,7 @@ describe.each([
       axios.get.mockImplementation(() => new Promise(resolve => (finish = resolve)));
       mount(page);
       fireEvent.click(deleteButton());
-      const confirm = screen.getByRole('button', { name: 'Delete' });
+      const confirm = within(screen.getByRole('dialog', { name: /^Delete job (category|type)$/ })).getByRole('button', { name: /^Delete job (category|type)$/ });
       expect(confirm).toBeEnabled();
       await act(async () => finish(answer));
       return confirm;

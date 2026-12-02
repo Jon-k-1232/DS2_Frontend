@@ -14,7 +14,7 @@ test('submitting with no job category shows the message and makes no API call', 
       <NewJobType customerData={customerData} setCustomerData={() => {}} />
     </context.Provider>
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save job type' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Choose a job category.');
   expect(postNewJobType).not.toHaveBeenCalled();
 });

@@ -15,6 +15,7 @@ import { savedDay } from '../../../Components/Design/gridFormatters';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import LoadError from '../../../Components/LoadError';
 import ConfirmDialog from '../../../Components/Dialogs/ConfirmDialog';
+import FormActions from '../../../Components/Design/FormActions';
 
 const initialState = {
    recurringCustomerID: '',
@@ -211,16 +212,6 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
                <LoadError message={profileData.message || 'Unable to load client settings.'} onRetry={() => setCallProfileData(new Date())} />
             ) : <div role='status'>Loading client settings…</div>}
             {record && isCustomerRecurring && createForm(RecurringCustomerForm, { showBusinessPicker: false })}
-            <Box style={{ display: 'flex', justifyContent: 'center' }}>
-               <Box style={{ marginRight: '10px' }}>
-                  <Button onClick={() => setConfirmingDelete(true)}>Delete Client</Button>
-               </Box>
-               <Box>
-                  <Button disabled={!record || !entityId} style={{ marginLeft: '10px' }} onClick={handleSubmit}>
-                     Submit Edit
-                  </Button>
-               </Box>
-            </Box>
             <Box>{postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}</Box>
             {Array.isArray(postStatus?.warnings) && postStatus.warnings.length > 0 && (
                <Box>
@@ -231,10 +222,17 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
                   </Alert>
                </Box>
             )}
+            <FormActions
+               primaryLabel='Save client'
+               primaryType='button'
+               onPrimary={handleSubmit}
+               primaryDisabled={!record || !entityId}
+               extra={<Button variant='outlined' color='error' onClick={() => setConfirmingDelete(true)}>Delete client</Button>}
+            />
          </Stack>
          {confirmingDelete && (
             <ConfirmDialog
-               title='Delete client?'
+               title='Delete client'
                description={`Delete ${clientName}? This cannot be undone.`}
                confirmLabel='Delete client'
                onCancel={() => setConfirmingDelete(false)}

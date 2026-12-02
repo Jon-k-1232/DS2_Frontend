@@ -1,6 +1,9 @@
 import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
 import React, { useState, useRef } from 'react';
-import { Button, Alert, Box } from '@mui/material';
+import { Alert, Box } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
+import DialogFormContext, { useDialogForm } from '../../../../Components/Dialogs/DialogFormContext';
+import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 import { formObjectForJobPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postNewCustomerJob } from '../../../../Services/ApiCalls/PostCalls';
 import { useContext } from 'react';
@@ -17,7 +20,8 @@ const initialState = {
    isBillable: true
 };
 
-export default function NewJob({ customerData, setCustomerData, onSuccess, defaultCustomer = null }) {
+export default function NewJob({ customerData, setCustomerData, onSuccess, defaultCustomer = null, hostFooter = false }) {
+   const dialogForm = useDialogForm();
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = useContext(context).loggedInUser;
 
@@ -57,15 +61,19 @@ export default function NewJob({ customerData, setCustomerData, onSuccess, defau
       <>
       <EntityPicker value={selectedItems.entityId} customerId={selectedItems.selectedCustomer?.customer_id} onChange={entityId=>setSelectedItems(prev=>({...prev,entityId}))} />
          <Box>
-            <Box>
+            {/* The fields are small outlined inputs; editCardFieldsSx keeps their fixed widths inside a narrow dialog. */}
+            <Box sx={editCardFieldsSx}>
                <NewJobSelections customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} pageName='newJob' />
             </Box>
 
-            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
-               <Button disabled={busy} onClick={handleSubmit}>Submit</Button>
-               {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-            </Box>
+            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
          </Box>
+         {/* Only a host that shows this form directly (hostFooter) gets the footer. Embedded in another dialog's picker,
+             the footer stays inside this form so Save is never rendered behind the active dialog. A pending save
+             disables Save only; Cancel stays available. */}
+         <DialogFormContext.Provider value={hostFooter ? dialogForm : null}>
+            <FormActions primaryLabel='Save job' primaryType='button' onPrimary={handleSubmit} primaryDisabled={busy} />
+         </DialogFormContext.Provider>
       </>
    );
 }

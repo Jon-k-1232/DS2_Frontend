@@ -45,6 +45,7 @@ export default function ReasonDialog({ open, title, description, minLength, conf
                {typeof description === 'string' ? <Typography>{description}</Typography> : description}
                <TextField
                   autoFocus
+                  size='small'
                   required
                   multiline
                   minRows={2}
@@ -59,7 +60,7 @@ export default function ReasonDialog({ open, title, description, minLength, conf
             </Stack>
          </DialogContent>
          <DialogActions>
-            <Button onClick={onCancel} disabled={busy}>Cancel</Button>
+            <Button variant='text' onClick={onCancel} disabled={busy}>Cancel</Button>
             <Button variant='contained' onClick={confirm} disabled={!valid || busy}>{busy ? 'Saving…' : confirmLabel}</Button>
          </DialogActions>
       </Dialog>

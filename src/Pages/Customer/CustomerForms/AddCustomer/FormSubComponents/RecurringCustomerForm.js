@@ -45,12 +45,11 @@ export default function RecurringCustomerForm({ selectedItems, setSelectedItems,
         {showBusinessPicker && <EntityPicker value={selectedItems.entityId} onChange={entityId=>setSelectedItems(v=>({...v,entityId}))} />}
         <DatePicker
           sx={{ width: 350 }}
-          className='recurringDate'
           required
           label='Select Start Date'
           value={selectedStartDate || dayjs()}
           onChange={newValue => setSelectedItems(otherItems => ({ ...otherItems, ...startDatePatch(newValue) }))}
-          renderInput={params => <TextField {...params} />}
+          slotProps={{ textField: { variant: 'outlined', size: 'small' } }}
         />
 
         <Autocomplete
@@ -65,7 +64,7 @@ export default function RecurringCustomerForm({ selectedItems, setSelectedItems,
             }));
           }}
           options={frequencyOptions}
-          renderInput={params => <TextField {...params} label={'Subscription Frequency'} variant='standard' />}
+          renderInput={params => <TextField {...params} label={'Subscription Frequency'} variant='outlined' size='small' />}
         />
 
         <FormControl>
@@ -84,7 +83,8 @@ export default function RecurringCustomerForm({ selectedItems, setSelectedItems,
 
         <TextField
           sx={{ width: 350, marginLeft: '10px' }}
-          variant='standard'
+          variant='outlined'
+          size='small'
           type={'number'}
           label='Recurring Amount'
           value={recurringAmount}

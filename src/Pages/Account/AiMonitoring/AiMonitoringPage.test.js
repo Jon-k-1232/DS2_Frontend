@@ -145,6 +145,33 @@ test('provider figures are summed from the days when the server sends no totals'
    expect(totals).toMatchObject({ providerCalls: { bedrock: 30, local: 20 }, local: { calls: 20, succeeded: 16, failed: 4 }, piiBlocked: 5 });
 });
 
+const follows = (earlier, later) => expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+test('the page reads header, key figures, date filters, then the tables', async () => {
+   fetchAiMonitoringSummary.mockResolvedValue({ days });
+   await mount();
+   const cards = await screen.findByRole('group', { name: 'Key figures' });
+   const heading = screen.getByRole('heading', { level: 1, name: 'AI accuracy' });
+   const from = screen.getByLabelText('From');
+   follows(heading, cards);
+   follows(cards, from);
+   follows(screen.getByRole('button', { name: 'Refresh' }), screen.getByRole('table', { name: 'Daily AI accuracy' }));
+});
+
+test.each([
+   ['loading', () => new Promise(() => {}), () => expect(screen.getByRole('status')).toHaveTextContent('Loading AI accuracy…')],
+   ['an error', () => Promise.reject(new Error('Summary failed')), async () => expect(await screen.findByText('Summary failed')).toBeInTheDocument()],
+   ['an empty period', () => Promise.resolve({ days: [] }), async () => expect(await screen.findByText('No tracker rows were processed in this period.')).toBeInTheDocument()]
+])('the date filters stay available during %s', async (_name, answer, check) => {
+   fetchAiMonitoringSummary.mockImplementation(answer);
+   await mount();
+   await check();
+   expect(screen.getByLabelText('From')).toBeEnabled();
+   expect(screen.getByLabelText('To')).toBeEnabled();
+   const cards = screen.queryByRole('group', { name: 'Key figures' });
+   if (cards) follows(cards, screen.getByLabelText('From'));
+});
+
 test('a range longer than 92 days is refused without calling the server', async () => {
    fetchAiMonitoringSummary.mockResolvedValue({ days });
    await mount();

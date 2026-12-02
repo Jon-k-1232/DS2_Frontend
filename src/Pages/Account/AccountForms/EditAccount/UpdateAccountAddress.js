@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { Stack, Button, Alert, Box, TextField } from '@mui/material';
+import { Stack, Alert, TextField } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import { putUpdateAccountAddress } from '../../../../Services/ApiCalls/PutCalls';
 import { fetchAccountInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import { formObjectForAccountAddressUpdate } from '../../../../Services/SharedPostObjects/SharedPostObjects';
@@ -129,11 +130,9 @@ export default function UpdateAccountAddress() {
             <Stack>
                <AddressTypeSelections selectedItems={selectedItems} setSelectedItems={setSelectedItems} />
             </Stack>
-            <Box style={{ textAlign: 'center' }}>
-               <Button onClick={handleSubmit} disabled={submitting}>{submitting ? 'Saving...' : 'Submit'}</Button>
-               {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-            </Box>
+            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
          </Stack>
+         <FormActions primaryLabel='Save address' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
       </>
    );
 }

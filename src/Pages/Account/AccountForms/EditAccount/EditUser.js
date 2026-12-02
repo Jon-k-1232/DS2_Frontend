@@ -1,5 +1,6 @@
 import { useState, useContext, useEffect } from 'react';
-import { Stack, Button, Alert, Box, Checkbox, FormControlLabel } from '@mui/material';
+import { Stack, Alert, Checkbox, FormControlLabel } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import { useNavigate } from 'react-router-dom';
 import TeamMemberName from '../AddNewUser/FormSubComponents/TeamMemberNameForm';
 import AccessSelections from '.././AddNewUser/FormSubComponents/AccessSelections';
@@ -77,11 +78,9 @@ export default function EditUser({ customerData, setCustomerData, userData }) {
             label='Active'
           />
 
-          <Box style={{ textAlign: 'center' }}>
-            <Button onClick={handleSubmit}>Submit</Button>
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-          </Box>
+          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
         </Stack>
+        <FormActions primaryLabel='Save user' primaryType='button' onPrimary={handleSubmit} />
       </SummaryCard>
     </>
   );

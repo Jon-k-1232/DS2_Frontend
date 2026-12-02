@@ -1,7 +1,6 @@
 import PagedRegister from '../../../Components/Lookups/PagedRegister';
 import NewJob from '../JobForms/AddJob/NewJob';
 import AddIcon from '@mui/icons-material/Add';
-import palette from '../../../Theme/palette';
 import { jobGridColumnOverrides } from '../NonBillableChip';
 import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
 // The only sort keys /jobs/getJobs accepts; it rejects any other with a 400.
@@ -12,10 +11,12 @@ const pageHeader = ({ entityId, onEntityChange }) => (
 export default function JobsGrid({customerData,setCustomerData}) {
    const gridButtons = [
       {
-         dialogTitle: 'New Client Job',
-         tooltipText: 'Add New Client Job',
-         icon: () => <AddIcon style={{ color: palette.primary.main }} />,
-         component: () => <NewJob customerData={customerData} setCustomerData={data => setCustomerData(data)} />
+         dialogTitle: 'Add client job',
+         tooltipText: 'Add client job',
+         // The toolbar button is contained; the icon takes its text colour.
+         icon: () => <AddIcon />,
+         // This toolbar dialog shows the form directly, so the form's footer goes in the dialog's footer.
+         component: () => <NewJob hostFooter customerData={customerData} setCustomerData={data => setCustomerData(data)} />
       }
    ];
 

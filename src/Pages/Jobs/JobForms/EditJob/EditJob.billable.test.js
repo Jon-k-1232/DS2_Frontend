@@ -43,7 +43,7 @@ const mount = ({ jobData = job, accessLevel = 'admin', response = saved(0) } = {
 const toggle = () => fireEvent.click(screen.getByLabelText('Billable'));
 const reasonField = () => screen.queryByRole('textbox', { name: /Reason for change/ });
 const typeReason = value => fireEvent.change(reasonField(), { target: { value } });
-const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Save job' }));
 
 test('a job with no saved value is billable, and an unchanged save omits isBillable and reason', async () => {
    mount();
@@ -159,7 +159,7 @@ test.each([
    expect(reasonField()).toHaveValue('Pro bono');
    expect(screen.getByLabelText('Billable')).not.toBeChecked();
    expect(screen.getByTestId('location')).toHaveTextContent('/work/jobs/9/edit');
-   expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Save job' })).toBeEnabled();
 
    submit();
    expect(await screen.findByText('Job updated.')).toBeInTheDocument();
@@ -175,14 +175,14 @@ test('two clicks while saving send one request and the notice stays', async () =
    submit();
    submit();
 
-   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+   expect(screen.getByRole('button', { name: 'Save job' })).toBeDisabled();
    expect(postEditCustomerJob).toHaveBeenCalledTimes(1);
 
    await act(async () => finish(saved(3)));
 
    expect(screen.getByText('3 unbilled lines on this job are still billable.')).toBeInTheDocument();
    expect(screen.getByTestId('location')).toHaveTextContent('/work/jobs/9/edit');
-   expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Save job' })).toBeEnabled();
    expect(postEditCustomerJob).toHaveBeenCalledTimes(1);
 });
 

@@ -50,7 +50,7 @@ for(const role of ['admin','Super Admin'])test(`${role} can open business admini
 test('stale setting failure stays visible and a rapid double click sends one save',async()=>{
  let reject;entitiesCall.mockImplementation(async(path,method)=>method==='patch'?new Promise((_,r)=>{reject=r;}):path==='/1'?{entity:entities[0],aliases:[]}:{entities});
  mount(<Routes><Route path='/settings/entities/:entityId' element={<BillingEntitiesPage/>}/></Routes>,'admin','/settings/entities/1');
- await screen.findByDisplayValue('Tax LLC');fireEvent.change(screen.getByLabelText(/Reason for change/),{target:{value:'Updated phone'}});fireEvent.click(screen.getByRole('button',{name:'Save business'}));fireEvent.click(screen.getByRole('button',{name:/Saving/}));
+ await screen.findByDisplayValue('Tax LLC');fireEvent.change(screen.getByLabelText(/Reason for change/),{target:{value:'Updated phone'}});fireEvent.click(screen.getByRole('button',{name:'Save business'}));const saving=screen.getByRole('button',{name:'Save business'});expect(saving).toHaveAttribute('aria-busy','true');fireEvent.click(saving);
  expect(entitiesCall.mock.calls.filter(c=>c[1]==='patch')).toHaveLength(1);reject(new Error('This business changed. Reload before saving.'));expect(await screen.findByText(/This business changed/)).toBeVisible();
 });
 test('a delayed business-list response preserves the new business draft and reason',async()=>{

@@ -11,14 +11,16 @@ export default function WorkDescriptionOptions({ selectedItems, setSelectedItems
       <Box sx={{ display: 'grid', gap: 2 }}>
         <TextField
           sx={{ width: 350, marginTop: '10px' }}
-          variant='standard'
+          variant='outlined'
+          size='small'
           label='Generalized Work Description'
           value={generalWorkDescription}
           onChange={e => updateSelectedItems('generalWorkDescription', e.target.value)}
         />
         <TextField
           sx={{ width: 350, marginTop: '10px' }}
-          variant='standard'
+          variant='outlined'
+          size='small'
           type='number'
           label='Estimated Time For Task'
           value={estimatedTime}

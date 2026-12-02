@@ -9,7 +9,8 @@ export default function AccessSelections({ selectedItems, setSelectedItems }) {
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
           <TextField
             sx={{ width: '350px' }}
-            variant='standard'
+            variant='outlined'
+            size='small'
             label='Role'
             value={role}
             onChange={e => setSelectedItems(otherItems => ({ ...otherItems, role: e.target.value }))}
@@ -21,7 +22,7 @@ export default function AccessSelections({ selectedItems, setSelectedItems }) {
             isOptionEqualToValue={(option, value) => option === value}
             options={accessLevels || []}
             sx={{ width: 350 }}
-            renderInput={params => <TextField {...params} label='Access Level' variant='standard' />}
+            renderInput={params => <TextField {...params} label='Access Level' variant='outlined' size='small' />}
           />
         </Stack>
       </Stack>

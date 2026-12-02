@@ -9,7 +9,8 @@ export default function RateSelections({ selectedItems, setSelectedItems }) {
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
           <TextField
             sx={{ width: '350px' }}
-            variant='standard'
+            variant='outlined'
+            size='small'
             type='number'
             label='Cost Rate'
             value={costRate}
@@ -17,7 +18,8 @@ export default function RateSelections({ selectedItems, setSelectedItems }) {
           />
           <TextField
             sx={{ width: '350px' }}
-            variant='standard'
+            variant='outlined'
+            size='small'
             type='number'
             label='Billing Rate'
             value={billingRate}

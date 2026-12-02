@@ -49,7 +49,7 @@ export default function CustomerProfileAuditRecord({profileData}) {
          <TextField size='small' label='Through' type='date' value={range.endDate} onChange={e=>setRange({...range,endDate:e.target.value})} InputLabelProps={{shrink:true}} />
          <Button onClick={apply} disabled={busy}>Apply dates</Button>
          <TextField select size='small' label='Print option' value={recordType} onChange={e=>setRecordType(e.target.value)} SelectProps={{native:true}}><option value='client'>Client record</option><option value='full_evidence'>Full evidence record</option></TextField>
-         <Button variant='contained' onClick={print} disabled={loading || busy || !data}>Print record</Button>
+         <Button variant='outlined' onClick={print} disabled={loading || busy || !data}>Print record</Button>
       </Stack>
       {error && <Alert severity='error'>{error}</Alert>}
       {loadError && <LoadError message={loadError} onRetry={()=>setRefresh(n=>n+1)} />}

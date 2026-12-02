@@ -1,6 +1,7 @@
 import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
 import React, { useState } from 'react';
-import { Button, Alert, Box } from '@mui/material';
+import { Alert, Box } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import { formObjectForNewRecurringCustomerPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postNewRecurringCustomer } from '../../../../Services/ApiCalls/PostCalls';
 import { useContext } from 'react';
@@ -41,11 +42,9 @@ export default function AddRecurringCustomer({ customerData, setCustomerData }) 
       <Box sx={{ display: 'grid', gap: 3 }}>
         <RecurringOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-        <Box style={{ textAlign: 'center', marginTop: '18px' }}>
-          <Button onClick={handleSubmit}>Submit</Button>
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-        </Box>
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Box>
+      <FormActions primaryLabel='Save recurring client' primaryType='button' onPrimary={handleSubmit} />
     </>
   );
 }

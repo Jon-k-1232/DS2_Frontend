@@ -1,18 +1,8 @@
 import ActorName from '../../../../Components/Workspace/ActorName';
 import {gridFor} from '../../../../Services/listViews';
 import React, { useState, useContext, useEffect, useRef, useId } from 'react';
-import {
-  Box,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Paper,
-  Alert,
-  Typography,
-  Divider
-} from '@mui/material';
+import { Box, Button, Paper, Alert, Typography, Divider } from '@mui/material';
+import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
 import { formatDate, formatMoney, recordDate } from '../../../../Components/Design/gridFormatters';
@@ -228,11 +218,11 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
             ]} />
           </SummaryCard>
 
-          <Box style={{ margin: '10px', textAlign: 'center' }}>
-            <Button disabled={hasLinks || busy} onClick={handleSubmit}>
-              Delete Job
+          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', my: 2 }}>
+            <Button variant='outlined' color='error' disabled={hasLinks || busy} onClick={handleSubmit}>
+              Delete job
             </Button>
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
           </Box>
         </Box>
 
@@ -280,16 +270,15 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
             </Paper>
           )}
 
-        <Dialog open={isConfirmationOpen} onClose={handleCancel}>
-          <DialogTitle>Confirmation</DialogTitle>
-          <DialogContent>Are you sure you want to delete this job?</DialogContent>
-          <DialogActions>
-            <Button onClick={handleCancel}>Cancel</Button>
-            <Button onClick={handleConfirmation} color='error'>
-              Delete
-            </Button>
-          </DialogActions>
-        </Dialog>
+        {isConfirmationOpen && (
+          <ConfirmDialog
+            title='Delete job'
+            description={`Delete the ${selectedJob.jobTypeID || 'selected'} job${selectedJob.customerID ? ` for ${selectedJob.customerID}` : ''} (job #${customer_job_id})?`}
+            confirmLabel='Delete job'
+            onCancel={handleCancel}
+            onConfirm={handleConfirmation}
+          />
+        )}
       </Box>
     </>
   );

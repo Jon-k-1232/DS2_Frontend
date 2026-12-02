@@ -161,7 +161,7 @@ describe('EditCustomerProfile — saved recurring plan survives an untouched sav
       expect(screen.getByLabelText('Subscription Frequency')).toHaveValue('Semiannual');
       expect(screen.getByLabelText('Day 5 (current)')).toBeChecked();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Submit Edit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
 
       await waitFor(() => expect(putEditCustomer).toHaveBeenCalled());
       expect(putEditCustomer.mock.calls[0][0]).toEqual(expect.objectContaining({ subscriptionFrequency: 'semiannual', billingCycle: 5, recurringAmount: 250, recurringCustomerID: 11 }));
@@ -195,7 +195,7 @@ describe('EditCustomerProfile — stored flags and save handling', () => {
          </MemoryRouter>
       );
 
-   const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Submit Edit' }));
+   const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
 
    it('loads a non-billable client unchecked, keeps stored flags in the PUT body, and opens the active client’s statements with the same search params', async () => {
       putEditCustomer.mockResolvedValue({ status: 200, message: 'Successfully updated customer.' });
@@ -220,5 +220,23 @@ describe('EditCustomerProfile — stored flags and save handling', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Customer email is invalid.');
       expect(mockNavigate).not.toHaveBeenCalled();
+   });
+
+   it('ends the form with the footer row, after the save result and its warnings', async () => {
+      putEditCustomer.mockResolvedValue({ status: 200, message: 'Successfully updated customer.', warnings: ['This client has an open balance.'] });
+      renderAtEditRoute(nonBillable());
+
+      submit();
+
+      const result = await screen.findByText('Successfully updated customer.');
+      const warning = screen.getByText('This client has an open balance.');
+      const save = screen.getByRole('button', { name: 'Save client' });
+      const remove = screen.getByRole('button', { name: 'Delete client' });
+      for (const alert of [result, warning]) {
+         expect(alert.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+         expect(alert.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
+      expect(remove.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(save).toBeEnabled();
    });
 });

@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
-import { Stack, Button, Alert, TextField, Autocomplete, Box } from '@mui/material';
+import { Stack, Alert, TextField, Autocomplete } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import { putUpdateAccount } from '../../../../Services/ApiCalls/PutCalls';
 import { fetchAccountInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../../App';
@@ -169,12 +170,8 @@ export default function UpdateAccount() {
             onChange={(e, newValue) => updateAccountData('template', newValue)}
          />
 
-         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
-            <Button onClick={handleSubmit} disabled={saving}>
-               Submit
-            </Button>
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-         </Box>
+         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+         <FormActions primaryLabel='Save profile' primaryType='button' onPrimary={handleSubmit} busy={saving} />
       </Stack>
    );
 }

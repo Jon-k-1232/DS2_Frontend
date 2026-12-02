@@ -39,13 +39,13 @@ const openConfirmation = () => {
          </context.Provider>
       </MemoryRouter>
    );
-   fireEvent.click(screen.getByRole('button', { name: 'Delete Client' }));
-   return screen.getByRole('dialog', { name: 'Delete client?' });
+   fireEvent.click(screen.getByRole('button', { name: 'Delete client' }));
+   return screen.getByRole('dialog', { name: 'Delete client' });
 };
 
 beforeEach(() => mockNavigate.mockClear());
 
-test('Delete Client asks first, and Cancel deletes nothing', () => {
+test('Delete client asks first, and Cancel deletes nothing', () => {
    const dialog = openConfirmation();
    expect(within(dialog).getByText('Delete Jane Doe? This cannot be undone.')).toBeInTheDocument();
    expect(deleteCustomer).not.toHaveBeenCalled();

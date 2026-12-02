@@ -22,7 +22,7 @@ beforeEach(() => postEditJobType.mockReset());
 
 test('submitting with no job category shows the message and makes no API call', async () => {
   renderType({ job_type_id: 3, job_description: 'Audit' });
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save job type' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Choose a job category.');
   expect(postEditJobType).not.toHaveBeenCalled();
 });
@@ -32,7 +32,7 @@ test('a job type whose category was deactivated keeps it, labelled inactive, and
   renderType({ job_type_id: 3, job_description: 'Audit', customer_job_category_id: 404, customer_job_category: 'Legacy' });
   expect(screen.getByLabelText('Job Category')).toHaveValue('Legacy (inactive)');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save job type' }));
 
   await waitFor(() => expect(postEditJobType).toHaveBeenCalled());
   expect(postEditJobType.mock.calls[0][0].customerJobCategory).toBe(404);
@@ -61,7 +61,7 @@ test('a category list that arrives after the record is matched by id, and edits 
 
   expect(screen.getByLabelText('Job Category')).toHaveValue('Tax');
   expect(screen.getByLabelText('Job Description')).toHaveValue('Audit (edited)');
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save job type' }));
   await waitFor(() => expect(postEditJobType).toHaveBeenCalled());
   expect(postEditJobType.mock.calls[0][0].customerJobCategory).toBe(5);
 });
