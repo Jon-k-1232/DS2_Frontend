@@ -183,6 +183,18 @@ const showId = name => {
 };
 const lastParams = () => axios.get.mock.calls.at(-1)[1].params;
 
+test('the paged register keeps a shown job ID when the selected business reloads', async () => {
+   serve([job(10)]);
+   mount();
+   await screen.findByText('Notes 10');
+   showId('Client job ID');
+   expect(header('customer_job_id')).toBeVisible();
+   serve([job(20)]);
+   fireEvent.click(screen.getByRole('button', { name: 'Choose business' }));
+   await screen.findByText('Notes 20');
+   expect(header('customer_job_id')).toBeVisible();
+});
+
 test('only the columns the server can sort by are sortable, and each sends its own key', async () => {
    serve([job(10)]);
    mount();

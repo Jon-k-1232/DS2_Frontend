@@ -1,34 +1,50 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useGridApiRef } from '@mui/x-data-grid';
 import { isIdField, wasVisibleIdColumn } from './presentationColumns';
 
-// The model is controlled, not initial state, so that default-hidden columns also
-// apply to rows that load after the grid mounts. The user's choices win.
 export default function useColumnVisibility(columns, initiallyHiddenColumns = []) {
-   // A string keeps the model's identity stable while the hidden fields are unchanged.
    const defaultHidden = (columns || []).filter(column => column.defaultHidden || isIdField(column.field)).map(column => column.field);
-   const hidden = JSON.stringify([...new Set([...defaultHidden, ...initiallyHiddenColumns])]);
-   const [choices, setChoices] = useState({});
-   const columnVisibilityModel = useMemo(() => ({ ...Object.fromEntries(JSON.parse(hidden).map(field => [field, false])), ...choices }), [hidden, choices]);
-   // @mui/x-data-grid 6.20.4's useGridPrintExport saves the visibility model by reference
-   // and restores that same object after printing. Recover the corresponding menu choices
-   // so a temporary print-only change cannot affect the fields in the next export.
-   const savedChoices = useRef(new WeakMap());
-   savedChoices.current.set(columnVisibilityModel, choices);
-   const latest = useRef(columnVisibilityModel);
-   latest.current = columnVisibilityModel;
+   const hidden = JSON.stringify([...new Set([...defaultHidden, ...initiallyHiddenColumns])].sort());
+   const defaults = useMemo(() => Object.fromEntries(JSON.parse(hidden).map(field => [field, false])), [hidden]);
+   const apiRef = useGridApiRef();
+   const [initialState] = useState(() => ({ columns: { columnVisibilityModel: defaults } }));
+   // MUI can publish more than one change before React renders the wrapper.
+   const latest = useRef(defaults);
+
+   // MUI restores the same model object after printing. Keep its explicit choices
+   // with it so print-only columns do not change the next export.
+   const [savedChoices] = useState(() => new WeakMap([[defaults, {}]]));
+   const [choices, setChoices] = useState(() => savedChoices.get(defaults));
    const onColumnVisibilityModelChange = useCallback(next => {
-      const current = latest.current;
-      if (next === current) return;
-      if (savedChoices.current.has(next)) {
-         setChoices(savedChoices.current.get(next));
-         return;
+      const previous = latest.current;
+      if (!savedChoices.has(next)) {
+         const choices = { ...savedChoices.get(previous) };
+         for (const field of Object.keys({ ...previous, ...next })) {
+            const visible = next[field] !== false;
+            if (visible !== (previous[field] !== false)) choices[field] = visible;
+         }
+         savedChoices.set(next, choices);
       }
-      // Only the columns the user switched become choices, so the other defaults still follow the data.
-      // A missing field is visible: the columns menu may report "show all" as an empty model.
-      const switched = Object.keys({ ...current, ...next }).filter(field => (next[field] !== false) !== (current[field] !== false));
-      if (switched.length) setChoices(previous => ({ ...previous, ...Object.fromEntries(switched.map(field => [field, next[field] !== false])) }));
-   }, []);
+      latest.current = next;
+      setChoices(savedChoices.get(next));
+   }, [savedChoices]);
+
+   // The grid owns menu changes. Apply defaults again only when the data or
+   // caller introduces different defaults, preserving previously switched fields.
+   const previousDefaults = useRef(defaults);
+   useLayoutEffect(() => {
+      if (previousDefaults.current === defaults) return;
+      previousDefaults.current = defaults;
+      const choices = savedChoices.get(latest.current);
+      const next = { ...defaults, ...choices };
+      savedChoices.set(next, choices);
+      apiRef.current?.setColumnVisibilityModel?.(next);
+   }, [apiRef, defaults, savedChoices]);
+
+   // ExpandableGrid needs the current defaults while rendering newly loaded columns.
+   const columnVisibilityModel = { ...defaults, ...choices };
    const defaultExportIds = (columns || []).filter(column => wasVisibleIdColumn(column) &&
       !initiallyHiddenColumns.includes(column.field) && choices[column.field] === undefined).map(column => column.field);
-   return { columnVisibility: { columnVisibilityModel, onColumnVisibilityModelChange }, defaultExportIds };
+   const columnVisibility = { apiRef, initialState, onColumnVisibilityModelChange };
+   return { columnVisibility, columnVisibilityModel, defaultExportIds };
 }

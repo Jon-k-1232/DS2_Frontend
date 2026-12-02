@@ -26,7 +26,7 @@ test('Manage columns can show an internal ID while row selection keeps the clien
       rows: rows.map(client => ({ ...client, billing_entity_id: 42 }))
    };
    const onSelect = jest.fn();
-   render(<CreateInvoiceGridTable gridData={gridData} setSelectedRowsToInvoice={onSelect} />);
+   const { rerender } = render(<CreateInvoiceGridTable gridData={gridData} setSelectedRowsToInvoice={onSelect} />);
    expect(screen.queryByRole('columnheader', { name: 'Client ID' })).not.toBeInTheDocument();
    expect(screen.queryByRole('columnheader', { name: 'Business ID' })).not.toBeInTheDocument();
    const header = screen.getByRole('columnheader', { name: 'display_name' });
@@ -36,8 +36,11 @@ test('Manage columns can show an internal ID while row selection keeps the clien
    expect(screen.queryByRole('checkbox', { name: 'Client ID' })).not.toBeInTheDocument();
    expect(toggle).not.toBeChecked();
    fireEvent.click(toggle);
+   expect(screen.getByRole('columnheader', { name: 'Business ID' })).toBeVisible();
    expect(row(/Debit client/).getByRole('cell', { name: '42' })).toBeInTheDocument();
    fireEvent.keyDown(toggle, { key: 'Escape' });
+   rerender(<CreateInvoiceGridTable gridData={{ ...gridData, columns: [...gridData.columns] }} setSelectedRowsToInvoice={onSelect} />);
+   expect(screen.getByRole('columnheader', { name: 'Business ID' })).toBeVisible();
    fireEvent.click(row(/Debit client/).getByRole('checkbox', { name: 'Select row' }));
    expect(onSelect.mock.calls.at(-1)[0].map(client => client.customer_id)).toEqual([1]);
 });

@@ -66,7 +66,13 @@ test.each([
       rows: [{ customer_invoice_id: 7, parent_invoice_id: null, invoice_date: '2026-09-15', invoice_total: '1234.56', ...flags,
          children: [{ customer_invoice_id: 19, parent_invoice_id: 7, invoice_date: '2026-09-16', invoice_total: '2.00' }] }]
    };
-   render(<MemoryRouter><ExpandableGrid tableData={{ treeGrid }} idField='customer_invoice_id' parentColumnName='parent_invoice_id' /></MemoryRouter>);
+   const grid = data => (
+      <MemoryRouter>
+         <ExpandableGrid tableData={{ treeGrid: data }} idField='customer_invoice_id' parentColumnName='parent_invoice_id' />
+      </MemoryRouter>
+   );
+   const { rerender } = render(grid({ columns: [], rows: [] }));
+   rerender(grid(treeGrid));
    expect(screen.queryByRole('columnheader', { name: 'customer_invoice_id' })).not.toBeInTheDocument();
    const cell = screen.getByRole('cell', { name: name => name.includes(parentText) });
    expect(cell).toHaveAttribute('data-field', first);
