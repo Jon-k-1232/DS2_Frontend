@@ -1,6 +1,31 @@
-import React, { useId, useState } from 'react';
+import React, { useCallback, useId, useMemo, useState } from 'react';
 import { GridToolbarContainer, GridToolbarExport, GridToolbarFilterButton, GridToolbarColumnsButton, GridToolbarQuickFilter, gridColumnDefinitionsSelector, gridColumnVisibilityModelSelector, useGridApiContext, useGridSelector } from '@mui/x-data-grid';
-import { DialogContent, DialogTitle, Dialog, Box, Button } from '@mui/material';
+import { DialogActions, DialogContent, DialogTitle, Dialog, Box, Button } from '@mui/material';
+import DialogFormContext, { useFormActionsRegistry } from '../Dialogs/DialogFormContext';
+
+// One add dialog. A form that renders FormActions gets a DialogActions footer in place of the legacy Cancel row.
+function ToolbarDialog({ titleId, dialogTitle, dialogSize, open, onClose, children }) {
+   const { hasFormActions, registerFormActions, footerNode, footerRef } = useFormActionsRegistry();
+   const dialogForm = useMemo(
+      () => ({ onCancel: onClose, registerFormActions, footerNode }),
+      [onClose, registerFormActions, footerNode]
+   );
+   return (
+      <Dialog aria-labelledby={titleId} maxWidth={dialogSize ? dialogSize : 'md'} fullWidth style={{ display: 'flex', justifyContent: 'center' }} open={open} onClose={onClose}>
+         <DialogTitle id={titleId}>{dialogTitle}</DialogTitle>
+         <DialogContent>
+            <DialogFormContext.Provider value={dialogForm}>{children}</DialogFormContext.Provider>
+         </DialogContent>
+         {hasFormActions ? (
+            <DialogActions ref={footerRef} sx={{ px: 3, pb: 2 }} />
+         ) : (
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', padding: '10px' }}>
+               <Button onClick={onClose}>Cancel</Button>
+            </Box>
+         )}
+      </Dialog>
+   );
+}
 
 function ExportButton({ renderExport, defaultExportIds = [] }) {
    const apiRef = useGridApiContext();
@@ -29,7 +54,7 @@ const CustomToolbar = ({
    const [openDialog, setOpenDialog] = useState(null);
 
    const handleClickOpen = index => () => setOpenDialog(index);
-   const handleClose = () => setOpenDialog(null);
+   const handleClose = useCallback(() => setOpenDialog(null), []);
    const shouldShowGridTools = showGridTools !== undefined ? showGridTools : !hideGridTools;
    return (
       <GridToolbarContainer>
@@ -37,16 +62,13 @@ const CustomToolbar = ({
          {arrayOfButtons &&
             arrayOfButtons.map((button, index) => (
                <div key={index}>
-                  <Button size='small' startIcon={button.icon()} aria-label={button.tooltipText} onClick={handleClickOpen(index)}>
+                  {/* The grid's primary create action. */}
+                  <Button variant='contained' size='small' startIcon={button.icon()} aria-label={button.tooltipText} onClick={handleClickOpen(index)}>
                      {button.tooltipText || button.dialogTitle || 'Add'}
                   </Button>
-                  <Dialog aria-labelledby={`${titleId}-${index}`} maxWidth={dialogSize ? dialogSize : 'md'} fullWidth style={{ display: 'flex', justifyContent: 'center' }} open={openDialog === index} onClose={handleClose}>
-                     <DialogTitle id={`${titleId}-${index}`}>{button.dialogTitle}</DialogTitle>
-                     <DialogContent>{button.component()}</DialogContent>
-                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', padding: '10px' }}>
-                        <Button onClick={handleClose}>Cancel</Button>
-                     </Box>
-                  </Dialog>
+                  <ToolbarDialog titleId={`${titleId}-${index}`} dialogTitle={button.dialogTitle} dialogSize={dialogSize} open={openDialog === index} onClose={handleClose}>
+                     {button.component()}
+                  </ToolbarDialog>
                </div>
             ))}
          {shouldShowGridTools && (

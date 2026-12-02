@@ -19,11 +19,15 @@ const MainStyle = styled('main')(({ theme }) => ({
    minWidth: 0,
    overflow: 'auto',
    minHeight: '100%',
-   // The fixed top bar, then the same gutters at every width.
+   // The fixed top bar, then the page gutters (pages add no outer padding of their own).
    paddingTop: `calc(${APP_BAR_HEIGHT}px + ${theme.spacing(2)})`,
    paddingBottom: theme.spacing(4),
-   paddingLeft: theme.spacing(3),
-   paddingRight: theme.spacing(3),
+   paddingLeft: theme.spacing(2),
+   paddingRight: theme.spacing(2),
+   [theme.breakpoints.up('sm')]: {
+      paddingLeft: theme.spacing(3),
+      paddingRight: theme.spacing(3)
+   },
    // The route-change focus on the page (marked by WorkspaceHeader) only lets assistive tech start at the content,
    // so it draws no ring. Keyboard focus from the skip link, and controls inside, keep their focus styles.
    '&[data-route-focus]:focus, &[data-route-focus]:focus-visible': { outline: 'none' }
