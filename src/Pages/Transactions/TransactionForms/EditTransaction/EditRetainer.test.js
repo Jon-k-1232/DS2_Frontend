@@ -32,7 +32,7 @@ const mount = () =>
       </MemoryRouter>
    );
 
-const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save retainer' })));
 
 beforeEach(() => {
    postEditRetainer.mockReset();

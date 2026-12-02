@@ -1,7 +1,8 @@
 import AdminAdjustment from '../../../../Components/AdminAdjustment';
 import useFinancialSubmit, { validateFinancialForm } from './FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext } from 'react';
-import { Box, Button, Typography, Alert } from '@mui/material';
+import { Box, Typography, Alert } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
 import { postNewWriteOff } from '../../../../Services/ApiCalls/PostCalls';
 import WriteOffOptions from './FormSubComponents/WriteOffOptions';
@@ -12,6 +13,7 @@ import InformationDialog from '../../../../Components/Dialogs/InformationDialog'
 import { formatTotal } from '../../../../Services/SharedFunctions';
 import InvoiceDropWithInvoiceAmounts from '../../../../Components/InitialSelectionOptions/InitialSelectionForms/InvoiceDropWithInvoiceAmounts';
 import JobDropWithCurrentCycleJobAmount from '../../../../Components/InitialSelectionOptions/InitialSelectionForms/JobDropWithCurrentCycleJobAmount';
+import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 const initialState = {
    selectedCustomer: null,
@@ -48,7 +50,7 @@ function WriteOffForm({ customerData, setCustomerData }) {
    return (
       <>
          <Box sx={{ display: 'grid', gap: 3 }}>
-            <InformationDialog dialogText={helpText} dialogTitle='Write Off Help' toolTipText={'Info'} buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
+            <InformationDialog dialogText={helpText} dialogTitle='Write-off help' toolTipText={'Info'} buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
 
             <InitialSelectionOptions
                customerData={customerData}
@@ -59,28 +61,36 @@ function WriteOffForm({ customerData, setCustomerData }) {
                page='WriteOff'
                showTeamMember={false}
             >
-               <InvoiceDropWithInvoiceAmounts
-                  customerData={customerData}
-                  selectedItems={selectedItems}
-                  setSelectedItems={data => setSelectedItems(data)}
-                  dropDownPlaceholderText={'Select Prior Invoice'}
-                  helperText={'For previously invoiced amounts, select an invoice with an outstanding invoice.'}
-               />
-               <JobDropWithCurrentCycleJobAmount
-                  customerData={customerData}
-                  selectedItems={selectedItems}
-                  setSelectedItems={data => setSelectedItems(data)}
-                  dropDownPlaceholderText={'Select Current Cycle Job'}
-                  helperText={'For not yet invoiced amounts, select a job with an outstanding invoice.'}
-               />
+               {/* variant='outlined' takes effect once the shared pickers accept it; until then they render
+                   underlined and editCardFieldsSx (which only targets underlined inputs) outlines them. */}
+               <Box sx={editCardFieldsSx}>
+                  <InvoiceDropWithInvoiceAmounts
+                     variant='outlined'
+                     customerData={customerData}
+                     selectedItems={selectedItems}
+                     setSelectedItems={data => setSelectedItems(data)}
+                     dropDownPlaceholderText={'Select Prior Invoice'}
+                     helperText={'For previously invoiced amounts, select an invoice with an outstanding invoice.'}
+                  />
+               </Box>
+               <Box sx={editCardFieldsSx}>
+                  <JobDropWithCurrentCycleJobAmount
+                     variant='outlined'
+                     customerData={customerData}
+                     selectedItems={selectedItems}
+                     setSelectedItems={data => setSelectedItems(data)}
+                     dropDownPlaceholderText={'Select Current Cycle Job'}
+                     helperText={'For not yet invoiced amounts, select a job with an outstanding invoice.'}
+                  />
+               </Box>
             </InitialSelectionOptions>
 
             <WriteOffOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
             <Typography>Total: {formatTotal(quantity * unitCost)}</Typography>
 
-            <Box style={{ textAlign: 'center' }}>
-               <Button onClick={handleSubmit} disabled={submitting}>{submitting ? 'Submitting…' : 'Submit'}</Button>
+            <Box>
+               <FormActions primaryLabel='Save write-off' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
             </Box>
          </Box>

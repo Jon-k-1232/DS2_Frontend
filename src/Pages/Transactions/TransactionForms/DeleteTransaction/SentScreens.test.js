@@ -65,7 +65,7 @@ test('a sent write-off opened for editing shows its seven-row record and cannot 
  shows('Date:','Aug 31, 2026');
  shows('Client ID:','Local client');
  shows('Transaction ID:','44');
- expect(screen.queryByRole('button',{name:'Submit'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Save write-off'})).not.toBeInTheDocument();
  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
 
@@ -114,7 +114,7 @@ test('a work entry formats its date and money and keeps every field in order', (
   ['Detailed Job Description:', 'Prepare return'], ['Team Member:', 'Reviewer'], ['Is In Addition to Monthly Charge:', 'false'],
   ['Is Transaction Billable:', 'true'], ['Transaction Type:', 'Charge'], ['Quantity:', '2.00'], ['Unit Cost:', '$617.25'],
   ['Total Transaction:', '$1,234.50']]);
- expect(screen.getByRole('button', { name: 'Delete Transaction' })).toBeEnabled();
+ expect(screen.getByRole('button', { name: 'Delete charge' })).toBeEnabled();
 });
 
 test.each([[0.1667, '0.1667'], ['1.5', '1.50']])('a work entry shows the quantity %p as %s', (quantity, text) => {
@@ -131,5 +131,5 @@ test('a payment formats its date and a negative amount with separators', () => {
  });
  expectDetails([['Payment Date:', 'Jun 8, 2026'], ['Client Name:', 'Local client'], ['Is Transaction Billable:', 'false'], ['Payment on Invoice:', 'INV-10'],
   ['Form of Payment:', 'Check'], ['Payment Reference Number:', 'REF-42'], ['Payment Amount:', '-$1,234.50']]);
- expect(screen.getByRole('button', { name: 'Delete Payment' })).toBeEnabled();
+ expect(screen.getByRole('button', { name: 'Delete payment' })).toBeEnabled();
 });

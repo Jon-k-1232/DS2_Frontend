@@ -1,6 +1,7 @@
 import useFinancialSubmit, { validateFinancialForm } from './FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext } from 'react';
-import { Box, Button, Typography, Alert, Stack, Autocomplete, TextField } from '@mui/material';
+import { Box, Typography, Alert, Stack, Autocomplete, TextField } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
 import { postNewRetainer } from '../../../../Services/ApiCalls/PostCalls';
 import PaymentOptions from './FormSubComponents/PaymentOptions';
@@ -60,7 +61,8 @@ export default function Retainer({ customerData, setCustomerData }) {
 
             <TextField
                sx={{ width: '100%', maxWidth: 350 }}
-               variant='standard'
+               variant='outlined'
+               size='small'
                type='string'
                label='Label of Retainer Or Payment'
                value={selectedItems.displayName}
@@ -76,20 +78,20 @@ export default function Retainer({ customerData, setCustomerData }) {
                   onChange={(e, value) => setSelectedItems({ ...selectedItems, typeOfHold: value })}
                   getOptionLabel={option => (option ? option.toString() : undefined)}
                   options={['Retainer', 'Prepayment']}
-                  renderInput={params => <TextField {...params} label='Type of Hold' variant='standard' />}
+                  renderInput={params => <TextField {...params} label='Type of Hold' variant='outlined' />}
                />
             </Stack>
 
             <Stack style={{ margin: '5px 0px' }}>
-               <TextField sx={{ width: '100%', maxWidth: 350 }} variant='standard' type='string' label='Note' value={selectedItems.note} onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
+               <TextField sx={{ width: '100%', maxWidth: 350 }} variant='outlined' size='small' type='string' label='Note' value={selectedItems.note} onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
             </Stack>
 
             <Stack spacing={2}>
                <Typography>Total: {formatTotal(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
             </Stack>
 
-            <Box style={{ textAlign: 'center', marginTop: '18px' }}>
-               <Button onClick={handleSubmit} disabled={submitting}>{submitting ? 'Submitting…' : 'Submit'}</Button>
+            <Box>
+               <FormActions primaryLabel='Save retainer' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
             </Box>
          </Box>

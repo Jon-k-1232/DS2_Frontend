@@ -32,7 +32,7 @@ const mount = () =>
       </context.Provider>
    );
 const useFixture = () => act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
-const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry' })));
 
 test('a submission during a delayed lookup is refused; it posts five-minute hours once the business is read', async () => {
    const pending = [];

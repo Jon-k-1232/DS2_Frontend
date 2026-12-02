@@ -3,7 +3,8 @@ import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import deleteConfirmation from './deleteConfirmation';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext, useEffect } from 'react';
-import { Box, Alert, Button, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
+import { Box, Alert, Button } from '@mui/material';
+import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
 import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
@@ -119,20 +120,20 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
             {details}
 
             <Box style={{ margin: '10px', textAlign: 'center' }}>
-               <Button onClick={handleSubmit} disabled={submitting}>Delete Payment</Button>
+               <Button variant='outlined' color='error' onClick={handleSubmit} disabled={submitting}>Delete payment</Button>
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
             </Box>
 
-            <Dialog open={isConfirmationOpen} onClose={handleCancel}>
-               <DialogTitle>Confirmation</DialogTitle>
-               <DialogContent>{deleteConfirmation('payment', payment_id, selectedCustomer?.display_name, customer_id, paymentAmount)}</DialogContent>
-               <DialogActions>
-                  <Button onClick={handleCancel}>Cancel</Button>
-                  <Button onClick={handleConfirmation} disabled={submitting} color='error'>
-                     Delete
-                  </Button>
-               </DialogActions>
-            </Dialog>
+            {isConfirmationOpen && (
+               <ConfirmDialog
+                  title='Delete payment'
+                  description={deleteConfirmation('payment', payment_id, selectedCustomer?.display_name, customer_id, paymentAmount, payment_date)}
+                  confirmLabel='Delete payment'
+                  busy={submitting}
+                  onCancel={handleCancel}
+                  onConfirm={handleConfirmation}
+               />
+            )}
          </Box>
       </>
    );

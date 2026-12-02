@@ -25,7 +25,7 @@ test('a fractional charge previews and posts its quantity counted in hundredths'
    );
    fireEvent.click(screen.getByText('Use valid fixture'));
    expect(screen.getByText('Total: $123.00')).toBeInTheDocument();
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save charge' })));
    expect(postTransaction).toHaveBeenCalledWith(expect.objectContaining({ quantity: 1.234, totalTransaction: '123.00' }), 9001, 90013);
 });
 

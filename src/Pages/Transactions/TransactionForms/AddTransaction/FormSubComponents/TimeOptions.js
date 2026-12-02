@@ -113,13 +113,14 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
             onChange={(e, value) => updateSelectedItems('selectedGeneralWorkDescription', value)}
             getOptionLabel={option => (option ? option.general_work_description : '') || ''}
             options={workDescriptions}
-            renderInput={params => <TextField {...params} label='General Work Description' variant='standard' />}
+            renderInput={params => <TextField {...params} label='General Work Description' variant='outlined' />}
          />
 
          {/* Removed Suggested notes input per requirements; keep detailed description as-is */}
          <TextField
             sx={{ width: '100%', maxWidth: 350, marginTop: '10px' }}
-            variant='standard'
+            variant='outlined'
+            size='small'
             label='Work Completed On Job'
             value={detailedJobDescription}
             onChange={e => updateSelectedItems('detailedJobDescription', e.target.value)}
@@ -128,7 +129,8 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
          {incrementError && <LoadError message={`This business's billing increment could not be loaded, so new or changed time cannot be saved yet. ${incrementError}`} onRetry={retryIncrement} />}
 
          <TextField
-            variant='standard'
+            variant='outlined'
+            size='small'
             sx={{ width: '100%', maxWidth: 350 }}
             type='number'
             label='Time (hours)'
@@ -147,7 +149,8 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
 
          <TextField
             select
-            variant='standard'
+            variant='outlined'
+            size='small'
             sx={{ width: '100%', maxWidth: 350 }}
             label='Minutes (quick choice)'
             helperText={teamMemberHint || undefined}

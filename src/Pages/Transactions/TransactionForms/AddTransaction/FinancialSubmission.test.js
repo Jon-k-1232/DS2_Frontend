@@ -19,7 +19,7 @@ jest.mock('./FormSubComponents/InitialSelectionOptions', () => ({setSelectedItem
 jest.mock('./FormSubComponents/WriteOffOptions', () => () => null);
 jest.mock('./FormSubComponents/ChargeOptions', () => () => null);
 jest.mock('./FormSubComponents/TimeOptions', () => () => null);
-const cases=[['Payment',Payment,postNewPayment],['Write-off',WriteOff,postNewWriteOff],['Retainer',Retainer,postNewRetainer],['Charge',Charge,postTransaction],['Time',Time,postTransaction]];
+const cases=[['Payment',Payment,postNewPayment,'Save payment'],['Write-off',WriteOff,postNewWriteOff,'Save write-off'],['Retainer',Retainer,postNewRetainer,'Save retainer'],['Charge',Charge,postTransaction,'Save charge'],['Time',Time,postTransaction,'Save time entry']];
 function mount(Component) {
   render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:'admin'}}}><Component customerData={{teamMembersList:{activeUserData:{activeUsers:[{user_id:90013}]}}}} setCustomerData={jest.fn()} /></context.Provider>);
 }
@@ -32,7 +32,7 @@ test('a payment that rounds to zero shows the amount error without posting', asy
   await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
   fireEvent.change(screen.getByLabelText('Payment Amount'), { target: { value: '0.004' } });
   expect(screen.getByText('Total: 0.00')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Enter a payment amount.');
   expect(postNewPayment).not.toHaveBeenCalled();
 });
@@ -40,34 +40,34 @@ test('a write-off dated after today is refused before any request', async () => 
   mount(WriteOff);
   await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
   await act(async () => fireEvent.click(screen.getByText('Use tomorrow')));
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save write-off' })));
   expect(screen.getByRole('alert')).toHaveTextContent("A write-off can't be dated after today.");
   expect(postNewWriteOff).not.toHaveBeenCalled();
 });
-test.each(cases)('%s serializes a pending submit and preserves a server refusal for retry',async(_,Component,post)=>{
+test.each(cases)('%s serializes a pending submit and preserves a server refusal for retry',async(_,Component,post,save)=>{
   let resolve;
   post.mockImplementation(()=>new Promise(r=>{resolve=r;}));
   mount(Component);
   await act(async()=>fireEvent.click(screen.getByText('Use valid fixture')));
-  const button=screen.getByRole('button',{name:'Submit',exact:true});
+  const button=screen.getByRole('button',{name:save,exact:true});
   fireEvent.click(button); fireEvent.click(button);
   expect(post).toHaveBeenCalledTimes(1);
   expect(button).toBeDisabled();
   await act(async()=>resolve({status:409,message:'This statement is sent and locked.'}));
   expect(screen.getByRole('alert')).toHaveTextContent('sent and locked');
-  expect(screen.getByRole('button',{name:'Submit',exact:true})).toBeEnabled();
+  expect(screen.getByRole('button',{name:save,exact:true})).toBeEnabled();
 });
-test.each(cases)('%s catches a failed request and re-enables submission without losing the form',async(_,Component,post)=>{
+test.each(cases)('%s catches a failed request and re-enables submission without losing the form',async(_,Component,post,save)=>{
   post.mockRejectedValue({response:{data:{message:'Local request unavailable'}}});
   mount(Component);
   await act(async()=>fireEvent.click(screen.getByText('Use valid fixture')));
-  await act(async()=>fireEvent.click(screen.getByRole('button',{name:'Submit',exact:true})));
+  await act(async()=>fireEvent.click(screen.getByRole('button',{name:save,exact:true})));
   expect(screen.getByRole('alert')).toHaveTextContent('Local request unavailable');
-  expect(screen.getByRole('button',{name:'Submit',exact:true})).toBeEnabled();
+  expect(screen.getByRole('button',{name:save,exact:true})).toBeEnabled();
 });
-test.each(cases)('%s refuses an empty form without a request',async(_,Component,post)=>{
+test.each(cases)('%s refuses an empty form without a request',async(_,Component,post,save)=>{
   mount(Component);
-  await act(async()=>fireEvent.click(screen.getByRole('button',{name:'Submit',exact:true})));
+  await act(async()=>fireEvent.click(screen.getByRole('button',{name:save,exact:true})));
   expect(screen.getByRole('alert')).toHaveTextContent(/client/i);
   expect(post).not.toHaveBeenCalled();
 });

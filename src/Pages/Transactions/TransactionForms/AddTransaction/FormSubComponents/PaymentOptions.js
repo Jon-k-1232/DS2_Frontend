@@ -43,7 +43,7 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                   onChange={handleAutocompleteChange('formOfPayment')}
                   getOptionLabel={option => (option ? option.toString() : undefined)}
                   options={paymentForms}
-                  renderInput={params => <TextField {...params} label='Form Of Payment' variant='standard' />}
+                  renderInput={params => <TextField {...params} label='Form Of Payment' variant='outlined' />}
                />
             </Stack>
 
@@ -51,7 +51,8 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                <Stack style={{ margin: '5px 0px' }}>
                   <TextField
                      sx={{ width: '100%', maxWidth: 350 }}
-                     variant='standard'
+                     variant='outlined'
+                     size='small'
                      type='string'
                      label='Payment Reference Number'
                      value={paymentReferenceNumber}
@@ -69,7 +70,8 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
             <Stack style={{ marginTop: '15px' }}>
                <TextField
                   sx={{ width: '100%', maxWidth: 350 }}
-                  variant='standard'
+                  variant='outlined'
+                  size='small'
                   type='number'
                   label={page === 'editRetainer' ? 'Starting Amount' : 'Payment Amount'}
                   value={shownAmount(unitCost)}
@@ -78,7 +80,8 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                {page === 'editRetainer' && (
                   <TextField
                      sx={{ width: '100%', maxWidth: 350, marginTop: '15px' }}
-                     variant='standard'
+                     variant='outlined'
+                     size='small'
                      type='number'
                      label='Remaining Amount'
                      value={shownAmount(currentAmount)}

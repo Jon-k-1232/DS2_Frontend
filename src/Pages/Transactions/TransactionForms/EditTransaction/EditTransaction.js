@@ -8,7 +8,8 @@ import WorkEntryDetails from '../DeleteTransaction/WorkEntryDetails';
 import React, { useState, useContext, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { context } from '../../../../App';
-import { TextField, Autocomplete, Box, Alert, Button } from '@mui/material';
+import { TextField, Autocomplete, Box, Alert } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import ChargeOptions from '../AddTransaction/FormSubComponents/ChargeOptions';
 import TimeOptions from '../AddTransaction/FormSubComponents/TimeOptions';
@@ -423,8 +424,8 @@ export default function EditTransaction({ customerData, setCustomerData, transac
                   billable={selectedItems.isTransactionBillable}
                />
 
-               <Box style={{ margin: '10px', textAlign: 'center' }}>
-                  <Button onClick={handleSubmit} disabled={submitting || overriding}>{submitting ? 'Submitting…' : 'Submit'}</Button>
+               <Box style={{ margin: '10px' }}>
+                  <FormActions primaryLabel={isTime ? 'Save time entry' : 'Save charge'} primaryType='button' onPrimary={handleSubmit} primaryDisabled={overriding} busy={submitting} />
                   {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                   {postStatus?.warning && (
                      <Alert severity='info' sx={{ mt: 1 }}>
@@ -439,7 +440,7 @@ export default function EditTransaction({ customerData, setCustomerData, transac
                      disabledReason={
                         !blocked ? null
                            : submitting ? 'Saving this line… Bill anyway is available once the save finishes.'
-                           : savedKey !== null && formKey(selectedItems, currentReason, savedPricing) !== savedKey ? 'You have unsaved changes. Submit or undo them first: Bill anyway acts on the saved version of this line.'
+                           : savedKey !== null && formKey(selectedItems, currentReason, savedPricing) !== savedKey ? 'You have unsaved changes. Save or undo them first: Bill anyway acts on the saved version of this line.'
                            : null
                      }
                      onBilled={response => {

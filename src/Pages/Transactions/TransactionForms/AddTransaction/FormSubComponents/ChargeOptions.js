@@ -23,19 +23,20 @@ export default function ChargeOptions({ customerData, selectedItems, setSelected
             }}
             getOptionLabel={option => (option ? option.general_work_description : '') || ''}
             options={workDescriptions}
-            renderInput={params => <TextField {...params} label='General Work Description' variant='standard' />}
+            renderInput={params => <TextField {...params} label='General Work Description' variant='outlined' />}
          />
          <TextField
             sx={{ width: '100%', maxWidth: 350, marginTop: '10px' }}
-            variant='standard'
+            variant='outlined'
+            size='small'
             label='Work Completed On Job'
             value={detailedJobDescription}
             onChange={e => updateSelectedItems('detailedJobDescription', e.target.value)}
          />
 
          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
-            <TextField variant='standard' sx={{ width: 100 }} type='number' label='Quantity' value={quantity} onChange={e => updateSelectedItems('quantity', e.target.value)} />
-            <TextField variant='standard' sx={{ width: 100 }} type='number' label='Unit Cost' value={unitCost} onChange={e => updateSelectedItems('unitCost', e.target.value)} />
+            <TextField variant='outlined' size='small' sx={{ width: 100 }} type='number' label='Quantity' value={quantity} onChange={e => updateSelectedItems('quantity', e.target.value)} />
+            <TextField variant='outlined' size='small' sx={{ width: 100 }} type='number' label='Unit Cost' value={unitCost} onChange={e => updateSelectedItems('unitCost', e.target.value)} />
          </Stack>
 
          <FormControlLabel control={<Checkbox checked={isTransactionBillable} onChange={e => updateSelectedItems('isTransactionBillable', e.target.checked)} />} label='Billable' />

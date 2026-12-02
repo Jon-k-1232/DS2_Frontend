@@ -56,7 +56,7 @@ test('edit preserves the form and shows the server date refusal', async () => {
    const message = "A write-off can't be dated after today.";
    postEditWriteOff.mockRejectedValue({ response: { status: 400, data: { message } } });
    mount(EditWriteOff);
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save write-off' }));
    expect(await screen.findByRole('alert')).toHaveTextContent(message);
    expect(screen.getByLabelText('Reason For Write Off')).toHaveValue('Courtesy');
 });

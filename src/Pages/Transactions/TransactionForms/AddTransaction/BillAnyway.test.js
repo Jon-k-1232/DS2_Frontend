@@ -58,9 +58,9 @@ const mount = (Component, role) =>
       </context.Provider>
    );
 
-const submitBlocked = async () => {
+const submitBlocked = async save => {
    await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: save, exact: true })));
 };
 
 const overrideSucceeded = id => ({ status: 200, message: 'Transaction updated.', changed: { transactions: [{ transaction_id: id, is_transaction_billable: true }] } });
@@ -79,7 +79,7 @@ const countAnnouncements = () => {
    return { announced, stop: () => window.removeEventListener('transactions:updated', announced) };
 };
 
-describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by a billing rule', (type, Component) => {
+describe.each([['Time', Time, 'Save time entry'], ['Charge', Charge, 'Save charge']])('%s manual entry blocked by a billing rule', (type, Component, save) => {
    // Time is saved only once the submitted business (7) has been read.
    beforeEach(() => entitiesCall.mockResolvedValue({ entities: [{ billing_entity_id: 7, billing_increment_minutes: 6 }] }));
 
@@ -88,7 +88,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       let finish;
       putEditTransaction.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
       mount(Component, 'admin');
-      await submitBlocked();
+      await submitBlocked(save);
       expect(screen.getByText('Not billable: work type “Lunch”.')).toBeVisible();
       fireEvent.click(screen.getByRole('button', { name: 'Bill anyway…' }));
       const dialog = screen.getByRole('dialog', { name: 'Bill this line anyway' });
@@ -118,7 +118,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       postTransaction.mockResolvedValue(blockedResponse(savedRow(type)));
       putEditTransaction.mockRejectedValue({ response: { status: 403, data: { message: 'Only an admin can bill a non-billable work type.' } } });
       mount(Component, 'admin');
-      await submitBlocked();
+      await submitBlocked(save);
       const dialog = await billAnyway('Client asked');
       expect(within(dialog).getByText('Only an admin can bill a non-billable work type.')).toBeVisible();
       expect(putEditTransaction).toHaveBeenCalledTimes(1);
@@ -135,7 +135,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       postTransaction.mockResolvedValue(blockedResponse(savedRow(type)));
       refuse();
       mount(Component, 'admin');
-      await submitBlocked();
+      await submitBlocked(save);
       const dialog = await billAnyway('Client asked');
       expect(within(dialog).getByText(`${message} Job: Pro bono audit is not billable.`)).toBeVisible();
       expect(putEditTransaction).toHaveBeenCalledTimes(1);
@@ -144,7 +144,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
    test('a non-admin sees the reason but no Bill anyway', async () => {
       postTransaction.mockResolvedValue(blockedResponse(savedRow(type)));
       mount(Component, 'manager');
-      await submitBlocked();
+      await submitBlocked(save);
       expect(screen.getByText('Not billable: work type “Lunch”.')).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Bill anyway…' })).not.toBeInTheDocument();
    });
@@ -158,14 +158,14 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       postTransaction.mockResolvedValue({ status: 200, message: 'Transaction created.' });
       reject();
       mount(Component, 'admin');
-      await submitBlocked();
+      await submitBlocked(save);
       expect(screen.getByText('Not saved.')).toBeVisible();
       expect(screen.getByText('Job: Pro bono audit is not billable.')).toBeVisible();
       expect(screen.queryByText('The line was saved as not billable.')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Bill anyway…' })).not.toBeInTheDocument();
 
       // The failed save kept the form values.
-      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: save, exact: true })));
       expect(screen.getByText('Transaction created.')).toBeVisible();
       expect(screen.queryByText('Job: Pro bono audit is not billable.')).not.toBeInTheDocument();
    });
@@ -173,8 +173,8 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
    test('a rejected save leaves an earlier saved line’s Bill anyway in place', async () => {
       postTransaction.mockResolvedValueOnce(blockedResponse(savedRow(type))).mockRejectedValueOnce({ response: { status: 409, data: refusal } });
       mount(Component, 'admin');
-      await submitBlocked();
-      await submitBlocked();
+      await submitBlocked(save);
+      await submitBlocked(save);
       expect(screen.getByText('Job: Pro bono audit is not billable.')).toBeVisible();
       expect(screen.getByText('Not billable: work type “Lunch”.')).toBeVisible();
       expect(screen.getByRole('button', { name: 'Bill anyway…' })).toBeEnabled();
@@ -183,7 +183,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
    test('an unblocked save shows no notice', async () => {
       postTransaction.mockResolvedValue({ status: 200, message: 'Transaction created.', changed: { transactions: [{ transaction_id: 556, is_transaction_billable: true }] } });
       mount(Component, 'admin');
-      await submitBlocked();
+      await submitBlocked(save);
       expect(screen.queryByText(/Not billable:/)).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Bill anyway…' })).not.toBeInTheDocument();
    });
@@ -198,7 +198,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       })));
       putEditTransaction.mockResolvedValue(overrideSucceeded(555));
       mount(Component, 'admin');
-      await submitBlocked();
+      await submitBlocked(save);
       expect(postTransaction.mock.calls[0][0]).toEqual(expect.objectContaining({ entityId: 7, quantity: 1, unitCost: 5, totalTransaction: '5.00', minutes: 60, detailedJobDescription: 'Submitted notes' }));
 
       await billAnyway('Client approved');
@@ -244,7 +244,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       })));
       putEditTransaction.mockResolvedValue(overrideSucceeded(555));
       mount(Component, 'admin');
-      await submitBlocked();
+      await submitBlocked(save);
       expect(postTransaction.mock.calls[0][0]).toEqual(expect.objectContaining({ minutes: 60, quantity: 1 }));
 
       await billAnyway('Client approved');
@@ -261,7 +261,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       });
       putEditTransaction.mockResolvedValue(overrideSucceeded(555));
       mount(Component, 'admin');
-      await submitBlocked();
+      await submitBlocked(save);
       await billAnyway('Client approved');
       expect(fetchSingleTransaction).toHaveBeenCalledWith(123, 555, 9001, 90013);
       expect(putEditTransaction.mock.calls[0][0]).toEqual(expect.objectContaining({ transactionID: 555, minutes: null, quantity: 1.1, timesheetEntryID: 77 }));
@@ -271,7 +271,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       postTransaction.mockResolvedValue(blockedResponse(savedRow(type, { billing_entity_id: null })));
       putEditTransaction.mockResolvedValue(overrideSucceeded(555));
       mount(Component, 'admin');
-      await submitBlocked();
+      await submitBlocked(save);
       expect(postTransaction.mock.calls[0][0].entityId).toBe(7);
       await billAnyway('Client approved');
       expect(putEditTransaction).toHaveBeenCalledTimes(1);
@@ -285,7 +285,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       });
       putEditTransaction.mockResolvedValue(overrideSucceeded(555));
       mount(Component, 'admin');
-      await submitBlocked();
+      await submitBlocked(save);
       await billAnyway('Client approved');
       expect(fetchSingleTransaction).toHaveBeenCalledWith(123, 555, 9001, 90013);
       expect(putEditTransaction).toHaveBeenCalledTimes(1);
@@ -300,7 +300,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       delete withoutRate.unit_cost;
       fetchSingleTransaction.mockResolvedValue({ activeTransactionsData: { transactionData: [withoutRate] } });
       mount(Component, 'admin');
-      await submitBlocked();
+      await submitBlocked(save);
       const dialog = await billAnyway('Client approved');
       expect(fetchSingleTransaction).toHaveBeenCalledTimes(1);
       expect(putEditTransaction).not.toHaveBeenCalled();
@@ -318,7 +318,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
       const { announced, stop } = countAnnouncements();
       try {
          mount(Component, 'admin');
-         await submitBlocked();
+         await submitBlocked(save);
          expect(screen.getByText('Not billable: work type “Lunch”.')).toBeVisible();
          expect(announced).toHaveBeenCalledTimes(1);
 
@@ -329,7 +329,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
 
          // Line B is submitted while A's override is pending; Bill anyway waits for the create.
          fireEvent.click(screen.getByText('Use valid fixture'));
-         await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true, hidden: true })));
+         await act(async () => fireEvent.click(screen.getByRole('button', { name: save, exact: true, hidden: true })));
          expect(postTransaction).toHaveBeenCalledTimes(2);
          expect(screen.getByRole('button', { name: 'Bill anyway…', hidden: true })).toBeDisabled();
          expect(screen.getByText(/Bill anyway is available once the save finishes/)).toBeInTheDocument();
@@ -387,7 +387,7 @@ describe.each([['Time', Time], ['Charge', Charge]])('%s manual entry blocked by 
                <Workspace />
             </context.Provider>
          );
-         await submitBlocked();
+         await submitBlocked(save);
          expect(postTransaction).toHaveBeenCalledTimes(1);
 
          // Another part of the app updates the workspace while the POST is pending.

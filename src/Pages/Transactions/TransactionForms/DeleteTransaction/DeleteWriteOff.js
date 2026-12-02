@@ -3,7 +3,8 @@ import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import deleteConfirmation from './deleteConfirmation';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext, useEffect } from 'react';
-import { Box, Button, Dialog, DialogTitle, DialogContent, DialogActions, Alert } from '@mui/material';
+import { Box, Button, Alert } from '@mui/material';
+import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import WriteOffDetails from './WriteOffDetails';
 import { deleteWriteOff } from '../../../../Services/ApiCalls/DeleteCalls';
 import { formObjectForWriteOffPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
@@ -95,20 +96,20 @@ function DeleteWriteOffForm({ customerData, setCustomerData, writeOffData }) {
             />
 
             <Box style={{ margin: '10px', textAlign: 'center' }}>
-               {!sentLocked && <Button onClick={handleSubmit} disabled={submitting}>Delete Write-off</Button>}
+               {!sentLocked && <Button variant='outlined' color='error' onClick={handleSubmit} disabled={submitting}>Delete write-off</Button>}
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
             </Box>
 
-            <Dialog open={isConfirmationOpen} onClose={handleCancel}>
-               <DialogTitle>Confirmation</DialogTitle>
-               <DialogContent>{deleteConfirmation('write-off', writeoffID, customerID?.display_name, customer_id, writeoffAmount)}</DialogContent>
-               <DialogActions>
-                  <Button onClick={handleCancel}>Cancel</Button>
-                  <Button onClick={handleConfirmation} disabled={submitting} color='error'>
-                     Delete
-                  </Button>
-               </DialogActions>
-            </Dialog>
+            {isConfirmationOpen && (
+               <ConfirmDialog
+                  title='Delete write-off'
+                  description={deleteConfirmation('write-off', writeoffID, customerID?.display_name, customer_id, writeoffAmount, writeoff_date)}
+                  confirmLabel='Delete write-off'
+                  busy={submitting}
+                  onCancel={handleCancel}
+                  onConfirm={handleConfirmation}
+               />
+            )}
          </Box>
       </>
    );

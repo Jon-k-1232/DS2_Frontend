@@ -15,6 +15,7 @@ import { getOpenInvoicesForPayment } from '../../../../../Services/SharedFunctio
 import './Transactions.css';
 import { formatMoney } from '../../../../../Components/Design/gridFormatters';
 import SplitOptionLabel from '../../../../../Components/SplitOptionLabel';
+import { editCardFieldsSx } from '../../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 export default function InitialSelectionOptions({
    customerData,
@@ -133,6 +134,7 @@ export default function InitialSelectionOptions({
 
    const jobAutoCompleteProps = {
       autoCompleteLabel: 'Select Job',
+      variant: 'outlined',
       disabled: !selectedCustomer,
       helperText: !selectedCustomer ? 'Choose a client first' : undefined,
       autoCompleteOptionsList: customerJobs,
@@ -147,6 +149,7 @@ export default function InitialSelectionOptions({
 
    const customerAutoCompleteProps = {
       autoCompleteLabel: 'Select Client',
+      variant: 'outlined',
       autoCompleteOptionsList: clients.rows,
       onSearch:setCustomerSearch,loading:clients.loading,error:clients.error,remote:clients.remote,
       onChangeKey: 'selectedCustomer',
@@ -176,29 +179,33 @@ export default function InitialSelectionOptions({
             {/* Use local dateValue for DatePicker */}
             <DatePicker
                sx={{ width: '100%', maxWidth: 350 }}
-               className='myDatePicker'
+               className='transactionDatePicker'
                required
                label='Select Transaction Date'
                maxDate={page === 'WriteOff' ? dayjs() : undefined}
                value={dateValue}
                onChange={handleDateChange}
-               slotProps={{ textField: { variant: 'outlined' } }}
+               slotProps={{ textField: { variant: 'outlined', size: 'small' } }}
             />
 
             {/* Removed customer suggestion pill per requirements */}
 
-            <AutoCompleteWithDialog dialogTitle='New Client' dialogOpen={customerDialogOpen} setDialogOpen={setCustomerDialogOpen} autoCompleteProps={customerAutoCompleteProps}>
-               {/* NewCustomer is the child form for adding a new customer */}
-               <NewCustomer customerData={customerData} setCustomerData={setCustomerData} />
-            </AutoCompleteWithDialog>
+            {/* variant: 'outlined' in the picker props takes effect once AutoCompleteWithDialog accepts it; until
+                then the picker renders underlined and editCardFieldsSx (which only targets underlined inputs) outlines it. */}
+            <Box sx={editCardFieldsSx}>
+               <AutoCompleteWithDialog dialogTitle='New client' dialogOpen={customerDialogOpen} setDialogOpen={setCustomerDialogOpen} autoCompleteProps={customerAutoCompleteProps}>
+                  {/* NewCustomer is the child form for adding a new customer */}
+                  <NewCustomer customerData={customerData} setCustomerData={setCustomerData} />
+               </AutoCompleteWithDialog>
+            </Box>
 
             {/* Optionally show the job autocomplete if it's not certain pages */}
             {page !== 'Retainer' && page !== 'WriteOff' && page !== 'Payment' && (
                <Stack direction='row' alignItems='center' spacing={0.5} sx={{ width: '100%', maxWidth: 350 }}>
-                  <Box sx={{ flex: 1 }}>
+                  <Box sx={{ flex: 1, ...editCardFieldsSx }}>
                      <AutoCompleteWithDialog
                         key={jobScope}
-                        dialogTitle='New Job'
+                        dialogTitle='New job'
                         dialogOpen={jobDialogOpen}
                         setDialogOpen={setJobDialogOpen}
                         autoCompleteProps={jobAutoCompleteProps}
@@ -254,7 +261,7 @@ export default function InitialSelectionOptions({
                      )}
                      options={openInvoices}
                      noOptionsText={invoiceEmptyText}
-                     renderInput={params => <TextField {...params} label='Select Invoice For Invoice Payment' variant='standard' helperText={selectedItems.entityId ? invoicePickerHint : invoiceEmptyText} />}
+                     renderInput={params => <TextField {...params} label='Select Invoice For Invoice Payment' variant='outlined' helperText={selectedItems.entityId ? invoicePickerHint : invoiceEmptyText} />}
                   />
 
                   <Autocomplete
@@ -278,7 +285,7 @@ export default function InitialSelectionOptions({
                         <TextField
                            {...params}
                            label='(Optional) Select Job for Invoice Payment'
-                           variant='standard'
+                           variant='outlined'
                            helperText={selectedCustomer ? 'Optionally select a job on the selected invoice to make a job-specific payment' : 'Choose a client first'}
                         />
                      )}
@@ -296,7 +303,7 @@ export default function InitialSelectionOptions({
                      onChange={(event, value) => handleAutocompleteChange('selectedTeamMember', value)}
                      getOptionLabel={option => option.user_name || option.display_name || ''}
                      options={activeUsers || []}
-                     renderInput={params => <TextField {...params} label='Select Team Member' variant='standard' />}
+                     renderInput={params => <TextField {...params} label='Select Team Member' variant='outlined' />}
                   />
                </Box>
             )}
