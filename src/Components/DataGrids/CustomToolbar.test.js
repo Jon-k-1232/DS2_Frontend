@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { DataGrid } from '@mui/x-data-grid';
 import CustomToolbar from './CustomToolbar';
@@ -47,6 +48,30 @@ it('drops the legacy Cancel row while a FormActions is mounted, and FormActions 
    expect(dialogButtons(dialog)).toEqual(['Cancel', 'Save thing']);
    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+it('shows the buttons once, only in DialogActions, and mounts a stateful extra once', () => {
+   const save = jest.fn(event => event.preventDefault());
+   const mounts = jest.fn();
+   const Extra = () => {
+      const [count] = useState(0);
+      useEffect(() => { mounts(); }, []);
+      return <span>Extra {count}</span>;
+   };
+   renderGrid(() => (
+      <form onSubmit={save}><FormActions primaryLabel='Save thing' extra={<Extra />} /></form>
+   ));
+   const dialog = openAddDialog();
+   expect(dialogButtons(dialog)).toEqual(['Cancel', 'Save thing']);
+   const actions = dialog.querySelector('.MuiDialogActions-root');
+   expect(within(actions).getAllByRole('button')).toHaveLength(2);
+   expect(dialog.querySelector('.MuiDialogContent-root').querySelectorAll('button')).toHaveLength(0);
+   expect(within(dialog).getAllByText('Extra 0')).toHaveLength(1);
+   expect(mounts).toHaveBeenCalledTimes(1);
+
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Save thing' }));
+   expect(save).toHaveBeenCalledTimes(1);
+   expect(mounts).toHaveBeenCalledTimes(1);
 });
 
 it('renders a registered FormActions in DialogActions, outside the scrolling content, and still submits the form', () => {
