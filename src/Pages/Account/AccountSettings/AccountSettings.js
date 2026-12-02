@@ -16,13 +16,14 @@ const SettingsCard = ({ title, children }) => (
 export default function AccountSettings({ customerData, setCustomerData }) {
    const { accountID, userID } = useContext(context).loggedInUser;
 
-   const [accountInformation, setAccountInformation] = useState({});
+   const [accountInformation, setAccountInformation] = useState(null);
+   const [logoLoadFailed, setLogoLoadFailed] = useState(false);
 
    useEffect(() => {
       const getAccountInformation = async () => {
          const accountInfo = await fetchAccountInformation(accountID, userID);
-         if (accountInfo.status !== 200) {
-            console.log('Error getting account information');
+         if (accountInfo?.status !== 200 || !accountInfo.account?.accountData) {
+            setLogoLoadFailed(true);
          } else {
             setAccountInformation(accountInfo.account.accountData);
          }
@@ -43,6 +44,7 @@ export default function AccountSettings({ customerData, setCustomerData }) {
                <UpdateAccountAddress />
             </SettingsCard>
             <SettingsCard title='Logo'>
+               {logoLoadFailed && <Typography>Could not load logo</Typography>}
                <AccountLogo accountInformation={accountInformation} />
             </SettingsCard>
          </Box>

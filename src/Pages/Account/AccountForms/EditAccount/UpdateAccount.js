@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { Stack, Button, Alert, TextField, Autocomplete, Box, Input } from '@mui/material';
+import { Stack, Button, Alert, TextField, Autocomplete, Box } from '@mui/material';
 import { putUpdateAccount } from '../../../../Services/ApiCalls/PutCalls';
 import { fetchAccountInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../../App';
@@ -63,7 +63,6 @@ export default function UpdateAccount() {
    const [accountData, setAccountData] = useState(null);
    const [loadError, setLoadError] = useState(null);
    const [saving, setSaving] = useState(false);
-   const [logoPreview, setLogoPreview] = useState(null);
 
    const load = async (isCancelled = () => false) => {
       setLoadError(null);
@@ -113,11 +112,6 @@ export default function UpdateAccount() {
       } finally {
          setSaving(false);
       }
-   };
-
-   const handleFileChange = e => {
-      if (!e.target.files?.[0]) return;
-      setLogoPreview(URL.createObjectURL(e.target.files[0]));
    };
 
    if (loadError) return <Alert severity='error'>{loadError}</Alert>;
@@ -174,15 +168,6 @@ export default function UpdateAccount() {
             value={accountData.template}
             onChange={(e, newValue) => updateAccountData('template', newValue)}
          />
-
-         <Box>
-            <Button color='primary' component='label' htmlFor='upload-logo' disabled={saving}>
-               Upload Logo
-               <Input sx={{ display: 'none' }} id='upload-logo' type='file' accept='.jpeg, .jpg, .png' disabled={saving} onChange={handleFileChange} />
-            </Button>
-         </Box>
-
-         <Box>{logoPreview && <img src={logoPreview} alt='logo preview' style={{ width: '100px', height: '100px', border: '1px solid #02ab55', borderRadius: '10px' }} />}</Box>
 
          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
             <Button onClick={handleSubmit} disabled={saving}>

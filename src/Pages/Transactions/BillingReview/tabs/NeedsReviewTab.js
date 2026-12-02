@@ -584,7 +584,6 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                         <TableCell sx={{ minWidth: 200 }}>
                            <TableSortLabel {...sortHeaderProps('customer')}>Client</TableSortLabel>
                         </TableCell>
-                        <TableCell sx={{ minWidth: 140 }}>Job</TableCell>
                         <TableCell sx={{ minWidth: 180 }}>
                            <TableSortLabel {...sortHeaderProps('work_description')}>Work Description</TableSortLabel>
                         </TableCell>
@@ -595,8 +594,6 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                         <TableCell align='right' sx={{ minWidth: 80 }}>
                            <TableSortLabel {...sortHeaderProps('hours')}>Hours</TableSortLabel>
                         </TableCell>
-                        <TableCell align='right' sx={{ minWidth: 100 }}>Total</TableCell>
-                        <TableCell sx={{ minWidth: 110 }}>Billable</TableCell>
                         <TableCell sx={{ minWidth: 140 }}>
                            <TableSortLabel {...sortHeaderProps('employee')}>Employee</TableSortLabel>
                         </TableCell>
@@ -633,8 +630,6 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                               <TableCell sx={{ whiteSpace: 'nowrap' }}>{_formatDay(r.date)}</TableCell>
                               <TableCell>{r.entity || NA}</TableCell>
                               <TableCell>{customerLabel}</TableCell>
-                              {/* Job — held entries don't have a job until applied */}
-                              <TableCell>{NA}</TableCell>
                               <TableCell>{r.suggested_work_description || r.category || NA}</TableCell>
                               <TableCell sx={{ maxWidth: 280 }}>
                                  {r.notes ? (
@@ -652,10 +647,6 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                                  {r.hold_reason === 'no_matching_job' && <NoMatchingJobSuggestions entry={r} employees={employees} onPosted={onPosted} />}
                               </TableCell>
                               <TableCell align='right'>{hours != null ? hours : NA}</TableCell>
-                              {/* Total — no billing rate locked in until apply */}
-                              <TableCell align='right'>{NA}</TableCell>
-                              {/* Billable — decided at apply time */}
-                              <TableCell>{NA}</TableCell>
                               <TableCell>{r.employee_name || NA}</TableCell>
                               <TableCell>
                                  {r.timesheet_name ? (
