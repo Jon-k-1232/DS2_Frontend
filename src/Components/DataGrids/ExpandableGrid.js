@@ -54,7 +54,7 @@ const ExpandableGrid = ({
       // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [treeGrid, displayColumnNames && displayColumnNames.join(','), oneBusiness]);
 
-   const { columnVisibility, defaultExportIds } = useColumnVisibility(columns, initiallyHiddenColumns);
+   const { columnVisibility, columnVisibilityModel, defaultExportIds } = useColumnVisibility(columns, initiallyHiddenColumns);
 
    const gridProps = {
       density: 'compact',
@@ -127,7 +127,7 @@ const ExpandableGrid = ({
       return withSentLockColumn(getDynamicColumnWidths(flattenedData, formatted), flattenedData);
    }, [columns, columnOverrides, expandColumn, flattenedData]);
 
-   const visibleColumns = dynamicColumns.filter(column => columnVisibility.columnVisibilityModel[column.field] !== false);
+   const visibleColumns = dynamicColumns.filter(column => columnVisibilityModel[column.field] !== false);
    const expanderField = visibleColumns.find(column => column.field === expandColumn)?.field
       ?? visibleColumns[0]?.field;
 

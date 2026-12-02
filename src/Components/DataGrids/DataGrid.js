@@ -91,7 +91,7 @@ const DataGridTable = ({
          }
       },
       // v6 reads the page size from the pagination model; a top-level `pageSize` is ignored.
-      initialState: { pagination: { paginationModel: { pageSize, page: 0 } } },
+      initialState: { ...columnVisibility.initialState, pagination: { paginationModel: { pageSize, page: 0 } } },
       pageSizeOptions: [...new Set([pageSize, 25, 50, 100])].sort((a, b) => a - b),
       getRowId: row => row.id,
       getCellClassName: params => (matchingField(enableColumnsOnClick, params.field) || enableSingleRowClick ? 'clickable-column' : '')

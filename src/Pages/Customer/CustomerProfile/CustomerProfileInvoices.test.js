@@ -39,17 +39,23 @@ beforeEach(() => jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockRetur
 afterEach(() => jest.restoreAllMocks());
 
 test('offers both hidden invoice IDs, with the expand control on the invoice number', () => {
-   mount();
+   const statements = data => <MemoryRouter><CustomerProfileInvoices profileData={data} /></MemoryRouter>;
+   const { rerender } = render(statements(profileData));
    // The first header is the checkbox column and has no text.
    const headers = screen.getAllByRole('columnheader').map(header => header.textContent).filter(Boolean);
    expect(headers).toEqual(['Invoice number']);
    fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
-   for (const name of ['Customer invoice id', 'Parent invoice id']) {
+   const ids = ['Customer invoice id', 'Parent invoice id'];
+   for (const name of ids) {
       const toggle = screen.getByRole('checkbox', { name });
       expect(toggle).not.toBeChecked();
       fireEvent.click(toggle);
+      expect(screen.getByRole('checkbox', { name })).toBeChecked();
+      expect(screen.getByRole('columnheader', { name })).toBeVisible();
    }
    fireEvent.keyDown(screen.getByRole('checkbox', { name: 'Parent invoice id' }), { key: 'Escape' });
+   rerender(statements({ ...profileData, customerInvoiceData: { ...profileData.customerInvoiceData } }));
+   for (const name of ids) expect(screen.getByRole('columnheader', { name })).toBeVisible();
    const cell = screen.getByRole('cell', { name: /INV-7/ });
    expect(cell).toHaveAttribute('data-field', 'invoice_number');
    fireEvent.click(within(cell).getByRole('button', { name: 'Expand row' }));

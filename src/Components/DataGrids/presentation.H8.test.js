@@ -1,4 +1,4 @@
-import {fireEvent,render,screen,waitFor,within} from '@testing-library/react';
+import {act,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import {MemoryRouter} from 'react-router-dom';
 import DataGrid from './DataGrid';
 import PaginationGrid from './PaginationGrid';
@@ -41,7 +41,7 @@ for(const [name,Grid] of [['simple',DataGrid],['paginated',PaginationGrid]]){
   expect(screen.queryByText('33')).not.toBeInTheDocument();
  });
  test(`${name} grid offers every ID in the Columns menu with the original value`,async()=>{
-  mount();
+  const view=mount();
   await screen.findByText('INV-9');
   fireEvent.click(screen.getByRole('button',{name:'Select columns'}));
   for(const [label,value] of [['Client ID','33'],['Billing entity ID','900101'],['ID','1'],['Created by user ID','44']]){
@@ -51,12 +51,35 @@ for(const [name,Grid] of [['simple',DataGrid],['paginated',PaginationGrid]]){
    expect(await screen.findByRole('columnheader',{name:label})).toBeInTheDocument();
    expect(screen.getByRole('cell',{name:value})).toBeInTheDocument();
   }
+  fireEvent.click(screen.getByRole('checkbox',{name:'Display name'}));
+  view.rerender(<MemoryRouter><Grid tableData={{rows,columns:[...columns,{field:'receipt_id'}]}}/></MemoryRouter>);
+  expect(screen.getByRole('checkbox',{name:'Client ID'})).toBeChecked();
+  expect(screen.getByRole('checkbox',{name:'Receipt ID'})).not.toBeChecked();
+  expect(headers()).toContain('Client ID');
+  expect(headers()).not.toContain('Display name');
  });
 }
 
-test('Print includes the original columns and ID values, then restores the hidden IDs', async()=>{
- render(<MemoryRouter><DataGrid tableData={{rows,columns}} initiallyHiddenColumns={['created_by_user_id']}/></MemoryRouter>);
- expect(headers()).not.toContain('Client ID');
+test('the last Columns-panel action wins when React batches visibility changes',()=>{
+ render(<MemoryRouter><DataGrid tableData={{rows,columns}}/></MemoryRouter>);
+ fireEvent.click(screen.getByRole('button',{name:'Select columns'}));
+ const show=screen.getByRole('button',{name:/show all/i});
+ const hide=screen.getByRole('button',{name:/hide all/i});
+ act(()=>{
+  show.click();
+  hide.click();
+ });
+ expect(screen.getByRole('checkbox',{name:'Client ID'})).not.toBeChecked();
+ expect(screen.queryByRole('columnheader',{name:'Client ID'})).not.toBeInTheDocument();
+});
+
+test.each([
+ ['present at mount',false],
+ ['loaded after mount',true],
+])('Print twice with columns %s includes the original fields and restores hidden IDs', async(_label,loadAfterMount)=>{
+ const grid=tableData=><MemoryRouter><DataGrid tableData={tableData} initiallyHiddenColumns={['created_by_user_id']}/></MemoryRouter>;
+ const view=render(grid(loadAfterMount?{rows:[],columns:[]}:{rows,columns}));
+ if(loadAfterMount)view.rerender(grid({rows,columns}));
  // MUI removes its print frame after copying the grid into it.
  const remove=document.body.removeChild.bind(document.body);
  const printed=[];
@@ -69,6 +92,9 @@ test('Print includes the original columns and ID values, then restores the hidde
  });
  try{
   for(let i=0;i<2;i++){
+   if(loadAfterMount)view.rerender(grid({rows,columns:[...columns]}));
+   expect(screen.getByText('INV-9')).toBeVisible();
+   expect(headers()).not.toContain('Client ID');
    fireEvent.click(screen.getByRole('button',{name:'Export'}));
    fireEvent.click(await screen.findByRole('menuitem',{name:'Print'}));
    await waitFor(()=>expect(printed[i]).toEqual([

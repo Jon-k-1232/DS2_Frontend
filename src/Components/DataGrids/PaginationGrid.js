@@ -150,7 +150,7 @@ const DataGridTable = ({
       getRowId: deriveRowId,
       // v6 reads the page size from the pagination model, not a top-level `pageSize`. A server grid's model is
       // controlled by its caller; a client grid starts with the page size this wrapper intends.
-      ...(useClientPagination ? { initialState: { pagination: { paginationModel: { pageSize: pageSize || 10, page: 0 } } } } : {}),
+      ...(useClientPagination ? { initialState: { ...columnVisibility.initialState, pagination: { paginationModel: { pageSize: pageSize || 10, page: 0 } } } } : {}),
       pageSizeOptions: [...new Set([pageSize || 10, 5, 10, 20, 25, 50, 100])].sort((a, b) => a - b),
       loading
    };
