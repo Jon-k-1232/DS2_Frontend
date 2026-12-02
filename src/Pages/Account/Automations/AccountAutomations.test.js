@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AccountAutomations from './AccountAutomations';
 import { context } from '../../../App';
 import { fetchAccountAutomations } from '../../../Services/ApiCalls/FetchCalls';
@@ -16,10 +16,15 @@ beforeEach(() => jest.clearAllMocks());
 describe('reminder recipients', () => {
    const allSwitch = () => screen.getByRole('checkbox', { name: 'Send to all active users with email addresses' });
    const notSaved = /Not saved\. Pick at least one person, or choose All active users/;
-   const removeOnlyRecipient = () => act(async () => fireEvent.click(screen.getByTestId('CancelIcon')));
+   const removeOnlyRecipient = async () => {
+      fireEvent.click(screen.getByTestId('CancelIcon'));
+      await screen.findByRole('alert');
+   };
    const pick = async name => {
+      const saves = updateAccountAutomationSetting.mock.calls.length;
       fireEvent.mouseDown(screen.getByLabelText('Select specific recipients'));
-      await act(async () => fireEvent.click(screen.getByRole('option', { name })));
+      fireEvent.click(screen.getByRole('option', { name }));
+      await waitFor(() => expect(updateAccountAutomationSetting.mock.calls.length).toBeGreaterThan(saves));
    };
    const savedPayloads = () => updateAccountAutomationSetting.mock.calls.map(call => call[2]);
 
@@ -27,7 +32,7 @@ describe('reminder recipients', () => {
       fetchAccountAutomations.mockResolvedValue({
          status: 200,
          automations: [{ key: 'reminder', label: 'Weekly reminder', description: 'Reminds staff.', isEnabled: false, recipientUserIds }],
-         availableUsers: [{ userId: 1, displayName: 'Alex' }, { userId: 2, displayName: 'Blair' }]
+         availableUsers: [{ userId: 1, displayName: 'Alex', email: 'alex@example.test' }, { userId: 2, displayName: 'Blair', email: 'blair@example.test' }, { userId: 3, displayName: 'Casey' }]
       });
       updateAccountAutomationSetting.mockImplementation(async (accountID, userID, payload) => ({
          status: 200,
@@ -47,6 +52,31 @@ describe('reminder recipients', () => {
       expect(screen.queryByText(notSaved)).not.toBeInTheDocument();
    });
 
+   test('the specific-recipients picker is disabled while Send to all is on, and enabled once it is off', async () => {
+      await mount([]);
+      expect(screen.getByLabelText('Select specific recipients')).toBeDisabled();
+      fireEvent.click(allSwitch());
+      await waitFor(() => expect(screen.getByLabelText('Select specific recipients')).toBeEnabled());
+   });
+
+   test('a user without an email address is not offered as a recipient', async () => {
+      await mount([1]);
+      fireEvent.mouseDown(screen.getByLabelText('Select specific recipients'));
+      expect(screen.getByRole('option', { name: /Blair/ })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /Casey/ })).not.toBeInTheDocument();
+   });
+
+   test('a saved recipient without an email address stays a removable chip but is not offered in the list', async () => {
+      await mount([1, 3]);
+      expect(screen.getByText('Casey')).toBeInTheDocument();
+      fireEvent.mouseDown(screen.getByLabelText('Select specific recipients'));
+      expect(screen.getByRole('option', { name: /Blair/ })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /Casey/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getAllByTestId('CancelIcon')[1]);
+      await waitFor(() => expect(savedPayloads()).toEqual([{ automationKey: 'reminder', recipientUserIds: [1] }]));
+      expect(screen.queryByText('Casey')).not.toBeInTheDocument();
+   });
+
    test('removing the last named recipient saves nothing and asks for a choice', async () => {
       await mount([1]);
       await removeOnlyRecipient();
@@ -58,9 +88,9 @@ describe('reminder recipients', () => {
 
    test('turning All active users off with nobody picked saves nothing until a person is picked', async () => {
       await mount([]);
-      await act(async () => fireEvent.click(allSwitch()));
+      fireEvent.click(allSwitch());
+      expect(await screen.findByRole('alert')).toHaveTextContent(notSaved);
       expect(updateAccountAutomationSetting).not.toHaveBeenCalled();
-      expect(screen.getByRole('alert')).toHaveTextContent(notSaved);
 
       await pick(/Blair/);
       expect(savedPayloads()).toEqual([{ automationKey: 'reminder', recipientUserIds: [2] }]);
@@ -70,8 +100,8 @@ describe('reminder recipients', () => {
    test('turning the reminder on keeps the unsaved choice and sends no recipients', async () => {
       await mount([1]);
       await removeOnlyRecipient();
-      await act(async () => fireEvent.click(screen.getByRole('checkbox', { name: 'Weekly reminder automation toggle' })));
-      expect(savedPayloads()).toEqual([{ automationKey: 'reminder', isEnabled: true }]);
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Weekly reminder automation toggle' }));
+      await waitFor(() => expect(savedPayloads()).toEqual([{ automationKey: 'reminder', isEnabled: true }]));
       expect(allSwitch()).not.toBeChecked();
       expect(screen.getByRole('alert')).toHaveTextContent(notSaved);
    });
@@ -79,9 +109,9 @@ describe('reminder recipients', () => {
    test('choosing All active users explicitly saves an empty list', async () => {
       await mount([1]);
       await removeOnlyRecipient();
-      await act(async () => fireEvent.click(allSwitch()));
-      expect(savedPayloads()).toEqual([{ automationKey: 'reminder', recipientUserIds: [] }]);
-      expect(allSwitch()).toBeChecked();
+      fireEvent.click(allSwitch());
+      await waitFor(() => expect(savedPayloads()).toEqual([{ automationKey: 'reminder', recipientUserIds: [] }]));
+      await waitFor(() => expect(allSwitch()).toBeChecked());
       expect(screen.queryByText(notSaved)).not.toBeInTheDocument();
    });
 

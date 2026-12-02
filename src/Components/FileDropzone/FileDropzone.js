@@ -1,6 +1,6 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useId, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Box, Button, Typography, Stack } from '@mui/material';
+import { Box, Button, ButtonBase, Typography, Stack } from '@mui/material';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile';
@@ -32,6 +32,7 @@ const FileDropzone = ({
    const [isDragging, setIsDragging] = useState(false);
    const dragCounterRef = useRef(0);
    const inputRef = useRef(null);
+   const zoneId = useId();
 
    const normalizedExtensions = useMemo(() => normalizeExtensions(acceptExtensions), [acceptExtensions]);
 
@@ -209,6 +210,10 @@ const FileDropzone = ({
       );
    }
 
+   // One native button spans the dashed box, so there is a single tab stop and
+   // Enter/Space/click all arrive as one click. "Browse Files" is its visible
+   // label; the title and helper text are read as its description. The hidden
+   // file input sits beside the button, not inside it.
    return (
       <Box>
          <Box
@@ -221,8 +226,6 @@ const FileDropzone = ({
                border: '2px dashed',
                borderColor: disabled ? 'grey.400' : isDragging ? 'primary.main' : 'grey.500',
                borderRadius: 2,
-               p: 6,
-               textAlign: 'center',
                backgroundColor: disabled ? 'action.disabledBackground' : isDragging ? 'action.hover' : 'background.default',
                transition: theme => theme.transitions.create(['border-color', 'background-color'], {
                   duration: theme.transitions.duration.shortest
@@ -230,25 +233,57 @@ const FileDropzone = ({
                cursor: disabled ? 'not-allowed' : 'pointer'
             }}
          >
-            <CloudUploadIcon color={isDragging ? 'primary' : 'disabled'} sx={{ fontSize: 48, mb: 2 }} />
-            <Typography variant='subtitle1' sx={{ mb: 1 }}>
-               {label || 'Drag and drop files here'}
-            </Typography>
-            <Typography variant='body2' color='text.secondary'>
-               {helperText || `Accepted formats: ${defaultAcceptedText(normalizedExtensions)}`}
-            </Typography>
-            <Button variant='outlined' sx={{ mt: 3 }} onClick={handleBrowseClick} disabled={disabled}>
-               Browse Files
-            </Button>
-            <input
-               ref={inputRef}
-               type='file'
-               style={{ display: 'none' }}
-               onChange={handleInputChange}
+            <ButtonBase
+               type='button'
+               onClick={handleBrowseClick}
                disabled={disabled}
-               accept={normalizedExtensions.map(ext => `*${ext}`).join(',')}
-            />
+               aria-label='Browse Files'
+               aria-describedby={`${zoneId}-title ${zoneId}-help`}
+               sx={{
+                  display: 'block',
+                  width: '100%',
+                  p: 6,
+                  textAlign: 'center',
+                  borderRadius: 'inherit',
+                  '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 }
+               }}
+            >
+               <CloudUploadIcon color={isDragging ? 'primary' : 'disabled'} sx={{ fontSize: 48, mb: 2 }} />
+               <Typography id={`${zoneId}-title`} component='span' variant='subtitle1' sx={{ display: 'block', mb: 1 }}>
+                  {label || 'Drag and drop files here'}
+               </Typography>
+               <Typography id={`${zoneId}-help`} component='span' variant='body2' color='text.secondary' sx={{ display: 'block' }}>
+                  {helperText || `Accepted formats: ${defaultAcceptedText(normalizedExtensions)}`}
+               </Typography>
+               <Typography
+                  component='span'
+                  variant='button'
+                  color={disabled ? 'text.disabled' : 'primary'}
+                  sx={{
+                     display: 'inline-block',
+                     mt: 3,
+                     px: 2,
+                     py: 0.75,
+                     border: '1px solid',
+                     borderColor: disabled ? 'action.disabled' : 'primary.main',
+                     borderRadius: 1
+                  }}
+               >
+                  Browse Files
+               </Typography>
+            </ButtonBase>
          </Box>
+         <input
+            ref={inputRef}
+            type='file'
+            data-testid='file-dropzone-input'
+            aria-hidden='true'
+            tabIndex={-1}
+            style={{ display: 'none' }}
+            onChange={handleInputChange}
+            disabled={disabled}
+            accept={normalizedExtensions.map(ext => `*${ext}`).join(',')}
+         />
       </Box>
    );
 };

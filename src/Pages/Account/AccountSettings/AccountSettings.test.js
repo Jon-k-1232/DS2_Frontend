@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import AccountSettings from './AccountSettings';
 import { fetchAccountInformation } from '../../../Services/ApiCalls/FetchCalls';
 import { putUpdateAccountAddress } from '../../../Services/ApiCalls/PutCalls';
@@ -54,7 +54,7 @@ test('the six Address fields are small outlined inputs that keep their types and
       ['Street Address', 'text', '1 Test Street', '2 Test Street'],
       ['City', 'text', 'Testville', 'Newtown'],
       ['State', 'text', 'TS', 'NS'],
-      ['Zip', 'number', '12345', '54321'],
+      ['Zip', 'text', '12345', '54321'],
       ['Phone', 'tel', '555-0100', '555-0199'],
       ['Email', 'email', 'before@example.test', 'after@example.test']
    ];
@@ -80,4 +80,72 @@ test('the six Address fields are small outlined inputs that keep their types and
       account_phone: '555-0199',
       account_email: 'after@example.test'
    });
+});
+
+const addressAccount = {
+   status: 200,
+   account: { accountData: { account_info_id: 1, account_name: 'TEST FIXTURE ACCOUNT', account_street: '1 Test Street', account_state: 'TS', account_zip: '12345' } }
+};
+
+test('a saved address keeps its values, disables Save while saving and takes ZIP+4', async () => {
+   fetchAccountInformation.mockResolvedValue(addressAccount);
+   let finish;
+   putUpdateAccountAddress.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+   render(<AccountSettings />);
+   const address = within(screen.getByRole('region', { name: 'Address' }));
+   await address.findByDisplayValue('1 Test Street');
+   const zip = address.getByLabelText('Zip');
+   expect(zip).toHaveAttribute('inputmode', 'numeric');
+   expect(zip).toHaveAttribute('maxlength', '10');
+   fireEvent.change(zip, { target: { value: '12345-6789' } });
+   const state = address.getByLabelText('State');
+   fireEvent.change(state, { target: { value: 'Ontario' } });
+   const save = address.getByRole('button', { name: 'Submit' });
+   fireEvent.click(save);
+   fireEvent.click(save);
+   expect(putUpdateAccountAddress).toHaveBeenCalledTimes(1);
+   expect(address.getByRole('button', { name: 'Saving...' })).toBeDisabled();
+   finish({ status: 200, message: 'Address saved.' });
+   expect(await address.findByText('Address saved.')).toBeInTheDocument();
+   expect(address.getByLabelText('Street Address')).toHaveValue('1 Test Street');
+   expect(address.getByLabelText('Zip')).toHaveValue('12345-6789');
+   expect(state).toHaveValue('Ontario');
+   expect(address.getByRole('button', { name: 'Submit' })).toBeEnabled();
+});
+
+test('the first save\'s confirmation timer does not erase the error of a later failed save', async () => {
+   jest.useFakeTimers();
+   try {
+      fetchAccountInformation.mockResolvedValue(addressAccount);
+      putUpdateAccountAddress
+         .mockResolvedValueOnce({ status: 200, message: 'Address saved.' })
+         .mockRejectedValueOnce(new Error('Network Error'));
+      render(<AccountSettings />);
+      const address = within(screen.getByRole('region', { name: 'Address' }));
+      await address.findByDisplayValue('1 Test Street');
+
+      fireEvent.click(address.getByRole('button', { name: 'Submit' }));
+      expect(await address.findByText('Address saved.')).toBeInTheDocument();
+      fireEvent.click(address.getByRole('button', { name: 'Submit' }));
+      expect(await address.findByText('Network Error')).toBeInTheDocument();
+
+      act(() => {
+         jest.advanceTimersByTime(5000);
+      });
+      expect(address.getByText('Network Error')).toBeInTheDocument();
+   } finally {
+      jest.useRealTimers();
+   }
+});
+
+test('a failed address save shows the error and re-enables Save', async () => {
+   fetchAccountInformation.mockResolvedValue(addressAccount);
+   putUpdateAccountAddress.mockRejectedValue(new Error('Network Error'));
+   render(<AccountSettings />);
+   const address = within(screen.getByRole('region', { name: 'Address' }));
+   await address.findByDisplayValue('1 Test Street');
+   fireEvent.click(address.getByRole('button', { name: 'Submit' }));
+   expect(await address.findByText('Network Error')).toBeInTheDocument();
+   expect(address.getByRole('button', { name: 'Submit' })).toBeEnabled();
+   expect(address.getByLabelText('Street Address')).toHaveValue('1 Test Street');
 });

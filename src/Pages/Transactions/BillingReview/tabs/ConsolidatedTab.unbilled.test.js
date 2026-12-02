@@ -191,7 +191,7 @@ test('a failed entity lookup has its own Retry and leaves the loaded work visibl
    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
    expect(screen.getByText('Older unbilled client')).toBeInTheDocument();
    expect(requests('/billing-review/weekly/')).toHaveLength(1);
-   fireEvent.mouseDown(screen.getByText('Entity', { selector: 'label' }).parentElement.querySelector('[aria-haspopup="listbox"]'));
+   fireEvent.mouseDown(screen.getByText('Tracker business', { selector: 'label' }).parentElement.querySelector('[aria-haspopup="listbox"]'));
    expect(await screen.findByRole('option', { name: 'Recovered entity' })).toBeInTheDocument();
 });
 

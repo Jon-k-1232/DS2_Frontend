@@ -46,4 +46,15 @@ it('shows the original record ID and details when it has no date of its own',asy
  expect(screen.queryByText(/\[object Object\]/)).not.toBeInTheDocument();
 });
 
+it('labels the Record kind choices in words and still sends the stored kind',async()=>{
+ draw();await screen.findByRole('button',{name:'Review #3'});why();
+ const kind=screen.getByLabelText('Record kind');
+ fireEvent.mouseDown(kind);
+ expect(within(screen.getByRole('listbox')).getAllByRole('option').map(o=>o.textContent)).toEqual(['Work entry','Payment','Write-off','Retainer','Receipt']);
+ fireEvent.click(screen.getByRole('option',{name:'Write-off'}));
+ fireEvent.change(screen.getByLabelText('Record ID'),{target:{value:'22'}});
+ fireEvent.click(screen.getByRole('button',{name:'Flag possible duplicate'}));
+ await waitFor(()=>expect(duplicatesCall).toHaveBeenCalledWith(expect.objectContaining({operation:'flag',body:expect.objectContaining({kind:'writeoff',recordId:'22'})})));
+});
+
 it('shows client and reviewer names instead of raw IDs',async()=>{draw();expect(await screen.findByText('Ada Admin')).toBeVisible();expect(screen.getByText(/Client Nine/)).toBeVisible();expect(screen.queryByText(/User 2/)).not.toBeInTheDocument();});

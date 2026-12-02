@@ -18,7 +18,7 @@ export default function AccessSelections({ selectedItems, setSelectedItems }) {
             size='small'
             value={accessLevel}
             onChange={(event, newValue) => setSelectedItems(otherItems => ({ ...otherItems, accessLevel: newValue }))}
-            isOptionEqualToValue={(option, value) => option === value || value === ''} // Accept empty string
+            isOptionEqualToValue={(option, value) => option === value}
             options={accessLevels || []}
             sx={{ width: 350 }}
             renderInput={params => <TextField {...params} label='Access Level' variant='standard' />}

@@ -1,6 +1,7 @@
 import { Stack, TextField } from '@mui/material';
 
-export default function CustomerNameForm({ selectedItems, setSelectedItems }) {
+// errors is optional ({ customerBusinessName, customerFirstName, customerLastName } -> message).
+export default function CustomerNameForm({ selectedItems, setSelectedItems, errors = {} }) {
   const { customerFirstName, customerLastName, customerBusinessName, isCommercialCustomer } = selectedItems;
 
   return (
@@ -13,6 +14,8 @@ export default function CustomerNameForm({ selectedItems, setSelectedItems }) {
               variant='standard'
               label='Business Name'
               value={customerBusinessName}
+              error={Boolean(errors.customerBusinessName)}
+              helperText={errors.customerBusinessName}
               onChange={e => setSelectedItems(otherItems => ({ ...otherItems, customerBusinessName: e.target.value }))}
             />
           </Stack>
@@ -24,6 +27,8 @@ export default function CustomerNameForm({ selectedItems, setSelectedItems }) {
             variant='standard'
             label='First Name'
             value={customerFirstName}
+            error={Boolean(errors.customerFirstName)}
+            helperText={errors.customerFirstName}
             onChange={e => setSelectedItems(otherItems => ({ ...otherItems, customerFirstName: e.target.value }))}
           />
 
@@ -32,6 +37,8 @@ export default function CustomerNameForm({ selectedItems, setSelectedItems }) {
             variant='standard'
             label='Last Name'
             value={customerLastName}
+            error={Boolean(errors.customerLastName)}
+            helperText={errors.customerLastName}
             onChange={e => setSelectedItems(otherItems => ({ ...otherItems, customerLastName: e.target.value }))}
           />
         </Stack>

@@ -54,7 +54,7 @@ test('keeps the less-used filters behind "More filters", still applied and count
    mount();
    await screen.findByText('Dated work');
    for (const label of ['Date from', 'Date to', 'Notes contains']) expect(screen.getByLabelText(label)).toBeInTheDocument();
-   for (const label of ['Entity', 'Hold reason', 'Employee']) expect(screen.getByText(label, { selector: 'label' })).toBeInTheDocument();
+   for (const label of ['Tracker business', 'Hold reason', 'Employee']) expect(screen.getByText(label, { selector: 'label' })).toBeInTheDocument();
    expect(screen.queryByLabelText('Employee contains')).not.toBeInTheDocument();
    expect(screen.queryByLabelText('Time tracker contains')).not.toBeInTheDocument();
    expect(screen.queryByText('Work description', { selector: 'label' })).not.toBeInTheDocument();

@@ -62,7 +62,7 @@ test('hours typed for an unrated employee are repriced when a rated employee is 
    fireEvent.change(reasonField(), { target: { value: 'Reassigned to B' } });
    expect(screen.getByLabelText('Time (hours)')).toHaveValue(0.5);
    expect(screen.getByLabelText(/Minutes \(quick choice\)/)).toHaveTextContent('30 min (0.5 h)');
-   expect(screen.getByText(/Total:\s*100\.00/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$100\.00/)).toBeInTheDocument();
    await submit();
    expect(putEditTransaction).toHaveBeenCalledTimes(1);
    expect(putEditTransaction).toHaveBeenCalledWith(expect.objectContaining({ loggedForUserID: 2, minutes: 30, quantity: 0.5, unitCost: 200, totalTransaction: '100.00', costChangeReason: 'Reassigned to B' }), 9001, 90013);
@@ -173,7 +173,7 @@ test('a reassignment made while a blocked A-to-B save is pending needs its own r
    putEditTransaction.mockResolvedValue({ status: 409, message: 'Stale edit' });
    fireEvent.click(screen.getByText('Switch to employee B'));
    expect(reasonField()).not.toBeInTheDocument();
-   expect(screen.getByText(/Total:\s*50\.00/)).toBeInTheDocument();
+   expect(screen.getByText('Value: $50.00 (not billed)')).toBeInTheDocument();
    expect(billAnyway()).toBeEnabled();
    await submit();
    expect(putEditTransaction).toHaveBeenCalledTimes(2);
@@ -182,7 +182,7 @@ test('a reassignment made while a blocked A-to-B save is pending needs its own r
    fireEvent.click(screen.getByText('Switch to employee C'));
    fireEvent.change(screen.getByLabelText('Time (hours)'), { target: { value: '0.50' } });
    expect(reasonField()).toHaveValue('');
-   expect(screen.getByText(/Total:\s*50\.00/)).toBeInTheDocument();
+   expect(screen.getByText('Value: $50.00 (not billed)')).toBeInTheDocument();
 
    await submit();
    expect(screen.getByText('Enter a reason for changing the employee.')).toBeInTheDocument();
@@ -209,12 +209,12 @@ test('hours entered for C while a blocked A-to-B save is pending keep C’s rate
 
    fireEvent.click(screen.getByText('Switch to employee C'));
    fireEvent.change(screen.getByLabelText('Time (hours)'), { target: { value: '0.50' } });
-   expect(screen.getByText(/Total:\s*50\.00/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$50\.00/)).toBeInTheDocument();
 
    await act(async () => { resolvePut(blockedAtoB); });
    expect(screen.getByText('Not billable: job category “Admin”.')).toBeInTheDocument();
    expect(screen.getByLabelText('Time (hours)')).toHaveValue(0.5);
-   expect(screen.getByText(/Total:\s*50\.00/)).toBeInTheDocument();
+   expect(screen.getByText('Value: $50.00 (not billed)')).toBeInTheDocument();
    expect(reasonField()).toHaveValue('');
 
    await submit();

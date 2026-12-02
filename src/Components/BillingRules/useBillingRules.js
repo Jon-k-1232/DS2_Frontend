@@ -4,6 +4,8 @@ import { fetchBillingRules, putBillingRule, putCategoryBusiness } from '../../Se
 import { canEditBillingRules, rulesError, sortEntities } from './ruleHelpers';
 
 const LIST_FOR_KIND = { work_description: 'workDescriptions', job_type: 'jobTypes', job_category: 'jobCategories' };
+const CHANGED_BUSINESS = 'The selected business changed before saving. Nothing was saved; please try again.';
+const NOT_READY = 'Billable rules are not loaded for this business. Nothing was saved; please try again.';
 
 /**
  * Records a saved rule locally. The row's inherited/effective values (and,
@@ -103,33 +105,47 @@ export default function useBillingRules(initialEntityId = null) {
    const writeFor = useCallback(async (entityId, entityName, write, applyLocal, { shared = false } = {}) => {
       // `saving` stays raised until the authoritative re-read finishes, so no
       // control is enabled over locally merged (possibly stale) values.
+      // Resolves { saved: true } as soon as the write is accepted (the re-read goes
+      // on in the background and keeps `saving` up), or { saved: false, message }
+      // when the write failed.
       setSaving(n => n + 1);
       try {
          await write();
-         if (!mounted.current) return;
-         setMessage({ severity: 'success', text: `Saved for ${entityName}.` });
-         if (shared) {
-            setLoaded(prev => (prev && applyLocal ? { ...prev, data: applyLocal(prev.data) } : prev));
-            if (selectedRef.current != null) await load(selectedRef.current, { quiet: true });
-         } else if (selectedRef.current === entityId) {
-            setLoaded(prev => (prev && prev.entityId === entityId && applyLocal ? { ...prev, data: applyLocal(prev.data) } : prev));
-            await load(entityId, { quiet: true });
-         }
       } catch (e) {
-         if (!mounted.current) return;
-         setMessage({ severity: 'error', text: `Not saved for ${entityName}: ${rulesError(e)}` });
-      } finally {
-         if (mounted.current) setSaving(n => n - 1);
+         const text = `Not saved for ${entityName}: ${rulesError(e)}`;
+         if (mounted.current) {
+            setMessage({ severity: 'error', text });
+            setSaving(n => n - 1);
+         }
+         return { saved: false, message: text };
       }
+      (async () => {
+         try {
+            if (!mounted.current) return;
+            setMessage({ severity: 'success', text: `Saved for ${entityName}.` });
+            if (shared) {
+               setLoaded(prev => (prev && applyLocal ? { ...prev, data: applyLocal(prev.data) } : prev));
+               if (selectedRef.current != null) await load(selectedRef.current, { quiet: true });
+            } else if (selectedRef.current === entityId) {
+               setLoaded(prev => (prev && prev.entityId === entityId && applyLocal ? { ...prev, data: applyLocal(prev.data) } : prev));
+               await load(entityId, { quiet: true });
+            }
+         } catch (e) {
+            if (mounted.current) setMessage({ severity: 'error', text: `Not saved for ${entityName}: ${rulesError(e)}` });
+         } finally {
+            if (mounted.current) setSaving(n => n - 1);
+         }
+      })();
+      return { saved: true };
    }, [load]);
 
-   /** Starts a rule write for the business that is loaded right now. Resolves when finished. */
+   /** Starts a rule write for the business that is loaded right now. Resolves when the write is accepted or refused: { saved } (and a message when not saved). */
    const saveRule = useCallback(({ subjectKind, subjectId, isBillable, reason, expectedEntityId }) => {
-      if (!ready || !canEdit) return Promise.resolve();
+      if (!ready || !canEdit) return Promise.resolve({ saved: false, message: NOT_READY });
       const entityId = loaded.entityId;
       if (expectedEntityId != null && Number(expectedEntityId) !== entityId) {
-         setMessage({ severity: 'error', text: 'The selected business changed before saving. Nothing was saved; please try again.' });
-         return Promise.resolve();
+         setMessage({ severity: 'error', text: CHANGED_BUSINESS });
+         return Promise.resolve({ saved: false, message: CHANGED_BUSINESS });
       }
       const entityName = loaded.data?.entity?.name || selectedEntity?.name || 'this business';
       return writeFor(
@@ -141,11 +157,11 @@ export default function useBillingRules(initialEntityId = null) {
    }, [ready, canEdit, loaded, selectedEntity, writeFor, accountID, userID]);
 
    const saveCategoryBusiness = useCallback(({ categoryId, billingEntityId, reason, categoryLabel, expectedEntityId }) => {
-      if (!ready || !canEdit) return Promise.resolve();
+      if (!ready || !canEdit) return Promise.resolve({ saved: false, message: NOT_READY });
       const entityId = loaded.entityId;
       if (expectedEntityId != null && Number(expectedEntityId) !== entityId) {
-         setMessage({ severity: 'error', text: 'The selected business changed before saving. Nothing was saved; please try again.' });
-         return Promise.resolve();
+         setMessage({ severity: 'error', text: CHANGED_BUSINESS });
+         return Promise.resolve({ saved: false, message: CHANGED_BUSINESS });
       }
       return writeFor(
          entityId,

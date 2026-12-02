@@ -35,7 +35,19 @@ const initialState = {
    isCustomerRecurring: false
 };
 
-export default function NewCustomer({ customerData, setCustomerData }) {
+// A client needs a name: first and last for an individual, the company name for a business.
+export const nameErrors = ({ isCommercialCustomer, customerBusinessName, customerFirstName, customerLastName }) => {
+   const errors = {};
+   if (isCommercialCustomer) {
+      if (!String(customerBusinessName || '').trim()) errors.customerBusinessName = 'Business name is required.';
+   } else {
+      if (!String(customerFirstName || '').trim()) errors.customerFirstName = 'First name is required.';
+      if (!String(customerLastName || '').trim()) errors.customerLastName = 'Last name is required.';
+   }
+   return errors;
+};
+
+export default function NewCustomer({ customerData, setCustomerData, onSuccess }) {
    const {
       loggedInUser: { accountID, userID }
    } = useContext(context);
@@ -43,9 +55,12 @@ export default function NewCustomer({ customerData, setCustomerData }) {
    const [postStatus, setPostStatus] = useState(null);
    const [selectedItems, setSelectedItems] = useState(initialState);
    const [submitting, setSubmitting] = useState(false);
+   const [attempted, setAttempted] = useState(false);
    const submittingRef = useRef(false);
 
    const { isCustomerRecurring } = selectedItems;
+   // Errors appear after the first Submit and follow the fields as they are corrected.
+   const errors = attempted ? nameErrors(selectedItems) : {};
 
    const createForm = Component => (
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2 }}>
@@ -55,6 +70,11 @@ export default function NewCustomer({ customerData, setCustomerData }) {
 
    const handleSubmit = async () => {
       if (submittingRef.current) return;
+      setAttempted(true);
+      if (Object.keys(nameErrors(selectedItems)).length) {
+         setPostStatus(null);
+         return;
+      }
       submittingRef.current = true;
       setSubmitting(true);
       setPostStatus(null);
@@ -65,11 +85,13 @@ export default function NewCustomer({ customerData, setCustomerData }) {
          if (postedItem.status === 200) {
             setTimeout(() => setPostStatus(null), 2000);
             setSelectedItems(initialState);
+            setAttempted(false);
             setCustomerData({
                ...customerData,
                customersList: postedItem.customersList,
                recurringCustomersList: postedItem.recurringCustomersList
             });
+            if (onSuccess) onSuccess(postedItem);
          }
       } catch (error) {
          const message = error?.response?.data?.message || error?.message || 'Unable to save client.';
@@ -87,7 +109,9 @@ export default function NewCustomer({ customerData, setCustomerData }) {
       <>
          <Stack spacing={3}>
             {createForm(CustomerEntityType)}
-            {createForm(NameForm)}
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2 }}>
+               <NameForm selectedItems={selectedItems} setSelectedItems={setSelectedItems} errors={errors} />
+            </Stack>
             {createForm(AddressTypeSelections)}
             {createForm(AddressForm)}
             {createForm(CustomerSettings)}

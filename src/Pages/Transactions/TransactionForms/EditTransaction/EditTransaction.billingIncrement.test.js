@@ -60,9 +60,9 @@ test('changing the hours and putting them back saves the historical hours, rate 
    entitiesCall.mockResolvedValue(fiveMinutes);
    await mount({ ...row, total_transaction: '28.50' });
    typeHours('0.5');
-   expect(screen.getByText(/Total:\s*75\.00/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$75\.00/)).toBeInTheDocument();
    typeHours('0.3');
-   expect(screen.getByText(/Total:\s*28\.50/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$28\.50/)).toBeInTheDocument();
    expect(screen.getByLabelText('Time (hours)')).toHaveValue(0.3);
    await submit();
    expect(putEditTransaction).toHaveBeenCalledWith(expect.objectContaining({ quantity: 0.3, unitCost: 100, totalTransaction: '28.50', minutes: null }), 9001, 90013);
@@ -70,10 +70,26 @@ test('changing the hours and putting them back saves the historical hours, rate 
 
 test('a note-only edit keeps a saved total that differs from hours times rate', async () => {
    await mount({ ...row, total_transaction: '28.50' });
-   expect(screen.getByText(/Total:\s*28\.50/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$28\.50/)).toBeInTheDocument();
    fireEvent.click(screen.getByText('Edit notes'));
    await submit();
    expect(putEditTransaction).toHaveBeenCalledWith(expect.objectContaining({ quantity: 0.3, unitCost: 100, totalTransaction: '28.50', minutes: null, detailedJobDescription: 'Changed notes' }), 9001, 90013);
+});
+
+test('a saved 0.50 h line opens with its 30 min quick choice and saves the same hours until edited', async () => {
+   entitiesCall.mockResolvedValue({ entities: [{ billing_entity_id: 2, billing_increment_minutes: 6 }] });
+   await mount({ ...row, quantity: 0.5, total_transaction: '50.00' });
+   expect(screen.getByLabelText(/Minutes \(quick choice\)/)).toHaveTextContent('30 min (0.5 h)');
+   expect(screen.getByLabelText('Time (hours)')).toHaveValue(0.5);
+   fireEvent.click(screen.getByText('Edit notes'));
+   await submit();
+   expect(putEditTransaction).toHaveBeenCalledWith(expect.objectContaining({ quantity: 0.5, unitCost: 100, totalTransaction: '50.00', minutes: null }), 9001, 90013);
+});
+
+test('an entry that is not billable shows its value as not billed', async () => {
+   await mount({ ...row, is_transaction_billable: false, total_transaction: '28.50' });
+   expect(screen.getByText('Value: $28.50 (not billed)')).toBeInTheDocument();
+   expect(screen.queryByText(/^Total:/)).not.toBeInTheDocument();
 });
 
 test('cleared hours stay cleared and are not saved', async () => {
@@ -120,7 +136,7 @@ test('typed 0.09 hours submit 5.4 actual minutes billed as 0.1667 h', async () =
    await mount();
    await screen.findByText(/5-minute increments/);
    typeHours('0.09');
-   expect(screen.getByText(/Total:\s*25\.01/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$25\.01/)).toBeInTheDocument();
    await submit();
    expect(putEditTransaction).toHaveBeenCalledWith(expect.objectContaining({ minutes: 5.4, quantity: 0.1667, unitCost: 150, totalTransaction: '25.01' }), 9001, 90013);
 });
@@ -142,7 +158,7 @@ describe('a saved 7-minute line billed as 0.1667 h with a hand-adjusted total', 
    test('choosing 10 minutes is a correction: it sends the minutes and prices the billed hours', async () => {
       await mountLoaded();
       await chooseMinutes('10 min (0.1667 h)');
-      expect(screen.getByText(/Total:\s*25\.01/)).toBeInTheDocument();
+      expect(screen.getByText(/Total:\s*\$25\.01/)).toBeInTheDocument();
       await submit();
       expect(putEditTransaction).toHaveBeenCalledWith(expect.objectContaining({ minutes: 10, quantity: 0.1667, unitCost: 150, totalTransaction: '25.01' }), 9001, 90013);
    });
@@ -150,9 +166,9 @@ describe('a saved 7-minute line billed as 0.1667 h with a hand-adjusted total', 
    test('putting the saved 7 minutes back is a revert: the saved total stands and no minutes are sent', async () => {
       await mountLoaded();
       await chooseMinutes('15 min (0.25 h)');
-      expect(screen.getByText(/Total:\s*37\.50/)).toBeInTheDocument();
+      expect(screen.getByText(/Total:\s*\$37\.50/)).toBeInTheDocument();
       typeHours(String(7 / 60));
-      expect(screen.getByText(/Total:\s*20\.00/)).toBeInTheDocument();
+      expect(screen.getByText(/Total:\s*\$20\.00/)).toBeInTheDocument();
       await submit();
       expect(putEditTransaction).toHaveBeenCalledWith(expect.objectContaining({ minutes: null, quantity: 0.1667, unitCost: 150, totalTransaction: '20.00' }), 9001, 90013);
    });
@@ -161,9 +177,9 @@ describe('a saved 7-minute line billed as 0.1667 h with a hand-adjusted total', 
    // so the hand-adjusted 20.00 must give way to 0.1667 h x 150 = 25.01.
    test('changing 7 minutes to 8 within the same increment reprices the total', async () => {
       await mountLoaded();
-      expect(screen.getByText(/Total:\s*20\.00/)).toBeInTheDocument();
+      expect(screen.getByText(/Total:\s*\$20\.00/)).toBeInTheDocument();
       typeHours(String(8 / 60));
-      expect(screen.getByText(/Total:\s*25\.01/)).toBeInTheDocument();
+      expect(screen.getByText(/Total:\s*\$25\.01/)).toBeInTheDocument();
       await submit();
       expect(putEditTransaction).toHaveBeenCalledWith(expect.objectContaining({ minutes: 8, quantity: 0.1667, unitCost: 150, totalTransaction: '25.01' }), 9001, 90013);
    });
@@ -183,9 +199,9 @@ test('a saved 12-minute line billed as 0.25 h opens at 0.20, and entering 0.25 s
    await mount({ ...row, quantity: 0.25, unit_cost: 150, total_transaction: '30.00', actual_duration_minutes: '12.0000' });
    await screen.findByText(/5-minute increments/);
    expect(screen.getByLabelText('Time (hours)')).toHaveValue(0.2);
-   expect(screen.getByText(/Total:\s*30\.00/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$30\.00/)).toBeInTheDocument();
    typeHours('0.25');
-   expect(screen.getByText(/Total:\s*37\.50/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$37\.50/)).toBeInTheDocument();
    await submit();
    expect(putEditTransaction).toHaveBeenCalledWith(expect.objectContaining({ minutes: 15, quantity: 0.25, unitCost: 150, totalTransaction: '37.50' }), 9001, 90013);
 });
@@ -199,9 +215,9 @@ test('with another employee, putting the saved duration back keeps the new emplo
    fireEvent.click(screen.getByText('Switch employee'));
    fireEvent.change(screen.getByLabelText(/Reason for employee change/), { target: { value: 'Reassigned' } });
    typeHours('0.5');
-   expect(screen.getByText(/Total:\s*100\.00/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$100\.00/)).toBeInTheDocument();
    typeHours('0.25');
-   expect(screen.getByText(/Total:\s*50\.00/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$50\.00/)).toBeInTheDocument();
    await submit();
    expect(putEditTransaction).toHaveBeenCalledWith(expect.objectContaining({ loggedForUserID: 2, minutes: 15, quantity: 0.25, unitCost: 200, totalTransaction: '50.00', costChangeReason: 'Reassigned' }), 9001, 90013);
 });
@@ -212,10 +228,10 @@ test('switching employee without touching the hours keeps the saved hours at the
    entitiesCall.mockResolvedValue(fiveMinutes);
    await mount({ ...row, quantity: 0.25, unit_cost: 100, total_transaction: '20.00', actual_duration_minutes: '15.0000' });
    await screen.findByText(/5-minute increments/);
-   expect(screen.getByText(/Total:\s*20\.00/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$20\.00/)).toBeInTheDocument();
    fireEvent.click(screen.getByText('Switch employee'));
    fireEvent.change(screen.getByLabelText(/Reason for employee change/), { target: { value: 'Reassigned' } });
-   expect(screen.getByText(/Total:\s*50\.00/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$50\.00/)).toBeInTheDocument();
    await submit();
    expect(putEditTransaction).toHaveBeenCalledWith(expect.objectContaining({ loggedForUserID: 2, minutes: null, quantity: 0.25, unitCost: 200, totalTransaction: '50.00', costChangeReason: 'Reassigned' }), 9001, 90013);
 });
@@ -240,7 +256,7 @@ test('a rule-blocked save after an employee switch keeps the saved rate in the p
    expect(putEditTransaction).toHaveBeenCalledTimes(1);
    expect(putEditTransaction).toHaveBeenLastCalledWith(expect.objectContaining({ loggedForUserID: 2, quantity: 0.25, unitCost: 200, totalTransaction: '50.00' }), 9001, 90013);
    expect(screen.getByText('Not billable: job category “Admin”.')).toBeInTheDocument();
-   expect(screen.getByText(/Total:\s*50\.00/)).toBeInTheDocument();
+   expect(screen.getByText('Value: $50.00 (not billed)')).toBeInTheDocument();
    expect(screen.getByRole('button', { name: 'Bill anyway…' })).toBeEnabled();
    expect(screen.queryByText(/You have unsaved changes/)).not.toBeInTheDocument();
    await submit();

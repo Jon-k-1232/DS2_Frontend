@@ -1,4 +1,5 @@
 import { Stack, TextField } from '@mui/material';
+import StateField from './StateField';
 
 export default function AddressForm({ selectedItems, setSelectedItems }) {
   const { customerStreet, customerCity, customerState, customerZip, customerPhone, customerEmail } = selectedItems;
@@ -23,16 +24,15 @@ export default function AddressForm({ selectedItems, setSelectedItems }) {
             value={customerCity}
             onChange={e => setSelectedItems(otherItems => ({ ...otherItems, customerCity: e.target.value }))}
           />
-          <TextField
-            sx={{ marginRight: '10px', marginLeft: '10px' }}
-            variant='standard'
-            label='State'
+          <StateField
+            sx={{ marginRight: '10px', marginLeft: '10px', minWidth: 120 }}
             value={customerState}
-            onChange={e => setSelectedItems(otherItems => ({ ...otherItems, customerState: e.target.value }))}
+            onChange={next => setSelectedItems(otherItems => ({ ...otherItems, customerState: next }))}
           />
           <TextField
             sx={{ marginLeft: '10px' }}
-            type='number'
+            type='text'
+            inputProps={{ inputMode: 'numeric', maxLength: 10 }}
             variant='standard'
             label='Zip'
             value={customerZip}

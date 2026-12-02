@@ -6,6 +6,7 @@ import { Button, Typography, Alert, Box, TextField } from '@mui/material';
 import dayjs from 'dayjs';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
 import TimeOptions from './FormSubComponents/TimeOptions';
+import TransactionTotal from './FormSubComponents/TransactionTotal';
 import { formObjectForTransactionPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postTransaction } from '../../../../Services/ApiCalls/PostCalls';
 import { context } from '../../../../App';
@@ -151,13 +152,7 @@ export default function Time({
 
          {employeeChanged && <TextField fullWidth required label='Reason for employee change' value={selectedItems.costChangeReason || ''} onChange={e => setSelectedItems(prev => ({...prev, costChangeReason:e.target.value}))} helperText='Captures the selected employee’s cost rate for this work.' />}
 
-         <Typography variant='body1'>
-            Total:
-            {(priceTimeQuantity(quantity, unitCost))
-               .toFixed(2)
-               .toString()
-               .replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-         </Typography>
+         <TransactionTotal amount={priceTimeQuantity(quantity, unitCost)} billable={selectedItems.isTransactionBillable} />
 
          <Box style={{ textAlign: 'center' }}>
             {blockedReason && <Alert severity='error' sx={{ mb: 1, textAlign: 'left' }}>{blockedReason}</Alert>}

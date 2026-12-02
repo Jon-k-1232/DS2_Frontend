@@ -8,14 +8,14 @@ import WorkEntryDetails from '../DeleteTransaction/WorkEntryDetails';
 import React, { useState, useContext, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { context } from '../../../../App';
-import { TextField, Typography, Autocomplete, Box, Alert, Button } from '@mui/material';
+import { TextField, Autocomplete, Box, Alert, Button } from '@mui/material';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import ChargeOptions from '../AddTransaction/FormSubComponents/ChargeOptions';
 import TimeOptions from '../AddTransaction/FormSubComponents/TimeOptions';
 import RetainerSelection from '../AddTransaction/FormSubComponents/RetainerSelection';
 import { putEditTransaction } from '../../../../Services/ApiCalls/PutCalls';
 import { formObjectForTransactionPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
-import { formatTotal } from '../../../../Services/SharedFunctions';
+import TransactionTotal from '../AddTransaction/FormSubComponents/TransactionTotal';
 import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromRejection, blockedFromResponse, responseListsUpdate } from '../../../../Components/BillingRules/BillableBlockedNotice';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
@@ -417,9 +417,11 @@ export default function EditTransaction({ customerData, setCustomerData, transac
 
                {transactionType.toUpperCase() === 'TIME' && <TimeOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} billing={billing} savedActualMinutes={hasValue(transactionData?.actual_duration_minutes) ? Number(transactionData.actual_duration_minutes) : undefined} />}
 
-               <Typography style={{ marginTop: '10px', fontSize: '18px' }} variant='body1'>
-                  Total: {formatTotal(keepsSavedTotal(effectiveItems, savedPricing) ? Number(savedPricing.total) : priceTransaction(transactionType, effectiveItems.quantity, effectiveItems.unitCost))}
-               </Typography>
+               <TransactionTotal
+                  style={{ marginTop: '10px', fontSize: '18px' }}
+                  amount={keepsSavedTotal(effectiveItems, savedPricing) ? Number(savedPricing.total) : priceTransaction(transactionType, effectiveItems.quantity, effectiveItems.unitCost)}
+                  billable={selectedItems.isTransactionBillable}
+               />
 
                <Box style={{ margin: '10px', textAlign: 'center' }}>
                   <Button onClick={handleSubmit} disabled={submitting || overriding}>{submitting ? 'Submitting…' : 'Submit'}</Button>

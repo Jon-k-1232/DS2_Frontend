@@ -10,6 +10,8 @@ import {SummaryCard} from '../../../Components/Design/SummaryCard';
 import {DetailSection} from '../../../Components/Design/DetailSection';
 import {EmptyState} from '../../../Components/Design/AsyncState';
 import {formatDate,formatMoney,TimestampText} from '../../../Components/Design/gridFormatters';
+// Display labels for the Record kind choices; the values sent stay as they are.
+const KIND_LABELS={transaction:'Work entry',payment:'Payment',writeoff:'Write-off',retainer:'Retainer',payment_receipt:'Receipt'};
 // A record's own date is a calendar day. A record without one shows the local day it was created, with the time.
 const recordDay=row=>{
  const day=row.transaction_date || row.payment_date || row.writeoff_date || row.receipt_date;
@@ -43,7 +45,7 @@ export default function PossibleDuplicates(){
    </Stack>
    <Typography variant='subtitle1' component='h2' fontWeight={600}>Flag an entry for review</Typography>
    <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={1.5}>
-    <TextField select size='small' label='Record kind' value={manual.kind} onChange={e=>setManual({...manual,kind:e.target.value})} sx={{minWidth:180}}>{['transaction','payment','writeoff','retainer','payment_receipt'].map(k=><MenuItem key={k} value={k}>{k==='payment_receipt'?'Receipt':k}</MenuItem>)}</TextField>
+    <TextField select size='small' label='Record kind' value={manual.kind} onChange={e=>setManual({...manual,kind:e.target.value})} sx={{minWidth:180}}>{['transaction','payment','writeoff','retainer','payment_receipt'].map(k=><MenuItem key={k} value={k}>{KIND_LABELS[k]}</MenuItem>)}</TextField>
     <TextField size='small' label='Record ID' value={manual.recordId} onChange={e=>setManual({...manual,recordId:e.target.value})} />
     <TextField size='small' label='Original record ID (optional)' value={manual.canonicalId} onChange={e=>setManual({...manual,canonicalId:e.target.value})} sx={{minWidth:240}} />
     <Button variant='outlined' disabled={busy || !reason.trim() || !/^[1-9]\d*$/.test(manual.recordId) || (!!manual.canonicalId && !/^[1-9]\d*$/.test(manual.canonicalId))} onClick={()=>act('flag',{body:{...manual,canonicalId:manual.canonicalId || undefined}})}>Flag possible duplicate</Button>

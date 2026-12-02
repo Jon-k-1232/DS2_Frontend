@@ -1,5 +1,5 @@
 import React from 'react';
-import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {render,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
 import TimeOptions from './TimeOptions';
 import {entitiesCall} from '../../../../../Services/ApiCalls/BillingEntitiesCalls';
 import {hoursToMinutes,incrementHours} from './TimeTrackingIncrements';
@@ -8,6 +8,25 @@ function Harness({initial={}}){
  const [value,setValue]=React.useState({selectedTeamMember:member,isTransactionBillable:true,selectedCustomer:{},quantity:1,unitCost:137.5,detailedJobDescription:'',...initial});
  return <><TimeOptions customerData={{}} selectedItems={value} setSelectedItems={setValue}/><output data-testid='values'>{JSON.stringify(value)}</output></>;
 }
+it('with no team member the time inputs are disabled and say to select one first',()=>{
+ render(<Harness initial={{selectedTeamMember:null}}/>);
+ expect(screen.getByLabelText('Time (hours)')).toBeDisabled();
+ expect(screen.getByLabelText(/Minutes \(quick choice\)/)).toHaveAttribute('aria-disabled','true');
+ expect(screen.getAllByText('Select a team member first')).toHaveLength(2);
+});
+it('a saved 0.5 h line opens with the matching quick choice and its saved value untouched',()=>{
+ render(<Harness initial={{transactionID:17,quantity:.5,unitCost:75}}/>);
+ expect(screen.getByLabelText(/Minutes \(quick choice\)/)).toHaveTextContent('30 min (0.5 h)');
+ const value=JSON.parse(screen.getByTestId('values').textContent);expect(value.quantity).toBe(.5);expect(value.unitCost).toBe(75);expect(value).not.toHaveProperty('minutes');
+});
+it('a saved line shows the quick choice of its actual minutes, not its billed hours',()=>{
+ render(<Harness initial={{transactionID:17,quantity:.25,unitCost:75}}/>);
+ expect(screen.getByLabelText(/Minutes \(quick choice\)/)).not.toHaveTextContent(/min/);
+ cleanup();
+ function Saved(){const [value,setValue]=React.useState({selectedTeamMember:member,isTransactionBillable:true,selectedCustomer:{},quantity:.25,unitCost:75,transactionID:17,detailedJobDescription:''});return <TimeOptions customerData={{}} selectedItems={value} setSelectedItems={setValue} savedActualMinutes={12}/>;}
+ render(<Saved/>);
+ expect(screen.getByLabelText(/Minutes \(quick choice\)/)).toHaveTextContent('12 min (0.2 h)');
+});
 it('uses a six-minute spinner and bills a typed quarter hour as 0.3h while retaining15 raw minutes',()=>{
  render(<Harness/>);const input=screen.getByLabelText('Time (hours)');expect(input).toHaveAttribute('step','0.1');
  fireEvent.change(input,{target:{value:'0.25'}});const value=JSON.parse(screen.getByTestId('values').textContent);expect(value.quantity).toBe(.3);expect(value.minutes).toBe(15);expect(value.unitCost).toBe(137.5);
@@ -40,6 +59,15 @@ describe('a five-minute business',()=>{
   render(<Harness initial={{entityId:2}}/>);await loaded();
   fireEvent.change(input(),{target:{value:'0.083334'}});
   expect(values()).toEqual(expect.objectContaining({minutes:5.00004,quantity:.1667}));expect(input()).toHaveValue(.083334);
+ });
+ // 0.1667 h converts back to 10.002 minutes: the choice is found by the hours it bills.
+ it('a historical 0.1667 h line without actual minutes opens on 10 min, and a note-only edit keeps its quantity and total',async()=>{
+  render(<Harness initial={{entityId:2,transactionID:17,quantity:.1667,unitCost:137.5,totalTransaction:'22.92'}}/>);await loaded();
+  expect(screen.getByLabelText(/Minutes \(quick choice\)/)).toHaveTextContent('10 min (0.1667 h)');
+  fireEvent.change(screen.getByLabelText('Work Completed On Job'),{target:{value:'Only the note changed'}});
+  expect(values()).toEqual(expect.objectContaining({quantity:.1667,unitCost:137.5,totalTransaction:'22.92',detailedJobDescription:'Only the note changed'}));
+  expect(values()).not.toHaveProperty('minutes');
+  expect(screen.getByLabelText(/Minutes \(quick choice\)/)).toHaveTextContent('10 min (0.1667 h)');
  });
  it('spinner steps and quick choices keep exact minutes',async()=>{
   render(<Harness initial={{entityId:2}}/>);await loaded();

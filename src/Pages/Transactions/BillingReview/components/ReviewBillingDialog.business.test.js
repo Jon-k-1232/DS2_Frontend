@@ -105,7 +105,7 @@ test.each([
    const picker = await screen.findByLabelText(/Billing business/);
    await waitFor(() => expect(picker).toHaveValue(String(businessId)));
    expect(picker).toBeDisabled();
-   await waitFor(() => expect(screen.getByText(new RegExp(`Total:\\s*${total.replace('.', '\\.')}`))).toBeInTheDocument());
+   await waitFor(() => expect(screen.getByText(`Total: $${total}`)).toBeInTheDocument());
 
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Manual Submission' })));
    expect(applyHeldEntry).toHaveBeenCalledWith(9001, 90013, 77, expect.objectContaining({ duration_minutes: 7, total_transaction: total }), 'session');

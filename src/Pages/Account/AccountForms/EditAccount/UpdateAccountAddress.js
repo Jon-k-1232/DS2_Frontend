@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Stack, Button, Alert, Box, TextField } from '@mui/material';
 import { putUpdateAccountAddress } from '../../../../Services/ApiCalls/PutCalls';
 import { fetchAccountInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import { formObjectForAccountAddressUpdate } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import AddressTypeSelections from '../../../Customer/CustomerForms/AddCustomer/FormSubComponents/AddressTypeSelections';
+import StateField from '../../../Customer/CustomerForms/AddCustomer/FormSubComponents/StateField';
 import { useContext } from 'react';
 import { context } from '../../../../App';
 
@@ -28,6 +29,10 @@ export default function UpdateAccountAddress() {
 
    const [postStatus, setPostStatus] = useState(null);
    const [selectedItems, setSelectedItems] = useState(initialState);
+   const [submitting, setSubmitting] = useState(false);
+   const statusTimer = useRef(null);
+
+   useEffect(() => () => clearTimeout(statusTimer.current), []);
 
    // account_information rows are matched by account_info_id AND account_id on
    // update (account-service.js updateAccountInformation) — without the
@@ -63,28 +68,37 @@ export default function UpdateAccountAddress() {
    }, [accountID, userID, token]);
 
    const handleSubmit = async () => {
+      if (submitting) return;
       if (!selectedItems.accountInfoID) {
          setPostStatus({ status: 400, message: 'Current account address is still loading — please try again in a moment.' });
          return;
       }
-      const dataToPost = formObjectForAccountAddressUpdate({ ...selectedItems, accountID }, loggedInUser);
-      const postedItem = await putUpdateAccountAddress(dataToPost, accountID, userID);
+      setSubmitting(true);
+      // A new save owns the status line: the previous confirmation's timer must
+      // not clear whatever this save reports.
+      clearTimeout(statusTimer.current);
+      try {
+         const dataToPost = formObjectForAccountAddressUpdate({ ...selectedItems, accountID }, loggedInUser);
+         const postedItem = await putUpdateAccountAddress(dataToPost, accountID, userID);
 
-      setPostStatus(postedItem);
-      if (postedItem.status === 200) resetState(postedItem);
+         setPostStatus(postedItem);
+         // The saved values stay in the inputs; only the confirmation is timed.
+         if (postedItem.status === 200) statusTimer.current = setTimeout(() => setPostStatus(null), 4000);
+      } catch (error) {
+         const message = error?.response?.data?.message || error?.message || 'Unable to save the address.';
+         setPostStatus({ status: error?.response?.status || 500, message });
+      } finally {
+         setSubmitting(false);
+      }
    };
 
-   const resetState = () => {
-      setSelectedItems(prev => ({ ...initialState, accountInfoID: prev.accountInfoID }));
-      setTimeout(() => setPostStatus(null), 4000);
-   };
-
-   const addressField = (key, label, type) => (
+   const addressField = (key, label, type, inputProps) => (
       <TextField
          size='small'
          fullWidth
          variant='outlined'
          type={type}
+         inputProps={inputProps}
          label={label}
          value={selectedItems[key]}
          onChange={e => setSelectedItems(otherItems => ({ ...otherItems, [key]: e.target.value }))}
@@ -98,8 +112,14 @@ export default function UpdateAccountAddress() {
                {addressField('customerStreet', 'Street Address')}
                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                   {addressField('customerCity', 'City')}
-                  {addressField('customerState', 'State')}
-                  {addressField('customerZip', 'Zip', 'number')}
+                  <StateField
+                     fullWidth
+                     size='small'
+                     variant='outlined'
+                     value={selectedItems.customerState}
+                     onChange={next => setSelectedItems(otherItems => ({ ...otherItems, customerState: next }))}
+                  />
+                  {addressField('customerZip', 'Zip', 'text', { inputMode: 'numeric', maxLength: 10 })}
                </Stack>
                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                   {addressField('customerPhone', 'Phone', 'tel')}
@@ -110,7 +130,7 @@ export default function UpdateAccountAddress() {
                <AddressTypeSelections selectedItems={selectedItems} setSelectedItems={setSelectedItems} />
             </Stack>
             <Box style={{ textAlign: 'center' }}>
-               <Button onClick={handleSubmit}>Submit</Button>
+               <Button onClick={handleSubmit} disabled={submitting}>{submitting ? 'Saving...' : 'Submit'}</Button>
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
             </Box>
          </Stack>

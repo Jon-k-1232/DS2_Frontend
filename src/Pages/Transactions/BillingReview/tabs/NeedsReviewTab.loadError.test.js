@@ -166,7 +166,7 @@ test('a failed entity lookup keeps the work visible and Retry fetches the choice
    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
    expect(fetchDistinctEntities).toHaveBeenCalledTimes(2);
    expect(fetchPendingHeldEntries).toHaveBeenCalledTimes(1);
-   fireEvent.mouseDown(screen.getByText('Entity', { selector: 'label' }).parentElement.querySelector('[aria-haspopup="listbox"]'));
+   fireEvent.mouseDown(screen.getByText('Tracker business', { selector: 'label' }).parentElement.querySelector('[aria-haspopup="listbox"]'));
    expect(await screen.findByRole('option', { name: 'Recovered entity' })).toBeInTheDocument();
 });
 

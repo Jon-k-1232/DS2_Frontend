@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { context } from '../../App';
 import RecurringPlansPage from './RecurringPlansPage';
@@ -14,6 +14,17 @@ const mount=(path='/billing/recurring')=>render(<MemoryRouter initialEntries={[p
 const change=(label,value)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
 beforeEach(()=>{jest.clearAllMocks();recurringCall.mockImplementation((p,m='get',body)=>Promise.resolve(m==='get'?(p==='/plans'?{plans:[plan]}:{plan}):{plan:{...plan,...(body?.amount?{recurring_bill_amount:body.amount}:{})},message:'Saved',generated:1,remaining:0}));});
 test('lists and combines client, status, text and business filters without replacing shared customer data',async()=>{mount();await screen.findByRole('link',{name:'Test Client'});change('Find recurring plan','missing');expect(screen.queryByRole('link',{name:'Test Client'})).not.toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Clear filters'}));expect(await screen.findByRole('link',{name:'Test Client'})).toBeVisible();expect(clients.customersList.activeCustomerData.activeCustomers).toHaveLength(2);change('Plan status','inactive');expect(screen.queryByRole('link',{name:'Test Client'})).not.toBeInTheDocument();});
+test('plan status and frequency choices read in words while their stored values stay as they were',async()=>{
+ mount();await screen.findByRole('link',{name:'Test Client'});
+ const status=within(screen.getByLabelText('Plan status'));
+ expect(status.getAllByRole('option').map(o=>o.textContent)).toEqual(['All statuses','Active','Inactive']);
+ expect(status.getAllByRole('option').map(o=>o.value)).toEqual(['all','active','inactive']);
+ cleanup();
+ mount('/billing/recurring/new');await screen.findByRole('button',{name:'Save plan'});
+ const frequency=within(screen.getByLabelText('Frequency'));
+ expect(frequency.getAllByRole('option').map(o=>o.textContent)).toEqual(['Monthly','Quarterly','Semiannual','Annual']);
+ expect(frequency.getAllByRole('option').map(o=>o.value)).toEqual(['monthly','quarterly','semiannual','annual']);
+});
 test('the client opens statements and Open still opens the plan', async () => {
  mount();
  expect(await screen.findByRole('link', { name: 'Test Client' })).toHaveAttribute('href', '/clients/7/statements');

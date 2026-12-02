@@ -4,7 +4,8 @@ const COLORS = {
    no_matching_customer: { bg: '#d32f2f', label: 'No client match' },
    new_customer_needs_addition: { bg: '#ef6c00', label: 'New client – needs to be added' },
    employee_not_matched: { bg: '#c2185b', label: 'Employee unmatched' },
-   low_ai_confidence: { bg: '#fbc02d', label: 'Low confidence' },
+   // Yellow: white text fails contrast on it, so this badge has dark text.
+   low_ai_confidence: { bg: '#fbc02d', color: 'rgba(0, 0, 0, 0.87)', label: 'Low confidence' },
    ambiguous_category: { bg: '#1976d2', label: 'Ambiguous category' },
    missing_required_field: { bg: '#6a1b9a', label: 'Missing field' },
    bedrock_error: { bg: '#7b1fa2', label: 'AI error' },
@@ -28,8 +29,9 @@ export default function HoldReasonBadge({ reason }) {
    return (
       <Chip
          size='small'
+         data-testid='hold-reason-badge'
          label={meta.label}
-         sx={{ backgroundColor: meta.bg, color: 'white', fontWeight: 500 }}
+         sx={{ backgroundColor: meta.bg, color: meta.color || 'white', fontWeight: 500 }}
       />
    );
 }
