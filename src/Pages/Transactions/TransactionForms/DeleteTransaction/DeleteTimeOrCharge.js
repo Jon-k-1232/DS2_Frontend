@@ -3,7 +3,8 @@ import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import deleteConfirmation from './deleteConfirmation';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext, useEffect } from 'react';
-import { Box, Alert, Button, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
+import { Box, Alert, Button } from '@mui/material';
+import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import WorkEntryDetails from './WorkEntryDetails';
 import { deleteChargeOrTimeTransaction } from '../../../../Services/ApiCalls/DeleteCalls';
 import { formObjectForTransactionPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
@@ -133,6 +134,8 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
       setIsConfirmationOpen(false);
    };
 
+   const deleteLabel = String(transaction_type || '').toUpperCase() === 'TIME' ? 'Delete time entry' : 'Delete charge';
+
    // A locked record stays readable below its notice; only the delete controls are withheld.
    let lockNotice = null;
    if (transactionData?.sent_locked) lockNotice = <SentInvoiceNotice row={transactionData} />;
@@ -157,7 +160,7 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
             />
 
             <Box style={{ margin: '10px', textAlign: 'center' }}>
-               {!lockNotice && <Button onClick={handleSubmit} disabled={submitting}>Delete Transaction</Button>}
+               {!lockNotice && <Button variant='outlined' color='error' onClick={handleSubmit} disabled={submitting}>{deleteLabel}</Button>}
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                {postStatus?.warning && (
                   <Alert severity='info' sx={{ mt: 1 }}>
@@ -166,16 +169,16 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
                )}
             </Box>
 
-            <Dialog open={isConfirmationOpen} onClose={handleCancel}>
-               <DialogTitle>Confirmation</DialogTitle>
-               <DialogContent>{deleteConfirmation(transactionType?.toLowerCase() || 'transaction', transaction_id, selectedCustomer?.display_name, customer_id, totalTransaction)}</DialogContent>
-               <DialogActions>
-                  <Button onClick={handleCancel}>Cancel</Button>
-                  <Button onClick={handleConfirmation} disabled={submitting} color='error'>
-                     Delete
-                  </Button>
-               </DialogActions>
-            </Dialog>
+            {isConfirmationOpen && (
+               <ConfirmDialog
+                  title={deleteLabel}
+                  description={deleteConfirmation(transactionType?.toLowerCase() || 'transaction', transaction_id, selectedCustomer?.display_name, customer_id, totalTransaction, transaction_date)}
+                  confirmLabel={deleteLabel}
+                  busy={submitting}
+                  onCancel={handleCancel}
+                  onConfirm={handleConfirmation}
+               />
+            )}
          </Box>
       </>
    );

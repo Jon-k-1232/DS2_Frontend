@@ -104,7 +104,7 @@ export default function RetainerSelection({ selectedItems, setSelectedItems }) {
                   <TextField
                      {...params}
                      label='Apply Retainer or Pre-Payment'
-                     variant='standard'
+                     variant='outlined'
                      helperText="If a prepayment has been made or there is a retainer for this client's job, select the prepayment or retainer that should apply."
                   />
                )}

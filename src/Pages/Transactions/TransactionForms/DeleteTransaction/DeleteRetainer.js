@@ -3,7 +3,8 @@ import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import deleteConfirmation from './deleteConfirmation';
 import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext, useEffect, useId } from 'react';
-import { Box, Alert, Button, CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions, Paper, Typography, Divider } from '@mui/material';
+import { Box, Alert, Button, CircularProgress, Paper, Typography, Divider } from '@mui/material';
+import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
 import { formatMoney } from '../../../../Components/Design/gridFormatters';
@@ -173,8 +174,8 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
 
                <Box style={{ margin: '10px', textAlign: 'center' }}>
                   {canDelete && (
-                     <Button disabled={!retainerID || submitting || loadingLinkedPayments || !!linkedPaymentsError || paymentsWithMatchingRetainer.rows.length > 0} onClick={handleSubmit}>
-                        Delete Retainer
+                     <Button variant='outlined' color='error' disabled={!retainerID || submitting || loadingLinkedPayments || !!linkedPaymentsError || paymentsWithMatchingRetainer.rows.length > 0} onClick={handleSubmit}>
+                        Delete retainer
                      </Button>
                   )}
                   {loadingLinkedPayments && (
@@ -218,16 +219,16 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
                </Paper>
             )}
 
-            <Dialog open={isConfirmationOpen} onClose={handleCancel}>
-               <DialogTitle>Confirmation</DialogTitle>
-               <DialogContent>{deleteConfirmation('retainer', retainerID, selectedCustomer?.display_name, customer_id, startingAmount)}</DialogContent>
-               <DialogActions>
-                  <Button onClick={handleCancel}>Cancel</Button>
-                  <Button onClick={handleConfirmation} disabled={submitting} color='error'>
-                     Delete
-                  </Button>
-               </DialogActions>
-            </Dialog>
+            {isConfirmationOpen && (
+               <ConfirmDialog
+                  title='Delete retainer'
+                  description={deleteConfirmation('retainer', retainerID, selectedCustomer?.display_name, customer_id, startingAmount, retainerData?.created_at, { calendarDate: false })}
+                  confirmLabel='Delete retainer'
+                  busy={submitting}
+                  onCancel={handleCancel}
+                  onConfirm={handleConfirmation}
+               />
+            )}
          </Box>
       </>
    );

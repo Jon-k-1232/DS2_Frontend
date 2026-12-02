@@ -15,3 +15,8 @@
 .myDatePicker {
   margin-top: 40px !important;
 }
+
+/* The transaction date keeps MUI's outline and focus ring; only the spacing is shared. */
+.transactionDatePicker {
+  margin-top: 40px !important;
+}

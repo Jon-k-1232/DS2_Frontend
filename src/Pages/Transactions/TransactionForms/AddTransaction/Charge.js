@@ -1,7 +1,8 @@
 import useFinancialSubmit, { validateFinancialForm } from './FormSubComponents/useFinancialSubmit';
 import { priceQuantity } from './FormSubComponents/TimeTrackingIncrements';
 import React, { useState, useContext, useRef } from 'react';
-import { Box, Button, Alert } from '@mui/material';
+import { Box, Alert } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import TransactionTotal from './FormSubComponents/TransactionTotal';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
 import RetainerSelection from './FormSubComponents/RetainerSelection';
@@ -91,8 +92,8 @@ export default function Charge({ customerData, setCustomerData }) {
 
          <TransactionTotal amount={priceQuantity(quantity, unitCost)} billable={selectedItems.isTransactionBillable} />
 
-         <Box style={{ textAlign: 'center' }}>
-            <Button onClick={handleSubmit} disabled={submitting}>{submitting ? 'Submitting…' : 'Submit'}</Button>
+         <Box>
+            <FormActions primaryLabel='Save charge' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
             {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
             <BillableBlockedNotice blocked={rejected} />
             <BillableBlockedNotice

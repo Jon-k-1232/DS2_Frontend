@@ -13,6 +13,7 @@ import { context } from '../../../../App';
 import InformationDialog from '../../../../Components/Dialogs/InformationDialog';
 import RetainerSelection from './FormSubComponents/RetainerSelection';
 import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromRejection, blockedFromResponse, responseListsUpdate } from '../../../../Components/BillingRules/BillableBlockedNotice';
+import FormActions from '../../../../Components/Design/FormActions';
 
 // Import your shared populateState function
 import { populateState } from './FormSubComponents/SharedTransactionsFunctions';
@@ -41,7 +42,7 @@ export default function Time({
    passedTransactionData = {},
    passedPostCall = postTransaction,
    onSuccess,
-   submitLabel = 'Submit',
+   submitLabel = 'Save time entry',
    secondaryButton = null,
    helperText = null,
    // Why the primary submit is not available at all, shown above the buttons.
@@ -128,7 +129,7 @@ export default function Time({
 
    return (
       <>
-         <InformationDialog dialogText={dialogText} dialogTitle='Time Transaction Help' toolTipText='Info' buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
+         <InformationDialog dialogText={dialogText} dialogTitle='Time transaction help' toolTipText='Info' buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
 
          {/* Removed AI reason/confidence informational alert per requirements */}
 
@@ -150,15 +151,19 @@ export default function Time({
             fieldSuggestions={{ generalWorkDescription: suggestionDetails.generalWorkDescription, confidence: suggestionDetails.confidence }}
          />
 
-         {employeeChanged && <TextField fullWidth required label='Reason for employee change' value={selectedItems.costChangeReason || ''} onChange={e => setSelectedItems(prev => ({...prev, costChangeReason:e.target.value}))} helperText='Captures the selected employee’s cost rate for this work.' />}
+         {employeeChanged && <TextField fullWidth required variant='outlined' size='small' label='Reason for employee change' value={selectedItems.costChangeReason || ''} onChange={e => setSelectedItems(prev => ({...prev, costChangeReason:e.target.value}))} helperText='Captures the selected employee’s cost rate for this work.' />}
 
          <TransactionTotal amount={priceTimeQuantity(quantity, unitCost)} billable={selectedItems.isTransactionBillable} />
 
-         <Box style={{ textAlign: 'center' }}>
-            {blockedReason && <Alert severity='error' sx={{ mb: 1, textAlign: 'left' }}>{blockedReason}</Alert>}
-            <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', flexWrap: 'wrap' }}>
-               <Button onClick={handleSubmit} variant='contained' disabled={submitting || Boolean(blockedReason)}>{submitting ? 'Submitting…' : submitLabel}</Button>
-               {secondaryButton && (
+         <Box>
+            {blockedReason && <Alert severity='error' sx={{ mb: 1 }}>{blockedReason}</Alert>}
+            <FormActions
+               primaryLabel={submitting ? 'Submitting…' : submitLabel}
+               primaryType='button'
+               onPrimary={handleSubmit}
+               primaryDisabled={Boolean(blockedReason)}
+               busy={submitting}
+               extra={secondaryButton && (
                   <Button
                      onClick={() => employeeReasonError ? setPostStatus({status:400,message:employeeReasonError}) : secondaryButton.onClick?.(selectedItems)}
                      variant={secondaryButton.variant || 'outlined'}
@@ -167,7 +172,7 @@ export default function Time({
                      {secondaryButton.label}
                   </Button>
                )}
-            </Box>
+            />
             {helperText && (
                <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.75 }}>
                   {helperText}

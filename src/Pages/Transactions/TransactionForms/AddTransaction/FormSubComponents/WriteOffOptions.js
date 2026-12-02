@@ -9,7 +9,8 @@ export default function WriteOffOptions({ selectedItems, setSelectedItems }) {
       <Box sx={{ display: 'grid', gap: 3 }}>
         <TextField
           sx={{ width: '100%', maxWidth: 350 }}
-          variant='standard'
+          variant='outlined'
+          size='small'
           type='string'
           label='Reason For Write Off'
           value={writeoffReason}
@@ -18,7 +19,8 @@ export default function WriteOffOptions({ selectedItems, setSelectedItems }) {
 
         <TextField
           sx={{ width: '100%', maxWidth: 350 }}
-          variant='standard'
+          variant='outlined'
+          size='small'
           type='number'
           label='Write Off Amount'
           value={unitCost}

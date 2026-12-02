@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { Box, Button, Typography, Alert, Stack, TextField, Checkbox, FormControlLabel } from '@mui/material';
+import { Box, Typography, Alert, Stack, TextField, Checkbox, FormControlLabel } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import dayjs from 'dayjs';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
 import PaymentOptions from './FormSubComponents/PaymentOptions';
@@ -126,7 +127,7 @@ export default function Payment({ customerData, setCustomerData }) {
       <>
          <Box sx={{ display: 'flex' }}>
             <Box sx={{ flex: '1', marginRight: '20px' }}>
-               <InformationDialog dialogText={helpText} dialogTitle='Payment Help' toolTipText={'Info'} buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
+               <InformationDialog dialogText={helpText} dialogTitle='Payment help' toolTipText={'Info'} buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
 
                <InitialSelectionOptions
                   customerData={customerData}
@@ -191,17 +192,15 @@ export default function Payment({ customerData, setCustomerData }) {
                )}
 
                <Stack>
-                  <TextField sx={{ width: '100%', maxWidth: '350px' }} value={note} variant='standard' label='Optional Note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
+                  <TextField sx={{ width: '100%', maxWidth: '350px' }} value={note} variant='outlined' size='small' label='Optional Note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
                </Stack>
 
                <Stack spacing={2}>
                   <Typography>Total: {formatTotal(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
                </Stack>
 
-               <Box style={{ textAlign: 'center', marginTop: '18px', width: '100%', maxWidth: '350px' }}>
-                  <Button onClick={handleSubmit} disabled={submitting || invoicesUnavailable}>
-                     {submitting ? 'Submitting…' : 'Submit'}
-                  </Button>
+               <Box sx={{ mt: 2 }}>
+                  <FormActions primaryLabel='Save payment' primaryType='button' onPrimary={handleSubmit} primaryDisabled={invoicesUnavailable} busy={submitting} />
 
                   {postStatus && (
                      <Box>

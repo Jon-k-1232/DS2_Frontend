@@ -1,7 +1,7 @@
 /**
  * @jest-environment ./src/Pages/Transactions/TransactionForms/DeleteTransaction/phoenixEnvironment.js
  */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { context } from '../../../../App';
 import DeleteTimeOrCharge from './DeleteTimeOrCharge';
@@ -70,9 +70,10 @@ describe('deleting a work entry', () => {
       deleteChargeOrTimeTransaction.mockResolvedValue({ status: 500, message: 'Unable to delete this record.' });
       mount(DeleteTimeOrCharge, { transactionData: { transaction_id: 42, customer_id: 17, transaction_type: 'Charge', quantity: 1, unit_cost: 75, total_transaction: 75, transaction_date } });
       expectDate('Selected Date:', 'Nov 20, 2026');
-      fireEvent.click(screen.getByRole('button', { name: 'Delete Transaction' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete charge' }));
+      expect(screen.getByRole('dialog', { name: 'Delete charge' })).toHaveTextContent('Delete charge #42 for client #17, $75.00, dated Nov 20, 2026?');
       await act(async () => {
-         fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+         fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete charge' }));
       });
       expect(deleteChargeOrTimeTransaction).toHaveBeenCalledTimes(1);
       expect(deleteChargeOrTimeTransaction.mock.calls[0][0].transactionDate).toBe('2026-11-20');
@@ -82,8 +83,8 @@ describe('deleting a work entry', () => {
 // On these two screens only the label reads the saved value as a calendar date. The request still carries the date
 // as parsed locally.
 describe.each([
-   ['payment', DeletePayment, 'paymentData', { payment_id: 2, payment_amount: -5 }, 'payment_date', 'paymentDate', deletePayment, 'Delete Payment'],
-   ['write-off', DeleteWriteOff, 'writeOffData', { writeoff_id: 3, writeoff_amount: -2 }, 'writeoff_date', 'writeoffDate', deleteWriteOff, 'Delete Write-off']
+   ['payment', DeletePayment, 'paymentData', { payment_id: 2, payment_amount: -5 }, 'payment_date', 'paymentDate', deletePayment, 'Delete payment'],
+   ['write-off', DeleteWriteOff, 'writeOffData', { writeoff_id: 3, writeoff_amount: -2 }, 'writeoff_date', 'writeoffDate', deleteWriteOff, 'Delete write-off']
 ])('deleting a %s', (_, Page, prop, row, savedKey, postedKey, remove, label) => {
    test.each([
       ['2026-06-08', '2026-06-08T07:00:00.000Z'],
@@ -92,8 +93,10 @@ describe.each([
       remove.mockResolvedValue({ status: 500, message: 'Unable to delete this record.' });
       mount(Page, { [prop]: { ...row, customer_id: 17, [savedKey]: saved } });
       fireEvent.click(screen.getByRole('button', { name: label }));
+      // The confirmation names the same calendar day the card shows.
+      expect(screen.getByRole('dialog', { name: label })).toHaveTextContent('dated Jun 8, 2026?');
       await act(async () => {
-         fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+         fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: label }));
       });
       expect(remove).toHaveBeenCalledTimes(1);
       expect(remove.mock.calls[0][0][postedKey].toISOString()).toBe(posted);

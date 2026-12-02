@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,waitFor,act} from '@testing-library/react';
+import {render,screen,fireEvent,waitFor,act,within} from '@testing-library/react';
 import {entitiesCall} from '../../../../Services/ApiCalls/BillingEntitiesCalls';
 import {MemoryRouter} from 'react-router-dom';
 import {context} from '../../../../App';
@@ -13,9 +13,9 @@ jest.mock('../../../../Services/ApiCalls/FetchCalls',()=>({fetchCustomerProfileI
 jest.mock('../../../../Services/ApiCalls/BillingEntitiesCalls',()=>({entitiesCall:jest.fn()}));
 jest.mock('../../../../Components/DataGrids/DataGrid',()=>({title,tableData})=><div>{`${title}: ${tableData.rows.length} rows`}</div>);
 const cases=[
- ['payment',DeletePayment,'paymentData',{payment_id:2,payment_amount:-5,payment_date:'2026-08-31'},deletePayment,'Delete Payment','Delete payment #2 for Local client, $5.00?'],
- ['write-off',DeleteWriteOff,'writeOffData',{writeoff_id:3,writeoff_amount:-2,writeoff_date:'2026-08-31'},deleteWriteOff,'Delete Write-off','Delete write-off #3 for Local client, $2.00?'],
- ['retainer',DeleteRetainer,'retainerData',{retainer_id:4,starting_amount:-25,current_amount:-25},deleteRetainer,'Delete Retainer','Delete retainer #4 for Local client, $25.00?']
+ ['payment',DeletePayment,'paymentData',{payment_id:2,payment_amount:-5,payment_date:'2026-08-31'},deletePayment,'Delete payment','Delete payment #2 for Local client, $5.00, dated Aug 31, 2026?'],
+ ['write-off',DeleteWriteOff,'writeOffData',{writeoff_id:3,writeoff_amount:-2,writeoff_date:'2026-08-31'},deleteWriteOff,'Delete write-off','Delete write-off #3 for Local client, $2.00, dated Aug 31, 2026?'],
+ ['retainer',DeleteRetainer,'retainerData',{retainer_id:4,starting_amount:-25,current_amount:-25},deleteRetainer,'Delete retainer','Delete retainer #4 for Local client, $25.00?']
 ];
 function mount(Component,prop,row){
  const changed=jest.fn();
@@ -28,9 +28,11 @@ for(const status of [409,500])test.each(cases)('%s delete displays an HTTP '+sta
  const changed=mount(Component,prop,row);
  await waitFor(()=>expect(screen.getByRole('button',{name:label,exact:true})).toBeEnabled());
  fireEvent.click(screen.getByRole('button',{name:label,exact:true}));
- expect(screen.getByRole('dialog')).toHaveTextContent(confirmation);
+ const dialog=screen.getByRole('dialog',{name:label});
+ expect(dialog).toHaveTextContent(confirmation);
+ expect(within(dialog).getAllByRole('button').map(button=>button.textContent)).toEqual(['Cancel',label]);
  expect(screen.getByRole('button',{name:'Cancel'})).toBeEnabled();
- fireEvent.click(screen.getByRole('button',{name:'Delete',exact:true}));
+ fireEvent.click(within(dialog).getByRole('button',{name:label,exact:true}));
  expect(await screen.findByRole('alert')).toHaveTextContent(status===409?'sent and locked':'Unable to delete');
  expect(await screen.findByRole('button',{name:label,exact:true})).toBeEnabled();
  expect(changed).not.toHaveBeenCalled();
@@ -44,7 +46,7 @@ test.each([
  fetchCustomerProfileInformation.mockImplementation(load);
  mount(DeleteRetainer,'retainerData',{retainer_id:4,starting_amount:-25,current_amount:-25});
  expect(await screen.findByRole('alert')).toHaveTextContent(/linked payments|Network Error/i);
- expect(screen.getByRole('button',{name:'Delete Retainer',exact:true})).toBeDisabled();
+ expect(screen.getByRole('button',{name:'Delete retainer',exact:true})).toBeDisabled();
  expect(deleteRetainer).not.toHaveBeenCalled();
 });
 
@@ -61,7 +63,7 @@ test('a retainer root with a linked payment explains the dependency and disables
  fetchCustomerProfileInformation.mockResolvedValue({status:200,customerPaymentData:{grid:{rows:[{payment_id:8,retainer_id:4,payment_amount:-20}],columns:[]}}});
  mount(DeleteRetainer,'retainerData',{retainer_id:4,current_amount:-25});
  expect(await screen.findByText('Before deletion, please remove the following items:')).toBeInTheDocument();
- expect(screen.getByRole('button',{name:'Delete Retainer',exact:true})).toBeDisabled();
+ expect(screen.getByRole('button',{name:'Delete retainer',exact:true})).toBeDisabled();
  expect(deleteRetainer).not.toHaveBeenCalled();
 });
 

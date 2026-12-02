@@ -1,7 +1,8 @@
 import ReceiptApplicationNotice from '../../../../Components/ReceiptApplicationNotice';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import React, { useState, useEffect, useContext } from 'react';
-import { Box, Alert, Button, TextField, Stack, Typography } from '@mui/material';
+import { Box, Alert, TextField, Stack, Typography } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import dayjs from 'dayjs';
 import { savedDay } from '../../../../Components/Design/gridFormatters';
 import { transactionDateError } from '../AddTransaction/FormSubComponents/useFinancialSubmit';
@@ -146,15 +147,15 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
                <PaymentOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
                <Stack>
-                  <TextField sx={{ width: '100%', maxWidth: '350px' }} value={selectedItems.note ?? ''} variant='standard' label='Optional Note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
+                  <TextField sx={{ width: '100%', maxWidth: '350px' }} value={selectedItems.note ?? ''} variant='outlined' size='small' label='Optional Note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
                </Stack>
 
                <Stack sx={{ marginTop: '10px' }}>
                   <Typography>Total: {formatTotal(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
                </Stack>
 
-               <Box style={{ textAlign: 'center', marginTop: '18px' }}>
-                  <Button onClick={handleSubmit}>Submit</Button>
+               <Box sx={{ mt: 2 }}>
+                  <FormActions primaryLabel='Save payment' primaryType='button' onPrimary={handleSubmit} />
                   {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                </Box>
             </Box>

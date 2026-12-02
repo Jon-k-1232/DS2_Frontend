@@ -3,7 +3,8 @@ import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import WriteOffDetails from '../DeleteTransaction/WriteOffDetails';
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, Typography, Alert } from '@mui/material';
+import { Box, Typography, Alert } from '@mui/material';
+import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import useFinancialSubmit, { writeOffDateError } from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import { postEditWriteOff } from '../../../../Services/ApiCalls/PutCalls';
@@ -115,6 +116,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
                   showTeamMember={false}
                >
                   <InvoiceDropWithInvoiceAmounts
+                     variant='outlined'
                      customerData={customerData}
                      selectedItems={selectedItems}
                      setSelectedItems={data => setSelectedItems(data)}
@@ -122,6 +124,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
                      helperText={'For previously invoiced amounts, select an invoice with an outstanding invoice.'}
                   />
                   <JobDropWithCurrentCycleJobAmount
+                     variant='outlined'
                      customerData={customerData}
                      selectedItems={selectedItems}
                      setSelectedItems={data => setSelectedItems(data)}
@@ -134,8 +137,8 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
 
                <Typography>Total: {formatTotal(quantity * unitCost)}</Typography>
 
-               <Box style={{ textAlign: 'center' }}>
-                  <Button onClick={handleSubmit} disabled={submitting}>Submit</Button>
+               <Box>
+                  <FormActions primaryLabel='Save write-off' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
                   {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                </Box>
             </Box>

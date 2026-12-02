@@ -38,7 +38,7 @@ test('choosing a client selects the one business with an open invoice over the d
    expect(await screen.findByRole('checkbox', { name: /hold this payment/i })).toBeEnabled();
    expect(picker()).toHaveValue('2');
    expect(screen.getByRole('combobox', { name: 'Select Invoice For Invoice Payment' })).toBeEnabled();
-   expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Save payment' })).toBeEnabled();
 
    fireEvent.change(picker(), { target: { value: '1' } });
    await waitFor(() => expect(fetchCustomerProfileInformation).toHaveBeenLastCalledWith(1, 2, 4, undefined, 1, 'invoices'));
@@ -75,7 +75,7 @@ test('a failed business lookup selects nothing, not even the default, and Retry 
    expect(await screen.findByRole('alert')).toHaveTextContent('The billing business for Client One could not be worked out. Unavailable');
    await waitFor(() => expect(picker()).toBeEnabled());
    expect(picker()).toHaveValue('');
-   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+   expect(screen.getByRole('button', { name: 'Save payment' })).toBeDisabled();
    expect(fetchCustomerProfileInformation).toHaveBeenCalledTimes(1);
 
    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -106,7 +106,7 @@ test('an ambiguous client with no default business waits for the user', async ()
    expect(await screen.findByText('Choose a billing business first')).toBeInTheDocument();
    await waitFor(() => expect(picker()).toBeEnabled());
    expect(picker()).toHaveValue('');
-   expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+   expect(screen.getByRole('button', { name: 'Save payment' })).toBeDisabled();
    expect(screen.queryByRole('checkbox', { name: /hold this payment/i })).not.toBeInTheDocument();
 });
 

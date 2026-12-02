@@ -44,7 +44,7 @@ const mount = () =>
          </MemoryRouter>
       );
    });
-const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry' })));
 const reasonField = () => screen.queryByLabelText(/Reason for employee change/);
 
 // Hours typed while an unrated employee was selected used to be dropped from
@@ -161,7 +161,7 @@ test('a reassignment made while a blocked A-to-B save is pending needs its own r
    await screen.findByText(/5-minute increments/);
    fireEvent.click(screen.getByText('Switch to employee B'));
    fireEvent.change(reasonField(), { target: { value: 'Moved to B' } });
-   act(() => { fireEvent.click(screen.getByRole('button', { name: 'Submit' })); });
+   act(() => { fireEvent.click(screen.getByRole('button', { name: 'Save time entry' })); });
    expect(putEditTransaction).toHaveBeenCalledTimes(1);
 
    fireEvent.click(screen.getByText('Switch to employee C'));
@@ -204,7 +204,7 @@ test('hours entered for C while a blocked A-to-B save is pending keep C’s rate
    await screen.findByText(/5-minute increments/);
    fireEvent.click(screen.getByText('Switch to employee B'));
    fireEvent.change(reasonField(), { target: { value: 'Moved to B' } });
-   act(() => { fireEvent.click(screen.getByRole('button', { name: 'Submit' })); });
+   act(() => { fireEvent.click(screen.getByRole('button', { name: 'Save time entry' })); });
    expect(putEditTransaction).toHaveBeenCalledTimes(1);
 
    fireEvent.click(screen.getByText('Switch to employee C'));

@@ -100,7 +100,7 @@ export default function ReversePayment({ paymentData, customerData, setCustomerD
 
             <Box>
                <Button variant='contained' color='warning' onClick={handleSubmit} disabled={submitting || alreadyReversed || isReversalRow}>
-                  {submitting ? 'Reversing…' : 'Reverse Payment'}
+                  {submitting ? 'Reversing…' : 'Reverse payment'}
                </Button>
             </Box>
 

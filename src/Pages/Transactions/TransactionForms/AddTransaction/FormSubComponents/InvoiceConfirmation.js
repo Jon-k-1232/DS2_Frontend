@@ -39,7 +39,8 @@ export default function InvoiceConfirmation({ selectedItems, setSelectedItems, c
         <Stack>
           <TextField
             sx={{ width: '100%', maxWidth: 350 }}
-            variant='standard'
+            variant='outlined'
+            size='small'
             label='Invoice Number'
             value={invoiceNumber}
             InputProps={{ readOnly: true }}
@@ -50,7 +51,8 @@ export default function InvoiceConfirmation({ selectedItems, setSelectedItems, c
         <Stack>
           <TextField
             sx={{ width: '100%', maxWidth: 350 }}
-            variant='standard'
+            variant='outlined'
+            size='small'
             label='Confirm Invoice Number'
             value={invoiceConfirmationOverride ? invoiceNumber : invoiceConfirmation}
             onChange={e => setInvoiceConfirmation(e.target.value)}

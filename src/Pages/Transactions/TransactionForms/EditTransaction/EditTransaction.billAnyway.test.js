@@ -53,7 +53,7 @@ test('a blocked edit stays on the form with the saved billable state; Bill anywa
    putEditTransaction.mockResolvedValueOnce(blockedUpdate).mockResolvedValueOnce({ status: 200, message: 'Transaction updated.', changed: { transactions: [{ transaction_id: 40, is_transaction_billable: true }] } });
    mount('admin');
    expect(screen.getByText('Form says billable')).toBeInTheDocument();
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry', exact: true })));
 
    expect(screen.queryByText('Work entries list')).not.toBeInTheDocument();
    expect(screen.getByText('Not billable: job category “Admin”.')).toBeVisible();
@@ -92,7 +92,7 @@ test('notes edited while a blocked save is pending are kept, and Bill anyway wai
       .mockImplementationOnce(() => new Promise(resolve => { resolvePut = resolve; }))
       .mockResolvedValueOnce({ status: 200, message: 'Transaction updated.', changed: { transactions: [{ transaction_id: 40, is_transaction_billable: true }] } });
    mount('admin');
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry', exact: true })));
    expect(putEditTransaction).toHaveBeenCalledTimes(1);
    expect(putEditTransaction.mock.calls[0][0].detailedJobDescription).toBe('Original notes');
 
@@ -130,11 +130,11 @@ test('a resubmit and Bill anyway never overlap: each disables the other while it
       .mockImplementationOnce(() => new Promise(resolve => { resolveResubmit = resolve; }))
       .mockImplementationOnce(() => new Promise(resolve => { resolveOverride = resolve; }));
    mount('admin');
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry', exact: true })));
    expect(screen.getByRole('button', { name: 'Bill anyway…' })).toBeEnabled();
 
    // An ordinary resubmit of the clean, blocked line is pending: Bill anyway waits.
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry', exact: true })));
    expect(putEditTransaction).toHaveBeenCalledTimes(2);
    expect(putEditTransaction.mock.calls[1][0].billableOverrideReason).toBeUndefined();
    expect(screen.getByRole('button', { name: 'Bill anyway…' })).toBeDisabled();
@@ -146,21 +146,21 @@ test('a resubmit and Bill anyway never overlap: each disables the other while it
    const billAnyway = screen.getByRole('button', { name: 'Bill anyway…' });
    expect(billAnyway).toBeEnabled();
 
-   // The override is pending: Submit waits.
+   // The override is pending: Save time entry waits.
    fireEvent.click(billAnyway);
    const dialog = screen.getByRole('dialog', { name: 'Bill this line anyway' });
    fireEvent.change(within(dialog).getByLabelText(/Reason for billing anyway/), { target: { value: 'Client approved' } });
    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Bill anyway' })));
    expect(putEditTransaction).toHaveBeenCalledTimes(3);
    expect(putEditTransaction.mock.calls[2][0]).toEqual(expect.objectContaining({ transactionID: 40, isTransactionBillable: true, billableOverrideReason: 'Client approved' }));
-   const submit = screen.getByRole('button', { name: 'Submit', exact: true, hidden: true });
+   const submit = screen.getByRole('button', { name: 'Save time entry', exact: true, hidden: true });
    expect(submit).toBeDisabled();
    fireEvent.click(submit);
    expect(putEditTransaction).toHaveBeenCalledTimes(3);
 
    await act(async () => resolveOverride({ status: 200, message: 'Transaction updated.', changed: { transactions: [{ transaction_id: 40, is_transaction_billable: true }] } }));
    expect(screen.getByText('Billed anyway. This line is now billable.')).toBeVisible();
-   expect(screen.getByRole('button', { name: 'Submit', exact: true })).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Save time entry', exact: true })).toBeEnabled();
    expect(putEditTransaction).toHaveBeenCalledTimes(3);
 });
 
@@ -192,7 +192,7 @@ test('a blocked edit and its override update only the lists the server returned;
          </context.Provider>
       </MemoryRouter>
    );
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry', exact: true })));
    expect(screen.getByText('Not billable: job category “Admin”.')).toBeVisible();
    expect(screen.getByTestId('workspace-jobs')).toHaveTextContent('20,99');
 
@@ -214,7 +214,7 @@ test.each([
    putEditTransaction.mockReset();
    reject();
    mount('admin');
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry', exact: true })));
    expect(screen.queryByText('Work entries list')).not.toBeInTheDocument();
    expect(screen.getByText('Not saved.')).toBeVisible();
    expect(screen.getByText('Job: Pro bono audit is not billable.')).toBeVisible();
@@ -232,7 +232,7 @@ test.each([
       .mockImplementationOnce(() => new Promise(resolve => { resolvePut = resolve; }))
       .mockResolvedValueOnce({ status: 409, ...refusal });
    mount('admin');
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry', exact: true })));
    fireEvent.click(screen.getByText('Edit notes'));
    expect(screen.getByText('Form says billable')).toBeInTheDocument();
 
@@ -243,7 +243,7 @@ test.each([
    expect(screen.queryByRole('button', { name: 'Bill anyway…' })).not.toBeInTheDocument();
 
    // The next save carries the newer notes and the reconciled billable state.
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry', exact: true })));
    expect(putEditTransaction.mock.calls[1][0]).toEqual(expect.objectContaining({ detailedJobDescription: 'Changed after save', isTransactionBillable: false }));
 });
 
@@ -255,7 +255,7 @@ test.each([
    let resolvePut;
    putEditTransaction.mockImplementationOnce(() => new Promise(resolve => { resolvePut = resolve; }));
    mount('admin');
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry', exact: true })));
 
    fireEvent.click(screen.getByText('Toggle billable'));
    expect(screen.getByText('Form says not billable')).toBeInTheDocument();
@@ -270,6 +270,6 @@ test.each([
 test('an edit that was not blocked keeps the existing save-and-return behavior', async () => {
    putEditTransaction.mockResolvedValueOnce({ status: 200, message: 'Transaction updated.', changed: { transactions: [{ transaction_id: 40, is_transaction_billable: true }] } });
    mount('admin');
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry', exact: true })));
    expect(screen.getByText('Work entries list')).toBeInTheDocument();
 });

@@ -31,12 +31,12 @@ test.each(['2026-02-30', null])('a saved write-off date of %p is refused until a
       </MemoryRouter>
    );
 
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save write-off' })));
    expect(screen.getByRole('alert')).toHaveTextContent('Select a valid transaction date.');
    expect(postEditWriteOff).not.toHaveBeenCalled();
 
    fireEvent.change(screen.getByLabelText('Select Transaction Date'), { target: { value: '2026-02-27' } });
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save write-off' })));
    expect(postEditWriteOff.mock.calls[0][0].selectedDate).toBe('2026-02-27');
 });
 
@@ -58,12 +58,12 @@ test('a typed future date is refused before the edit is sent, and today is accep
    const date = screen.getByLabelText('Select Transaction Date');
 
    fireEvent.change(date, { target: { value: dayjs().add(1, 'day').format('YYYY-MM-DD') } });
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save write-off' })));
    expect(screen.getByRole('alert')).toHaveTextContent("A write-off can't be dated after today.");
    expect(postEditWriteOff).not.toHaveBeenCalled();
 
    fireEvent.change(date, { target: { value: dayjs().format('YYYY-MM-DD') } });
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save write-off' })));
    expect(postEditWriteOff).toHaveBeenCalledTimes(1);
    // Only the calendar day crosses the wire.
    expect(postEditWriteOff.mock.calls[0][0].selectedDate).toBe(dayjs().format('YYYY-MM-DD'));

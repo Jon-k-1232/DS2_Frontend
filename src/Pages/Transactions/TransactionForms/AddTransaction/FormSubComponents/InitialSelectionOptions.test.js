@@ -77,7 +77,7 @@ test('a retainer with a client and an amount cannot post until a billing busines
    fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Select Client'}));
    fireEvent.click(await screen.findByRole('option', {name: 'Client One'}));
    fireEvent.change(screen.getByLabelText('Payment Amount'), {target: {value: '15'}});
-   fireEvent.click(screen.getByRole('button', {name: 'Submit'}));
+   fireEvent.click(screen.getByRole('button', {name: 'Save retainer'}));
    expect(screen.getByRole('alert')).toHaveTextContent('Select a billing business.');
    expect(postNewRetainer).not.toHaveBeenCalled();
 });
@@ -96,8 +96,8 @@ test('the new retainer form has no team-member field and submits once the other 
    fireEvent.click(await screen.findByRole('option', {name: 'Cash'}));
    fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Type of Hold'}));
    fireEvent.click(await screen.findByRole('option', {name: 'Retainer'}));
-   expect(screen.getByRole('button', {name: 'Submit'})).toBeEnabled();
-   fireEvent.click(screen.getByRole('button', {name: 'Submit'}));
+   expect(screen.getByRole('button', {name: 'Save retainer'})).toBeEnabled();
+   fireEvent.click(screen.getByRole('button', {name: 'Save retainer'}));
    await waitFor(() => expect(postNewRetainer).toHaveBeenCalledTimes(1));
    expect(postNewRetainer.mock.calls[0][0]).not.toHaveProperty('selectedTeamMember');
 });
@@ -111,8 +111,8 @@ test('the new write-off form has no team-member field and submits once the other
    fireEvent.mouseDown(screen.getByRole('combobox', {name: 'Select Client'}));
    fireEvent.click(await screen.findByRole('option', {name: 'Client One'}));
    fireEvent.change(screen.getByLabelText('Write Off Amount'), {target: {value: '15'}});
-   expect(screen.getByRole('button', {name: 'Submit'})).toBeEnabled();
-   fireEvent.click(screen.getByRole('button', {name: 'Submit'}));
+   expect(screen.getByRole('button', {name: 'Save write-off'})).toBeEnabled();
+   fireEvent.click(screen.getByRole('button', {name: 'Save write-off'}));
    await waitFor(() => expect(postNewWriteOff).toHaveBeenCalledTimes(1));
    expect(postNewWriteOff.mock.calls[0][0].loggedByUserID).toBe(2);
 });

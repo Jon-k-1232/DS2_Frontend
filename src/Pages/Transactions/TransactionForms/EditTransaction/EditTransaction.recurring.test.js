@@ -17,7 +17,9 @@ test.each([
  expect(screen.getByRole('definition',{name:'Client Name:'})).toHaveTextContent(/^Local client$/);
  expect(screen.getByRole('definition',{name:'Total Transaction:'})).toBeVisible();
  expect(screen.getByRole('definition',{name:'Total Transaction:'})).toHaveTextContent(/^\$75\.00$/);
- expect(screen.queryByRole('button',{name:/submit|delete/i})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:/^Save (time entry|charge)$/})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:/submit/i})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:/delete/i})).not.toBeInTheDocument();
  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
  expect(putEditTransaction).not.toHaveBeenCalled();
@@ -25,6 +27,6 @@ test.each([
 test('a recurring charge uses its period controls even while customer lookups are loading',()=>{
  render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><EditTransaction customerData={{}} transactionData={{transaction_id:42,customer_id:17,recurring_plan_id:9}} /></context.Provider></MemoryRouter>);
  expect(screen.getByRole('link',{name:'Open recurring plan'})).toHaveAttribute('href','/billing/recurring/9');
- expect(screen.queryByRole('button',{name:'Submit',exact:true})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:/^Save (time entry|charge)$/})).not.toBeInTheDocument();
  expect(putEditTransaction).not.toHaveBeenCalled();
 });

@@ -41,7 +41,7 @@ const mount = (record = row, accessLevel) =>
          </MemoryRouter>
       );
    });
-const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save time entry' })));
 const typeHours = value => fireEvent.change(screen.getByLabelText('Time (hours)'), { target: { value } });
 
 test.each([

@@ -30,7 +30,7 @@ const mount = (saved = paymentData) =>
 
 test.each(['2026-02-30', '2026-02-30T00:00:00.000Z', null, undefined])('a saved payment date of %p is never replaced by another day', async payment_date => {
    mount({ ...paymentData, payment_date });
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
    expect(await screen.findByText('Select a valid transaction date.')).toBeInTheDocument();
    expect(putEditPayment).not.toHaveBeenCalled();
 });
@@ -41,7 +41,7 @@ test('the note field displays and submits the revised note', async () => {
    expect(note).toHaveValue('Saved note');
    fireEvent.change(note, { target: { value: 'Revised note' } });
    expect(note).toHaveValue('Revised note');
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
    expect(await screen.findByText('Held for test.')).toBeVisible();
    expect(putEditPayment.mock.calls[0][0].note).toBe('Revised note');
 });
@@ -52,7 +52,7 @@ test('a cleared payment amount shows an alert and sends nothing to the billing A
    fireEvent.change(amount, { target: { value: '' } });
    expect(amount.value).toBe('');
 
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
    expect(await screen.findByText('Enter a payment amount.')).toBeInTheDocument();
    expect(putEditPayment).not.toHaveBeenCalled();
 });
@@ -61,7 +61,7 @@ test.each(['0', '0.00', '0.004'])('a payment amount of %s shows an alert and sen
    mount();
    fireEvent.change(screen.getByLabelText('Payment Amount'), { target: { value: zero } });
 
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
    expect(await screen.findByText('Enter a payment amount.')).toBeInTheDocument();
    expect(putEditPayment).not.toHaveBeenCalled();
 });
@@ -73,7 +73,7 @@ test('a saved credit keeps the same sign in the total and the post before and af
    expect(amount.value).toBe('100.00');
    expect(screen.getByText('Total: 100.00')).toBeInTheDocument();
 
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
    expect(await screen.findByText('Held for test.')).toBeVisible();
    expect(putEditPayment.mock.calls[0][0].unitCost).toBe(100);
 
@@ -82,7 +82,7 @@ test('a saved credit keeps the same sign in the total and the post before and af
    expect(amount.value).toBe('100.00');
    expect(screen.getByText('Total: 100.00')).toBeInTheDocument();
 
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
    expect(await screen.findByText('Held for test.')).toBeVisible();
    expect(putEditPayment.mock.calls[1][0].unitCost).toBe(100);
 });
