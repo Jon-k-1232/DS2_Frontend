@@ -137,6 +137,37 @@ describe('EditCustomerProfile — first/last name split', () => {
    });
 });
 
+// The Recurring plans page saves a lowercase frequency and any bill day 1-31. Editing only the client
+// must show those saved values and send them back exactly as they were.
+describe('EditCustomerProfile — saved recurring plan survives an untouched save', () => {
+   beforeEach(() => {
+      mockNavigate.mockClear();
+      putEditCustomer.mockReset();
+   });
+
+   const plan = {
+      customer_name: 'Jane Doe',
+      is_recurring: true,
+      recurring_customer_id: 11,
+      recurring_bill_amount: 250,
+      start_date: '2026-03-05',
+      subscription_frequency: 'semiannual',
+      bill_on_date: 5
+   };
+
+   it('shows the lowercase frequency and the odd bill day selected, and posts them unchanged', async () => {
+      putEditCustomer.mockResolvedValue({ status: 200, message: 'Successfully updated customer.' });
+      renderWith(successfulProfile(plan));
+      expect(screen.getByLabelText('Subscription Frequency')).toHaveValue('Semiannual');
+      expect(screen.getByLabelText('Day 5 (current)')).toBeChecked();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit Edit' }));
+
+      await waitFor(() => expect(putEditCustomer).toHaveBeenCalled());
+      expect(putEditCustomer.mock.calls[0][0]).toEqual(expect.objectContaining({ subscriptionFrequency: 'semiannual', billingCycle: 5, recurringAmount: 250, recurringCustomerID: 11 }));
+   });
+});
+
 // Stored flags must survive a load/save round trip, and a save must keep the
 // user on the same client's pages.
 describe('EditCustomerProfile — stored flags and save handling', () => {
