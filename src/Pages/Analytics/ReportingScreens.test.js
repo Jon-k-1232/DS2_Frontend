@@ -1,5 +1,6 @@
 import React from 'react';
 import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {MemoryRouter} from 'react-router-dom';
 import {context} from '../../App';
 import ClientRatesPage from './ClientRatesPage';
 import TimeAllocationPage from './TimeAllocationPage';
@@ -27,7 +28,7 @@ const cases=[
  ['budgets',JobBudgetsPage,'fetchJobBudgets',{jobBudgets:[]},/Budget used means billable work/],
  ['capacity',TaxSeasonCapacityPage,'fetchTaxSeasonCapacity',{taxSeasonCapacity:{current:[{user_id:9,employee:'Former staff',is_active:false,week:3,hours:2}],prior:[]}},/Capacity includes actual service hours/]
 ];
-const mount=Page=>render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><Page/></context.Provider>);
+const mount=Page=>render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><Page/></context.Provider></MemoryRouter>);
 beforeEach(()=>{jest.clearAllMocks();for(const [, ,fn,data] of cases)api[fn].mockResolvedValue(data);});
 for(const [name,Page,fn,,label] of cases){
  it(`${name} explains its measure and supports all or inactive businesses`,async()=>{mount(Page);expect(screen.getByText(label)).toBeInTheDocument();await waitFor(()=>expect(api[fn]).toHaveBeenCalled());fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'2'}});await waitFor(()=>expect(api[fn]).toHaveBeenLastCalledWith(9001,90013,expect.objectContaining({entityId:2})));fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:''}});await waitFor(()=>expect(api[fn]).toHaveBeenLastCalledWith(9001,90013,expect.objectContaining({entityId:null})));});

@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import ClientRatesPage from './ClientRatesPage';
 import { context } from '../../App';
 import { fetchClientRates, saveRateAgreement } from '../../Services/ApiCalls/AnalyticsCalls';
@@ -36,9 +37,11 @@ const rates = {
 };
 const mount = () =>
    render(
-      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
-         <ClientRatesPage />
-      </context.Provider>
+      <MemoryRouter>
+         <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+            <ClientRatesPage />
+         </context.Provider>
+      </MemoryRouter>
    );
 const openConfirmation = async () => {
    mount();

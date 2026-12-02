@@ -252,7 +252,9 @@ describe('CreateInvoiceGrid — column widths', () => {
 
    it('measures the rows once, not again for a selection or a typed note, and again when the rows change', () => {
       const measure = jest.spyOn(sizing, 'default');
-      const { rerender } = render(<CreateInvoiceGridTable gridData={gridData} setSelectedRowsToInvoice={jest.fn()} />);
+      // The currency column must not opt the grid out of the width cache.
+      const withTotal = { ...gridData, columns: [...gridData.columns, { field: 'invoice_total', headerName: 'Invoice Total' }] };
+      const { rerender } = render(<CreateInvoiceGridTable gridData={withTotal} setSelectedRowsToInvoice={jest.fn()} />);
       const first = measure.mock.calls.length;
       expect(first).toBeGreaterThan(0);
 
@@ -260,7 +262,7 @@ describe('CreateInvoiceGrid — column widths', () => {
       fireEvent.change(within(screen.getByRole('row', { name: /Fresh customer/ })).getByLabelText('(Optional) Note To Appear On Invoice'), { target: { value: 'Keep me' } });
       expect(measure).toHaveBeenCalledTimes(first);
 
-      rerender(<CreateInvoiceGridTable gridData={{ ...gridData, rows: [{ ...gridData.rows[0], display_name: 'A much longer customer name' }] }} setSelectedRowsToInvoice={jest.fn()} />);
+      rerender(<CreateInvoiceGridTable gridData={{ ...withTotal, rows: [{ ...gridData.rows[0], display_name: 'A much longer customer name' }] }} setSelectedRowsToInvoice={jest.fn()} />);
       expect(measure.mock.calls.length).toBeGreaterThan(first);
    });
 });

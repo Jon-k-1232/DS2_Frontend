@@ -5,11 +5,14 @@ import DataGridTable from '../../Components/DataGrids/PaginationGrid';
 import {context} from '../../App';
 import { BusinessScopePicker, DetailRows, FilterToolbar, PageHeader, StatTile, StatTileGroup, SummaryCard } from '../../Components/Design';
 import {fetchBillingPerformance, downloadBillingPerformance} from '../../Services/ApiCalls/AnalyticsCalls';
+import { moneyColumn } from '../../Components/Design/gridFormatters';
 import useExcludedCustomers from './useExcludedCustomers';
 const money = n => n == null ? 'N/A' : Number(n).toLocaleString('en-US',{style:'currency',currency:'USD'});
 const pct = n => n == null ? 'N/A' : `${Number(n).toFixed(2)}%`;
 const ReportGrid=({rows,columns,getRowId})=><DataGridTable tableData={{rows,columns,totalCount:rows.length}} getRowId={getRowId} passedHeight='100%' useClientPagination renderExport={()=>null}/>;
-const amountColumn=(field,headerName,width=140)=>({field,headerName,width,align:'right',headerAlign:'right',valueFormatter:p=>money(p.value)});
+// The grid search matches the raw value and the exact text the cell shows, including 'N/A' for an unknown amount.
+const amountQuickFilter=term=>{const needle=String(term ?? '').toLowerCase();return needle?({value})=>[value,money(value)].some(text=>text!=null && String(text).toLowerCase().includes(needle)):null;};
+const amountColumn=(field,headerName,width=140)=>moneyColumn({field,headerName,width,measureValue:undefined,renderCell:({value})=>money(value),getApplyQuickFilterFn:amountQuickFilter});
 export default function BillingPerformancePage(){
  const {loggedInUser:{accountID,userID}}=useContext(context);
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Phoenix'});

@@ -8,7 +8,7 @@ import getDynamicColumnWidths from './DynamicColumnSizing';
 import CheckIcon from '@mui/icons-material/Check';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { checkText, checksCountLabel, checksLabel, checksStatusText, lateWorkLabel, longDate } from '../../Pages/Invoices/CreateNewInvoice/billingPeriod';
-import { formatMoney } from '../Design/gridFormatters';
+import { formatMoney, moneyColumn } from '../Design/gridFormatters';
 
 // Fields present in row data for logic purposes but not rendered as visible columns.
 // Late-work and checks fields are shown as chips instead (see below). The row's
@@ -427,16 +427,14 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
    // column keeps its own type, which decides its filter operators and sorting.
    const formattedColumns = allColumns.map(col => {
       if (CURRENCY_FIELDS[col.field]) {
-         return {
+         return moneyColumn({
             ...col,
             headerName: CURRENCY_FIELDS[col.field],
             width: 150,
-            align: 'right',
-            headerAlign: 'right',
-            valueFormatter: ({ value }) => formatMoney(value),
-            cellClassName: [col.cellClassName, 'ds2-tabular-nums'].filter(Boolean).join(' '),
+            // Keep the column's own sizing: the grid measures raw values and caches the widths.
+            measureValue: col.measureValue,
             ...(col.field === 'invoice_total' ? { renderCell: InvoiceTotalCell } : {})
-         };
+         });
       }
       return col;
    });

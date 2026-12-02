@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import TaxSeasonCapacityPage from './TaxSeasonCapacityPage';
 import { context } from '../../App';
 import { fetchTaxSeasonCapacity } from '../../Services/ApiCalls/AnalyticsCalls';
@@ -15,7 +16,7 @@ it('shows a billing increment in full and other hours to two decimals', async ()
    fetchTaxSeasonCapacity.mockResolvedValue({ taxSeasonCapacity: {
       current: [{ user_id: 90011, employee: 'Alex', week: 2, hours: 0.1667 }], prior: [{ user_id: 90011, employee: 'Alex', week: 2, hours: '1.5' }]
    } });
-   render(<context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}><TaxSeasonCapacityPage /></context.Provider>);
+   render(<MemoryRouter><context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}><TaxSeasonCapacityPage /></context.Provider></MemoryRouter>);
    expect(await screen.findByRole('button', { name: /0\.1667 hrs vs 1\.50 last year/ })).toBeInTheDocument();
    expect(screen.getByRole('group', { name: `Total Hours ${new Date().getFullYear()}` })).toHaveTextContent('0.1667');
    expect(screen.getByRole('group', { name: `Total Hours ${new Date().getFullYear() - 1}` })).toHaveTextContent('1.50');
@@ -30,7 +31,7 @@ it('F35 keeps same-name employee cards distinct across current and prior years',
    ], prior: [
       { user_id: 90011, employee: 'Alex', week: 2, hours: 1 }, { user_id: 90012, employee: 'Alex', week: 2, hours: 3 }
    ] } });
-   render(<context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}><TaxSeasonCapacityPage /></context.Provider>);
+   render(<MemoryRouter><context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}><TaxSeasonCapacityPage /></context.Provider></MemoryRouter>);
    expect(screen.getByRole('heading', { level: 1, name: 'Tax Season Capacity' })).toBeVisible();
    const larger = await screen.findByRole('button', { name: /Alex \(#90012\).*6\.00 hrs vs 3\.00 last year/ });
    const smaller = screen.getByRole('button', { name: /Alex \(#90011\).*4\.00 hrs vs 1\.00 last year/ });

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useContext } from 'react';
 import { Stack, Button, Alert, Box } from '@mui/material';
 import NameForm from '../CustomerForms/AddCustomer/FormSubComponents/NameForm';
+import { nameErrors, nameRequiredMessage } from '../CustomerForms/AddCustomer/NewCustomer';
 import AddressForm from '../CustomerForms/AddCustomer/FormSubComponents/AddressForm';
 import CustomerSettings from '../CustomerForms/AddCustomer/FormSubComponents/CustomerSettings';
 import CustomerEntityType from '../CustomerForms/AddCustomer/FormSubComponents/CustomerEntityType';
@@ -114,8 +115,11 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
    const contact = initialContact || record;
    const [selectedItems, setSelectedItems] = useState(() => contact ? sharedContactFields(contact) : initialState);
    const [confirmingDelete, setConfirmingDelete] = useState(false);
+   const [attempted, setAttempted] = useState(false);
 
    const { isCustomerRecurring } = selectedItems;
+   // Name errors appear after the first save attempt and follow the fields as they are corrected.
+   const errors = attempted ? nameErrors(selectedItems) : {};
    const clientName =
       selectedItems.displayName || selectedItems.customerBusinessName || [selectedItems.customerFirstName, selectedItems.customerLastName].filter(Boolean).join(' ') || 'this client';
 
@@ -148,6 +152,11 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
 
    const handleSubmit = async () => {
       if (!record || !entityId) return;
+      setAttempted(true);
+      if (Object.keys(nameErrors(selectedItems)).length) {
+         setPostStatus({ status: 400, message: nameRequiredMessage });
+         return;
+      }
       // An unreadable saved start date, or a half-typed one, is never sent. A cleared picker (null) sends none.
       if (selectedItems.isCustomerRecurring && selectedItems.selectedStartDate && !selectedItems.selectedStartDate.isValid()) {
          setPostStatus({ status: 400, message: 'Select a valid start date.' });
@@ -205,7 +214,7 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
       <>
          <Stack spacing={3}>
             {createForm(CustomerEntityType)}
-            {createForm(NameForm)}
+            {createForm(NameForm, { errors })}
             {createForm(AddressTypeSelections)}
             {createForm(AddressForm)}
             {record ? createForm(CustomerSettings) : profileData ? (

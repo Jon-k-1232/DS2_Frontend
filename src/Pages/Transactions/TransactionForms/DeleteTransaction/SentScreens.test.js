@@ -63,7 +63,7 @@ test('a sent write-off opened for editing shows its seven-row record and cannot 
  expect(screen.getByRole('alert')).toHaveTextContent('Sent — locked · INV-2026-1');
  expect(detailValues()).toHaveLength(7);
  shows('Date:','Aug 31, 2026');
- shows('Client ID:','Local client');
+ shows('Client:','Local client');
  shows('Transaction ID:','44');
  expect(screen.queryByRole('button',{name:'Save write-off'})).not.toBeInTheDocument();
  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();

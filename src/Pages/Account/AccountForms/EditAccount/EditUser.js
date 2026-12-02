@@ -1,4 +1,4 @@
-import { useState, useContext, useEffect } from 'react';
+import { useState, useContext, useEffect, useRef } from 'react';
 import { Stack, Alert, Checkbox, FormControlLabel } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { useNavigate } from 'react-router-dom';
@@ -30,10 +30,15 @@ export default function EditUser({ customerData, setCustomerData, userData }) {
   const { access_level, account_id, billing_rate, cost_rate, created_at, display_name, email, is_user_active, job_title, user_id } =
     userData || {};
 
+  // The form follows the user it was given: another user's data replaces it, but a refresh of the same user's
+  // data never overwrites what is being typed.
+  const syncedUserID = useRef(null);
+
   useEffect(() => {
-    if (userData && Object.keys(userData).length) {
-      setSelectedItems({
-        ...selectedItems,
+    if (userData && Object.keys(userData).length && syncedUserID.current !== user_id) {
+      syncedUserID.current = user_id;
+      setSelectedItems(previous => ({
+        ...previous,
         accountID: account_id,
         userID: user_id,
         createdAt: created_at,
@@ -44,10 +49,9 @@ export default function EditUser({ customerData, setCustomerData, userData }) {
         billingRate: billing_rate,
         role: job_title,
         accessLevel: access_level
-      });
+      }));
     }
-    // eslint-disable-next-line
-  }, []);
+  }, [userData, user_id, account_id, created_at, is_user_active, display_name, email, cost_rate, billing_rate, job_title, access_level]);
 
   const handleSubmit = async () => {
     const postedItem = await putEditTeamMember(selectedItems, accountID, userID);

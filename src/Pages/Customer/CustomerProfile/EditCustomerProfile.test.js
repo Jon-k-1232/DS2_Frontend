@@ -168,6 +168,48 @@ describe('EditCustomerProfile — saved recurring plan survives an untouched sav
    });
 });
 
+// A blank client name is refused in the browser, as the new-client form does, before any request.
+describe('EditCustomerProfile — blank client name', () => {
+   beforeEach(() => {
+      mockNavigate.mockClear();
+      putEditCustomer.mockReset();
+   });
+
+   const message = "Enter the client's name (first and last name, or company name).";
+   const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
+
+   it('refuses a blank individual name with the field errors and the server message', () => {
+      renderWith(successfulProfile({ customer_name: 'Jane Doe' }));
+      fireEvent.change(screen.getByLabelText('First Name'), { target: { value: ' ' } });
+      fireEvent.change(screen.getByLabelText('Last Name'), { target: { value: '' } });
+      save();
+      expect(putEditCustomer).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
+      expect(screen.getByText('First name is required.')).toBeInTheDocument();
+      expect(screen.getByText('Last name is required.')).toBeInTheDocument();
+   });
+
+   it('refuses a blank business name', () => {
+      renderWith(successfulProfile({ customer_name: 'Acme', is_commercial_customer: true, business_name: 'Acme' }));
+      fireEvent.change(screen.getByLabelText('Business Name'), { target: { value: '' } });
+      save();
+      expect(putEditCustomer).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
+      expect(screen.getByText('Business name is required.')).toBeInTheDocument();
+   });
+
+   it('saves once the name is entered', async () => {
+      putEditCustomer.mockResolvedValue({ status: 200, message: 'Successfully updated customer.' });
+      renderWith(successfulProfile({ customer_name: 'Jane Doe' }));
+      fireEvent.change(screen.getByLabelText('Last Name'), { target: { value: '' } });
+      save();
+      expect(putEditCustomer).not.toHaveBeenCalled();
+      fireEvent.change(screen.getByLabelText('Last Name'), { target: { value: 'Doe' } });
+      save();
+      await waitFor(() => expect(putEditCustomer).toHaveBeenCalledTimes(1));
+   });
+});
+
 // Stored flags must survive a load/save round trip, and a save must keep the
 // user on the same client's pages.
 describe('EditCustomerProfile — stored flags and save handling', () => {

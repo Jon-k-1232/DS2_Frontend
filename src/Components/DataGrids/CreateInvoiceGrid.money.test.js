@@ -54,14 +54,20 @@ test('money columns are formatted and right-aligned; a missing amount shows a da
    expect(row(/Credit client/).getByText('—')).toBeInTheDocument();
 });
 
-test('money columns keep the type they were supplied with', () => {
-   const typed = columns.map(column => (column.field === 'invoice_total' ? { ...column, type: 'number' } : column));
-   render(<CreateInvoiceGridTable gridData={{ columns: typed, rows }} setSelectedRowsToInvoice={jest.fn()} />);
+test('money columns are numeric, sort by amount even when given as text, and export the raw decimal', () => {
+   const stringRows = [
+      { customer_id: 1, display_name: 'A', outstanding_invoice_total: '1,200.00', billable_transactions_total: '1200.00', held_credit_applied: '0', invoice_total: '1200.00' },
+      { customer_id: 2, display_name: 'B', outstanding_invoice_total: '250.00', billable_transactions_total: '250.00', held_credit_applied: '0', invoice_total: '250.00' }
+   ];
+   render(<CreateInvoiceGridTable gridData={{ columns, rows: stringRows }} setSelectedRowsToInvoice={jest.fn()} />);
    const column = field => mockColumns.find(c => c.field === field);
-   expect(column('invoice_total').type).toBe('number');
-   for (const field of ['outstanding_invoice_total', 'billable_transactions_total', 'held_credit_applied']) {
-      expect(column(field)).not.toHaveProperty('type');
+   for (const field of ['outstanding_invoice_total', 'billable_transactions_total', 'held_credit_applied', 'invoice_total']) {
+      expect(column(field).type).toBe('number');
    }
+   const { sortComparator, valueFormatter } = column('invoice_total');
+   expect(sortComparator('250.00', '1200.00')).toBeLessThan(0);
+   expect(sortComparator('1200.00', '250.00')).toBeGreaterThan(0);
+   expect(valueFormatter({ value: '1200.00' })).toBe('1200.00');
 });
 
 test('hovering Invoice Total explains it from the row\'s own amounts', async () => {

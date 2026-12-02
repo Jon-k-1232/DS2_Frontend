@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { context } from '../../App';
 import ClientRatesPage from './ClientRatesPage';
 import TimeAllocationPage from './TimeAllocationPage';
@@ -67,9 +68,11 @@ const reports = [
 
 const mount = Page =>
    render(
-      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
-         <Page />
-      </context.Provider>
+      <MemoryRouter>
+         <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+            <Page />
+         </context.Provider>
+      </MemoryRouter>
    );
 
 beforeEach(() => {

@@ -30,6 +30,7 @@ import { context } from '../../App';
 import { fetchARAging, downloadARAgingCsv } from '../../Services/ApiCalls/AccountsReceivableCalls';
 import LoadError from '../../Components/LoadError';
 import { BusinessScopePicker, DetailRows, FilterToolbar, PageHeader, SectionSkeleton, StatTile, StatTileGroup, formatMoney } from '../../Components/Design';
+import { formatDate } from '../../Components/Design/gridFormatters';
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100, 200];
 const SEARCH_DEBOUNCE_MS = 300;
@@ -84,12 +85,8 @@ const bucketBreakdown = row => (
    </Stack>
 );
 
-const fmtDate = v => {
-   if (!v) return '—';
-   const d = new Date(v);
-   if (isNaN(d.getTime())) return '—';
-   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-};
+// The last payment date is a calendar day, so it shows as that day in every time zone.
+const fmtDate = v => formatDate(v, { calendarDate: true });
 
 const bucketCell = amount => {
    if (!amount || Math.abs(Number(amount)) < 0.005) {

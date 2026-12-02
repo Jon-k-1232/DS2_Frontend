@@ -37,6 +37,9 @@ const initialState = {
    isCustomerRecurring: false
 };
 
+// What the server says when a client has no name; a form that refuses a blank name in the browser says the same.
+export const nameRequiredMessage = "Enter the client's name (first and last name, or company name).";
+
 // A client needs a name: first and last for an individual, the company name for a business.
 export const nameErrors = ({ isCommercialCustomer, customerBusinessName, customerFirstName, customerLastName }) => {
    const errors = {};

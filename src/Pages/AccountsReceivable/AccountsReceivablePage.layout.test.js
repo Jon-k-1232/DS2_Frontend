@@ -104,6 +104,14 @@ test('formats and right-aligns amounts under a sticky header', async () => {
    expect(screen.getByRole('columnheader', { name: 'Client' })).toHaveClass('MuiTableCell-stickyHeader');
 });
 
+test.each(['2026-11-05', '2026-11-05T00:00:00.000Z'])('shows the last payment date %s as Nov 5 in America/Phoenix', async date => {
+   expect(process.env.TZ).toBe('America/Phoenix');
+   fetchARAging.mockResolvedValue({ arAging: { customers: [{ ...customers[0], last_payment_date: date }], pagination: { totalPages: 1, totalItems: 1 } } });
+   show();
+   await screen.findByText('Row one');
+   expect(cell('Last payment')).toHaveTextContent('Nov 5, 2026');
+});
+
 test('explains a balance with the sum of its age buckets', async () => {
    await mount();
 

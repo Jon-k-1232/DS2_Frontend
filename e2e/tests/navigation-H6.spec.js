@@ -39,7 +39,7 @@ test('work editor refresh, invalid IDs and injected load failure never change mo
  const path=`/work/entries/${c.id}/${work.transaction_id}/edit`;
  await page.goto(path);await expect(page.getByRole('tab',{name:'Edit Transaction',exact:true})).toBeVisible();await page.reload();await expect(page.getByLabel('Work Completed On Job')).toHaveValue(work.detailed_work_description);
  await page.route('**/transactions/getSingleTransaction/**',r=>r.fulfill({status:500,contentType:'application/json',body:JSON.stringify({message:'Synthetic record load failure'})}),{times:1});
- await page.reload();await expect(page.getByText('Synthetic record load failure')).toBeVisible();await expect(page.getByRole('button',{name:'Save time entry',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Try again',exact:true}).click();await expect(page.getByLabel('Work Completed On Job')).toHaveValue(work.detailed_work_description);
+ await page.reload();await expect(page.getByText('Synthetic record load failure')).toBeVisible();await expect(page.getByRole('button',{name:/^(Save time entry|Save charge)$/})).toHaveCount(0);await page.getByRole('button',{name:'Try again',exact:true}).click();await expect(page.getByLabel('Work Completed On Job')).toHaveValue(work.detailed_work_description);
  await page.goto(`/work/entries/${c.id}/2147483646/edit`);await expect(page.locator('[role="alert"].MuiAlert-standardError')).toBeVisible();
  await page.goto(`/work/entries/${c.id}/bad/edit`);await expect(page.getByText(/does not identify a record/)).toBeVisible();
  expect(rows(`SELECT * FROM customer_transactions WHERE account_id=9001 AND customer_id=${c.id}`)).toEqual([work]);

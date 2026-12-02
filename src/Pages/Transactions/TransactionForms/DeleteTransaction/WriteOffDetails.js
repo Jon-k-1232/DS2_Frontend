@@ -10,7 +10,7 @@ export default function WriteOffDetails({ writeoffID, writeoffDate, customerName
          <DetailRows rows={[
             ['Write-off ID:', writeoffID],
             ['Date:', writeoffDate ? formatDate(writeoffDate, { calendarDate: true }) : 'N/A'],
-            ['Client ID:', customerName || 'N/A'],
+            ['Client:', customerName || 'N/A'],
             ['Transaction ID:', transactionID || 'N/A'],
             ['Invoice ID:', invoiceID || 'N/A'],
             ['Job ID:', jobID || 'N/A'],
