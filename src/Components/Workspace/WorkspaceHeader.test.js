@@ -35,6 +35,22 @@ test.each([
    expect(screen.getByRole('link')).toHaveAttribute('href', list);
 });
 
+test('a parent crumb is a quiet router link, not a browser-default blue underlined one', () => {
+   mount('/clients/7/receipts');
+   const link = screen.getByRole('link', { name: 'Clients' });
+   expect(link).toHaveClass('MuiLink-root', 'MuiLink-underlineHover');
+   expect(link).toHaveAttribute('href', '/clients');
+   expect(link).toHaveStyle({ textDecoration: 'none' });
+});
+
+test('a group named like its page is shown once', () => {
+   mount('/clients/7/receipts');
+   const breadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumbs' });
+   expect(breadcrumbs.textContent.match(/Clients/g)).toHaveLength(1);
+   expect(screen.getAllByText('Clients')).toHaveLength(1);
+   expect(screen.getByTestId('workspace-title')).toHaveTextContent('Client receipts');
+});
+
 test('tracker history has its own breadcrumb', () => {
    render(<MemoryRouter initialEntries={['/time-tracking/history']}><WorkspaceHeader /></MemoryRouter>);
    expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).toHaveTextContent('Your trackers');

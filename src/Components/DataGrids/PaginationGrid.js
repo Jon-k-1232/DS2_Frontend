@@ -1,4 +1,4 @@
-import {presentationColumns} from './presentationColumns';
+import {gridLocaleText, presentationColumns} from './presentationColumns';
 import { canonicalPath } from '../../Routes/routePaths';
 import { withSentLockColumn } from './sentLockColumn';
 import React, { useEffect, useMemo, useRef } from 'react';
@@ -76,7 +76,7 @@ const DataGridTable = ({
    const gridProps = {
       density: 'compact',
       // emptyLabel replaces both messages when the rows are missing for a reason, such as a failed load.
-      localeText: {noRowsLabel:emptyLabel || 'No records to show for this selection.',noResultsOverlayLabel:emptyLabel || 'No records match these filters.'},
+      localeText: gridLocaleText(emptyLabel),
       // Toolbar must be a STABLE component reference (CustomToolbar itself),
       // not a new inline arrow function created on every render — DataGrid
       // treats a changed slot-component identity as a different component
@@ -139,19 +139,23 @@ const DataGridTable = ({
       onSortModelChange,
       filterMode: isServerFiltering ? 'server' : 'client',
       rowCount: totalCount || rows.length,
-      paginationModel: useClientPagination ? null : paginationModel,
-      onPaginationModelChange: useClientPagination ? null : handlePaginationChange,
+      // A supplied model, even null, makes MUI treat the pagination as controlled. A client grid is controlled
+      // only when its caller supplies a model (so a filter reset to page 0 reaches it); otherwise it stays
+      // uncontrolled so its own page and size changes work.
+      ...(useClientPagination && paginationModel == null ? {} : { paginationModel, onPaginationModelChange: handlePaginationChange }),
       onFilterModelChange: isServerFiltering ? onFilterModelChange : null,
       getRowId: deriveRowId,
-      pageSize: pageSize || 10,
-      pageSizeOptions: [5, 10, 20, 25, 50, 100],
+      // v6 reads the page size from the pagination model, not a top-level `pageSize`. A server grid's model is
+      // controlled by its caller; a client grid starts with the page size this wrapper intends.
+      ...(useClientPagination ? { initialState: { pagination: { paginationModel: { pageSize: pageSize || 10, page: 0 } } } } : {}),
+      pageSizeOptions: [...new Set([pageSize || 10, 5, 10, 20, 25, 50, 100])].sort((a, b) => a - b),
       loading
    };
 
    // Width measurement walks every row x column with canvas text metrics —
    // recompute only when the data actually changes, not on every render.
    // eslint-disable-next-line react-hooks/exhaustive-deps
-   const dynamicColumns = useMemo(() => (rows.length && columns.length ? getDynamicColumnWidths(rows, presentationColumns(columns)) : presentationColumns(columns)), [rows, columns]);
+   const dynamicColumns = useMemo(() => (rows.length && columns.length ? getDynamicColumnWidths(rows, presentationColumns(columns, rows)) : presentationColumns(columns, rows)), [rows, columns]);
 
    // Listed columns and post-June ID columns start hidden; others default to visible.
    const columnVisibility = useColumnVisibility(columns, initiallyHiddenColumns);

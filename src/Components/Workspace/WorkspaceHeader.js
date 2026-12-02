@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
-import { Link, matchPath, useLocation } from 'react-router-dom';
-import { Breadcrumbs, Stack, Typography } from '@mui/material';
+import { Link as RouterLink, matchPath, useLocation } from 'react-router-dom';
+import { Breadcrumbs, Link, Stack, Typography } from '@mui/material';
 import { pageForPath } from '../../Routes/SidebarRoutes';
 import { helpForPath } from '../../help/pageHelp';
 import PageHelpButton from './PageHelpButton';
@@ -36,15 +36,22 @@ export default function WorkspaceHeader({ fallbackTitle }) {
  const page=pageForPath(path) || (help && {title:help.title,group:'Workspace',path}) || (fallbackTitle ? {title:fallbackTitle,path} : null);
  useLayoutEffect(()=>{
   document.title=`${page?.title || 'DS2'} | DS2`;
-  if(document.activeElement?.getAttribute('role')!=='tab') document.getElementById('main-content')?.focus({preventScroll:true});
+  const main=document.getElementById('main-content');
+  if(main && document.activeElement?.getAttribute('role')!=='tab'){
+   // Marks this focus as the route change's own, so the layout hides its ring only for it. Any later focus,
+   // such as the Skip to content link's, shows the ring.
+   main.setAttribute('data-route-focus','');
+   main.addEventListener('blur',()=>main.removeAttribute('data-route-focus'),{once:true});
+   main.focus({preventScroll:true});
+  }
  },[pathname,page?.title]);
  if(!page)return null;
  const isDetail=path!==page.path;
  const current=label=><Typography data-testid='workspace-title' aria-current='page' color='text.primary' fontWeight={700} noWrap>{label}</Typography>;
  return<Stack direction='row' alignItems='center' justifyContent='space-between' gap={1} sx={{minWidth:0}}>
   <Breadcrumbs aria-label='Breadcrumbs' sx={{minWidth:0,'& ol':{flexWrap:'nowrap'},'& li':{minWidth:0,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}}>
-   {page.group && <Typography color='text.secondary' noWrap>{page.group}</Typography>}
-   {isDetail?<Link to={page.path}>{page.title}</Link>:current(page.title)}
+   {page.group && page.group!==page.title && <Typography color='text.secondary' noWrap>{page.group}</Typography>}
+   {isDetail?<Link component={RouterLink} to={page.path} underline='hover' color='text.secondary'>{page.title}</Link>:current(page.title)}
    {isDetail && current(nestedTitle(path,page.path))}
   </Breadcrumbs><PageHelpButton key={pathname} help={help}/>
  </Stack>;

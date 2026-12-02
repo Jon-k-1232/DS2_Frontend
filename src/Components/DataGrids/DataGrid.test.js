@@ -12,6 +12,22 @@ test('the toolbar shows the title unless the page already shows it',()=>{
   view.rerender(grid({hideTitle:true}));
   expect(screen.queryByText('Receipts register')).not.toBeInTheDocument();
 });
+const manyRows=n=>Array.from({length:n},(_,i)=>({id:i+1,name:`Row ${i+1}`}));
+// Every grid row has role=row, and so does the one header row.
+const rowCount=()=>screen.queryAllByRole('row').length-1;
+test('a client grid pages at the size it intends, not the v6 default of 100, and keeps the usual choices',()=>{
+  render(<MemoryRouter><DataGrid tableData={{rows:manyRows(60),columns:[{field:'name'}]}} pageSize={25} passedHeight={2000}/></MemoryRouter>);
+  expect(screen.getByText(/1–25 of 60/)).toBeInTheDocument();
+  expect(rowCount()).toBeLessThanOrEqual(25);
+  fireEvent.mouseDown(screen.getByLabelText(/rows per page/i));
+  expect(screen.getAllByRole('option').map(o=>o.textContent)).toEqual(['25','50','100']);
+});
+test('a smaller intended page size is offered with the usual choices',()=>{
+  render(<MemoryRouter><DataGrid tableData={{rows:manyRows(60),columns:[{field:'name'}]}} passedHeight={2000}/></MemoryRouter>);
+  expect(screen.getByText(/1–5 of 60/)).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByLabelText(/rows per page/i));
+  expect(screen.getAllByRole('option').map(o=>o.textContent)).toEqual(['5','25','50','100']);
+});
 test('refresh preserves the open form, its draft and success message',()=>{
   render(<MemoryRouter><Harness/></MemoryRouter>);
   fireEvent.click(screen.getByRole('button',{name:'Add receipt'}));
