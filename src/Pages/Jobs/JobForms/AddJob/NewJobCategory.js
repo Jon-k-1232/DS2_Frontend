@@ -1,7 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Stack, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
-import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 import { formObjectForJobCategoryPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { postNewJobCategory } from '../../../../Services/ApiCalls/PostCalls';
 import { useContext } from 'react';
@@ -44,24 +43,21 @@ export default function NewJobCategory({ customerData, setCustomerData }) {
 
   const resetState = postedItem => {
     setCustomerData({ ...customerData, jobCategoriesList: postedItem.jobCategoriesList });
-    setTimeout(() => setPostStatus(null), 4000);
+    setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 4000);
     setSelectedItems(initialState);
   };
 
   return (
     <>
-      {/* The fields are small outlined inputs; editCardFieldsSx keeps their fixed widths inside a narrow dialog. */}
-      <Stack spacing={3} sx={{ pt: 1, ...editCardFieldsSx }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
-          <NewJobCategorySelections
-            customerData={customerData}
-            selectedItems={selectedItems}
-            setSelectedItems={data => setSelectedItems(data)}
-          />
-        </Stack>
+      <Stack useFlexGap spacing={3} sx={{ pt: 1 }}>
+        <NewJobCategorySelections
+          customerData={customerData}
+          selectedItems={selectedItems}
+          setSelectedItems={data => setSelectedItems(data)}
+        />
 
-        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Stack>
+      {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       <FormActions primaryLabel='Save job category' primaryType='button' onPrimary={handleSubmit} busy={busy} />
     </>
   );

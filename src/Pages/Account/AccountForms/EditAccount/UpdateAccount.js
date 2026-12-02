@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { Stack, Alert, TextField, Autocomplete } from '@mui/material';
+import { Grid, Stack, Alert, TextField, Autocomplete } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { putUpdateAccount } from '../../../../Services/ApiCalls/PutCalls';
 import { fetchAccountInformation } from '../../../../Services/ApiCalls/FetchCalls';
@@ -119,59 +119,73 @@ export default function UpdateAccount() {
    if (!accountData) return <Alert severity='info'>Loading the current account settings…</Alert>;
 
    return (
-      <Stack spacing={2}>
+      <Stack useFlexGap spacing={2}>
          {/* `saving` stays true through the post-save reload, so nothing typed now is wiped by it. */}
-         <TextField size='small' fullWidth label='Business Name' variant='outlined' disabled={saving} value={accountData.accountName} onChange={e => updateAccountData('accountName', e.target.value)} />
-         <Autocomplete
-            size='small'
-            fullWidth
-            options={TYPE_OPTIONS}
-            disabled={saving}
-            renderInput={params => <TextField {...params} label='Account Type' variant='outlined' />}
-            value={accountData.accountType}
-            onChange={(e, newValue) => updateAccountData('accountType', newValue)}
-         />
-         <TextField
-            size='small'
-            fullWidth
-            label='Statement To Appear On Invoices'
-            variant='outlined'
-            disabled={saving}
-            value={accountData.accountStatement}
-            onChange={e => updateAccountData('accountStatement', e.target.value)}
-         />
-         <TextField
-            size='small'
-            fullWidth
-            label='Interest Statement To Appear On Invoices'
-            variant='outlined'
-            disabled={saving}
-            value={accountData.accountInterestStatement}
-            onChange={e => updateAccountData('accountInterestStatement', e.target.value)}
-         />
-         <TextField
-            size='small'
-            fullWidth
-            variant='outlined'
-            label='Interest Rate On Unpaid Invoices'
-            type='number'
-            disabled={saving}
-            value={accountData.interestForInvoices}
-            onChange={e => updateAccountData('interestForInvoices', e.target.value)}
-            helperText='Insert percentage, e.g., 1.5'
-         />
-         <Autocomplete
-            size='small'
-            fullWidth
-            options={Object.values(TEMPLATE_OPTIONS)}
-            disabled={saving}
-            renderInput={params => <TextField {...params} label='Template' variant='outlined' />}
-            value={accountData.template}
-            onChange={(e, newValue) => updateAccountData('template', newValue)}
-         />
+         <Grid container spacing={2}>
+            <Grid item xs={12} sm={6}>
+               <TextField size='small' fullWidth label='Business Name' variant='outlined' disabled={saving} value={accountData.accountName} onChange={e => updateAccountData('accountName', e.target.value)} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+               <Autocomplete
+                  size='small'
+                  fullWidth
+                  options={TYPE_OPTIONS}
+                  disabled={saving}
+                  renderInput={params => <TextField {...params} fullWidth size='small' label='Account Type' variant='outlined' />}
+                  value={accountData.accountType}
+                  onChange={(e, newValue) => updateAccountData('accountType', newValue)}
+               />
+            </Grid>
+            <Grid item xs={12}>
+               <TextField
+                  size='small'
+                  fullWidth
+                  label='Statement To Appear On Invoices'
+                  variant='outlined'
+                  disabled={saving}
+                  value={accountData.accountStatement}
+                  onChange={e => updateAccountData('accountStatement', e.target.value)}
+               />
+            </Grid>
+            <Grid item xs={12}>
+               <TextField
+                  size='small'
+                  fullWidth
+                  label='Interest Statement To Appear On Invoices'
+                  variant='outlined'
+                  disabled={saving}
+                  value={accountData.accountInterestStatement}
+                  onChange={e => updateAccountData('accountInterestStatement', e.target.value)}
+               />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+               <TextField
+                  size='small'
+                  fullWidth
+                  variant='outlined'
+                  label='Interest Rate On Unpaid Invoices'
+                  type='number'
+                  disabled={saving}
+                  value={accountData.interestForInvoices}
+                  onChange={e => updateAccountData('interestForInvoices', e.target.value)}
+                  helperText='Insert percentage, e.g., 1.5'
+               />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+               <Autocomplete
+                  size='small'
+                  fullWidth
+                  options={Object.values(TEMPLATE_OPTIONS)}
+                  disabled={saving}
+                  renderInput={params => <TextField {...params} fullWidth size='small' label='Template' variant='outlined' />}
+                  value={accountData.template}
+                  onChange={(e, newValue) => updateAccountData('template', newValue)}
+               />
+            </Grid>
+         </Grid>
 
          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-         <FormActions primaryLabel='Save profile' primaryType='button' onPrimary={handleSubmit} busy={saving} />
+         <FormActions onCancel={() => { setAccountData(saved); setPostStatus(null); }} primaryLabel='Save profile' primaryType='button' onPrimary={handleSubmit} busy={saving} />
       </Stack>
    );
 }

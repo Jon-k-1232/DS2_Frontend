@@ -2,7 +2,7 @@ import useFinancialSubmit, { validateFinancialForm } from './FormSubComponents/u
 import { priceTimeQuantity, withBilledHours } from './FormSubComponents/TimeTrackingIncrements';
 import useBillingIncrement, { billingIncrementError } from './FormSubComponents/useBillingIncrement';
 import React, { useState, useEffect, useContext, useMemo, useRef } from 'react';
-import { Button, Typography, Alert, Box, TextField } from '@mui/material';
+import { Grid, Button, Typography, Alert, Box, TextField } from '@mui/material';
 import dayjs from 'dayjs';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
 import TimeOptions from './FormSubComponents/TimeOptions';
@@ -128,7 +128,7 @@ export default function Time({
    };
 
    return (
-      <>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
          <InformationDialog dialogText={dialogText} dialogTitle='Time transaction help' toolTipText='Info' buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
 
          {/* Removed AI reason/confidence informational alert per requirements */}
@@ -151,34 +151,23 @@ export default function Time({
             fieldSuggestions={{ generalWorkDescription: suggestionDetails.generalWorkDescription, confidence: suggestionDetails.confidence }}
          />
 
-         {employeeChanged && <TextField fullWidth required variant='outlined' size='small' label='Reason for employee change' value={selectedItems.costChangeReason || ''} onChange={e => setSelectedItems(prev => ({...prev, costChangeReason:e.target.value}))} helperText='Captures the selected employee’s cost rate for this work.' />}
+         {employeeChanged && (
+            <Grid container spacing={2}>
+               <Grid item xs={12}>
+                  <TextField fullWidth required variant='outlined' size='small' label='Reason for employee change' value={selectedItems.costChangeReason || ''} onChange={e => setSelectedItems(prev => ({...prev, costChangeReason:e.target.value}))} helperText='Captures the selected employee’s cost rate for this work.' />
+               </Grid>
+            </Grid>
+         )}
 
          <TransactionTotal amount={priceTimeQuantity(quantity, unitCost)} billable={selectedItems.isTransactionBillable} />
 
          <Box>
             {blockedReason && <Alert severity='error' sx={{ mb: 1 }}>{blockedReason}</Alert>}
-            <FormActions
-               primaryLabel={submitting ? 'Submitting…' : submitLabel}
-               primaryType='button'
-               onPrimary={handleSubmit}
-               primaryDisabled={Boolean(blockedReason)}
-               busy={submitting}
-               extra={secondaryButton && (
-                  <Button
-                     onClick={() => employeeReasonError ? setPostStatus({status:400,message:employeeReasonError}) : secondaryButton.onClick?.(selectedItems)}
-                     variant={secondaryButton.variant || 'outlined'}
-                     disabled={secondaryButton.disabled}
-                  >
-                     {secondaryButton.label}
-                  </Button>
-               )}
-            />
             {helperText && (
                <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 0.75 }}>
                   {helperText}
                </Typography>
             )}
-            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 1 }}>{postStatus.message}</Alert>}
             <BillableBlockedNotice blocked={rejected} />
             <BillableBlockedNotice
                key={blocked?.saved?.transaction_id || 'none'}
@@ -195,8 +184,25 @@ export default function Time({
                   announceTransactionsUpdated();
                }}
             />
+            {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 1 }}>{postStatus.message}</Alert>}
+            <FormActions
+               primaryLabel={submitting ? 'Submitting…' : submitLabel}
+               primaryType='button'
+               onPrimary={handleSubmit}
+               primaryDisabled={Boolean(blockedReason)}
+               busy={submitting}
+               extra={secondaryButton && (
+                  <Button
+                     onClick={() => employeeReasonError ? setPostStatus({status:400,message:employeeReasonError}) : secondaryButton.onClick?.(selectedItems)}
+                     variant={secondaryButton.variant || 'outlined'}
+                     disabled={secondaryButton.disabled}
+                  >
+                     {secondaryButton.label}
+                  </Button>
+               )}
+            />
          </Box>
-      </>
+      </Box>
    );
 }
 

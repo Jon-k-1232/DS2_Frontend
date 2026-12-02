@@ -31,8 +31,8 @@ const InvoiceDropWithInvoiceAmounts = ({ customerData, selectedItems, setSelecte
 
    return (
       <Autocomplete
+         fullWidth
          size={size}
-         sx={{ width: 350 }}
          value={selectedInvoice || null}
          onChange={(_, value) => setSelectedItems(previous=>({...previous,selectedInvoice:value,selectedJob:null}))}
          getOptionLabel={option => option.remaining_balance_on_invoice == null
@@ -47,7 +47,7 @@ const InvoiceDropWithInvoiceAmounts = ({ customerData, selectedItems, setSelecte
          options={current.rows}
          noOptionsText={entityId ? 'No options' : 'Choose a billing business first'}
          loading={Boolean(customerId && entityId) && loaded.key!==key}
-         renderInput={params => <TextField {...params} label={dropDownPlaceholderText} variant={variant} size={size} error={Boolean(current.error)} helperText={entityId ? current.error || helperText : 'Choose a billing business first'} />}
+         renderInput={params => <TextField {...params} fullWidth label={dropDownPlaceholderText} variant={variant} size={size} error={Boolean(current.error)} helperText={entityId ? current.error || helperText : 'Choose a billing business first'} />}
       />
    );
 };

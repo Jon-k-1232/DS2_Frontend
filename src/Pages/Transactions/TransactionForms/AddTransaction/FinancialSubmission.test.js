@@ -2,6 +2,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { context } from '../../../../App';
 import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import Payment from './Payment';
+import GeneralDialog from '../../../../Components/Dialogs/GeneralDialog';
 import WriteOff from './WriteOff';
 import Retainer from './Retainer';
 import Charge from './Charge';
@@ -23,24 +24,29 @@ const cases=[['Payment',Payment,postNewPayment,'Save payment'],['Write-off',Writ
 function mount(Component) {
   render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:'admin'}}}><Component customerData={{teamMembersList:{activeUserData:{activeUsers:[{user_id:90013}]}}}} setCustomerData={jest.fn()} /></context.Provider>);
 }
+// The fixture selects a business and client. Flush their asynchronous invoice and billing-increment lookups.
+const selectValidFixture = async () => {
+  // eslint-disable-next-line testing-library/no-unnecessary-act
+  await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
+};
 beforeEach(() => {
   jest.clearAllMocks();
   fetchCustomerProfileInformation.mockResolvedValue({ customerInvoiceData: { customerInvoices: [] } });
 });
 test('a payment that rounds to zero shows the amount error without posting', async () => {
   mount(Payment);
-  await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
+  await selectValidFixture();
   fireEvent.change(screen.getByLabelText('Payment Amount'), { target: { value: '0.004' } });
-  expect(screen.getByText('Total: 0.00')).toBeVisible();
+  expect(screen.getByText('Total: $0.00')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Enter a payment amount.');
   expect(postNewPayment).not.toHaveBeenCalled();
 });
 test('a write-off dated after today is refused before any request', async () => {
   mount(WriteOff);
-  await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
-  await act(async () => fireEvent.click(screen.getByText('Use tomorrow')));
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save write-off' })));
+  await selectValidFixture();
+  fireEvent.click(screen.getByText('Use tomorrow'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save write-off' }));
   expect(screen.getByRole('alert')).toHaveTextContent("A write-off can't be dated after today.");
   expect(postNewWriteOff).not.toHaveBeenCalled();
 });
@@ -48,7 +54,7 @@ test.each(cases)('%s serializes a pending submit and preserves a server refusal 
   let resolve;
   post.mockImplementation(()=>new Promise(r=>{resolve=r;}));
   mount(Component);
-  await act(async()=>fireEvent.click(screen.getByText('Use valid fixture')));
+  await selectValidFixture();
   const button=screen.getByRole('button',{name:save,exact:true});
   fireEvent.click(button); fireEvent.click(button);
   expect(post).toHaveBeenCalledTimes(1);
@@ -60,14 +66,28 @@ test.each(cases)('%s serializes a pending submit and preserves a server refusal 
 test.each(cases)('%s catches a failed request and re-enables submission without losing the form',async(_,Component,post,save)=>{
   post.mockRejectedValue({response:{data:{message:'Local request unavailable'}}});
   mount(Component);
-  await act(async()=>fireEvent.click(screen.getByText('Use valid fixture')));
-  await act(async()=>fireEvent.click(screen.getByRole('button',{name:save,exact:true})));
-  expect(screen.getByRole('alert')).toHaveTextContent('Local request unavailable');
+  await selectValidFixture();
+  fireEvent.click(screen.getByRole('button',{name:save,exact:true}));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Local request unavailable');
   expect(screen.getByRole('button',{name:save,exact:true})).toBeEnabled();
 });
 test.each(cases)('%s refuses an empty form without a request',async(_,Component,post,save)=>{
   mount(Component);
-  await act(async()=>fireEvent.click(screen.getByRole('button',{name:save,exact:true})));
+  fireEvent.click(screen.getByRole('button',{name:save,exact:true}));
   expect(screen.getByRole('alert')).toHaveTextContent(/client/i);
   expect(post).not.toHaveBeenCalled();
+});
+
+test.each([false, true])('payment validation feedback precedes the footer (in dialog: %s)', async hosted => {
+  const payment = <Payment customerData={{}} setCustomerData={jest.fn()} />;
+  render(
+    <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, accessLevel: 'admin' } }}>
+      {hosted ? <GeneralDialog openDialogWindow dialogTitle='New payment'>{payment}</GeneralDialog> : payment}
+    </context.Provider>
+  );
+  const save = screen.getByRole('button', { name: 'Save payment' });
+  fireEvent.click(save);
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(/client/i);
+  expect(alert.compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });

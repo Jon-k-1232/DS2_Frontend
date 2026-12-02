@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useContext } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useContext } from 'react';
 import { Stack, Button, Alert, Box } from '@mui/material';
 import NameForm from '../CustomerForms/AddCustomer/FormSubComponents/NameForm';
 import { nameErrors, nameRequiredMessage } from '../CustomerForms/AddCustomer/NewCustomer';
@@ -103,6 +103,8 @@ const sharedContactFields = customerContactInformation => {
 
 export default function EditCustomerProfile({ profileData, initialContact, entityId, setCallProfileData, customerData, setCustomerData }) {
    const navigate = useNavigate();
+   const redirectTimer = useRef(null);
+   useEffect(() => () => clearTimeout(redirectTimer.current), []);
    const { customerId } = useParams();
    const { search } = useLocation();
    const {
@@ -110,6 +112,7 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
       loggedInUser: { accountID, userID }
    } = useContext(context);
 
+   const [saving, setSaving] = useState(false);
    const [postStatus, setPostStatus] = useState(null);
    const record = profileData?.status === 200 ? profileData.customerData?.customerData : null;
    const contact = initialContact || record;
@@ -145,12 +148,11 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
    }, [record, entityId]);
 
    const createForm = (Component, props) => (
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2 }}>
-         <Component selectedItems={selectedItems} setSelectedItems={setSelectedItems} {...props} />
-      </Stack>
+      <Component selectedItems={selectedItems} setSelectedItems={setSelectedItems} {...props} />
    );
 
    const handleSubmit = async () => {
+      clearTimeout(redirectTimer.current);
       if (!record || !entityId) return;
       setAttempted(true);
       if (Object.keys(nameErrors(selectedItems)).length) {
@@ -164,6 +166,7 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
       }
       const dataToPost = formObjectForCustomerPost({ ...selectedItems, entityId }, loggedInUser);
       let postedItem;
+      setSaving(true);
       try {
          postedItem = await putEditCustomer(dataToPost, accountID, userID);
       } catch (error) {
@@ -172,6 +175,8 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
             message: error.response?.data?.message || error.message || 'An error occurred while updating the client.'
          });
          return;
+      } finally {
+         setSaving(false);
       }
       handleApiResponse(postedItem);
    };
@@ -199,12 +204,11 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
          // they were never seen.
          const hasWarnings = Array.isArray(postedItem.warnings) && postedItem.warnings.length > 0;
          if (hasWarnings) {
-            setTimeout(() => {
-               setPostStatus(null);
+            redirectTimer.current = setTimeout(() => {
                goToNextPage();
             }, 4000);
          } else {
-            setTimeout(() => setPostStatus(null), 2000);
+            setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
             goToNextPage();
          }
       }
@@ -212,7 +216,7 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
 
    return (
       <>
-         <Stack spacing={3}>
+         <Stack useFlexGap spacing={3}>
             {createForm(CustomerEntityType)}
             {createForm(NameForm, { errors })}
             {createForm(AddressTypeSelections)}
@@ -232,6 +236,8 @@ export default function EditCustomerProfile({ profileData, initialContact, entit
                </Box>
             )}
             <FormActions
+               busy={saving}
+               onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/clients')}
                primaryLabel='Save client'
                primaryType='button'
                onPrimary={handleSubmit}

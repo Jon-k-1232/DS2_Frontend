@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { context } from '../../../../App';
 import { postEditWorkDescriptions } from '../../../../Services/ApiCalls/PutCalls';
 import EditWorkDescription from './EditWorkDescription';
@@ -75,4 +75,20 @@ describe('saving', () => {
       expect(saveButton()).toBeEnabled();
       expect(setCustomerData).not.toHaveBeenCalled();
    });
+});
+
+test('Cancel from a direct link opens the work description register', () => {
+   render(
+      <MemoryRouter initialEntries={['/edit']}>
+         <context.Provider value={{ loggedInUser: {} }}>
+            <Routes>
+               <Route path='/edit' element={<EditWorkDescription customerData={{}} workDescriptionData={{ general_work_description_id: 18 }} />} />
+               <Route path='/settings/work-descriptions' element={<h1>Work descriptions</h1>} />
+            </Routes>
+         </context.Provider>
+      </MemoryRouter>
+   );
+   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+   expect(screen.getByRole('heading', { name: 'Work descriptions' })).toBeVisible();
+   expect(postEditWorkDescriptions).not.toHaveBeenCalled();
 });

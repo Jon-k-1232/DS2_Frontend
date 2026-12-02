@@ -1,7 +1,8 @@
+import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import React, { useState, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Typography, Alert, Stack, Autocomplete, TextField } from '@mui/material';
+import { Grid, Box, Typography, Alert, Stack, Autocomplete, TextField } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import { postEditRetainer } from '../../../../Services/ApiCalls/PutCalls';
@@ -30,6 +31,7 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = loggedInUser;
 
+   const [saving, setSaving] = useState(false);
    const [postStatus, setPostStatus] = useState(null);
    const [selectedItems, setSelectedItems] = useState(initialState);
    const { quantity } = selectedItems;
@@ -90,23 +92,22 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
          return;
       }
       const dataToPost = formObjectForRetainerPost(selectedItems, loggedInUser);
-      const postedItem = await postEditRetainer(dataToPost, accountID, userID);
+      setSaving(true);
+      let postedItem;
+      try {
+         postedItem = await postEditRetainer(dataToPost, accountID, userID);
+      } finally {
+         setSaving(false);
+      }
 
       setPostStatus(postedItem);
 
       if (postedItem.status === 200) {
-         setTimeout(() => setPostStatus(null), 2000);
+         setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
          setSelectedItems(initialState);
          setCustomerData({ ...customerData, accountRetainersList: postedItem.accountRetainersList });
          navigate('/payments/retainers');
       }
-   };
-
-   const formatTotal = value => {
-      return value
-         .toFixed(2)
-         .toString()
-         .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
    };
 
    if (retainerData?.sent_locked) return <SentInvoiceNotice row={retainerData} />;
@@ -116,42 +117,45 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
          <Box sx={{ display: 'grid', gap: 3 }}>
             <InitialSelectionOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} page='Retainer' showTeamMember={false} initialState={initialState} />
 
-            <TextField
-               sx={{ width: '100%', maxWidth: 350 }}
-               variant='outlined'
-               size='small'
-               type='string'
-               label='Label of Retainer Or Payment'
-               value={selectedItems.displayName}
-               onChange={e => setSelectedItems({ ...selectedItems, displayName: e.target.value })}
-            />
-
-            <PaymentOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} page='editRetainer' />
-
-            <Stack style={{ margin: '5px 0px' }}>
-               <Autocomplete
-                  required
-                  size='small'
-                  sx={{ width: '100%', maxWidth: 350 }}
-                  value={selectedItems.typeOfHold}
-                  onChange={(e, value) => setSelectedItems({ ...selectedItems, typeOfHold: value })}
-                  getOptionLabel={option => (option ? option.toString() : undefined)}
-                  options={['Retainer', 'Prepayment']}
-                  renderInput={params => <TextField {...params} label='Type of Hold' variant='outlined' />}
-               />
-            </Stack>
-
-            <Stack style={{ margin: '5px 0px' }}>
-               <TextField sx={{ width: '100%', maxWidth: 350 }} variant='outlined' size='small' type='string' label='Note' value={selectedItems.note} onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
-            </Stack>
+            <Grid container spacing={2}>
+               <Grid item xs={12} sm={6}>
+                  <TextField
+                     fullWidth
+                     variant='outlined'
+                     size='small'
+                     type='string'
+                     label='Label of Retainer Or Payment'
+                     value={selectedItems.displayName}
+                     onChange={e => setSelectedItems({ ...selectedItems, displayName: e.target.value })}
+                  />
+               </Grid>
+               <Grid item xs={12}>
+                  <PaymentOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} page='editRetainer' />
+               </Grid>
+               <Grid item xs={12} sm={6}>
+                  <Autocomplete
+                     fullWidth
+                     required
+                     size='small'
+                     value={selectedItems.typeOfHold}
+                     onChange={(e, value) => setSelectedItems({ ...selectedItems, typeOfHold: value })}
+                     getOptionLabel={option => (option ? option.toString() : undefined)}
+                     options={['Retainer', 'Prepayment']}
+                     renderInput={params => <TextField {...params} fullWidth size='small' label='Type of Hold' variant='outlined' />}
+                  />
+               </Grid>
+               <Grid item xs={12}>
+                  <TextField fullWidth variant='outlined' size='small' type='string' label='Note' value={selectedItems.note} onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
+               </Grid>
+            </Grid>
 
             <Stack spacing={2}>
-               <Typography>Total: {formatTotal(quantity * (Math.abs(Number(selectedItems.currentAmount)) || 0))}</Typography>
+               <Typography>Total: {formatMoney(quantity * (Math.abs(Number(selectedItems.currentAmount)) || 0))}</Typography>
             </Stack>
 
             <Box>
-               <FormActions primaryLabel='Save retainer' primaryType='button' onPrimary={handleSubmit} />
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+               <FormActions busy={saving} onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/payments/retainers')} primaryLabel='Save retainer' primaryType='button' onPrimary={handleSubmit} />
             </Box>
          </Box>
       </>

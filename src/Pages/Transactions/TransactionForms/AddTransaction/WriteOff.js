@@ -1,7 +1,7 @@
 import AdminAdjustment from '../../../../Components/AdminAdjustment';
 import useFinancialSubmit, { validateFinancialForm } from './FormSubComponents/useFinancialSubmit';
 import React, { useState, useContext } from 'react';
-import { Box, Typography, Alert } from '@mui/material';
+import { Grid, Box, Typography, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
 import { postNewWriteOff } from '../../../../Services/ApiCalls/PostCalls';
@@ -10,10 +10,9 @@ import { formObjectForWriteOffPost } from '../../../../Services/SharedPostObject
 import dayjs from 'dayjs';
 import { context } from '../../../../App';
 import InformationDialog from '../../../../Components/Dialogs/InformationDialog';
-import { formatTotal } from '../../../../Services/SharedFunctions';
+import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import InvoiceDropWithInvoiceAmounts from '../../../../Components/InitialSelectionOptions/InitialSelectionForms/InvoiceDropWithInvoiceAmounts';
 import JobDropWithCurrentCycleJobAmount from '../../../../Components/InitialSelectionOptions/InitialSelectionForms/JobDropWithCurrentCycleJobAmount';
-import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 const initialState = {
    selectedCustomer: null,
@@ -61,9 +60,7 @@ function WriteOffForm({ customerData, setCustomerData }) {
                page='WriteOff'
                showTeamMember={false}
             >
-               {/* variant='outlined' takes effect once the shared pickers accept it; until then they render
-                   underlined and editCardFieldsSx (which only targets underlined inputs) outlines them. */}
-               <Box sx={editCardFieldsSx}>
+               <Grid item xs={12} sm={6}>
                   <InvoiceDropWithInvoiceAmounts
                      variant='outlined'
                      customerData={customerData}
@@ -72,8 +69,8 @@ function WriteOffForm({ customerData, setCustomerData }) {
                      dropDownPlaceholderText={'Select Prior Invoice'}
                      helperText={'For previously invoiced amounts, select an invoice with an outstanding invoice.'}
                   />
-               </Box>
-               <Box sx={editCardFieldsSx}>
+               </Grid>
+               <Grid item xs={12} sm={6}>
                   <JobDropWithCurrentCycleJobAmount
                      variant='outlined'
                      customerData={customerData}
@@ -82,16 +79,16 @@ function WriteOffForm({ customerData, setCustomerData }) {
                      dropDownPlaceholderText={'Select Current Cycle Job'}
                      helperText={'For not yet invoiced amounts, select a job with an outstanding invoice.'}
                   />
-               </Box>
+               </Grid>
             </InitialSelectionOptions>
 
             <WriteOffOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-            <Typography>Total: {formatTotal(quantity * unitCost)}</Typography>
+            <Typography>Total: {formatMoney(quantity * unitCost)}</Typography>
 
             <Box>
-               <FormActions primaryLabel='Save write-off' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+               <FormActions primaryLabel='Save write-off' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
             </Box>
          </Box>
       </>

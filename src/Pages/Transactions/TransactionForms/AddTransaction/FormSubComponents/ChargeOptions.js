@@ -1,5 +1,5 @@
 import {useRecurringBillability} from './SharedTransactionsFunctions';
-import { Stack, TextField, Checkbox, FormControlLabel, FormControl, Typography, RadioGroup, Radio, Autocomplete } from '@mui/material';
+import { Grid, TextField, Checkbox, FormControlLabel, FormControl, Typography, RadioGroup, Radio, Autocomplete } from '@mui/material';
 
 export default function ChargeOptions({ customerData, selectedItems, setSelectedItems }) {
    const { workDescriptionsList: { activeWorkDescriptionsData: { workDescriptions } = [] } = [] } = { ...customerData };
@@ -12,38 +12,43 @@ export default function ChargeOptions({ customerData, selectedItems, setSelected
    };
 
    return (
-      <>
-         <Autocomplete
-            required
-            size='small'
-            sx={{ width: '100%', maxWidth: 350, marginTop: '10px' }}
-            value={selectedGeneralWorkDescription}
-            onChange={(e, value) => {
-               updateSelectedItems('selectedGeneralWorkDescription', value);
-            }}
-            getOptionLabel={option => (option ? option.general_work_description : '') || ''}
-            options={workDescriptions}
-            renderInput={params => <TextField {...params} label='General Work Description' variant='outlined' />}
-         />
-         <TextField
-            sx={{ width: '100%', maxWidth: 350, marginTop: '10px' }}
-            variant='outlined'
-            size='small'
-            label='Work Completed On Job'
-            value={detailedJobDescription}
-            onChange={e => updateSelectedItems('detailedJobDescription', e.target.value)}
-         />
-
-         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
-            <TextField variant='outlined' size='small' sx={{ width: 100 }} type='number' label='Quantity' value={quantity} onChange={e => updateSelectedItems('quantity', e.target.value)} />
-            <TextField variant='outlined' size='small' sx={{ width: 100 }} type='number' label='Unit Cost' value={unitCost} onChange={e => updateSelectedItems('unitCost', e.target.value)} />
-         </Stack>
-
-         <FormControlLabel control={<Checkbox checked={isTransactionBillable} onChange={e => updateSelectedItems('isTransactionBillable', e.target.checked)} />} label='Billable' />
-
+      <Grid container spacing={2}>
+         <Grid item xs={12} sm={6}>
+            <Autocomplete
+               fullWidth
+               required
+               size='small'
+               value={selectedGeneralWorkDescription}
+               onChange={(e, value) => {
+                  updateSelectedItems('selectedGeneralWorkDescription', value);
+               }}
+               getOptionLabel={option => (option ? option.general_work_description : '') || ''}
+               options={workDescriptions}
+               renderInput={params => <TextField {...params} fullWidth size='small' label='General Work Description' variant='outlined' />}
+            />
+         </Grid>
+         <Grid item xs={12}>
+            <TextField
+               fullWidth
+               variant='outlined'
+               size='small'
+               label='Work Completed On Job'
+               value={detailedJobDescription}
+               onChange={e => updateSelectedItems('detailedJobDescription', e.target.value)}
+            />
+         </Grid>
+         <Grid item xs={12} sm={6}>
+            <TextField fullWidth variant='outlined' size='small' type='number' label='Quantity' value={quantity} onChange={e => updateSelectedItems('quantity', e.target.value)} />
+         </Grid>
+         <Grid item xs={12} sm={6}>
+            <TextField fullWidth variant='outlined' size='small' type='number' label='Unit Cost' value={unitCost} onChange={e => updateSelectedItems('unitCost', e.target.value)} />
+         </Grid>
+         <Grid item xs={12} sm={6}>
+            <FormControlLabel control={<Checkbox checked={isTransactionBillable} onChange={e => updateSelectedItems('isTransactionBillable', e.target.checked)} />} label='Billable' />
+         </Grid>
          {covered && (
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
-               <FormControl style={{ width: '100%', maxWidth: '350px' }} component='fieldset'>
+            <Grid item xs={12} sm={6}>
+               <FormControl component='fieldset'>
                   <Typography variant='body1'>Is this in addition to the client's recurring base fee?</Typography>
                   <RadioGroup
                      row
@@ -55,8 +60,8 @@ export default function ChargeOptions({ customerData, selectedItems, setSelected
                      <FormControlLabel value={false} control={<Radio />} label='No' />
                   </RadioGroup>
                </FormControl>
-            </Stack>
+            </Grid>
          )}
-      </>
+      </Grid>
    );
 }

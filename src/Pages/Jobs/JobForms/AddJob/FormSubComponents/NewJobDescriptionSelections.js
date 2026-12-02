@@ -1,4 +1,4 @@
-import { Stack, Autocomplete, TextField } from '@mui/material';
+import { Grid, Autocomplete, TextField } from '@mui/material';
 
 export default function NewJobDescriptionSelections({ customerData, selectedItems, setSelectedItems }) {
   const { jobCategoriesList: { activeJobCategoriesData: { activeJobCategories = [] } = {} } = {} } = customerData;
@@ -11,50 +11,52 @@ export default function NewJobDescriptionSelections({ customerData, selectedItem
   if (selectedCategory && !categoryOptions.includes(selectedCategory)) categoryOptions.push(selectedCategory);
 
   return (
-    <>
-      <Stack spacing={3}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
-          <TextField
-            sx={{ width: '350px' }}
-            type='string'
-            variant='outlined'
-            size='small'
-            label='Job Description'
-            value={jobDescription}
-            onChange={e => setSelectedItems(otherItems => ({ ...otherItems, jobDescription: e.target.value }))}
-          />
-          <Autocomplete
-            size='small'
-            sx={{ width: 350 }}
-            value={selectedCategory}
-            onChange={(e, newValue) => setSelectedItems(otherItems => ({ ...otherItems, customerJobCategory: newValue }))}
-            getOptionLabel={option => (option.customer_job_category || '') + (option.inactive ? ' (inactive)' : '')}
-            isOptionEqualToValue={(option, value) => option.customer_job_category_id === value.customer_job_category_id}
-            options={categoryOptions}
-            renderInput={params => <TextField {...params} label='Job Category' variant='outlined' size='small' />}
-          />
-        </Stack>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1, sm: 2, md: 8 }}>
-          <TextField
-            sx={{ width: '350px' }}
-            type='number'
-            variant='outlined'
-            size='small'
-            label='Book Rate'
-            value={bookRate}
-            onChange={e => setSelectedItems(otherItems => ({ ...otherItems, bookRate: e.target.value }))}
-          />
-          <TextField
-            sx={{ width: '350px' }}
-            type='number'
-            variant='outlined'
-            size='small'
-            label='Estimated Time In Hours'
-            value={estimatedStraightTime}
-            onChange={e => setSelectedItems(otherItems => ({ ...otherItems, estimatedStraightTime: e.target.value }))}
-          />
-        </Stack>
-      </Stack>
-    </>
+    <Grid container spacing={2}>
+      <Grid item xs={12}>
+        <TextField
+          fullWidth
+          type='string'
+          variant='outlined'
+          size='small'
+          label='Job Description'
+          value={jobDescription}
+          onChange={e => setSelectedItems(otherItems => ({ ...otherItems, jobDescription: e.target.value }))}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <Autocomplete
+          fullWidth
+          size='small'
+          value={selectedCategory}
+          onChange={(e, newValue) => setSelectedItems(otherItems => ({ ...otherItems, customerJobCategory: newValue }))}
+          getOptionLabel={option => (option.customer_job_category || '') + (option.inactive ? ' (inactive)' : '')}
+          isOptionEqualToValue={(option, value) => option.customer_job_category_id === value.customer_job_category_id}
+          options={categoryOptions}
+          renderInput={params => <TextField {...params} fullWidth label='Job Category' variant='outlined' size='small' />}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <TextField
+          fullWidth
+          type='number'
+          variant='outlined'
+          size='small'
+          label='Book Rate'
+          value={bookRate}
+          onChange={e => setSelectedItems(otherItems => ({ ...otherItems, bookRate: e.target.value }))}
+        />
+      </Grid>
+      <Grid item xs={12} sm={6}>
+        <TextField
+          fullWidth
+          type='number'
+          variant='outlined'
+          size='small'
+          label='Estimated Time In Hours'
+          value={estimatedStraightTime}
+          onChange={e => setSelectedItems(otherItems => ({ ...otherItems, estimatedStraightTime: e.target.value }))}
+        />
+      </Grid>
+    </Grid>
   );
 }

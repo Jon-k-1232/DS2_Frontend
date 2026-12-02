@@ -1,7 +1,7 @@
 import ReceiptApplicationNotice from '../../../../Components/ReceiptApplicationNotice';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import React, { useState, useEffect, useContext } from 'react';
-import { Box, Alert, TextField, Stack, Typography } from '@mui/material';
+import { Grid, Box, Alert, TextField, Stack, Typography } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import dayjs from 'dayjs';
 import { savedDay } from '../../../../Components/Design/gridFormatters';
@@ -13,7 +13,7 @@ import InitialSelectionOptions from '../AddTransaction/FormSubComponents/Initial
 import InvoiceConfirmation from '../AddTransaction/FormSubComponents/InvoiceConfirmation';
 import { formObjectForPaymentPost, amountMagnitude, isPositiveAmount } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { putEditPayment } from '../../../../Services/ApiCalls/PutCalls';
-import { formatTotal } from '../../../../Services/SharedFunctions';
+import { formatMoney } from '../../../../Components/Design/gridFormatters';
 
 const initialState = {
    selectedDate: dayjs(),
@@ -37,6 +37,7 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = loggedInUser;
 
+   const [saving, setSaving] = useState(false);
    const [postStatus, setPostStatus] = useState(null);
    const [selectedItems, setSelectedItems] = useState(initialState);
 
@@ -109,12 +110,18 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
          return;
       }
       const dataToPost = formObjectForPaymentPost({ ...selectedItems, unitCost: amountMagnitude(selectedItems.unitCost) }, loggedInUser);
-      const postedItem = await putEditPayment(dataToPost, accountID, userID);
+      setSaving(true);
+      let postedItem;
+      try {
+         postedItem = await putEditPayment(dataToPost, accountID, userID);
+      } finally {
+         setSaving(false);
+      }
 
       setPostStatus(postedItem);
 
       if (postedItem.status === 200) {
-         setTimeout(() => setPostStatus(null), 2000);
+         setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
          setSelectedItems(initialState);
          setCustomerData({ ...customerData, paymentsList: postedItem.paymentsList });
          navigate('/payments/receipts/legacy');
@@ -126,38 +133,37 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
 
    return (
       <>
-         <Box style={{ width: 'fit-content' }}>
-            <Box sx={{ flex: '1', marginRight: '20px' }}>
-               <Box sx={{ display: 'grid', gap: 3 }}></Box>
-               <InitialSelectionOptions
-                  customerData={customerData}
-                  selectedItems={selectedItems}
-                  setSelectedItems={data => setSelectedItems(data)}
-                  customerProfileData={customerProfileData}
-                  page='Payment'
-               />
+         <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
+            <InitialSelectionOptions
+               customerData={customerData}
+               selectedItems={selectedItems}
+               setSelectedItems={data => setSelectedItems(data)}
+               customerProfileData={customerProfileData}
+               page='Payment'
+            />
 
-               <InvoiceConfirmation
-                  customerProfileData={customerProfileData}
-                  selectedItems={selectedItems}
-                  setSelectedItems={data => setSelectedItems(data)}
-                  invoiceConfirmationOverride={invoiceNumber}
-               />
+            <InvoiceConfirmation
+               customerProfileData={customerProfileData}
+               selectedItems={selectedItems}
+               setSelectedItems={data => setSelectedItems(data)}
+               invoiceConfirmationOverride={invoiceNumber}
+            />
 
-               <PaymentOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
+            <PaymentOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-               <Stack>
-                  <TextField sx={{ width: '100%', maxWidth: '350px' }} value={selectedItems.note ?? ''} variant='outlined' size='small' label='Optional Note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
-               </Stack>
+            <Grid container spacing={2}>
+               <Grid item xs={12}>
+                  <TextField fullWidth value={selectedItems.note ?? ''} variant='outlined' size='small' label='Optional Note' onChange={e => setSelectedItems({ ...selectedItems, note: e.target.value })} />
+               </Grid>
+            </Grid>
 
-               <Stack sx={{ marginTop: '10px' }}>
-                  <Typography>Total: {formatTotal(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
-               </Stack>
+            <Stack sx={{ marginTop: '10px' }}>
+               <Typography>Total: {formatMoney(quantity * (Math.abs(Number(unitCost)) || 0))}</Typography>
+            </Stack>
 
-               <Box sx={{ mt: 2 }}>
-                  <FormActions primaryLabel='Save payment' primaryType='button' onPrimary={handleSubmit} />
-                  {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-               </Box>
+            <Box sx={{ mt: 2 }}>
+               {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+               <FormActions busy={saving} onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/payments/receipts/legacy')} primaryLabel='Save payment' primaryType='button' onPrimary={handleSubmit} />
             </Box>
          </Box>
       </>

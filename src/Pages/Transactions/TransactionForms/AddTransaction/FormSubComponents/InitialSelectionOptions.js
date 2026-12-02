@@ -3,7 +3,7 @@ import useJobChoices from '../../../../../Components/Lookups/useJobChoices';
 import {useCustomerChoices} from '../../../../../Components/Lookups/CustomerPicker';
 import EntityPicker from '../../../../../Components/BillingEntities/EntityPicker';
 import React, { useState, useEffect, useRef } from 'react';
-import { Box, Stack, Tooltip, IconButton, TextField, Autocomplete } from '@mui/material';
+import { Grid, Box, Stack, Tooltip, IconButton, TextField, Autocomplete } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
@@ -12,10 +12,8 @@ import AutoCompleteWithDialog from '../../../../../Components/Dialogs/AutoComple
 import NewJob from '../../../../Jobs/JobForms/AddJob/NewJob';
 import NewCustomer from '../../../../Customer/CustomerForms/AddCustomer/NewCustomer';
 import { getOpenInvoicesForPayment } from '../../../../../Services/SharedFunctions';
-import './Transactions.css';
 import { formatMoney } from '../../../../../Components/Design/gridFormatters';
 import SplitOptionLabel from '../../../../../Components/SplitOptionLabel';
-import { editCardFieldsSx } from '../../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 export default function InitialSelectionOptions({
    customerData,
@@ -25,11 +23,9 @@ export default function InitialSelectionOptions({
    invoicePickerDisabled = false,
    invoicePickerHint,
    setCustomerData,
-   initialState,
    passedSelectedDate,
    page,
    children,
-   fieldSuggestions = {},
    preferredEntityId,
    awaitingPreferredEntity = false,
    showTeamMember = true
@@ -173,140 +169,134 @@ export default function InitialSelectionOptions({
    }
 
    return (
-      <>
-         <EntityPicker disabled={selectedItems.entityLocked} value={selectedItems.entityId} preferredId={preferredEntityId || selectedItems.selectedJob?.billing_entity_id} awaitingPreference={awaitingPreferredEntity} ignoreSaved={page==='Payment'} customerId={selectedItems.selectedCustomer?.customer_id} onChange={handleEntityChange} />
-         <LocalizationProvider dateAdapter={AdapterDayjs}>
-            {/* Use local dateValue for DatePicker */}
-            <DatePicker
-               sx={{ width: '100%', maxWidth: 350 }}
-               className='transactionDatePicker'
-               required
-               label='Select Transaction Date'
-               maxDate={page === 'WriteOff' ? dayjs() : undefined}
-               value={dateValue}
-               onChange={handleDateChange}
-               slotProps={{ textField: { variant: 'outlined', size: 'small' } }}
-            />
-
-            {/* Removed customer suggestion pill per requirements */}
-
-            {/* The picker renders outlined; editCardFieldsSx keeps its fixed width inside a narrow card. */}
-            <Box sx={editCardFieldsSx}>
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+         <Grid container spacing={2}>
+            <Grid item xs={12} sm={6}>
+               <EntityPicker disabled={selectedItems.entityLocked} value={selectedItems.entityId} preferredId={preferredEntityId || selectedItems.selectedJob?.billing_entity_id} awaitingPreference={awaitingPreferredEntity} ignoreSaved={page==='Payment'} customerId={selectedItems.selectedCustomer?.customer_id} onChange={handleEntityChange} />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+               <DatePicker
+                  required
+                  label='Select Transaction Date'
+                  maxDate={page === 'WriteOff' ? dayjs() : undefined}
+                  value={dateValue}
+                  onChange={handleDateChange}
+                  slotProps={{ textField: { variant: 'outlined', size: 'small', fullWidth: true } }}
+               />
+            </Grid>
+            <Grid item xs={12} sm={6} sx={{ '& > .MuiAutocomplete-root': { width: '100%' } }}>
                <AutoCompleteWithDialog dialogTitle='New client' dialogOpen={customerDialogOpen} setDialogOpen={setCustomerDialogOpen} autoCompleteProps={customerAutoCompleteProps}>
                   {/* NewCustomer is the child form for adding a new customer */}
                   <NewCustomer customerData={customerData} setCustomerData={setCustomerData} />
                </AutoCompleteWithDialog>
-            </Box>
-
-            {/* Optionally show the job autocomplete if it's not certain pages */}
+            </Grid>
             {page !== 'Retainer' && page !== 'WriteOff' && page !== 'Payment' && (
-               <Stack direction='row' alignItems='center' spacing={0.5} sx={{ width: '100%', maxWidth: 350 }}>
-                  <Box sx={{ flex: 1, ...editCardFieldsSx }}>
-                     <AutoCompleteWithDialog
-                        key={jobScope}
-                        dialogTitle='New job'
-                        dialogOpen={jobDialogOpen}
-                        setDialogOpen={setJobDialogOpen}
-                        autoCompleteProps={jobAutoCompleteProps}
-                        onAdded={newJob => {
-                           // Auto-select the just-created job so the user doesn't have
-                           // to re-open the dropdown and find it manually.
-                           if (newJob) handleAutocompleteChange('selectedJob', newJob);
-                           setExternalJobBump(n => n + 1);
-                        }}
-                     >
-                        <NewJob
-                           customerData={customerData}
-                           setCustomerData={data => setCustomerData(data)}
-                           defaultCustomer={selectedCustomer}
-                        />
-                     </AutoCompleteWithDialog>
-                  </Box>
-                  <Tooltip title={selectedCustomer ? 'Refresh jobs list for this client' : 'Pick a client first'}>
-                     <span>
-                        <IconButton
-                           size='small'
-                           aria-label='Reload jobs for this client'
-                           onClick={fetchJobsForCustomer}
-                           disabled={!selectedCustomer || refreshingJobsLocal}
-                           sx={{ alignSelf: 'flex-end', mb: 0.5 }}
-                           color='primary'
+               <Grid item xs={12} sm={6}>
+                  <Stack direction='row' alignItems='center' spacing={0.5}>
+                     <Box sx={{ flex: 1, minWidth: 0, '& > .MuiAutocomplete-root': { width: '100%' } }}>
+                        <AutoCompleteWithDialog
+                           key={jobScope}
+                           dialogTitle='New job'
+                           dialogOpen={jobDialogOpen}
+                           setDialogOpen={setJobDialogOpen}
+                           autoCompleteProps={jobAutoCompleteProps}
+                           onAdded={newJob => {
+                              // Auto-select the just-created job so the user doesn't have
+                              // to re-open the dropdown and find it manually.
+                              if (newJob) handleAutocompleteChange('selectedJob', newJob);
+                              setExternalJobBump(n => n + 1);
+                           }}
                         >
-                           <RefreshIcon fontSize='small' />
-                        </IconButton>
-                     </span>
-                  </Tooltip>
-               </Stack>
+                           <NewJob
+                              customerData={customerData}
+                              setCustomerData={data => setCustomerData(data)}
+                              defaultCustomer={selectedCustomer}
+                           />
+                        </AutoCompleteWithDialog>
+                     </Box>
+                     <Tooltip title={selectedCustomer ? 'Refresh jobs list for this client' : 'Pick a client first'}>
+                        <span>
+                           <IconButton
+                              size='small'
+                              aria-label='Reload jobs for this client'
+                              onClick={fetchJobsForCustomer}
+                              disabled={!selectedCustomer || refreshingJobsLocal}
+                              sx={{ alignSelf: 'flex-end', mb: 0.5 }}
+                              color='primary'
+                           >
+                              <RefreshIcon fontSize='small' />
+                           </IconButton>
+                        </span>
+                     </Tooltip>
+                  </Stack>
+               </Grid>
             )}
-
-            {/* Render children passed to this component */}
             {children}
-
-            {/* If page === 'Payment', show invoice & job pickers for payments */}
             {page === 'Payment' && (
-               <Box>
-                  <Autocomplete
-                     size='small'
-                     sx={{ width: '100%', maxWidth: 350 }}
-                     disabled={invoicePickerDisabled}
-                     value={selectedInvoice || null}
-                     isOptionEqualToValue={(option, value) => Number(option.customer_invoice_id) === Number(value.customer_invoice_id)}
-                     onChange={(event, value) => handleAutocompleteChange('selectedInvoice', value)}
-                     getOptionLabel={option => `${option.invoice_number} Remaining: ${formatMoney(option.remaining_balance_on_invoice)}`}
-                     renderOption={(props, option) => (
-                        <li {...props}>
-                           <SplitOptionLabel alignLeft={option.invoice_number} alignRight={`Remaining: ${formatMoney(option.remaining_balance_on_invoice)}`} />
-                        </li>
-                     )}
-                     options={openInvoices}
-                     noOptionsText={invoiceEmptyText}
-                     renderInput={params => <TextField {...params} label='Select Invoice For Invoice Payment' variant='outlined' helperText={selectedItems.entityId ? invoicePickerHint : invoiceEmptyText} />}
-                  />
-
-                  <Autocomplete
-                     size='small'
-                     sx={{ width: '100%', maxWidth: 350, marginTop: '15px' }}
-                     key={jobScope}
-                     value={selectedJob}
-                     disabled={!selectedCustomer}
-                     onChange={(event, value) => handleAutocompleteChange('selectedJob', value)}
-                     getOptionLabel={option => option.job_description}
-                     // Jobs for the selected customer (same source as the "Select Job"
-                     // dropdown above) — this used to derive options from the selected
-                     // invoice's transaction history, which relied on customerTransactionData
-                     // / customerJobData that aren't populated on the Payment form, so the
-                     // dropdown was always empty.
-                     options={customerJobs || []}
-                     onInputChange={(_,v,reason)=>{if(reason==='input'||reason==='clear')setJobSearch(v);}}
-                     filterOptions={x=>x}
-                     noOptionsText={selectedCustomer ? 'No jobs found for this client' : 'Select a client first'}
-                     renderInput={params => (
-                        <TextField
-                           {...params}
-                           label='(Optional) Select Job for Invoice Payment'
-                           variant='outlined'
-                           helperText={selectedCustomer ? 'Optionally select a job on the selected invoice to make a job-specific payment' : 'Choose a client first'}
-                        />
-                     )}
-                  />
-               </Box>
+               <>
+                  <Grid item xs={12} sm={6}>
+                     <Autocomplete
+                        fullWidth
+                        size='small'
+                        disabled={invoicePickerDisabled}
+                        value={selectedInvoice || null}
+                        isOptionEqualToValue={(option, value) => Number(option.customer_invoice_id) === Number(value.customer_invoice_id)}
+                        onChange={(event, value) => handleAutocompleteChange('selectedInvoice', value)}
+                        getOptionLabel={option => `${option.invoice_number} Remaining: ${formatMoney(option.remaining_balance_on_invoice)}`}
+                        renderOption={(props, option) => (
+                           <li {...props}>
+                              <SplitOptionLabel alignLeft={option.invoice_number} alignRight={`Remaining: ${formatMoney(option.remaining_balance_on_invoice)}`} />
+                           </li>
+                        )}
+                        options={openInvoices}
+                        noOptionsText={invoiceEmptyText}
+                        renderInput={params => <TextField {...params} fullWidth size='small' label='Select Invoice For Invoice Payment' variant='outlined' helperText={selectedItems.entityId ? invoicePickerHint : invoiceEmptyText} />}
+                     />
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                     <Autocomplete
+                        fullWidth
+                        size='small'
+                        key={jobScope}
+                        value={selectedJob}
+                        disabled={!selectedCustomer}
+                        onChange={(event, value) => handleAutocompleteChange('selectedJob', value)}
+                        getOptionLabel={option => option.job_description}
+                        // Jobs for the selected customer (same source as the "Select Job"
+                        // dropdown above) — this used to derive options from the selected
+                        // invoice's transaction history, which relied on customerTransactionData
+                        // / customerJobData that aren't populated on the Payment form, so the
+                        // dropdown was always empty.
+                        options={customerJobs || []}
+                        onInputChange={(_,v,reason)=>{if(reason==='input'||reason==='clear')setJobSearch(v);}}
+                        filterOptions={x=>x}
+                        noOptionsText={selectedCustomer ? 'No jobs found for this client' : 'Select a client first'}
+                        renderInput={params => (
+                           <TextField
+                              {...params} fullWidth size='small'
+                              label='(Optional) Select Job for Invoice Payment'
+                              variant='outlined'
+                              helperText={selectedCustomer ? 'Optionally select a job on the selected invoice to make a job-specific payment' : 'Choose a client first'}
+                           />
+                        )}
+                     />
+                  </Grid>
+               </>
             )}
-
-            {/* Team Member */}
             {showTeamMember && (
-               <Box>
+               <Grid item xs={12} sm={6}>
                   <Autocomplete
+                     fullWidth
                      size='small'
-                     sx={{ width: '100%', maxWidth: 350 }}
                      value={selectedTeamMember}
                      onChange={(event, value) => handleAutocompleteChange('selectedTeamMember', value)}
                      getOptionLabel={option => option.user_name || option.display_name || ''}
                      options={activeUsers || []}
-                     renderInput={params => <TextField {...params} label='Select Team Member' variant='outlined' />}
+                     renderInput={params => <TextField {...params} fullWidth size='small' label='Select Team Member' variant='outlined' />}
                   />
-               </Box>
+               </Grid>
             )}
-         </LocalizationProvider>
-      </>
+         </Grid>
+      </LocalizationProvider>
    );
 }

@@ -8,7 +8,6 @@ import RateSelections from '../AddNewUser/FormSubComponents/RateSelections';
 import { putEditTeamMember } from '../../../../Services/ApiCalls/PutCalls';
 import { context } from '../../../../App';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
-import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
 
 const initialState = {
   userDisplayName: '',
@@ -24,6 +23,7 @@ export default function EditUser({ customerData, setCustomerData, userData }) {
   const navigate = useNavigate();
   const { accountID, userID } = useContext(context).loggedInUser;
 
+  const [saving, setSaving] = useState(false);
   const [postStatus, setPostStatus] = useState(null);
   const [selectedItems, setSelectedItems] = useState(initialState);
 
@@ -54,12 +54,18 @@ export default function EditUser({ customerData, setCustomerData, userData }) {
   }, [userData, user_id, account_id, created_at, is_user_active, display_name, email, cost_rate, billing_rate, job_title, access_level]);
 
   const handleSubmit = async () => {
-    const postedItem = await putEditTeamMember(selectedItems, accountID, userID);
+    setSaving(true);
+    let postedItem;
+    try {
+      postedItem = await putEditTeamMember(selectedItems, accountID, userID);
+    } finally {
+      setSaving(false);
+    }
 
     setPostStatus(postedItem);
     if (postedItem.status === 200) {
       setCustomerData({ ...customerData, teamMembersList: postedItem.teamMembersList });
-      setTimeout(() => setPostStatus(null), 2000);
+      setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 2000);
       setSelectedItems(initialState);
       navigate('/settings/users');
     }
@@ -67,8 +73,8 @@ export default function EditUser({ customerData, setCustomerData, userData }) {
 
   return (
     <>
-      <SummaryCard label='Edit user' sx={{ maxWidth: 720, ...editCardFieldsSx }}>
-        <Stack spacing={3}>
+      <SummaryCard label='Edit user' sx={{ maxWidth: 720 }}>
+        <Stack useFlexGap spacing={3}>
           <TeamMemberName selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} page='editUser' />
           <RateSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
           <AccessSelections selectedItems={selectedItems} setSelectedItems={e => setSelectedItems(e)} />
@@ -82,9 +88,9 @@ export default function EditUser({ customerData, setCustomerData, userData }) {
             label='Active'
           />
 
-          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
         </Stack>
-        <FormActions primaryLabel='Save user' primaryType='button' onPrimary={handleSubmit} />
+        {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
+        <FormActions busy={saving} onCancel={() => navigate(window.history.state?.idx > 0 ? -1 : '/settings/users')} primaryLabel='Save user' primaryType='button' onPrimary={handleSubmit} />
       </SummaryCard>
     </>
   );

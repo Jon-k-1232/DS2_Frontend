@@ -11,9 +11,8 @@ export default function JobDropWithCurrentCycleJobAmount({ customerData, selecte
    const [search, setSearch, scope] = useJobSearch(selectedCustomer?.customer_id, entityId);
    const choices = useJobChoices(selectedCustomer?.customer_id, entityId, search, 0, selectedJob?.customer_job_id, true);
    return (
-      <Autocomplete key={scope}
+      <Autocomplete fullWidth key={scope}
          size={size}
-         sx={{ width: '100%', maxWidth: 350 }}
          value={selectedJob || null}
          onChange={(_, value) => setSelectedItems(previous => ({ ...previous, selectedJob: value, selectedInvoice: null }))}
          onInputChange={(_, value, reason) => { if (reason === 'input' || reason === 'clear') setSearch(value); }}
@@ -28,7 +27,7 @@ export default function JobDropWithCurrentCycleJobAmount({ customerData, selecte
          )}
          options={choices.rows}
          noOptionsText={selectedCustomer ? 'No matching jobs. Try a different search.' : 'Select a client first'}
-         renderInput={params => <TextField {...params} label={dropDownPlaceholderText} variant={variant} size={size} error={Boolean(choices.error)} helperText={choices.error || helperText} />}
+         renderInput={params => <TextField {...params} fullWidth label={dropDownPlaceholderText} variant={variant} size={size} error={Boolean(choices.error)} helperText={choices.error || helperText} />}
       />
    );
 }

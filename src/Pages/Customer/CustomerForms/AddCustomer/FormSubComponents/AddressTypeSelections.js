@@ -1,11 +1,11 @@
-import { Stack, Checkbox, FormControlLabel } from '@mui/material';
+import { Grid, Checkbox, FormControlLabel } from '@mui/material';
 
 export default function AddressTypeSelections({ selectedItems, setSelectedItems }) {
   const { isCustomerPhysicalAddress, isCustomerBillingAddress, isCustomerMailingAddress } = selectedItems;
 
   return (
-    <>
-      <Stack direction='row' justifyContent='space-between' mb={2}>
+    <Grid container spacing={2}>
+      <Grid item xs={12} sm={6}>
         <FormControlLabel
           control={
             <Checkbox
@@ -15,6 +15,8 @@ export default function AddressTypeSelections({ selectedItems, setSelectedItems 
           }
           label='Physical Address'
         />
+      </Grid>
+      <Grid item xs={12} sm={6}>
         <FormControlLabel
           control={
             <Checkbox
@@ -24,6 +26,8 @@ export default function AddressTypeSelections({ selectedItems, setSelectedItems 
           }
           label='Billing Address'
         />
+      </Grid>
+      <Grid item xs={12} sm={6}>
         <FormControlLabel
           control={
             <Checkbox
@@ -33,7 +37,7 @@ export default function AddressTypeSelections({ selectedItems, setSelectedItems 
           }
           label='Mailing Address'
         />
-      </Stack>
-    </>
+      </Grid>
+    </Grid>
   );
 }
