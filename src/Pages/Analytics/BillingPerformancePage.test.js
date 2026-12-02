@@ -14,7 +14,17 @@ const data=()=>({version:2,period:{start:'2026-01-01',end:'2026-09-26',asOf:'202
 const mount=()=>render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013}}}><BillingPerformancePage/></context.Provider>);
 beforeEach(()=>{jest.clearAllMocks();fetchBillingPerformance.mockResolvedValue({billingPerformance:data()});downloadBillingPerformance.mockResolvedValue();});
 it('clearly separates work, WIP, issued revenue and applied receipts with estimated labels',async()=>{mount();expect(await screen.findByText('Cost basis: estimated')).toBeInTheDocument();for(const label of ['Work entered','Unbilled WIP','Net billed','Applied receipts','Cohort margin'])expect(screen.getByText(label)).toBeInTheDocument();expect(screen.getByText('$160.00')).toBeInTheDocument();});
-it('sends selected entity and exports the displayed knowledge cutoff',async()=>{mount();await screen.findByText('Cost basis: estimated');fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'2'}});await waitFor(()=>expect(fetchBillingPerformance).toHaveBeenLastCalledWith(9001,90013,expect.objectContaining({entityId:2})));await waitFor(()=>expect(screen.getByRole('button',{name:'CSV',exact:true})).toBeEnabled());fireEvent.click(screen.getByRole('button',{name:'CSV',exact:true}));await waitFor(()=>expect(downloadBillingPerformance).toHaveBeenCalledWith(9001,90013,expect.objectContaining({recordedThrough:'2026-09-26T17:00:00Z',format:'csv'})));});
+it('sends selected entity and exports the displayed knowledge cutoff',async()=>{
+ mount();
+ await screen.findByText('Cost basis: estimated');
+ fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'2'}});
+ expect(screen.getByRole('progressbar',{name:'Refreshing billing performance'})).toBeVisible();
+ expect(screen.getByText('$160.00')).toBeVisible();
+ await waitFor(()=>expect(fetchBillingPerformance).toHaveBeenLastCalledWith(9001,90013,expect.objectContaining({entityId:2})));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'CSV',exact:true})).toBeEnabled());
+ fireEvent.click(screen.getByRole('button',{name:'CSV',exact:true}));
+ await waitFor(()=>expect(downloadBillingPerformance).toHaveBeenCalledWith(9001,90013,expect.objectContaining({recordedThrough:'2026-09-26T17:00:00Z',format:'csv'})));
+});
 it('rejects an inverted date range and hides stale totals',async()=>{mount();await screen.findByText('Cost basis: estimated');fireEvent.change(screen.getByLabelText('Start date'),{target:{value:'2099-01-01'}});expect(await screen.findByText('Choose valid dates with start on or before end.')).toBeInTheDocument();expect(screen.queryByText('$160.00')).not.toBeInTheDocument();expect(screen.getByRole('button',{name:'CSV',exact:true})).toBeDisabled();});
 it('shows errors and permits refresh after failure',async()=>{fetchBillingPerformance.mockRejectedValueOnce(Error('Report unavailable'));mount();expect(await screen.findByText('Report unavailable')).toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:'Refresh'}));expect(await screen.findByText('Cost basis: estimated')).toBeInTheDocument();});
 it('shows unknown cost and empty periods without a misleading margin',async()=>{const r=data();r.totals={...r.totals,cost_status:'unknown',unknown_cost_count:1,margin:null,entries:0,issued_statements:0,gross_cash_received:0,collected:0,net_billed:0};fetchBillingPerformance.mockResolvedValue({billingPerformance:r});mount();expect(await screen.findByText(/Margin is unavailable/)).toBeInTheDocument();expect(screen.getByText('No activity in this period.')).toBeInTheDocument();});

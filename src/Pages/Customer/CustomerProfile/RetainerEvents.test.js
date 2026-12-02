@@ -21,19 +21,19 @@ it('supports increasing an exhausted chain without refund evidence',async()=>{re
 it('keeps failed submissions reviewable and shows load failures',async()=>{retainerEventsCall.mockImplementation(a=>Promise.resolve(a.body?{status:409,message:'Credit changed; retry'}:data));draw();await fill();fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));expect(await screen.findByText('Credit changed; retry')).toBeInTheDocument();expect(screen.getByLabelText('Amount')).toHaveValue('30');});
 it('shows read errors and empty retainer guidance',async()=>{
  retainerEventsCall.mockResolvedValueOnce({status:500,message:'Unable to load'}).mockResolvedValue({...data,events:[]});
- const result=draw();
+ const {unmount}=draw();
  expect(screen.getByRole('status',{name:'Loading retainer events'})).toBeVisible();
  expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load');
  fireEvent.click(screen.getByRole('button',{name:'Retry'}));
  expect(await screen.findByText('No retainer events recorded.')).toBeVisible();
  expect(screen.queryByRole('table')).not.toBeInTheDocument();
- result.unmount();draw({rows:[]});expect(screen.getByText(/Record a retainer receipt/)).toBeInTheDocument();
+ unmount();draw({rows:[]});expect(screen.getByText(/Record a retainer receipt/)).toBeInTheDocument();
 });
 it('selects newly loaded roots and replaces a selection when the customer changes',async()=>{
  const view=rows=><context.Provider value={{loggedInUser:{accountID:1,userID:2,accessLevel:'admin'}}}><RetainerEvents rows={rows}/></context.Provider>;
- const result=render(view([]));expect(retainerEventsCall).not.toHaveBeenCalled();
- result.rerender(view([{retainer_id:7,display_name:'First client'}]));await screen.findByText('Available credit: $80.00');expect(retainerEventsCall).toHaveBeenLastCalledWith(expect.objectContaining({retainerID:7}));
- result.rerender(view([{retainer_id:8,display_name:'Next client'}]));await waitFor(()=>expect(retainerEventsCall).toHaveBeenLastCalledWith(expect.objectContaining({retainerID:8})));
+ const {rerender}=render(view([]));expect(retainerEventsCall).not.toHaveBeenCalled();
+ rerender(view([{retainer_id:7,display_name:'First client'}]));await screen.findByText('Available credit: $80.00');expect(retainerEventsCall).toHaveBeenLastCalledWith(expect.objectContaining({retainerID:7}));
+ rerender(view([{retainer_id:8,display_name:'Next client'}]));await waitFor(()=>expect(retainerEventsCall).toHaveBeenLastCalledWith(expect.objectContaining({retainerID:8})));
 });
 
 it('confirms in a dialog that names the retainer, amount and balances, and locks both buttons while the event is saved',async()=>{
@@ -66,6 +66,7 @@ it('Cancel in the confirmation records nothing and keeps the draft',async()=>{
 it('shows the named actor and local recording time in retainer history',async()=>{
  draw();
  expect(await screen.findByText('Ada Admin')).toBeVisible();
+ expect(screen.getByRole('cell',{name:'— / —'})).toBeVisible();
  expect(screen.queryByText(/User 2/)).not.toBeInTheDocument();
  expect(screen.getByTitle('September 25, 2026 05:00 AM')).toHaveTextContent('Sep 25, 2026');
 });

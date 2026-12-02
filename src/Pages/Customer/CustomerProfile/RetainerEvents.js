@@ -73,7 +73,7 @@ export default function RetainerEvents({rows=[],onChanged}) {
    <Typography variant='h6'>Retainer event history</Typography>
    {refreshing && <LinearProgress aria-label='Refreshing retainer events' />}
    {!data.events.length ? <EmptyState title='No retainer events recorded.' /> : <Table size='small'><TableHead><TableRow>{['Date','Event','Amount','Available before / after','Method / Reference','Reason','Recorded by / at'].map(x=><TableCell key={x}>{x}</TableCell>)}</TableRow></TableHead><TableBody>{data.events.map(e=><TableRow key={e.event_id}>
-    <TableCell>{formatDate(e.event_date,{field:'event_date'})}</TableCell><TableCell>{e.kind} {e.direction}</TableCell><TableCell>{formatMoney(e.amount)}</TableCell><TableCell>{formatMoney(e.available_before)} / {formatMoney(e.available_after)}</TableCell><TableCell>{e.method} / {e.reference}</TableCell><TableCell>{e.reason}</TableCell><TableCell><ActorName id={e.actor_id} name={e.actor_name}/> / <TimestampText value={e.created_at} /></TableCell>
+    <TableCell>{formatDate(e.event_date,{field:'event_date'})}</TableCell><TableCell>{e.kind} {e.direction}</TableCell><TableCell>{formatMoney(e.amount)}</TableCell><TableCell>{formatMoney(e.available_before)} / {formatMoney(e.available_after)}</TableCell><TableCell>{e.method || '—'} / {e.reference || '—'}</TableCell><TableCell>{e.reason}</TableCell><TableCell><ActorName id={e.actor_id} name={e.actor_name}/> / <TimestampText value={e.created_at} /></TableCell>
    </TableRow>)}</TableBody></Table>}
   </>}
  </Stack>;
