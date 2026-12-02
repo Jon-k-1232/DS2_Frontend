@@ -9,7 +9,7 @@ import { postNewCustomer } from '../../../Services/ApiCalls/PostCalls';
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({ fetchCustomers: jest.fn() }));
 jest.mock('../../../Services/ApiCalls/PostCalls', () => ({ postNewCustomer: jest.fn() }));
-jest.mock('../../../Components/DataGrids/PaginationGrid', () => props => <div>{props.renderToolbarContent()}</div>);
+jest.mock('../../../Components/DataGrids/PaginationGrid', () => () => <div />);
 
 const emptyPage = { customersList: { activeCustomerData: { grid: { rows: [], columns: [] }, pagination: { totalItems: 0 } } } };
 const saved = { status: 200, message: 'Customer saved.', customersList: { rows: [] }, recurringCustomersList: {} };

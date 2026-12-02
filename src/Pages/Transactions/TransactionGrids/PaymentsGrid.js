@@ -1,12 +1,12 @@
-import { BusinessScopePicker, FilterToolbar, PageHeader } from '../../../Components/Design';
-import { Button, Stack, TextField, InputAdornment } from '@mui/material';
+import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
+import { Button, Stack } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import GeneralDialog from '../../../Components/Dialogs/GeneralDialog';
 import Payment from '../TransactionForms/AddTransaction/Payment';
 import PaymentIcon from '@mui/icons-material/Payment';
-import SearchIcon from '@mui/icons-material/Search';
+import { SearchFilterToolbar } from '../../../Components/Design/FilterToolbar';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { fetchPayments } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
@@ -44,45 +44,11 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
    const requestRef = useRef(0);
    const initializedRef = useRef(false);
    const previousSearchTermRef = useRef('');
-   const searchInputRef = useRef(null);
 
    useEffect(() => {
       const handler = setTimeout(() => setSearchTerm(prev => (prev === searchInput ? prev : searchInput)), SEARCH_DEBOUNCE_MS);
       return () => clearTimeout(handler);
    }, [searchInput]);
-
-   const stopToolbarKeyEvent = useCallback(event => {
-      event.stopPropagation();
-      event.nativeEvent?.stopImmediatePropagation?.();
-   }, []);
-
-   const searchField = useMemo(
-      () => (
-         <TextField
-            value={searchInput}
-            onChange={event => setSearchInput(event.target.value)}
-            onKeyDown={stopToolbarKeyEvent}
-            onKeyDownCapture={stopToolbarKeyEvent}
-            onKeyUp={stopToolbarKeyEvent}
-            onKeyUpCapture={stopToolbarKeyEvent}
-            onKeyPress={stopToolbarKeyEvent}
-            placeholder='Search payments'
-            size='small'
-            variant='outlined'
-            inputRef={searchInputRef}
-            InputProps={{
-               startAdornment: (
-                  <InputAdornment position='start'>
-                     <SearchIcon fontSize='small' />
-                  </InputAdornment>
-               )
-            }}
-            sx={{ minWidth: 220 }}
-            aria-label='Search payments'
-         />
-      ),
-      [searchInput, stopToolbarKeyEvent]
-   );
 
    const arrayOfColumnNames = [
       'payment_id',
@@ -240,8 +206,8 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
                   <Payment customerData={customerData} setCustomerData={data => setCustomerData(data)} dialogSize='xl' />
                </AddPaymentAction>
             }/>
-            <FilterToolbar>{searchField}</FilterToolbar>
             {loadFailed && <LoadError message='Payments could not be loaded.' onRetry={() => fetchPageData()} />}
+            <SearchFilterToolbar label='Search payments' value={searchInput} onChange={setSearchInput} />
             <PaginationGrid
                passedHeight={window.innerHeight - 140}
                tableData={loadFailed ? { ...gridData, rows: [] } : gridData}

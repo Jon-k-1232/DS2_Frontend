@@ -1,16 +1,16 @@
-import { Alert, Box, Button, Stack, TextField, InputAdornment } from '@mui/material';
+import { Alert, Box, Button, Stack } from '@mui/material';
 import {isAdjustmentAdmin} from '../../../Components/AdminAdjustment';
 import GeneralDialog from '../../../Components/Dialogs/GeneralDialog';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import WriteOff from '../TransactionForms/AddTransaction/WriteOff';
 import PlaylistRemoveIcon from '@mui/icons-material/PlaylistRemove';
-import SearchIcon from '@mui/icons-material/Search';
+import { SearchFilterToolbar } from '../../../Components/Design/FilterToolbar';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { fetchWriteOffs } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
-import { BusinessScopePicker, FilterToolbar, PageHeader } from '../../../Components/Design';
+import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -46,44 +46,11 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
    const requestRef = useRef(0);
    const initializedRef = useRef(false);
    const previousSearchTermRef = useRef('');
-   const searchInputRef = useRef(null);
 
    useEffect(() => {
       const handler = setTimeout(() => setSearchTerm(prev => (prev === searchInput ? prev : searchInput)), SEARCH_DEBOUNCE_MS);
       return () => clearTimeout(handler);
    }, [searchInput]);
-
-   const stopToolbarKeyEvent = useCallback(event => {
-      event.stopPropagation();
-      event.nativeEvent?.stopImmediatePropagation?.();
-   }, []);
-
-   const searchField = useMemo(
-      () => (
-         <TextField
-            value={searchInput}
-            onChange={event => setSearchInput(event.target.value)}
-            onKeyDown={stopToolbarKeyEvent}
-            onKeyDownCapture={stopToolbarKeyEvent}
-            onKeyUp={stopToolbarKeyEvent}
-            onKeyUpCapture={stopToolbarKeyEvent}
-            onKeyPress={stopToolbarKeyEvent}
-            placeholder='Search write-offs'
-            size='small'
-            inputRef={searchInputRef}
-            InputProps={{
-               startAdornment: (
-                  <InputAdornment position='start'>
-                     <SearchIcon fontSize='small' />
-                  </InputAdornment>
-               )
-            }}
-            sx={{ minWidth: 220 }}
-            aria-label='Search write-offs'
-         />
-      ),
-      [searchInput, stopToolbarKeyEvent]
-   );
 
    const arrayOfColumnNames = [
       'writeoff_id',
@@ -212,6 +179,7 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
          <Stack spacing={3}>
             {!admin && <Alert severity='info'>Only admins may apply, edit or remove write-offs.</Alert>}
             {loadFailed && <LoadError message='Write-offs could not be loaded.' onRetry={() => fetchPageData()} />}
+            <SearchFilterToolbar label='Search write-offs' value={searchInput} onChange={setSearchInput} />
             <PaginationGrid
                // Leaves room for the page header above the grid.
                passedHeight={window.innerHeight - 200}
@@ -226,7 +194,6 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
                loading={loading}
                getRowId={getRowId}
                showQuickFilter={false}
-               renderToolbarContent={() => <FilterToolbar>{searchField}</FilterToolbar>}
             />
          </Stack>
       </Box>

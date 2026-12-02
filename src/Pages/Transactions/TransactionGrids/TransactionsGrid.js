@@ -1,19 +1,19 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
 import GeneralDialog from '../../../Components/Dialogs/GeneralDialog';
-import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Button, Stack, TextField, InputAdornment } from '@mui/material';
+import { Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Box, Button, Stack } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import ServerExportMenu from '../../../Components/DataGrids/ServerExportMenu';
 import Charge from '../TransactionForms/AddTransaction/Charge';
 import Time from '../TransactionForms/AddTransaction/Time';
 import MoreTimeIcon from '@mui/icons-material/MoreTime';
 import LibraryAddIcon from '@mui/icons-material/LibraryAdd';
-import SearchIcon from '@mui/icons-material/Search';
+import { SearchFilterToolbar } from '../../../Components/Design/FilterToolbar';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { fetchTransactions, exportAllTransactions } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
-import { BusinessScopePicker, FilterToolbar, PageHeader } from '../../../Components/Design';
+import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -74,7 +74,6 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
    const requestRef = useRef(0);
    const initializedRef = useRef(false);
    const previousSearchTermRef = useRef('');
-   const searchInputRef = useRef(null);
 
    useEffect(() => {
       const handler = setTimeout(() => {
@@ -83,38 +82,6 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
 
       return () => clearTimeout(handler);
    }, [searchInput]);
-
-   const stopToolbarKeyEvent = useCallback(event => {
-      event.stopPropagation();
-      event.nativeEvent?.stopImmediatePropagation?.();
-   }, []);
-
-   const searchField = useMemo(
-      () => (
-         <TextField
-            value={searchInput}
-            onChange={event => setSearchInput(event.target.value)}
-            onKeyDown={stopToolbarKeyEvent}
-            onKeyDownCapture={stopToolbarKeyEvent}
-            onKeyUp={stopToolbarKeyEvent}
-            onKeyUpCapture={stopToolbarKeyEvent}
-            onKeyPress={stopToolbarKeyEvent}
-            placeholder='Search transactions'
-            size='small'
-            inputRef={searchInputRef}
-            InputProps={{
-               startAdornment: (
-                  <InputAdornment position='start'>
-                     <SearchIcon fontSize='small' />
-                  </InputAdornment>
-               )
-            }}
-            sx={{ minWidth: 220 }}
-            aria-label='Search transactions'
-         />
-      ),
-      [searchInput, stopToolbarKeyEvent]
-   );
 
    const headerActions = [
       {
@@ -301,8 +268,8 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
          />
          <Stack spacing={3}>
             {searchParams.get('entry')==='time' && <GeneralDialog dialogTitle='Add time' openDialogWindow onClose={closeTime}><Time customerData={customerData} setCustomerData={setCustomerData}/></GeneralDialog>}
-            <FilterToolbar>{searchField}</FilterToolbar>
             {loadFailed && <LoadError message='Charges and time could not be loaded.' onRetry={() => fetchPageData()} />}
+            <SearchFilterToolbar label='Search transactions' value={searchInput} onChange={setSearchInput} />
             <PaginationGrid
                // Leaves room for the page header above the grid.
                passedHeight={window.innerHeight - 200}

@@ -1,14 +1,14 @@
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, InputAdornment } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
 import NewCustomer from '../CustomerForms/AddCustomer/NewCustomer';
 import AddIcon from '@mui/icons-material/Add';
-import SearchIcon from '@mui/icons-material/Search';
+import { SearchFilterToolbar } from '../../../Components/Design/FilterToolbar';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 import { Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fetchCustomers } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
-import { FilterToolbar, PageHeader } from '../../../Components/Design';
+import { PageHeader } from '../../../Components/Design';
 import DialogFormContext, { useFormActionsRegistry } from '../../../Components/Dialogs/DialogFormContext';
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -82,38 +82,6 @@ export default function Customers({ customerData, setCustomerData }) {
       const handler = setTimeout(() => setSearchTerm(prev => (prev === searchInput ? prev : searchInput)), SEARCH_DEBOUNCE_MS);
       return () => clearTimeout(handler);
    }, [searchInput]);
-
-   const stopToolbarKeyEvent = useCallback(event => {
-      event.stopPropagation();
-      event.nativeEvent?.stopImmediatePropagation?.();
-   }, []);
-
-   const searchField = useMemo(
-      () => (
-         <TextField
-            value={searchInput}
-            onChange={event => setSearchInput(event.target.value)}
-            onKeyDown={stopToolbarKeyEvent}
-            onKeyDownCapture={stopToolbarKeyEvent}
-            onKeyUp={stopToolbarKeyEvent}
-            onKeyUpCapture={stopToolbarKeyEvent}
-            onKeyPress={stopToolbarKeyEvent}
-            placeholder='Search clients'
-            size='small'
-            inputRef={searchInputRef}
-            InputProps={{
-               startAdornment: (
-                  <InputAdornment position='start'>
-                     <SearchIcon fontSize='small' />
-                  </InputAdornment>
-               )
-            }}
-            sx={{ minWidth: 220 }}
-            aria-label='Search clients'
-         />
-      ),
-      [searchInput, stopToolbarKeyEvent]
-   );
 
    const arrayOfColumnNames = [
       'customer_id',
@@ -251,6 +219,7 @@ export default function Customers({ customerData, setCustomerData }) {
          />
          <Stack spacing={3}>
             {loadFailed && <LoadError message='Clients could not be loaded.' onRetry={() => fetchPageData()} />}
+            <SearchFilterToolbar label='Search clients' value={searchInput} onChange={setSearchInput} inputRef={searchInputRef} />
             <PaginationGrid
                tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
                emptyLabel={loadFailed ? 'Clients could not be loaded.' : undefined}
@@ -263,7 +232,6 @@ export default function Customers({ customerData, setCustomerData }) {
                loading={loading}
                getRowId={getRowId}
                showQuickFilter={false}
-               renderToolbarContent={() => <FilterToolbar>{searchField}</FilterToolbar>}
                // Leaves room for the page header above the grid.
                passedHeight={window.innerHeight - 200}
             />

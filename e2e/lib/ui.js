@@ -44,11 +44,10 @@ async function closeForm(page) {
   try { await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 3000 }); } catch {}
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
-// Wait for the lazy route's actual search input. Jobs/retainers use server
-// search; older small catalogs still use the MUI quick filter.
+// Wait for the register search or the MUI quick filter used by older catalogs.
 async function fillQuickFilter(page, value) {
-  const serverSearch=page.getByRole('textbox',{name:/^Search (jobs|retainers and deposits)$/i});
-  await serverSearch.or(page.getByRole('grid').getByRole('searchbox', { name: 'Search' })).first().fill(value);
+  const registerSearch = page.getByRole('group', { name: 'Filters', exact: true }).getByRole('textbox', { name: /^(Search |Find recurring plan$)/i });
+  await registerSearch.or(page.getByRole('searchbox', { name: 'Search', exact: true })).first().fill(value);
 }
 async function createCustomer(page, prefix) {
   const name = `${prefix} Mary Ann Van Buren`;

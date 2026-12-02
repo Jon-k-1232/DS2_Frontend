@@ -1,12 +1,12 @@
-import { Box, Stack, TextField, InputAdornment } from '@mui/material';
+import { Box, Stack } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
-import SearchIcon from '@mui/icons-material/Search';
+import { SearchFilterToolbar } from '../../../Components/Design/FilterToolbar';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { fetchInvoices } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
-import { BusinessScopePicker, FilterToolbar, PageHeader } from '../../../Components/Design';
+import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -35,39 +35,6 @@ export default function InvoicesGrid({ customerData }) {
       const handler = setTimeout(() => setSearchTerm(prev => (prev === searchInput ? prev : searchInput)), SEARCH_DEBOUNCE_MS);
       return () => clearTimeout(handler);
    }, [searchInput]);
-
-   const stopToolbarKeyEvent = useCallback(event => {
-      event.stopPropagation();
-      event.nativeEvent?.stopImmediatePropagation?.();
-   }, []);
-
-   const searchField = useMemo(
-      () => (
-         <TextField
-            value={searchInput}
-            onChange={event => setSearchInput(event.target.value)}
-            onKeyDown={stopToolbarKeyEvent}
-            onKeyDownCapture={stopToolbarKeyEvent}
-            onKeyUp={stopToolbarKeyEvent}
-            onKeyUpCapture={stopToolbarKeyEvent}
-            onKeyPress={stopToolbarKeyEvent}
-            placeholder='Search invoices'
-            variant='outlined'
-            size='small'
-            inputRef={searchInputRef}
-            InputProps={{
-               startAdornment: (
-                  <InputAdornment position='start'>
-                     <SearchIcon fontSize='small' />
-                  </InputAdornment>
-               )
-            }}
-            sx={{ minWidth: 220 }}
-            aria-label='Search invoices'
-         />
-      ),
-      [searchInput, stopToolbarKeyEvent]
-   );
 
    // Without an explicit getRowId, PaginationGrid's default falls back to
    // row.timesheet_entry_id || row.id || `${row.user_id}-${...}` — none of
@@ -207,6 +174,7 @@ export default function InvoicesGrid({ customerData }) {
          />
          <Stack spacing={3}>
             {loadFailed && <LoadError message='Invoices could not be loaded.' onRetry={() => fetchPageData()} />}
+            <SearchFilterToolbar label='Search invoices' value={searchInput} onChange={setSearchInput} inputRef={searchInputRef} />
             <PaginationGrid
                // Leaves room for the page header above the grid.
                passedHeight={window.innerHeight - 200}
@@ -221,7 +189,6 @@ export default function InvoicesGrid({ customerData }) {
                loading={loading}
                getRowId={getRowId}
                showQuickFilter={false}
-               renderToolbarContent={() => <FilterToolbar>{searchField}</FilterToolbar>}
             />
          </Stack>
       </Box>

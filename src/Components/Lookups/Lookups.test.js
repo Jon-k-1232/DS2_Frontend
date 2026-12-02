@@ -8,7 +8,7 @@ import PagedRegister from './PagedRegister';
 jest.mock('axios',()=>({get:jest.fn()}));
 jest.mock('../../App',()=>({context:require('react').createContext({})}));
 jest.mock('../BillingEntities/EntityPicker',()=>()=>null);
-jest.mock('../DataGrids/PaginationGrid',()=>props=><div><span data-testid="grid-columns">{props.tableData.columns.map(c=>c.field).join(',')}</span><span>{props.tableData.rows.map(r=>r.customer_job_id).join(',')}</span>{props.renderToolbarContent()}<button onClick={()=>props.onPaginationModelChange({page:1,pageSize:20})}>Next page</button></div>);
+jest.mock('../DataGrids/PaginationGrid',()=>props=><div><span data-testid="grid-columns">{props.tableData.columns.map(c=>c.field).join(',')}</span><span>{props.tableData.rows.map(r=>r.customer_job_id).join(',')}</span>{props.renderToolbarContent?.()}<button onClick={()=>props.onPaginationModelChange({page:1,pageSize:20})}>Next page</button></div>);
 const user={accountID:9001,userID:90013};
 const wrapper=({children})=><context.Provider value={{loggedInUser:user}}>{children}</context.Provider>;
 const local={customersList:{activeCustomerData:{remote:false,threshold:1000,activeCustomers:[{customer_id:1,display_name:'One'},{customer_id:2,display_name:'Two'}]}}};

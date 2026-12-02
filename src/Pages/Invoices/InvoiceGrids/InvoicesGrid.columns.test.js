@@ -37,8 +37,9 @@ test('the page header holds the business picker, and amounts and dates are forma
    // eslint-disable-next-line testing-library/no-node-access -- Check the grid layout and its surrounding containers.
    const header = screen.getByRole('heading', { level: 1, name: 'Invoices' }).parentElement.parentElement;
    expect(within(header).getByRole('button', { name: 'Billing business' })).toBeInTheDocument();
-   // eslint-disable-next-line testing-library/no-node-access -- Check the grid layout and its surrounding containers.
-   expect(document.querySelector('.MuiDataGrid-toolbarContainer')).toContainElement(screen.getByPlaceholderText('Search invoices'));
+   const filters = screen.getByRole('group', { name: 'Filters' });
+   expect(within(filters).getByRole('textbox', { name: 'Search invoices' })).toBeVisible();
+   expect(filters.compareDocumentPosition(screen.getByRole('grid')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
    const amount = await screen.findByRole('cell', { name: '$1,234.56' });
    expect(amount).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');

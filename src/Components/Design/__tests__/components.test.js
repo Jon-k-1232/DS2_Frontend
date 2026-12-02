@@ -53,14 +53,16 @@ it('counts the active filters and clears them', () => {
    const { rerender } = render(<FilterToolbar activeCount={2} onClear={clear}><input aria-label='Search' /></FilterToolbar>);
    expect(screen.getByRole('textbox', { name: 'Search' })).toBeVisible();
    expect(screen.getByText('2 active')).toBeVisible();
-   fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
    expect(clear).toHaveBeenCalledTimes(1);
 
    rerender(<FilterToolbar activeCount={0} onClear={clear} />);
    expect(screen.queryByText(/active/)).not.toBeInTheDocument();
-   expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
+   expect(screen.getByRole('button', { name: 'Clear filters' })).toBeDisabled();
 
-   rerender(<FilterToolbar />);
+   expect(screen.getByRole('group', { name: 'Filters' })).toHaveClass('MuiPaper-outlined');
+   rerender(<FilterToolbar embedded />);
+   expect(screen.getByRole('group', { name: 'Filters' })).not.toHaveClass('MuiPaper-root');
    expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 

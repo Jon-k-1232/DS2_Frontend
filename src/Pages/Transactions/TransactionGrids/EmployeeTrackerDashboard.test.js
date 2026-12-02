@@ -56,7 +56,7 @@ test('Clear resets the search text and the date filters', async () => {
    fetchOutstandingTimesheetCounts.mockResolvedValue(employees);
    mount();
    expect(await screen.findByText('Pat Lee')).toBeInTheDocument();
-   const clear = screen.getByRole('button', { name: 'Clear' });
+   const clear = screen.getByRole('button', { name: 'Clear filters' });
    expect(clear).toBeDisabled();
 
    // Search text alone counts as an active filter.

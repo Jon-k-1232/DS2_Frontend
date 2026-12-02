@@ -18,7 +18,7 @@ jest.mock('../CustomerForms/AddCustomer/NewCustomer', () => props => (
   <button onClick={() => mockPendingSaves.push(props.onSuccess)}>Mock slow save</button>
  </>
 ));
-jest.mock('../../../Components/DataGrids/PaginationGrid', () => props => <div>{props.renderToolbarContent()}{props.tableData.rows.map(r => <span key={r.customer_id}>{r.customer_name}</span>)}</div>);
+jest.mock('../../../Components/DataGrids/PaginationGrid', () => props => <div>{props.renderToolbarContent?.()}{props.tableData.rows.map(r => <span key={r.customer_id}>{r.customer_name}</span>)}</div>);
 it('ignores a slow earlier search that answers after a newer one failed, so Retry asks for the newer one',async()=>{
  const page=(searchTerm,rows)=>({customersList:{activeCustomerData:{grid:{rows,columns:[{field:'customer_name'}]},pagination:{page:1,limit:20,totalItems:rows.length},searchTerm}}});
  fetchCustomers.mockResolvedValue(page('',[]));

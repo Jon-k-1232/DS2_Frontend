@@ -6,6 +6,9 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import {context} from '../../App';
 import config from '../../config';
+import FilterToolbar from '../Design/FilterToolbar';
+import PageHeader from '../Design/PageHeader';
+import GeneralDialog from '../Dialogs/GeneralDialog';
 import EntityPicker from '../BillingEntities/EntityPicker';
 import DataGridTable from '../DataGrids/PaginationGrid';
 import ServerExportMenu,{pageRowsToExport} from '../DataGrids/ServerExportMenu';
@@ -97,6 +100,7 @@ export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idFiel
  const {accountID,userID,token}=useContext(context).loggedInUser;
  const [entityId,setEntityId]=useState(null),[search,setSearch]=useState(''),[page,setPage]=useState({page:0,pageSize:20}),[sort,setSort]=useState([]),[result,setResult]=useState({rows:[],total:0}),[loading,setLoading]=useState(true),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState('');
+ const [openAction,setOpenAction]=useState(null);
  // Kept while the server pages; a new search or business clears it.
  const [selected,setSelected]=useState([]);
  const exportRequest=useRef(null);
@@ -145,6 +149,7 @@ export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idFiel
  const reset=fn=>v=>{fn(v);setPage(p=>({...p,page:0}));};
  const rescope=fn=>v=>{setSelected([]);reset(fn)(v);};
  const changeEntity=rescope(setEntityId);
+ const changeSearch=rescope(setSearch);
  const grid=gridFor(jobFamilies?families.rows:pageFamilies.rows);
  const selection=checkboxSelection?{keepNonExistentRowsSelected:true,rowSelectionModel:selected,onRowSelectionChange:setSelected}:{};
  const listed=columns.map(field=>grid.columns.find(c=>c.field===field)).filter(Boolean);
@@ -161,8 +166,25 @@ export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idFiel
   {jobFamilies&&families.errors.map(failed=><Alert key={failed.id} severity='error' action={<Button onClick={failed.retry}>Retry loading versions</Button>}>{failed.message}</Alert>)}
   {exporting&&<Alert severity='info' role='status'>Preparing the export of all matching records…</Alert>}
   {exportError&&<Alert severity='error' onClose={()=>setExportError('')}>{exportError}</Alert>}
-  <DataGridTable title={title} arrayOfButtons={buttons} tableData={{...grid,totalCount:result.total}} getRowId={r=>r[idField]} paginationModel={page} onPaginationModelChange={setPage} sortModel={sort} sortableFields={sortFields} onSortModelChange={sortFields.length?reset(setSort):undefined} loading={loading} emptyLabel={error?'Records could not be loaded.':undefined} showQuickFilter={false} enableSingleRowClick rowSelectionOnly checkboxSelection={checkboxSelection} {...selection} routeToPass={route} renderExport={renderExport}
-  renderToolbarContent={()=><Stack direction='row' spacing={2}><TextField size='small' label={`Search ${title.toLowerCase()}`} value={search} onChange={e=>rescope(setSearch)(e.target.value)}/>{!renderHeader&&<EntityPicker all value={entityId} onChange={changeEntity}/>}<Button onClick={()=>{if(search||entityId)setSelected([]);setSearch('');setEntityId(null);setSort([]);setPage(p=>({...p,page:0}));}}>Clear filters</Button></Stack>}/>
+  <FilterToolbar activeCount={search ? 1 : 0} onClear={()=>{changeSearch('');setSort([]);}}>
+   <TextField size='small' label={`Search ${title.toLowerCase()}`} value={search} onChange={event=>changeSearch(event.target.value)}/>
+  </FilterToolbar>
+  <DataGridTable tableData={{...grid,totalCount:result.total}} getRowId={r=>r[idField]} paginationModel={page} onPaginationModelChange={setPage} sortModel={sort} sortableFields={sortFields} onSortModelChange={sortFields.length?reset(setSort):undefined} loading={loading} emptyLabel={error?'Records could not be loaded.':undefined} showQuickFilter={false} enableSingleRowClick rowSelectionOnly checkboxSelection={checkboxSelection} {...selection} routeToPass={route} renderExport={renderExport}/>
  </Stack>;
- return renderHeader?<Box>{renderHeader({entityId,onEntityChange:changeEntity})}{register}</Box>:register;
+ const header=renderHeader
+  ?renderHeader({entityId,onEntityChange:changeEntity})
+  :<PageHeader title={title} businessPicker={<EntityPicker all value={entityId} onChange={changeEntity}/>}/>;
+ if(!buttons?.length)return <Box>{header}{register}</Box>;
+ return <Box>
+  <Stack direction='row' flexWrap='wrap' alignItems='baseline' gap={1} sx={{ mb: 2 }}>
+   <Box sx={{ flex: '1 1 auto' }}>{header}</Box>
+   {buttons.map((button,index)=><Button key={button.dialogTitle} variant='contained' size='small' startIcon={button.icon()} onClick={()=>setOpenAction(index)}>
+    {button.tooltipText || button.dialogTitle}
+   </Button>)}
+  </Stack>
+  {openAction!==null && <GeneralDialog openDialogWindow dialogTitle={buttons[openAction].dialogTitle} onClose={()=>setOpenAction(null)}>
+   {buttons[openAction].component()}
+  </GeneralDialog>}
+  {register}
+ </Box>;
 }

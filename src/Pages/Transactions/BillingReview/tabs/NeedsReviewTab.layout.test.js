@@ -80,7 +80,7 @@ test('keeps the less-used filters behind "More filters", still applied and count
    expect(screen.getByRole('button', { name: 'More filters (1 active)' })).toHaveAttribute('aria-expanded', 'false');
    expect(screen.getByText('1 active')).toBeInTheDocument();
 
-   fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
    await waitFor(() => expect(fetchPendingHeldEntries).toHaveBeenLastCalledWith(9001, 90013, 'session', expect.objectContaining({ trackerContains: undefined })));
    expect(screen.getByRole('button', { name: 'More filters' })).toBeInTheDocument();
 });
