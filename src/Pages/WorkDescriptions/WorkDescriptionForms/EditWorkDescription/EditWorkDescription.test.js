@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { context } from '../../../../App';
+import { postEditWorkDescriptions } from '../../../../Services/ApiCalls/PutCalls';
 import EditWorkDescription from './EditWorkDescription';
 
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
@@ -27,4 +28,51 @@ test('the Edit page shows Created on, Created by and the description ID read-onl
    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
    // eslint-disable-next-line no-bitwise
    expect(record.compareDocumentPosition(screen.getByText('Editable fields')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+describe('saving', () => {
+   const setCustomerData = jest.fn();
+   const mount = () =>
+      render(
+         <MemoryRouter>
+            <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+               <EditWorkDescription customerData={{}} setCustomerData={setCustomerData} workDescriptionData={{ general_work_description_id: 18, general_work_description: 'Prepare return' }} />
+            </context.Provider>
+         </MemoryRouter>
+      );
+   const saveButton = () => screen.getByRole('button', { name: 'Save work description' });
+
+   test('Save is busy while the change is saved, and a double click sends one request', async () => {
+      let finish;
+      postEditWorkDescriptions.mockReturnValue(new Promise(resolve => (finish = resolve)));
+      mount();
+
+      fireEvent.click(saveButton());
+      fireEvent.click(saveButton());
+
+      expect(postEditWorkDescriptions).toHaveBeenCalledTimes(1);
+      expect(postEditWorkDescriptions.mock.calls[0][0]).toEqual(expect.objectContaining({ generalWorkDescriptionID: 18 }));
+      expect(saveButton()).toBeDisabled();
+      expect(saveButton()).toHaveAttribute('aria-busy', 'true');
+
+      await act(async () => finish({ status: 200, message: 'Work description updated.', workDescriptionsList: {} }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Work description updated.');
+      expect(saveButton()).toBeEnabled();
+      expect(setCustomerData).toHaveBeenCalledTimes(1);
+   });
+
+   test.each([
+      ['a network failure', new Error('Network Error'), 'Unable to save work description. Check the list before retrying.'],
+      ['a 500 response', Object.assign(new Error('Request failed with status code 500'), { response: { status: 500, data: { message: 'Work descriptions unavailable' } } }), 'Work descriptions unavailable']
+   ])('%s shows the error alert and allows a retry', async (_, failure, message) => {
+      postEditWorkDescriptions.mockRejectedValue(failure);
+      mount();
+
+      fireEvent.click(saveButton());
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(saveButton()).toBeEnabled();
+      expect(setCustomerData).not.toHaveBeenCalled();
+   });
 });

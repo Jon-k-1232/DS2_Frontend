@@ -1,5 +1,5 @@
 import ActorName from '../../../../Components/Workspace/ActorName';
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useRef } from 'react';
 import { Box, Button, Alert } from '@mui/material';
 import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
@@ -26,6 +26,8 @@ export default function DeleteWorkDescription({ customerData, setCustomerData, w
   const [selectedItems, setSelectedItems] = useState(initialState);
   const [postStatus, setPostStatus] = useState(null);
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
+  const flight = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   const {
     account_id,
@@ -57,9 +59,22 @@ export default function DeleteWorkDescription({ customerData, setCustomerData, w
     setIsConfirmationOpen(true);
   };
 
+  // The dialog stays open (busy) until the request settles.
   const handleConfirmation = async () => {
-    setIsConfirmationOpen(false);
-    const postedJob = await deleteWorkDescription(general_work_description_id, accountID, userID);
+    if (flight.current) return;
+    flight.current = true;
+    setBusy(true);
+    let postedJob;
+    try {
+      postedJob = await deleteWorkDescription(general_work_description_id, accountID, userID);
+    } catch (error) {
+      setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to delete work description. Check the list before retrying.' });
+      return;
+    } finally {
+      flight.current = false;
+      setBusy(false);
+      setIsConfirmationOpen(false);
+    }
 
     setPostStatus(postedJob);
     if (postedJob.status === 200) {
@@ -90,7 +105,7 @@ export default function DeleteWorkDescription({ customerData, setCustomerData, w
 
         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
-          <Button variant='outlined' color='error' onClick={handleSubmit}>Delete work description</Button>
+          <Button variant='outlined' color='error' disabled={busy} onClick={handleSubmit}>Delete work description</Button>
         </Box>
 
         {isConfirmationOpen && (
@@ -98,6 +113,7 @@ export default function DeleteWorkDescription({ customerData, setCustomerData, w
             title='Delete work description'
             description={`Delete the work description “${selectedItems.generalWorkDescription || 'this work description'}”?`}
             confirmLabel='Delete work description'
+            busy={busy}
             onCancel={handleCancel}
             onConfirm={handleConfirmation}
           />

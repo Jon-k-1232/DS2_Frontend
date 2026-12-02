@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import NewPaymentsTab from './NewPaymentsTab';
 import { context } from '../../../../App';
 import { fetchPendingPayments, softDeletePendingPayment } from '../../../../Services/ApiCalls/PendingPaymentsCalls';
@@ -31,7 +31,7 @@ const openConfirmation = async () => {
       </context.Provider>
    );
    fireEvent.click(await screen.findByRole('button', { name: 'Delete payment' }));
-   return screen.getByRole('dialog', { name: 'Delete imported payment?' });
+   return screen.getByRole('dialog', { name: 'Delete imported payment' });
 };
 
 beforeEach(() => {
@@ -47,6 +47,56 @@ test('deleting an imported payment asks first, and Cancel deletes nothing', asyn
 
    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
    expect(softDeletePendingPayment).not.toHaveBeenCalled();
+});
+
+test('the confirmation names the client, amount and date', async () => {
+   fetchPendingPayments.mockResolvedValue({ status: 200, payments: [{ payment_id: 7, customer_name: 'Acme', payment_amount: '125.5', payment_date: '2026-11-03' }], pagination: { totalItems: 1 } });
+   const dialog = await openConfirmation();
+   expect(dialog).toHaveTextContent('Delete the imported payment from Acme for $125.50, dated Nov 3, 2026?');
+});
+
+test('a row with only a file name and ID is named by its file', async () => {
+   fetchPendingPayments.mockResolvedValue({ status: 200, payments: [{ payment_id: 7, source_file: 'scan.pdf' }], pagination: { totalItems: 1 } });
+   const dialog = await openConfirmation();
+   expect(dialog).toHaveTextContent('Delete the imported payment read from scan.pdf? It will be removed from the payments waiting for review.');
+});
+
+test('a row with only an ID is named by its ID', async () => {
+   fetchPendingPayments.mockResolvedValue({ status: 200, payments: [{ payment_id: 7 }], pagination: { totalItems: 1 } });
+   const dialog = await openConfirmation();
+   expect(dialog).toHaveTextContent('Delete the imported payment #7? It will be removed from the payments waiting for review.');
+});
+
+test('the confirmation stays open and busy until the delete settles, and a double click deletes once', async () => {
+   let finish;
+   softDeletePendingPayment.mockReturnValue(new Promise(resolve => (finish = resolve)));
+   const dialog = await openConfirmation();
+   const confirm = within(dialog).getByRole('button', { name: 'Delete payment' });
+
+   fireEvent.click(confirm);
+   fireEvent.click(confirm);
+
+   expect(softDeletePendingPayment).toHaveBeenCalledTimes(1);
+   expect(screen.getByRole('dialog', { name: 'Delete imported payment' })).toBe(dialog);
+   expect(confirm).toBeDisabled();
+   expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+
+   await act(async () => finish({ status: 200 }));
+
+   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+   expect(screen.getByText('Payment deleted.')).toBeInTheDocument();
+   expect(softDeletePendingPayment).toHaveBeenCalledTimes(1);
+});
+
+test('a failed delete shows the error and closes the confirmation', async () => {
+   softDeletePendingPayment.mockRejectedValue(new Error('Network Error'));
+   const dialog = await openConfirmation();
+
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete payment' }));
+
+   expect(await screen.findByRole('alert')).toHaveTextContent('Network Error');
+   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+   expect(onCountsChanged).not.toHaveBeenCalled();
 });
 
 test('confirming deletes that payment and refreshes the list', async () => {

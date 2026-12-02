@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ClientRatesPage from './ClientRatesPage';
 import { context } from '../../App';
@@ -48,7 +48,7 @@ const openConfirmation = async () => {
    fireEvent.click(await screen.findByRole('button', { name: 'Acme' }));
    fireEvent.change(screen.getByLabelText('Agreed $/hr'), { target: { value: '150' } });
    fireEvent.click(screen.getByRole('button', { name: 'Save agreed rate' }));
-   return screen.getByRole('dialog', { name: 'Save agreed rate?' });
+   return screen.getByRole('dialog', { name: 'Save agreed rate' });
 };
 
 beforeEach(() => {
@@ -63,7 +63,7 @@ test('saving an agreed rate asks first, and Cancel saves nothing and keeps the e
 
    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
-   expect(screen.queryByRole('dialog', { name: 'Save agreed rate?' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('dialog', { name: 'Save agreed rate' })).not.toBeInTheDocument();
    expect(screen.getByLabelText('Agreed $/hr')).toHaveValue(150);
    expect(saveRateAgreement).not.toHaveBeenCalled();
 });
@@ -76,6 +76,47 @@ test('confirming saves the rate and reloads the report', async () => {
    await waitFor(() => expect(fetchClientRates).toHaveBeenCalledTimes(2));
    expect(saveRateAgreement).toHaveBeenCalledTimes(1);
    expect(saveRateAgreement).toHaveBeenCalledWith(9001, 90013, { customerId: 3, year, agreedRate: 150 });
+});
+
+test('the confirmation stays open and busy until the save settles, and a double click saves once', async () => {
+   let finish;
+   saveRateAgreement.mockReturnValue(new Promise(resolve => (finish = resolve)));
+   const dialog = await openConfirmation();
+   const confirm = within(dialog).getByRole('button', { name: 'Save rate' });
+
+   fireEvent.click(confirm);
+   fireEvent.click(confirm);
+
+   expect(saveRateAgreement).toHaveBeenCalledTimes(1);
+   expect(screen.getByRole('dialog', { name: 'Save agreed rate' })).toBe(dialog);
+   expect(confirm).toBeDisabled();
+   expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+
+   await act(async () => finish({ status: 200 }));
+
+   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Save agreed rate' })).not.toBeInTheDocument());
+   await waitFor(() => expect(fetchClientRates).toHaveBeenCalledTimes(2));
+   expect(saveRateAgreement).toHaveBeenCalledTimes(1);
+});
+
+test('a failed save closes the confirmation and shows the error in the history dialog, keeping the entry for a retry', async () => {
+   saveRateAgreement.mockRejectedValueOnce({ response: { status: 500, data: { message: 'Rate store unavailable' } } });
+   const dialog = await openConfirmation();
+
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Save rate' }));
+
+   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Save agreed rate' })).not.toBeInTheDocument());
+   const history = screen.getByRole('dialog', { name: 'Acme — billing history' });
+   expect(within(history).getByRole('alert')).toHaveTextContent('Rate store unavailable');
+   expect(within(history).getByLabelText('Agreed $/hr')).toHaveValue(150);
+   expect(fetchClientRates).toHaveBeenCalledTimes(1);
+
+   fireEvent.click(within(history).getByRole('button', { name: 'Save agreed rate' }));
+   fireEvent.click(within(screen.getByRole('dialog', { name: 'Save agreed rate' })).getByRole('button', { name: 'Save rate' }));
+
+   await waitFor(() => expect(fetchClientRates).toHaveBeenCalledTimes(2));
+   expect(saveRateAgreement).toHaveBeenCalledTimes(2);
+   expect(screen.queryByText('Rate store unavailable')).not.toBeInTheDocument();
 });
 
 test('a failed rates load shows an error instead of an empty list, and Retry loads it', async () => {

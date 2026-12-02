@@ -1,6 +1,6 @@
 import ReportingBasis from './ReportingBasis';
 import { BusinessScopePicker, FilterToolbar, PageHeader, StatTile, StatTileGroup } from '../../Components/Design';
-import React, { useState, useEffect, useContext, useMemo } from 'react';
+import React, { useState, useEffect, useContext, useMemo, useRef } from 'react';
 import {
    Box,
    Stack,
@@ -56,6 +56,8 @@ export default function ClientRatesPage() {
    const [agreementRate, setAgreementRate] = useState('');
    const [savingAgreement, setSavingAgreement] = useState(false);
    const [pendingAgreement, setPendingAgreement] = useState(null);
+   const [agreementError, setAgreementError] = useState(null);
+   const savingFlight = useRef(false);
    const [loadError, setLoadError] = useState(null);
 
    const [reloadTick, setReloadTick] = useState(0);
@@ -188,19 +190,30 @@ export default function ClientRatesPage() {
       ];
    }, [years, marginDefinition, suggestionFormula]);
 
+   const closeDetail = () => {
+      setDetailClient(null);
+      setAgreementError(null);
+   };
+
+   // The confirmation stays open (busy) until the request settles; a save error shows in the history dialog.
    const saveAgreement = async ({ customerId, year, agreedRate }) => {
+      if (savingFlight.current) return;
+      savingFlight.current = true;
       setSavingAgreement(true);
+      setAgreementError(null);
       try {
          const res = await saveRateAgreement(accountID, userID, { customerId, year, agreedRate });
-         if (res?.status !== 200) setError(res?.message || 'Unable to save the agreed rate.');
+         if (res?.status !== 200) setAgreementError(res?.message || 'Unable to save the agreed rate.');
          else {
-            setDetailClient(null);
+            closeDetail();
             setReloadTick(t => t + 1);
          }
       } catch (err) {
-         setError(err.response?.data?.message || err.message || 'Unable to save the agreed rate.');
+         setAgreementError(err.response?.data?.message || err.message || 'Unable to save the agreed rate.');
       } finally {
+         savingFlight.current = false;
          setSavingAgreement(false);
+         setPendingAgreement(null);
       }
    };
 
@@ -272,9 +285,10 @@ export default function ClientRatesPage() {
             </Box>
          )}
 
-         <Dialog open={Boolean(detailClient)} onClose={() => setDetailClient(null)} maxWidth='md' fullWidth aria-labelledby='client-rate-history-title'>
+         <Dialog open={Boolean(detailClient)} onClose={closeDetail} maxWidth='md' fullWidth aria-labelledby='client-rate-history-title'>
             <DialogTitle id='client-rate-history-title'>{detailClient?.display_name} — billing history</DialogTitle>
             <DialogContent>
+               {agreementError && <Alert severity='error' sx={{ mb: 2 }} onClose={() => setAgreementError(null)}>{agreementError}</Alert>}
                <Table size='small'>
                   <TableHead>
                      <TableRow>
@@ -352,7 +366,7 @@ export default function ClientRatesPage() {
                </Paper>
             </DialogContent>
             <DialogActions>
-               <Button variant='text' onClick={() => setDetailClient(null)}>Close</Button>
+               <Button variant='text' onClick={closeDetail}>Close</Button>
                <Button
                   variant='contained'
                   disabled={savingAgreement || !(Number(agreementRate) > 0)}
@@ -372,15 +386,13 @@ export default function ClientRatesPage() {
 
          {pendingAgreement && (
             <ConfirmDialog
-               title='Save agreed rate?'
+               title='Save agreed rate'
                description={`Save an agreed rate of ${fmtRate(pendingAgreement.agreedRate)}/hr for ${pendingAgreement.clientName} for ${pendingAgreement.year}?`}
                confirmLabel='Save rate'
                confirmColor='primary'
+               busy={savingAgreement}
                onCancel={() => setPendingAgreement(null)}
-               onConfirm={() => {
-                  setPendingAgreement(null);
-                  saveAgreement(pendingAgreement);
-               }}
+               onConfirm={() => saveAgreement(pendingAgreement)}
             />
          )}
       </Stack>

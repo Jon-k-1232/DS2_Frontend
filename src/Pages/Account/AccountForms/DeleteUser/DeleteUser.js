@@ -50,16 +50,20 @@ export default function DeleteUser({ customerData, setCustomerData, userData }) 
 
   const handleSubmit = () => setIsConfirmationOpen(true);
 
+  // The dialog stays open (busy) until the request settles.
   const handleConfirmation = () => submit(async () => {
-    setIsConfirmationOpen(false);
-    const postedItem = await deleteUser(selectedUser.userID, accountID);
-    setPostStatus(postedItem);
+    try {
+      const postedItem = await deleteUser(selectedUser.userID, accountID);
+      setPostStatus(postedItem);
 
-    if (postedItem.status === 200) {
-      setCustomerData({ ...customerData, teamMembersList: postedItem.teamMembersList });
-      setTimeout(() => setPostStatus(null), 2000);
-      navigate('/settings/users');
-      setSelectedUser(initialState);
+      if (postedItem.status === 200) {
+        setCustomerData({ ...customerData, teamMembersList: postedItem.teamMembersList });
+        setTimeout(() => setPostStatus(null), 2000);
+        navigate('/settings/users');
+        setSelectedUser(initialState);
+      }
+    } finally {
+      setIsConfirmationOpen(false);
     }
   });
 

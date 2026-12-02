@@ -172,8 +172,8 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
     setIsConfirmationOpen(true);
   };
 
+  // The dialog stays open (busy) until the request settles.
   const handleConfirmation = async () => {
-    setIsConfirmationOpen(false);
     if (flight.current) return;
     setPostStatus(null);
     let postedJob;
@@ -187,6 +187,7 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
     } finally {
       flight.current = false;
       setBusy(false);
+      setIsConfirmationOpen(false);
     }
 
     setPostStatus(postedJob);
@@ -275,6 +276,7 @@ export default function DeleteJob({ customerData, setCustomerData, jobData }) {
             title='Delete job'
             description={`Delete the ${selectedJob.jobTypeID || 'selected'} job${selectedJob.customerID ? ` for ${selectedJob.customerID}` : ''} (job #${customer_job_id})?`}
             confirmLabel='Delete job'
+            busy={busy}
             onCancel={handleCancel}
             onConfirm={handleConfirmation}
           />

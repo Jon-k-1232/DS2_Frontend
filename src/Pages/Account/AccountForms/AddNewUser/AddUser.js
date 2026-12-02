@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Stack, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
@@ -25,9 +25,24 @@ export default function AddUser({ customerData, setCustomerData }) {
 
   const [postStatus, setPostStatus] = useState(null);
   const [selectedItems, setSelectedItems] = useState(initialState);
+  // A ref closes the gap before React renders the disabled button.
+  const flight = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   const handleSubmit = async () => {
-    const postedItem = await postNewTeamMember(selectedItems, accountID, userID);
+    if (flight.current) return;
+    flight.current = true;
+    setBusy(true);
+    let postedItem;
+    try {
+      postedItem = await postNewTeamMember(selectedItems, accountID, userID);
+    } catch (error) {
+      setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to save user. Check the list before retrying.' });
+      return;
+    } finally {
+      flight.current = false;
+      setBusy(false);
+    }
 
     setPostStatus(postedItem);
     if (postedItem.status === 200) {
@@ -47,7 +62,7 @@ export default function AddUser({ customerData, setCustomerData }) {
 
         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Stack>
-      <FormActions primaryLabel='Save user' primaryType='button' onPrimary={handleSubmit} />
+      <FormActions primaryLabel='Save user' primaryType='button' onPrimary={handleSubmit} busy={busy} />
     </>
   );
 }

@@ -60,18 +60,22 @@ function DeleteWriteOffForm({ customerData, setCustomerData, writeOffData }) {
       setIsConfirmationOpen(true);
    };
 
+   // The dialog stays open (busy) until the request settles.
    const handleConfirmation = () => submit(async () => {
-      setIsConfirmationOpen(false);
-      const dataToPost = formObjectForWriteOffPost(selectedItems, loggedInUser);
-      const postedItem = await deleteWriteOff(dataToPost, accountID, userID);
+      try {
+         const dataToPost = formObjectForWriteOffPost(selectedItems, loggedInUser);
+         const postedItem = await deleteWriteOff(dataToPost, accountID, userID);
 
-      setPostStatus(postedItem);
+         setPostStatus(postedItem);
 
-      if (postedItem.status === 200) {
-         setTimeout(() => setPostStatus(null), 2000);
-         setSelectedItems(initialState);
-         setCustomerData({ ...customerData, writeOffsList: postedItem.writeOffsList, invoicesList: postedItem.invoicesList });
-         navigate('/receivables/write-offs');
+         if (postedItem.status === 200) {
+            setTimeout(() => setPostStatus(null), 2000);
+            setSelectedItems(initialState);
+            setCustomerData({ ...customerData, writeOffsList: postedItem.writeOffsList, invoicesList: postedItem.invoicesList });
+            navigate('/receivables/write-offs');
+         }
+      } finally {
+         setIsConfirmationOpen(false);
       }
    });
 

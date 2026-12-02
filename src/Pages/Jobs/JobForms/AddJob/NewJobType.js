@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Stack, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
 import { editCardFieldsSx } from '../../../WorkDescriptions/WorkDescriptionForms/EditWorkDescription/EditWorkDescription';
@@ -21,8 +21,12 @@ export default function NewJobType({ customerData, setCustomerData }) {
 
   const [postStatus, setPostStatus] = useState(null);
   const [selectedItems, setSelectedItems] = useState(initialState);
+  // A ref closes the gap before React renders the disabled button.
+  const flight = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   const handleSubmit = async () => {
+    if (flight.current) return;
     let dataToPost;
     try {
       dataToPost = formObjectForJobTypePost(selectedItems, loggedInUser);
@@ -30,12 +34,17 @@ export default function NewJobType({ customerData, setCustomerData }) {
       setPostStatus({ status: 400, message: error.message });
       return;
     }
+    flight.current = true;
+    setBusy(true);
     let postedItem;
     try {
       postedItem = await postNewJobType(dataToPost, accountID, userID);
     } catch (error) {
       setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to save job type. Check the list before retrying.' });
       return;
+    } finally {
+      flight.current = false;
+      setBusy(false);
     }
 
     setPostStatus(postedItem);
@@ -62,7 +71,7 @@ export default function NewJobType({ customerData, setCustomerData }) {
 
         {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
       </Stack>
-      <FormActions primaryLabel='Save job type' primaryType='button' onPrimary={handleSubmit} />
+      <FormActions primaryLabel='Save job type' primaryType='button' onPrimary={handleSubmit} busy={busy} />
     </>
   );
 }

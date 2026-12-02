@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from 'react';
+import React, { useState, useContext, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
@@ -62,6 +62,9 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
 
   const [postStatus, setPostStatus] = useState(null);
   const [selectedItems, setSelectedItems] = useState(initialState);
+  // A ref closes the gap before React renders the disabled button.
+  const flight = useRef(false);
+  const [busy, setBusy] = useState(false);
 
   const {
     account_id,
@@ -93,7 +96,19 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
   }, [workDescriptionData]);
 
   const handleSubmit = async () => {
-    const postedItem = await postEditWorkDescriptions(selectedItems, accountID, userID);
+    if (flight.current) return;
+    flight.current = true;
+    setBusy(true);
+    let postedItem;
+    try {
+      postedItem = await postEditWorkDescriptions(selectedItems, accountID, userID);
+    } catch (error) {
+      setPostStatus({ status: error.response?.status || 500, message: error.response?.data?.message || 'Unable to save work description. Check the list before retrying.' });
+      return;
+    } finally {
+      flight.current = false;
+      setBusy(false);
+    }
     setPostStatus(postedItem);
     if (postedItem.status === 200) {
       setCustomerData({ ...customerData, workDescriptionsList: postedItem.workDescriptionsList });
@@ -121,7 +136,7 @@ export default function EditWorkDescription({ customerData, setCustomerData, wor
 
             {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mt: 2 }}>{postStatus.message}</Alert>}
           </Box>
-          <FormActions primaryLabel='Save work description' primaryType='button' onPrimary={handleSubmit} />
+          <FormActions primaryLabel='Save work description' primaryType='button' onPrimary={handleSubmit} busy={busy} />
         </SummaryCard>
       </Box>
     </>
