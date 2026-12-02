@@ -333,7 +333,6 @@ test('Credits & retainers shows the empty ledger message, then the ledger as the
 
   const dialog = await openForm(page,routes.retainers,'New Retainer');
   await choose(page,dialog,'Select Client',customer.name);
-  await choose(page,dialog,'Select Team Member','Admin Person');
   await choose(page,dialog,'Form Of Payment','Cash');
   await dialog.getByLabel('Payment Amount',{exact:true}).fill('15');
   await dialog.getByLabel('Label of Retainer Or Payment').fill(prefix);

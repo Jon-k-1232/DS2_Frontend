@@ -26,7 +26,6 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   await choose(page,d,'Select Client',c.name);
   await d.getByRole('combobox',{name:'Select Prior Invoice'}).fill(invoice.invoice_number);
   await page.getByRole('option').filter({hasText:invoice.invoice_number}).click();
-  await choose(page,d,'Select Team Member','Admin Person');
   await d.getByLabel('Reason For Write Off').fill(`${prefix} courtesy`);
   await d.getByLabel('Write Off Amount').fill('2');
   await submit(page,d,'/writeOffs/createWriteOffs/');
@@ -77,7 +76,6 @@ test('create a negative retainer credit and delete it through the UI', async ({p
   const c = await createCustomer(page,prefix);
   const d = await openForm(page,routes.retainers,'New Retainer');
   await choose(page,d,'Select Client',c.name);
-  await choose(page,d,'Select Team Member','Admin Person');
   await choose(page,d,'Form Of Payment','Cash');
   await d.getByLabel('Payment Amount',{exact:true}).fill('25');
   await d.getByLabel('Label of Retainer Or Payment').fill(prefix);
@@ -121,7 +119,7 @@ test('current-cycle write-off jobs search on demand, recover from a failed looku
   const choices=(await response.json()).activeCustomerJobData.activeCustomerJobs;expect(choices.length).toBeLessThanOrEqual(100);
   expect(Number(choices.find(j=>j.customer_job_id===job.customer_job_id).total_transaction)).toBe(22.5);
   await page.getByRole('option').filter({hasText:`(#${job.customer_job_id})`}).click();await expect(picker).toHaveValue(/Current Cycle:\$22.50/);
-  await choose(page,d,'Select Team Member','Admin Person');await d.getByLabel('Reason For Write Off').fill(`${prefix} current cycle courtesy`);await d.getByLabel('Write Off Amount').fill('2');
+  await d.getByLabel('Reason For Write Off').fill(`${prefix} current cycle courtesy`);await d.getByLabel('Write Off Amount').fill('2');
   await submit(page,d,'/writeOffs/createWriteOffs/');
   const [saved]=rows(`SELECT customer_job_id,customer_invoice_id,writeoff_amount FROM customer_writeoffs WHERE account_id=9001 AND customer_id=${c.id}`);
   expect(saved.customer_job_id).toBe(job.customer_job_id);expect(saved.customer_invoice_id).toBeNull();expect(Number(saved.writeoff_amount)).toBe(-2);

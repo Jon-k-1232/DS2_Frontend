@@ -17,7 +17,6 @@ const initialState = {
    selectedCustomer: null,
    selectedInvoice: null,
    selectedJob: null,
-   selectedTeamMember: null,
    writeoffReason: '',
    selectedDate: dayjs(),
    unitCost: 0,
@@ -58,6 +57,7 @@ function WriteOffForm({ customerData, setCustomerData }) {
                setSelectedItems={data => setSelectedItems(data)}
                initialState={initialState}
                page='WriteOff'
+               showTeamMember={false}
             >
                <InvoiceDropWithInvoiceAmounts
                   customerData={customerData}

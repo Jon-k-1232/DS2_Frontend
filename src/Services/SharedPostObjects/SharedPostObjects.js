@@ -92,6 +92,7 @@ export const formObjectForPaymentPost = (selectedItems, loggedInUser) => ({
 export const formObjectForWriteOffPost = (selectedItems, loggedInUser) =>
    formBaseObject(selectedItems, loggedInUser, {
       selectedJobID: selectedItems?.selectedJob?.customer_job_id || null,
+      // The write-off form has no team-member field; the backend records the signed-in user.
       loggedForUserID: selectedItems?.selectedTeamMember?.user_id || null,
       writeOffReason: selectedItems?.writeOffReason || null,
       customerInvoiceID: selectedItems?.selectedInvoice?.customer_invoice_id || null,

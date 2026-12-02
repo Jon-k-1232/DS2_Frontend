@@ -151,7 +151,6 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
          <DetailRows rows={[
             ['Client:', selectedCustomer?.display_name || '—'],
             ['Billing business:', billingBusinessName || '—'],
-            ['Team member:', creator || '—'],
             ['Label:', retainerData?.display_name || '—'],
             ['Note:', note || '—'],
             ['Type of Hold:', typeOfHold || '—'],

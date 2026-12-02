@@ -23,7 +23,6 @@ test.describe('Invoice detail', () => {
     await choose(page, d, 'Select Client', customer.name);
     await d.getByRole('combobox', { name: 'Select Prior Invoice' }).fill(invoice.invoice_number);
     await page.getByRole('option').filter({ hasText: invoice.invoice_number }).click();
-    await choose(page, d, 'Select Team Member', 'Admin Person');
     await d.getByLabel('Reason For Write Off').fill(`${prefix} courtesy`);
     await d.getByLabel('Write Off Amount').fill('2');
     await submit(page, d, '/writeOffs/createWriteOffs/');

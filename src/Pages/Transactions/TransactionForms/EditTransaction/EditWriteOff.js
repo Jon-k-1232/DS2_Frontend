@@ -22,7 +22,6 @@ const initialState = {
    selectedCustomer: null,
    selectedInvoice: null,
    selectedJob: null,
-   selectedTeamMember: null,
    writeoffReason: '',
    selectedDate: dayjs(),
    unitCost: 0,
@@ -41,11 +40,10 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
    const {
       customersList: { activeCustomerData: { activeCustomers = [] } = {} } = {},
       accountJobsList: { activeJobData: { activeJobs = [] } = {} } = {},
-      teamMembersList: { activeUserData: { activeUsers = [] } = {} } = {},
       invoicesList: { activeInvoiceData: { activeInvoices = [] } = {} } = {}
    } = { ...customerData };
 
-   const { account_id, created_at, created_by_user_id, customer_id, customer_invoice_id, customer_job_id, note, transaction_type, writeoff_amount, writeoff_date, writeoff_id, writeoff_reason } =
+   const { account_id, created_at, customer_id, customer_invoice_id, customer_job_id, note, transaction_type, writeoff_amount, writeoff_date, writeoff_id, writeoff_reason } =
       writeOffData || {};
 
    useEffect(() => {
@@ -55,7 +53,6 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
             entityId:writeOffData.billing_entity_id,
             entityLocked:true,
             accountID: account_id,
-            selectedTeamMember: activeUsers.find(user => user.user_id === created_by_user_id),
             createdAt: created_at,
             writeoffReason: String(writeoff_reason),
             writeoffID: writeoff_id,
@@ -115,6 +112,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
                   setSelectedItems={data => setSelectedItems(data)}
                   initialState={initialState}
                   page='WriteOff'
+                  showTeamMember={false}
                >
                   <InvoiceDropWithInvoiceAmounts
                      customerData={customerData}

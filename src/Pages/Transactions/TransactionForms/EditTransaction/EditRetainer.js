@@ -11,7 +11,6 @@ import { context } from '../../../../App';
 
 const initialState = {
    selectedCustomer: null,
-   selectedTeamMember: null,
    detailedJobDescription: '',
    selectedDate: dayjs(),
    isTransactionBillable: true,
@@ -33,13 +32,11 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
    const [postStatus, setPostStatus] = useState(null);
    const [selectedItems, setSelectedItems] = useState(initialState);
    const { quantity } = selectedItems;
-   const activeUsers = customerData?.teamMembersList?.activeUserData?.activeUsers || [];
    const activeCustomers = customerData?.customersList?.activeCustomerData?.activeCustomers || [];
 
    const {
       account_id,
       created_at,
-      created_by_user_id,
       current_amount,
       customer_id,
       form_of_payment,
@@ -63,8 +60,6 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
             retainerID: retainer_id,
             parentRetainerID: parent_retainer_id,
             selectedCustomer: activeCustomers.find(customer => customer.customer_id === customer_id),
-            selectedTeamMember: activeUsers.find(user => user.user_id === created_by_user_id)
-               || (created_by_user_id ? { user_id: created_by_user_id, display_name: retainerData.created_by_user_name } : null),
             selectedDate: dayjs(created_at),
             isTransactionBillable: is_retainer_active,
             // Saved retainers are negative credits; the form deals only in positive amounts.
@@ -118,7 +113,7 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
    return (
       <>
          <Box sx={{ display: 'grid', gap: 3 }}>
-            <InitialSelectionOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} page='Retainer' initialState={initialState} />
+            <InitialSelectionOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} page='Retainer' showTeamMember={false} initialState={initialState} />
 
             <TextField
                sx={{ width: '100%', maxWidth: 350 }}

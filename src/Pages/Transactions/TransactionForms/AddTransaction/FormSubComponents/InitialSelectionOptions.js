@@ -30,7 +30,8 @@ export default function InitialSelectionOptions({
    children,
    fieldSuggestions = {},
    preferredEntityId,
-   awaitingPreferredEntity = false
+   awaitingPreferredEntity = false,
+   showTeamMember = true
 }) {
    // Combine data from various sources
    const combinedData = { ...customerData, ...selectedItems, ...customerProfileData };
@@ -286,17 +287,19 @@ export default function InitialSelectionOptions({
             )}
 
             {/* Team Member */}
-            <Box>
-               <Autocomplete
-                  size='small'
-                  sx={{ width: '100%', maxWidth: 350 }}
-                  value={selectedTeamMember}
-                  onChange={(event, value) => handleAutocompleteChange('selectedTeamMember', value)}
-                  getOptionLabel={option => option.user_name || option.display_name || ''}
-                  options={activeUsers || []}
-                  renderInput={params => <TextField {...params} label='Select Team Member' variant='standard' />}
-               />
-            </Box>
+            {showTeamMember && (
+               <Box>
+                  <Autocomplete
+                     size='small'
+                     sx={{ width: '100%', maxWidth: 350 }}
+                     value={selectedTeamMember}
+                     onChange={(event, value) => handleAutocompleteChange('selectedTeamMember', value)}
+                     getOptionLabel={option => option.user_name || option.display_name || ''}
+                     options={activeUsers || []}
+                     renderInput={params => <TextField {...params} label='Select Team Member' variant='standard' />}
+                  />
+               </Box>
+            )}
          </LocalizationProvider>
       </>
    );

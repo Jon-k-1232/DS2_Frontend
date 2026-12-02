@@ -85,7 +85,7 @@ test('optional credit excludes bulk selection and explicitly issues -$27.50 with
   const d=await openForm(page,routes.writeoffs,'New write-off');await choose(page,d,'Select Client',c.name);
   await d.getByRole('combobox',{name:'Select Current Cycle Job',exact:true}).fill('1040');
   await page.getByRole('option').filter({hasText:'1040 Individual Return'}).click();
-  await choose(page,d,'Select Team Member','Admin Person');await d.getByLabel('Reason For Write Off').fill('Courtesy credit');await d.getByLabel('Write Off Amount').fill('50');
+  await d.getByLabel('Reason For Write Off').fill('Courtesy credit');await d.getByLabel('Write Off Amount').fill('50');
   await submit(page,d,types.writeoff.endpoint);await closeForm(page);
   await issue(page,c,{credit:true});
   const [invoice]=rows(`SELECT total_amount_due FROM customer_invoices WHERE account_id=9001 AND customer_id=${c.id} AND parent_invoice_id IS NULL`);

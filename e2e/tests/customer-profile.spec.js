@@ -36,7 +36,6 @@ test.describe('Customer profile', () => {
 
     d = await openForm(page, routes.retainers, 'New Retainer');
     await choose(page, d, 'Select Client', customer.name);
-    await choose(page, d, 'Select Team Member', 'Admin Person');
     await choose(page, d, 'Form Of Payment', 'Cash');
     await d.getByLabel('Payment Amount', { exact: true }).fill('15');
     await d.getByLabel('Label of Retainer Or Payment').fill(prefix);

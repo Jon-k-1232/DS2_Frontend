@@ -78,7 +78,8 @@ test.each([
   await act(async()=>{await Promise.resolve();});
  }else expect(entitiesCall).not.toHaveBeenCalled();
  await waitFor(()=>expect(screen.getByRole('definition',{name:'Billing business:'})).toHaveTextContent(values[0]));
- ['Billing business:', 'Team member:', 'Label:', 'Note:', 'Is Retainer Active:'].forEach((name,i)=>{
+ ['Billing business:', 'Created by:', 'Label:', 'Note:', 'Is Retainer Active:'].forEach((name,i)=>{
   expect(screen.getByRole('definition',{name})).toHaveTextContent(values[i]);
  });
+ expect(screen.queryByRole('definition',{name:'Team member:'})).not.toBeInTheDocument();
 });

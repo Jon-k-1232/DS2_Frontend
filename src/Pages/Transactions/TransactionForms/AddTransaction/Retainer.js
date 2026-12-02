@@ -11,7 +11,6 @@ import { context } from '../../../../App';
 const initialState = {
    entityId: null,
    selectedCustomer: null,
-   selectedTeamMember: null,
    detailedJobDescription: '',
    selectedDate: dayjs(),
    isTransactionBillable: true,
@@ -55,7 +54,7 @@ export default function Retainer({ customerData, setCustomerData }) {
    return (
       <>
          <Box sx={{ display: 'grid', gap: 3 }}>
-            <InitialSelectionOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} page='Retainer' initialState={initialState} />
+            <InitialSelectionOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} page='Retainer' showTeamMember={false} initialState={initialState} />
 
             <PaymentOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} page='NewRetainer' />
 

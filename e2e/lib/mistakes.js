@@ -31,7 +31,7 @@ async function prepare(page, c, type, value = types[type].value) {
     await d.getByLabel('Work Completed On Job').fill(c.prefix);
     if (type === 'charge') await d.getByLabel('Quantity', { exact: true }).fill('2');
   } else {
-    await choose(page, d, 'Select Team Member', 'Admin Person');
+    if (type === 'payment') await choose(page, d, 'Select Team Member', 'Admin Person');
     if (type === 'payment' || type === 'writeoff') {
       const [invoice] = rows(`SELECT invoice_number FROM customer_invoices WHERE account_id=9001 AND customer_id=${c.id} AND parent_invoice_id IS NULL ORDER BY customer_invoice_id DESC LIMIT 1`);
       const label = type === 'payment' ? 'Select Invoice For Invoice Payment' : 'Select Prior Invoice';
