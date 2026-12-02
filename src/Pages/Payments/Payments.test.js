@@ -56,14 +56,25 @@ test('a server 503 keeps the confirmation open and Record payment retries with t
  const posts=receiptCall.mock.calls.filter(c=>c[1]==='post');
  expect(posts).toHaveLength(2);expect(posts[0][3]).toBe('10000000-0000-4000-8000-000000000001');expect(posts[1][3]).toBe(posts[0][3]);
 });
-test('a 409 closes the confirmation and Review payment stays disabled until the open invoices are refreshed',async()=>{
+test('a refusal closes the confirmation and reopening it shows no retry wording',async()=>{
  await failFirstPost(axiosError('The open invoices changed.',409));
  expect(await screen.findByRole('button',{name:'Refresh open invoices'})).toBeVisible();
  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
- expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();
- expect(screen.queryByText(/will not be recorded twice/)).not.toBeInTheDocument();
- fireEvent.click(screen.getByRole('button',{name:'Refresh open invoices'}));
- await waitFor(()=>expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled());
+ fireEvent.click(screen.getByRole('button',{name:'Review payment'}));
+ const dialog=await screen.findByRole('dialog',{name:'Confirm received payment'});
+ expect(within(dialog).queryByText(/Record payment again to retry/i)).not.toBeInTheDocument();
+});
+test('records a similar receipt after the user supplies a reason and reviews again',async()=>{
+ await ready();
+ receiptCall.mockRejectedValueOnce(axiosError('Possible duplicate receipt',409));
+ fireEvent.click(screen.getByRole('button',{name:'Review payment'}));
+ fireEvent.click(screen.getByRole('button',{name:'Record payment'}));
+ const reason='Separate checks legitimately share this reference';
+ fireEvent.change(await screen.findByLabelText('Reason to record a similar receipt'),{target:{value:reason}});
+ fireEvent.click(await screen.findByRole('button',{name:'Review payment'}));
+ fireEvent.click(screen.getByRole('button',{name:'Record payment'}));
+ expect(await screen.findByRole('link',{name:'View receipt'})).toHaveAttribute('href','/payments/receipts/9');
+ expect(receiptCall).toHaveBeenCalledWith('/receipts','post',expect.objectContaining({duplicateReason:reason}),expect.any(String));
 });
 test('cancelling after a retryable failure warns the payment may already be recorded',async()=>{
  const lost=Object.assign(new Error('Network Error'),{isAxiosError:true});
