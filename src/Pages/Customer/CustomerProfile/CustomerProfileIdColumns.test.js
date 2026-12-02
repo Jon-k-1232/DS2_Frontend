@@ -19,10 +19,11 @@ const mount = page => render(<MemoryRouter>{page}</MemoryRouter>);
 const openColumns = () => fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
 const toggle = name => screen.getByRole('checkbox', { name });
 
-test('the Work tab starts with client ID hidden, as June did, and offers it in the Columns menu', async () => {
+test('the Work tab starts with client ID hidden and offers it in the Columns menu', async () => {
    const grid = gridFor([{ transaction_id: 501, ...shared }]);
    mount(<CustomerProfileTransactions profileData={{ customerTransactionData: { grid } }} />);
-   expect(await screen.findByRole('columnheader', { name: 'Transaction ID' })).toBeInTheDocument();
+   expect(await screen.findByText('Named client')).toBeVisible();
+   expect(header('Transaction ID')).not.toBeInTheDocument();
    expect(header('Client ID')).not.toBeInTheDocument();
    expect(header('Billing entity ID')).not.toBeInTheDocument();
    openColumns();
@@ -33,13 +34,18 @@ test('the Work tab starts with client ID hidden, as June did, and offers it in t
    expect(screen.getByRole('cell', { name: '33' })).toBeInTheDocument();
 });
 
-test('the Receipts tab starts with client ID shown, as June did', async () => {
+test('the Receipts tab offers its hidden payment and client IDs', async () => {
    const grid = gridFor([{ payment_id: 601, ...shared }]);
    mount(<CustomerProfilePayments profileData={{ customerPaymentData: { grid } }} />);
-   expect(await screen.findByRole('columnheader', { name: 'Client ID' })).toBeInTheDocument();
-   expect(header('Payment ID')).toBeInTheDocument();
+   expect(await screen.findByText('Named client')).toBeVisible();
+   expect(header('Client ID')).not.toBeInTheDocument();
+   expect(header('Payment ID')).not.toBeInTheDocument();
    expect(header('Billing entity ID')).not.toBeInTheDocument();
    openColumns();
-   expect(toggle('Client ID')).toBeChecked();
+   for (const name of ['Payment ID', 'Client ID']) {
+      expect(toggle(name)).not.toBeChecked();
+      fireEvent.click(toggle(name));
+      expect(header(name)).toBeInTheDocument();
+   }
    expect(toggle('Billing entity ID')).not.toBeChecked();
 });

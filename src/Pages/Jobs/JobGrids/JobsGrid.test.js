@@ -49,7 +49,7 @@ const mount = () =>
       </MemoryRouter>
    );
 const rowIds = () => screen.getAllByRole('row').map(row => row.getAttribute('data-id')).filter(Boolean);
-const header = field => document.querySelector(`[role="columnheader"][data-field="${field}"]`);
+const header = field => screen.getAllByRole('columnheader').find(cell => cell.getAttribute('data-field') === field);
 
 beforeEach(() => jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) }));
 afterEach(() => jest.restoreAllMocks());
@@ -174,12 +174,20 @@ test.each(['agreed_job_amount', 'current_job_total', 'book_rate', 'job_quote_amo
 // The sort keys the server accepts, in alphabetical order.
 const SORT_KEYS = ['created_at', 'current_job_total', 'customer_job_id', 'customer_name', 'is_job_complete', 'job_description'];
 const isSortable = cell => cell.classList.contains('MuiDataGrid-columnHeader--sortable');
+const showId = name => {
+   fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
+   const toggle = screen.getByRole('checkbox', { name });
+   expect(toggle).not.toBeChecked();
+   fireEvent.click(toggle);
+   fireEvent.keyDown(toggle, { key: 'Escape' });
+};
 const lastParams = () => axios.get.mock.calls.at(-1)[1].params;
 
 test('only the columns the server can sort by are sortable, and each sends its own key', async () => {
    serve([job(10)]);
    mount();
    await screen.findByText('Notes 10');
+   showId('Client job ID');
    const sortable = screen.getAllByRole('columnheader').filter(isSortable).map(cell => cell.getAttribute('data-field'));
    expect(sortable.sort()).toEqual(SORT_KEYS);
    for (const field of SORT_KEYS) {
@@ -192,6 +200,7 @@ test.each(['notes', 'book_rate', 'parent_job_id'])('%s is not sortable and sends
    serve([job(10)]);
    mount();
    await screen.findByText('Notes 10');
+   if (field === 'parent_job_id') showId('Parent job ID');
    expect(isSortable(header(field))).toBe(false);
    fireEvent.click(header(field));
    // A sorted read would start on the next timer tick.
@@ -357,6 +366,20 @@ test('Export all matching saves only the rows the search returns, not the expand
    expect(csv).not.toContain('Notes 12');
 });
 
+test.each(['Export this page', 'Export all matching'])('%s keeps the listed job IDs with Columns untouched', async item => {
+   serve([version(11)]);
+   captureDownloads();
+   mount();
+   await screen.findByText('Notes 11');
+   expect(screen.queryByRole('columnheader', { name: 'Client job ID' })).not.toBeInTheDocument();
+   const csv = await exportCsv(item);
+   const [headings, row] = csv.trim().split('\r\n');
+   // Dates can contain a quoted comma, so match the final two columns together.
+   expect(headings).toMatch(/,Client job ID,Parent job ID$/);
+   expect(row).toMatch(/,11,10$/);
+   expect(headings).not.toMatch(/Versions|Client ID/);
+});
+
 test.each(['Export this page', 'Export all matching'])('%s keeps the times that tell two records of one day apart', async item => {
    const later = '2026-05-22T19:45:00.000Z';
    serve([job(10), job(20, { customer_id: 4, created_at: later })]);
@@ -502,7 +525,7 @@ test('a selection is kept after visiting another page', async () => {
    fireEvent.click(screen.getByRole('button', { name: 'Go to previous page' }));
    await screen.findByText('Notes 1');
    await waitFor(() => expect(selectedBoxes()).toHaveLength(1));
-   expect(selectedBoxes()[0].closest('[role="row"]')).toHaveAttribute('data-id', '1');
+   expect(screen.getAllByRole('row').find(row => row.getAttribute('data-id') === '1')).toContainElement(selectedBoxes()[0]);
 });
 
 test('Export this page still lists the page when the selection is on another one', async () => {
@@ -546,7 +569,9 @@ test('the one business picker sits in the page header, and choosing a business r
    await screen.findByText('Notes 21');
    // `getByRole` fails if a second picker is left anywhere on the page.
    const picker = screen.getByRole('button', { name: 'Choose business' });
+   // eslint-disable-next-line testing-library/no-node-access -- Check the grid layout and its surrounding containers.
    expect(screen.getByRole('heading', { level: 1, name: 'Client jobs' }).parentElement.parentElement).toContainElement(picker);
+   // eslint-disable-next-line testing-library/no-node-access -- Check the grid layout and its surrounding containers.
    expect(document.querySelector('.MuiDataGrid-toolbarContainer')).not.toContainElement(picker);
    fireEvent.click(picker);
    await waitFor(() => expect(lastParams()).toMatchObject({ page: 1, entityId: 9 }));

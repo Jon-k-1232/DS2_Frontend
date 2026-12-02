@@ -41,6 +41,7 @@ test('quantity shows as hours, keeping a billing increment, and is filed as stor
    expect(shown('quantity', '0.1667')).toBe('0.1667');
 });
 
+// eslint-disable-next-line testing-library/no-node-access -- The formatter returns React elements here.
 const timestampText = (field, value) => cellOf(field, value).props.children.props.children;
 
 test.each(['created_at', 'updated_at', 'completed_date'])('%s shows as a short date with a tooltip', field => {
@@ -125,11 +126,16 @@ const columns = ['customer_id', 'invoice_date', 'total_amount_due', 'quantity'].
 test.each([
    ['simple', <DataGrid tableData={{ rows: [row], columns }} />],
    ['expandable', <ExpandableGrid idField='id' parentColumnName='parent_id' tableData={{ treeGrid: { rows: [row], columns } }} />]
-])('the %s grid formats money, dates and hours and keeps ID columns visible', async (_, grid) => {
+])('the %s grid formats money, dates and hours and offers its hidden ID in Columns', async (_, grid) => {
    render(<MemoryRouter>{grid}</MemoryRouter>);
    expect(await screen.findByRole('cell', { name: '$1,234.50' })).toBeInTheDocument();
    expect(screen.getByText('May 22, 2026')).toBeInTheDocument();
    expect(screen.getByRole('cell', { name: '1.50' })).toBeInTheDocument();
+   expect(screen.queryByRole('cell', { name: '33' })).not.toBeInTheDocument();
+   fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
+   const toggle = screen.getByRole('checkbox', { name: /client id|customer_id/i });
+   expect(toggle).not.toBeChecked();
+   fireEvent.click(toggle);
    expect(screen.getByRole('cell', { name: '33' })).toBeInTheDocument();
 });
 
@@ -225,6 +231,7 @@ test('a full page of 100 rows is bounded, and filtering it to three leaves a con
       const css = document.head.textContent;
       const capsScroller = name => new RegExp(`\\.${name} \\.MuiDataGrid-virtualScroller\\s*\\{[^}]*max-height:\\s*440px`).test(css);
       const enclosing = [];
+      // eslint-disable-next-line testing-library/no-node-access -- Check the grid layout and its surrounding containers.
       for (let node = grid.parentElement; node; node = node.parentElement) enclosing.push(node);
       expect(enclosing.some(node => [...node.classList].some(name => name.startsWith('css-') && capsScroller(name)))).toBe(true);
    };

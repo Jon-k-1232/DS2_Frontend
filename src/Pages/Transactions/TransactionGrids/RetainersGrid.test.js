@@ -37,7 +37,7 @@ const mount = () =>
       </MemoryRouter>
    );
 const rowIds = () => screen.getAllByRole('row').map(row => row.getAttribute('data-id')).filter(Boolean);
-const rowOf = id => within(document.querySelector(`[role="row"][data-id="${id}"]`));
+const rowOf = id => within(screen.getAllByRole('row').find(row => row.getAttribute('data-id') === String(id)));
 
 beforeEach(() => jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) }));
 afterEach(() => jest.restoreAllMocks());
@@ -50,7 +50,7 @@ test('the page is headed, and both amounts are right-aligned dollars explained a
    const starting = screen.getByRole('cell', { name: '-$2,000.00' });
    for (const cell of [current, starting]) expect(cell).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');
 
-   const heading = document.querySelector('[role="columnheader"][data-field="current_amount"]');
+   const heading = screen.getByRole('columnheader', { name: /Balance as of this record/ });
    fireEvent.mouseOver(within(heading).getByText('Balance as of this record'));
    expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'The balance as of this record (negative means funds held); after draws or refunds, the latest history row shows what is still held.'
@@ -58,7 +58,7 @@ test('the page is headed, and both amounts are right-aligned dollars explained a
    fireEvent.mouseLeave(within(heading).getByText('Balance as of this record'));
    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
 
-   const first = document.querySelector('[role="columnheader"][data-field="starting_amount"]');
+   const first = screen.getByRole('columnheader', { name: /Starting amount/ });
    fireEvent.mouseOver(within(first).getByText('Starting amount'));
    expect(await screen.findByRole('tooltip')).toHaveTextContent('funds held for the client');
 });
@@ -69,7 +69,9 @@ test('the one business picker sits in the page header, and choosing a business r
    await screen.findByText('Note 10');
    // `getByRole` fails if a second picker is left anywhere on the page.
    const picker = screen.getByRole('button', { name: 'Choose business' });
+   // eslint-disable-next-line testing-library/no-node-access -- Check the grid layout and its surrounding containers.
    expect(screen.getByRole('heading', { level: 1, name: 'Retainers and deposits' }).parentElement.parentElement).toContainElement(picker);
+   // eslint-disable-next-line testing-library/no-node-access -- Check the grid layout and its surrounding containers.
    expect(document.querySelector('.MuiDataGrid-toolbarContainer')).not.toContainElement(picker);
    fireEvent.click(picker);
    await waitFor(() => expect(axios.get.mock.calls.at(-1)[1].params).toMatchObject({ page: 1, entityId: 9 }));
@@ -178,6 +180,7 @@ test.each([
    await waitFor(() => expect(rowIds()).toEqual(matches));
    await waitFor(() => expect(rowOf(parent).getByRole('button', { name: 'Collapse row' })).toBeDisabled());
    // A browser sends a click on a disabled button to its wrapper.
+   // eslint-disable-next-line testing-library/no-node-access -- Check the grid layout and its surrounding containers.
    fireEvent.click(rowOf(parent).getByRole('button', { name: 'Collapse row' }).parentElement);
    expect(screen.queryByTestId('destination')).not.toBeInTheDocument();
    expect(rowIds()).toEqual(matches);
@@ -222,6 +225,11 @@ test('no retainer column is sortable and no sort param is ever sent', async () =
    serve([flagged, retainer(20)]);
    mount();
    await screen.findByText('Note 10');
+   fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
+   const toggle = screen.getByRole('checkbox', { name: 'Retainer ID' });
+   expect(toggle).not.toBeChecked();
+   fireEvent.click(toggle);
+   fireEvent.keyDown(toggle, { key: 'Escape' });
    const headers = screen.getAllByRole('columnheader');
    expect(headers.map(cell => cell.getAttribute('data-field'))).toEqual(
       expect.arrayContaining(['sent_lock_status', 'possible_duplicate', 'customer_name', 'current_amount', 'retainer_id', 'note'])
@@ -256,6 +264,8 @@ test('Export this page includes collapsed history rows, and the page stays colla
    mount();
    await screen.findByText('Note 10');
    const csv = await exportPage();
+   expect(csv.split('\r\n')[0]).toMatch(/,Retainer ID,Parent retainer ID,Client ID$/);
+   expect(csv.split('\r\n').find(line => line.includes('Note 11'))).toMatch(/,11,10,3$/);
    for (const id of [10, 11, 20]) expect(csv).toContain(`Note ${id}`);
    await waitFor(() => expect(rowIds()).toEqual(['10', '20']));
 });
@@ -292,7 +302,7 @@ test('checkboxes select without opening the retainer, and a selection survives c
    fireEvent.click(screen.getByRole('button', { name: 'Collapse row' }));
    await waitFor(() => expect(rowIds()).toEqual(['10']));
    fireEvent.click(screen.getByRole('button', { name: 'Expand row' }));
-   await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Unselect row' }).closest('[role="row"]')).toHaveAttribute('data-id', '11'));
+   await waitFor(() => expect(rowOf(11).getByRole('checkbox', { name: 'Unselect row' })).toBeChecked());
 
    fireEvent.click(screen.getByText('Note 10'));
    expect(screen.getByTestId('destination')).toHaveTextContent('/payments/retainers/10/view');

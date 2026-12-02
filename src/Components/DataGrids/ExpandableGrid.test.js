@@ -38,9 +38,9 @@ function Harness() {
    );
 }
 
-test('the expander points down when collapsed and up when expanded', () => {
+test('the configured expand column keeps its raw label and changes arrow direction when opened', () => {
    const treeGrid = {
-      columns: [{ field: 'name', headerName: 'Name' }],
+      columns: [{ field: 'name', headerName: 'Name', valueFormatter: ({value}) => value.toUpperCase() }],
       rows: [{ id: 1, parentId: null, name: 'Parent', children: [{ id: 2, parentId: 1, name: 'Child' }] }]
    };
    render(
@@ -48,10 +48,33 @@ test('the expander points down when collapsed and up when expanded', () => {
          <ExpandableGrid tableData={{ treeGrid }} idField='id' expandColumn='name' parentColumnName='parentId' />
       </MemoryRouter>
    );
-   const expander = screen.getByRole('button', { name: 'Expand row' });
+   const expander = within(screen.getByRole('cell', { name: /Parent/ })).getByRole('button', { name: 'Expand row' });
    expect(within(expander).getByTestId('ExpandMoreIcon')).toBeInTheDocument();
    fireEvent.click(expander);
    expect(within(screen.getByRole('button', { name: 'Collapse row' })).getByTestId('ExpandLessIcon')).toBeInTheDocument();
+});
+
+test.each([
+   ['invoice_date', 'Sep 15, 2026', 'Sep 16, 2026', {}],
+   ['invoice_total', '$1,234.56', '$2.00', {}],
+   ['sent_lock_status', 'Sent — locked · INV-7', 'Sep 16, 2026', { sent_locked: true, locked_invoice_number: 'INV-7' }],
+   ['possible_duplicate', 'Possible duplicate', 'Sep 16, 2026', { possible_duplicate: true }]
+])('the hidden ID moves the expander to the first visible column, %s, preserving its content', (first, parentText, childText, flags) => {
+   const fields = ['customer_invoice_id', ...(first === 'invoice_total' ? ['invoice_total', 'invoice_date'] : ['invoice_date', 'invoice_total'])];
+   const treeGrid = {
+      columns: fields.map(field => ({ field, headerName: field })),
+      rows: [{ customer_invoice_id: 7, parent_invoice_id: null, invoice_date: '2026-09-15', invoice_total: '1234.56', ...flags,
+         children: [{ customer_invoice_id: 19, parent_invoice_id: 7, invoice_date: '2026-09-16', invoice_total: '2.00' }] }]
+   };
+   render(<MemoryRouter><ExpandableGrid tableData={{ treeGrid }} idField='customer_invoice_id' parentColumnName='parent_invoice_id' /></MemoryRouter>);
+   expect(screen.queryByRole('columnheader', { name: 'customer_invoice_id' })).not.toBeInTheDocument();
+   const cell = screen.getByRole('cell', { name: name => name.includes(parentText) });
+   expect(cell).toHaveAttribute('data-field', first);
+   fireEvent.click(within(cell).getByRole('button', { name: 'Expand row' }));
+   const child = screen.getAllByRole('row').find(row => row.getAttribute('data-id') === '19');
+   expect(within(child).getByText(childText)).toBeVisible();
+   fireEvent.click(screen.getByRole('button', { name: 'Collapse row' }));
+   expect(screen.queryByText(childText)).not.toBeInTheDocument();
 });
 
 describe('ExpandableGrid — toolbar stays mounted across parent re-renders', () => {

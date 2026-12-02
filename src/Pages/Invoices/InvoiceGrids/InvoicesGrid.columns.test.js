@@ -34,8 +34,10 @@ test('the page header holds the business picker, and amounts and dates are forma
          </context.Provider>
       </MemoryRouter>
    );
+   // eslint-disable-next-line testing-library/no-node-access -- Check the grid layout and its surrounding containers.
    const header = screen.getByRole('heading', { level: 1, name: 'Invoices' }).parentElement.parentElement;
    expect(within(header).getByRole('button', { name: 'Billing business' })).toBeInTheDocument();
+   // eslint-disable-next-line testing-library/no-node-access -- Check the grid layout and its surrounding containers.
    expect(document.querySelector('.MuiDataGrid-toolbarContainer')).toContainElement(screen.getByPlaceholderText('Search invoices'));
 
    const amount = await screen.findByRole('cell', { name: '$1,234.56' });
@@ -43,7 +45,7 @@ test('the page header holds the business picker, and amounts and dates are forma
    expect(screen.getByRole('cell', { name: 'Sep 15, 2026' })).toBeInTheDocument();
 });
 
-test('the invoice register offers billing entity ID in the column picker and exports it once shown', async () => {
+test('the default CSV keeps invoice IDs and the column picker can add another ID to the file', async () => {
    window.URL.createObjectURL = jest.fn(() => 'blob:invoices');
    window.URL.revokeObjectURL = jest.fn();
    jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
@@ -55,7 +57,15 @@ test('the invoice register offers billing entity ID in the column picker and exp
          </context.Provider>
       </MemoryRouter>
    );
-   expect(await screen.findByRole('columnheader', { name: 'Client invoice ID' })).toBeInTheDocument();
+   expect(await screen.findByText('INV-7001')).toBeVisible();
+   expect(screen.queryByRole('columnheader', { name: 'Client invoice ID' })).not.toBeInTheDocument();
+   fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+   fireEvent.click(await screen.findByRole('menuitem', { name: 'Download as CSV' }));
+   await waitFor(() => expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1));
+   expect((await readBlob(window.URL.createObjectURL.mock.calls[0][0])).trim()).toBe(
+      'Invoice number,Client name,Our business,Client invoice ID,Parent invoice ID\r\nINV-7001,Named client,Named business,7001,'
+   );
+   window.URL.createObjectURL.mockClear();
    expect(screen.queryByRole('columnheader', { name: 'Billing entity ID' })).not.toBeInTheDocument();
 
    fireEvent.click(screen.getByRole('button', { name: 'Select columns' }));
@@ -63,6 +73,11 @@ test('the invoice register offers billing entity ID in the column picker and exp
    expect(toggle).not.toBeChecked();
    fireEvent.click(toggle);
    expect(await screen.findByRole('columnheader', { name: 'Billing entity ID' })).toBeInTheDocument();
+   // A deliberate menu choice still controls the file, including an ID the grid used to show.
+   const invoiceId = screen.getByRole('checkbox', { name: 'Client invoice ID' });
+   fireEvent.click(invoiceId);
+   expect(screen.getByRole('columnheader', { name: 'Client invoice ID' })).toBeVisible();
+   fireEvent.click(invoiceId);
 
    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
    fireEvent.click(await screen.findByRole('menuitem', { name: 'Download as CSV' }));
@@ -72,4 +87,6 @@ test('the invoice register offers billing entity ID in the column picker and exp
    expect(values[headings.indexOf('Billing entity ID')]).toBe('900101');
    // The other unlisted ID is still hidden, so it is not in the file.
    expect(headings).not.toContain('Client ID');
+   expect(headings).not.toContain('Client invoice ID');
+   expect(headings).toContain('Parent invoice ID');
 });

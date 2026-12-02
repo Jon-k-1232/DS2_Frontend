@@ -73,6 +73,8 @@ const DataGridTable = ({
 
    const isServerFiltering = !useClientPagination && typeof onFilterModelChange === 'function';
 
+   const { columnVisibility, defaultExportIds } = useColumnVisibility(columns, initiallyHiddenColumns);
+
    const gridProps = {
       density: 'compact',
       // emptyLabel replaces both messages when the rows are missing for a reason, such as a failed load.
@@ -92,6 +94,7 @@ const DataGridTable = ({
       },
       componentsProps: {
          toolbar: {
+            defaultExportIds,
             hideGridTools,
             showGridTools: !hideGridTools,
             arrayOfButtons,
@@ -156,9 +159,6 @@ const DataGridTable = ({
    // recompute only when the data actually changes, not on every render.
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const dynamicColumns = useMemo(() => (rows.length && columns.length ? getDynamicColumnWidths(rows, presentationColumns(columns, rows)) : presentationColumns(columns, rows)), [rows, columns]);
-
-   // Listed columns and post-June ID columns start hidden; others default to visible.
-   const columnVisibility = useColumnVisibility(columns, initiallyHiddenColumns);
 
    const shownColumns = withSentLockColumn(dynamicColumns, rows);
    const finalColumns = sortableFields ? shownColumns.map(c => ({ ...c, sortable: sortableFields.includes(c.field) })) : shownColumns;

@@ -1,24 +1,29 @@
-import {fireEvent,render,screen} from '@testing-library/react';
+import {fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import {MemoryRouter} from 'react-router-dom';
 import DataGrid from './DataGrid';
 import PaginationGrid from './PaginationGrid';
-import {newIdFields,presentationColumns} from './presentationColumns';
+import {isIdField,presentationColumns,unlistedIdColumns} from './presentationColumns';
 // jsdom has no layout; render every row and column of the real grid.
 jest.mock('@mui/x-data-grid',()=>{const actual=jest.requireActual('@mui/x-data-grid');return {...actual,DataGrid:props=><actual.DataGrid {...props} disableVirtualization/>};});
 beforeAll(()=>{HTMLCanvasElement.prototype.getContext=()=>({measureText:text=>({width:String(text).length*7})});});
-const columns=[{field:'customer_id',headerName:'Customer Id'},{field:'billing_entity_id',headerName:'Billing Entity Id'},{field:'created_by_user_id',headerName:'Created By User Id'},{field:'billing_entity_name'},{field:'display_name',headerName:'Display Name'},{field:'created_by_user_name',headerName:'Created By User Name'}];
-const rows=[{id:1,customer_id:33,billing_entity_id:900101,created_by_user_id:44,billing_entity_name:'Named business',display_name:'Named client',created_by_user_name:'Named staff'}];
+const columns=[{field:'id'},{field:'invoice_number'},{field:'customer_id',headerName:'Customer Id'},{field:'billing_entity_id',headerName:'Billing Entity Id'},{field:'created_by_user_id',headerName:'Created By User Id'},{field:'billing_entity_name'},{field:'display_name',headerName:'Display Name'},{field:'created_by_user_name',headerName:'Created By User Name'}];
+const rows=[{id:1,invoice_number:'INV-9',customer_id:33,billing_entity_id:900101,created_by_user_id:44,billing_entity_name:'Named business',display_name:'Named client',created_by_user_name:'Named staff'}];
 const headers=()=>screen.getAllByRole('columnheader').map(h=>h.textContent);
 
 test('presentation keeps every column, puts names before IDs and keeps the header labels',()=>{
  const shown=presentationColumns(columns);
- expect(shown.map(c=>c.field)).toEqual(['display_name','billing_entity_name','created_by_user_name','customer_id','billing_entity_id','created_by_user_id']);
- expect(shown.map(c=>c.headerName)).toEqual(['Display name','Our business','Created by','Client ID','Billing entity ID','Created by user ID']);
- expect(columns[0].field).toBe('customer_id');
+ expect(shown.map(c=>c.field)).toEqual(['invoice_number','display_name','billing_entity_name','created_by_user_name','id','customer_id','billing_entity_id','created_by_user_id']);
+ expect(shown.map(c=>c.headerName)).toEqual(['Invoice number','Display name','Our business','Created by','ID','Client ID','Billing entity ID','Created by user ID']);
+ expect(columns[0].field).toBe('id');
 });
-test('only ID columns added since June start hidden',()=>{
- const june=['customer_id','customer_job_id','parent_job_id','customer_invoice_id','parent_invoice_id','transaction_id','payment_id','writeoff_id','retainer_id','parent_retainer_id','job_type_id','customer_job_category_id','general_work_description_id','user_id'];
- expect(newIdFields([...june,'billing_entity_id','receipt_id','job_id','customer_name'].map(field=>({field})))).toEqual(['billing_entity_id','receipt_id','job_id']);
+test('bare and suffixed ID fields are internal, document numbers are visible',()=>{
+ const ids=['customer_id','customer_job_id','parent_job_id','customer_invoice_id','parent_invoice_id','transaction_id','payment_id','writeoff_id','retainer_id','parent_retainer_id','job_type_id','customer_job_category_id','general_work_description_id','user_id'];
+ expect([...ids,'id','billing_entity_id','receipt_id','job_id'].every(isIdField)).toBe(true);
+ expect(['invoice_number','customer_name','paid'].some(isIdField)).toBe(false);
+});
+test('a grid with a column list offers unlisted foreign keys without adding its bare row ID',()=>{
+ const available=['id','invoice_number','customer_id','billing_entity_id'].map(field=>({field}));
+ expect(unlistedIdColumns(available,['invoice_number','customer_id'])).toEqual([{field:'billing_entity_id',defaultHidden:true}]);
 });
 for(const [name,Grid] of [['simple',DataGrid],['paginated',PaginationGrid]]){
  // Rows arrive after the grid mounts, as they do from a server read.
@@ -27,23 +32,50 @@ for(const [name,Grid] of [['simple',DataGrid],['paginated',PaginationGrid]]){
   view.rerender(<MemoryRouter><Grid tableData={{rows,columns}} {...props}/></MemoryRouter>);
   return view;
  };
- test(`${name} grid names clients and staff and shows the ID columns June showed`,async()=>{
+ test(`${name} grid shows names and the invoice number after loading, with all IDs hidden`,async()=>{
   mount();
-  expect(await screen.findByRole('columnheader',{name:'Client ID'})).toBeInTheDocument();
-  expect(screen.getByRole('columnheader',{name:'Created by user ID'})).toBeInTheDocument();
-  expect(headers().indexOf('Display name')).toBeLessThan(headers().indexOf('Client ID'));
-  expect(screen.getByText('Named client')).toBeVisible();expect(screen.getByText('33')).toBeInTheDocument();
-  expect(screen.queryByRole('columnheader',{name:'Billing entity ID'})).not.toBeInTheDocument();
-  expect(screen.queryByText('900101')).not.toBeInTheDocument();
+  expect(await screen.findByText('INV-9')).toBeVisible();
+  expect(headers()).toEqual(['Invoice number','Display name','Our business','Created by']);
+  expect(screen.getByText('Named client')).toBeVisible();
+  expect(screen.getByText('Named staff')).toBeVisible();
+  expect(screen.queryByText('33')).not.toBeInTheDocument();
  });
- test(`${name} grid offers a newer ID column in the Columns menu`,async()=>{
+ test(`${name} grid offers every ID in the Columns menu with the original value`,async()=>{
   mount();
-  await screen.findByRole('columnheader',{name:'Client ID'});
+  await screen.findByText('INV-9');
   fireEvent.click(screen.getByRole('button',{name:'Select columns'}));
-  const toggle=screen.getByRole('checkbox',{name:'Billing entity ID'});
-  expect(toggle).not.toBeChecked();
-  fireEvent.click(toggle);
-  expect(await screen.findByRole('columnheader',{name:'Billing entity ID'})).toBeInTheDocument();
-  expect(screen.getByText('900101')).toBeInTheDocument();
+  for(const [label,value] of [['Client ID','33'],['Billing entity ID','900101'],['ID','1'],['Created by user ID','44']]){
+   const toggle=screen.getByRole('checkbox',{name:label});
+   expect(toggle).not.toBeChecked();
+   fireEvent.click(toggle);
+   expect(await screen.findByRole('columnheader',{name:label})).toBeInTheDocument();
+   expect(screen.getByRole('cell',{name:value})).toBeInTheDocument();
+  }
  });
 }
+
+test('Print includes the original columns and ID values, then restores the hidden IDs', async()=>{
+ render(<MemoryRouter><DataGrid tableData={{rows,columns}} initiallyHiddenColumns={['created_by_user_id']}/></MemoryRouter>);
+ expect(headers()).not.toContain('Client ID');
+ // MUI removes its print frame after copying the grid into it.
+ const remove=document.body.removeChild.bind(document.body);
+ const printed=[];
+ const spy=jest.spyOn(document.body,'removeChild').mockImplementation(node=>{
+  if(node.tagName==='IFRAME'){
+   const frame=within(node.contentDocument.body);
+   printed.push([...frame.getAllByRole('columnheader'),...frame.getAllByRole('cell')].map(cell=>cell.textContent));
+  }
+  return remove(node);
+ });
+ try{
+  for(let i=0;i<2;i++){
+   fireEvent.click(screen.getByRole('button',{name:'Export'}));
+   fireEvent.click(await screen.findByRole('menuitem',{name:'Print'}));
+   await waitFor(()=>expect(printed[i]).toEqual([
+    'Invoice number','Display name','Our business','Created by','Client ID',
+    'INV-9','Named client','Named business','Named staff','33'
+   ]));
+   await waitFor(()=>expect(headers()).not.toContain('Client ID'));
+  }
+ }finally{spy.mockRestore();}
+});

@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/prefer-screen-queries, jest/valid-expect, jest/no-conditional-expect -- Playwright page locators and assertions. */
 const { test, expect } = require('../lib/fixtures');
 const { billedCustomer, createCustomer, finalize, openForm, closeForm, choose, submit, routes, expectGridValueInRow } = require('../lib/ui');
 const { rows, literal } = require('../lib/db');
@@ -297,7 +298,7 @@ test('Audit record says it covers every business and requests no single one', as
   expect(reads.filter(url => url.searchParams.has('entityId')).map(String)).toEqual([]);
 });
 
-test('Statements lists the invoice ID and parent invoice ID columns and shows both by default', async ({page,prefix},testInfo) => {
+test('Statements starts with both invoice IDs hidden and offers both in Columns', async ({page,prefix},testInfo) => {
   test.setTimeout(180000);
   const customer = await billedCustomer(page,prefix);
   await finalize(page,customer,{testInfo});
@@ -308,10 +309,13 @@ test('Statements lists the invoice ID and parent invoice ID columns and shows bo
   await expect(grid.locator('[role="row"][data-id]')).toHaveCount(1);
   await expect(grid.getByText(invoice.invoice_number,{exact:true})).toBeVisible();
 
-  const names = [/^(customer )?invoice id$/i,/^parent invoice id$/i];
+  const names = [/^(?:(?:client|customer) )?invoice id$/i,/^parent invoice id$/i];
   await page.getByRole('button',{name:'Select columns',exact:true}).click();
-  for (const name of names) await expect(page.getByRole('checkbox',{name})).toBeVisible();
-  for (const name of names) await expect(page.getByRole('checkbox',{name})).toBeChecked();
+  for (const name of names) {
+    const toggle = page.getByRole('checkbox',{name});
+    await expect(toggle).not.toBeChecked();
+    await toggle.check();
+  }
   await page.keyboard.press('Escape');
   for (const name of names) await expectScrolledHeader(page,grid,name);
 });

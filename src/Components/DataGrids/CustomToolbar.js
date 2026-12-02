@@ -1,6 +1,15 @@
 import React, { useId, useState } from 'react';
-import { GridToolbarContainer, GridToolbarExport, GridToolbarFilterButton, GridToolbarColumnsButton, GridToolbarQuickFilter } from '@mui/x-data-grid';
+import { GridToolbarContainer, GridToolbarExport, GridToolbarFilterButton, GridToolbarColumnsButton, GridToolbarQuickFilter, gridColumnDefinitionsSelector, gridColumnVisibilityModelSelector, useGridApiContext, useGridSelector } from '@mui/x-data-grid';
 import { DialogContent, DialogTitle, Dialog, Box, Button } from '@mui/material';
+
+function ExportButton({ renderExport, defaultExportIds = [] }) {
+   const apiRef = useGridApiContext();
+   const columns = useGridSelector(apiRef, gridColumnDefinitionsSelector);
+   const visibility = useGridSelector(apiRef, gridColumnVisibilityModelSelector);
+   const fields = columns.filter(column => !column.disableExport &&
+      (visibility[column.field] !== false || defaultExportIds.includes(column.field))).map(column => column.field);
+   return renderExport ? renderExport(fields) : <GridToolbarExport csvOptions={{ fields }} printOptions={{ fields }} />;
+}
 
 // Adds Custom tool bar to Grid. Allows for a plus Icon to be added to the top of the grid. along with the tools, and generalize search.
 const CustomToolbar = ({
@@ -13,6 +22,7 @@ const CustomToolbar = ({
    showGridTools,
    showQuickFilter = true,
    renderToolbarContent,
+   defaultExportIds,
    renderExport
 }) => {
    const titleId=useId();
@@ -43,7 +53,7 @@ const CustomToolbar = ({
             <>
                <GridToolbarColumnsButton />
                <GridToolbarFilterButton />
-               {renderExport ? renderExport() : <GridToolbarExport />}
+               <ExportButton renderExport={renderExport} defaultExportIds={defaultExportIds} />
                <div style={{ flexGrow: 1 }} />
                {renderToolbarContent && <Box sx={{ paddingRight: '10px' }}>{renderToolbarContent()}</Box>}
                {showQuickFilter && (

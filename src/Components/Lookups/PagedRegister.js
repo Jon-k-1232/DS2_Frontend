@@ -69,23 +69,23 @@ function PageOutputItem({hideMenu,onClick,label}){
 }
 // The export menu of a history register. The grid holds only the expanded rows, so
 // it asks for the whole page while a column filter, an export or a print needs it.
-function PageFamilyExport({labels,output,onOutput,onFiltering}){
+function PageFamilyExport({labels,fields,output,onOutput,onFiltering}){
  const apiRef=useGridApiContext();
  const {items}=useGridSelector(apiRef,gridFilterModelSelector);
  // "Is empty" and "is not empty" need no value. "Is any of" with no values filters nothing.
  const filtering=items.some(item=>/^is(Not)?Empty$/.test(item.operator) || (Array.isArray(item.value)?item.value.length>0:![undefined,null,''].includes(item.value)));
  useEffect(()=>onFiltering(filtering),[filtering,onFiltering]);
- // `output` names the grid method to run. The timer lets the grid take in the rows first.
+ // Capture the method and fields when the menu item is chosen. The timer lets the grid take in the rows first.
  useEffect(()=>{
   if(!output)return;
   const timer=setTimeout(async()=>{
-   try{await apiRef.current[output]({getRowsToExport:pageRowsToExport});}finally{onOutput(null);}
+   try{await apiRef.current[output.method]({fields:output.fields,getRowsToExport:pageRowsToExport});}finally{onOutput(null);}
   });
   return()=>clearTimeout(timer);
  },[apiRef,output,onOutput]);
  return <GridToolbarExportContainer>
-  <PageOutputItem label={labels.exportFiltered} onClick={()=>onOutput('exportDataAsCsv')}/>
-  <PageOutputItem label={labels.print} onClick={()=>onOutput('exportDataAsPrint')}/>
+  <PageOutputItem label={labels.exportFiltered} onClick={()=>onOutput({method:'exportDataAsCsv',fields})}/>
+  <PageOutputItem label={labels.print} onClick={()=>onOutput({method:'exportDataAsPrint',fields})}/>
  </GridToolbarExportContainer>;
 }
 
@@ -118,8 +118,8 @@ export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idFiel
  // Every page the register returns for the current search and business, once per ID
  // in the server's order, narrowed by the column filters in force when the export
  // starts. Expanded versions are display only. A partial file is never saved.
- const exportMatching=async apiRef=>{
-  const visible=apiRef.current.getVisibleColumns().filter(c=>c.field!=='__check__' && !c.disableExport);
+ const exportMatching=async (apiRef,fields)=>{
+  const exportColumns=fields.map(field=>apiRef.current.getColumn(field));
   const matches=gridRowFilter(apiRef);
   const controller=new AbortController();exportRequest.current=controller;setExporting(true);setExportError('');
   try{
@@ -138,7 +138,7 @@ export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idFiel
     if(found.size>total || (found.size===before && found.size<total))throw new Error(INCOMPLETE_EXPORT);
    }while(found.size<total);
    if(controller.signal.aborted)return;
-   downloadCsv(toCsv(visible,[...found.values()].filter(row=>matches(row,row[idField])),row=>row[idField]),`${title.toLowerCase().replace(/\s+/g,'-')}.csv`);
+   downloadCsv(toCsv(exportColumns,[...found.values()].filter(row=>matches(row,row[idField])),row=>row[idField]),`${title.toLowerCase().replace(/\s+/g,'-')}.csv`);
   }catch(e){if(!controller.signal.aborted)setExportError(e.response?.data?.message||e.message||'Unable to export. Try again.');}finally{if(!controller.signal.aborted)setExporting(false);}
  };
 
@@ -155,8 +155,8 @@ export default function PagedRegister({title,path,listKey,dataKey,rowsKey,idFiel
  if(expander && grid.columns.length)grid.columns.push({field:'job_versions',sortable:false,filterable:false,hideable:false,disableColumnMenu:true,disableExport:true,...expander});
  const labels={exportFiltered:'Export this page',print:'Print this page',...(exportAll?{exportAll:'Export all matching'}:{})};
  const renderExport=parentField
-  ?()=><PageFamilyExport labels={labels} output={output} onOutput={setOutput} onFiltering={setFiltering}/>
-  :()=><ServerExportMenu onExportAll={exportAll?exportMatching:undefined} exportingAll={exporting} labels={labels} getRowsToExport={checkboxSelection?pageRowsToExport:undefined}/>;
+  ?fields=><PageFamilyExport fields={fields} labels={labels} output={output} onOutput={setOutput} onFiltering={setFiltering}/>
+  :fields=><ServerExportMenu fields={fields} onExportAll={exportAll?exportMatching:undefined} exportingAll={exporting} labels={labels} getRowsToExport={checkboxSelection?pageRowsToExport:undefined}/>;
  const register=<Stack spacing={2}>{error&&<Alert severity='error' action={<Button onClick={()=>setRetry(n=>n+1)}>Try again</Button>}>{error}</Alert>}
   {jobFamilies&&families.errors.map(failed=><Alert key={failed.id} severity='error' action={<Button onClick={failed.retry}>Retry loading versions</Button>}>{failed.message}</Alert>)}
   {exporting&&<Alert severity='info' role='status'>Preparing the export of all matching records…</Alert>}
