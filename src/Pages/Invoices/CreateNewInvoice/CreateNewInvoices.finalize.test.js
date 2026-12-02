@@ -68,8 +68,8 @@ const mountFinalizeAndConfirm = async setCustomerData => {
    fireEvent.click(within(screen.getByRole('row', { name: /Acme/ })).getByRole('checkbox', { name: 'Select row' }));
    fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
    fireEvent.click(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' }));
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm' })));
+   fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalize' })));
 };
 
 describe('CreateNewInvoices — finalize confirmation path against the real grid, FetchCalls, and balance envelope', () => {
@@ -95,7 +95,7 @@ describe('CreateNewInvoices — finalize confirmation path against the real grid
       expect(within(await screen.findByRole('row', { name: /Acme/ })).getByRole('checkbox', { name: 'Select row' })).not.toBeChecked();
 
       // A second Submit with nothing (re-)selected must not resubmit Acme.
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
       expect(screen.getByText('Selection Error: Select Invoices')).toBeVisible();
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
    });
@@ -159,7 +159,7 @@ describe('CreateNewInvoices — finalize confirmation path against the real grid
       expect(screen.getByRole('checkbox', { name: 'Create CSV Only' })).toBeChecked();
       expect(screen.getByRole('checkbox', { name: /Allow same-day re-bill/ })).not.toBeChecked();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
       expect(screen.getByText('Selection Error: Select Invoices')).toBeVisible();
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
 
@@ -181,7 +181,7 @@ describe('CreateNewInvoices — finalize confirmation path against the real grid
       expect(screen.getByText(/Already finalized today/)).toBeVisible();
       // findByRole: the Confirm dialog's real exit transition is still in
       // flight and marks the rest of the page aria-hidden until it settles.
-      expect(await screen.findByRole('button', { name: 'Submit' })).toBeEnabled();
+      expect(await screen.findByRole('button', { name: 'Create CSV' })).toBeEnabled();
 
       // Pre-fix, this row stayed checked and an immediate second Submit
       // silently resubmitted customer 20 as a plain CSV. Fixed: the grid
@@ -189,7 +189,7 @@ describe('CreateNewInvoices — finalize confirmation path against the real grid
       // refuse instead of resubmitting.
       expect(within(await screen.findByRole('row', { name: /Acme/ })).getByRole('checkbox', { name: 'Select row' })).not.toBeChecked();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
       expect(screen.getByText('Selection Error: Select Invoices')).toBeVisible();
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
    });
@@ -233,8 +233,8 @@ test('a partial skip clears the selection but retains the skipped customer\'s no
    fireEvent.click(within(rowOf('Fresh')).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label')));
    fireEvent.click(screen.getByLabelText('Create CSV Only'));
    fireEvent.click(screen.getByLabelText('Lock And Finalize Selected Invoices'));
-   fireEvent.click(button('Submit'));
-   await act(async () => fireEvent.click(button('Confirm')));
+   fireEvent.click(button('Finalize invoices'));
+   await act(async () => fireEvent.click(button('Finalize')));
 
    // Both customers were submitted, Acme with its note and write-off flag.
    const sent = postInvoiceCreation.mock.calls[0][0].invoicesToCreate.find(r => r.customer_id === 20);

@@ -9,12 +9,14 @@ const RootStyle = styled(Page)(({ theme }) => ({
    alignItems: 'center',
    justifyContent: 'center',
    minHeight: '100vh',
-   padding: theme.spacing(2),
    background: theme.palette.background.default
 }));
 
+// The router passes these placeholders until the real version is known; neither is worth showing.
+const VERSION_PLACEHOLDERS = ['Unknown', 'Loading...'];
+
 export default function Login({ appVersion }) {
-   const showVersion = appVersion && appVersion !== 'Unknown';
+   const showVersion = Boolean(appVersion) && !VERSION_PLACEHOLDERS.includes(appVersion);
 
    return (
       <RootStyle title='DS | 2'>

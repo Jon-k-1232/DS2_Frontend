@@ -15,10 +15,11 @@ const ready={plans:[],generated:0,remaining:0,catchUpRequired:false};
 // A 200 must carry a grid (rows + columns) to count as loaded balances.
 const balances={status:200,outstandingBalanceList:{activeOutstandingBalancesData:{grid:{columns:[],rows:[{customer_id:7,billing_entity_id:900101,display_name:'Fixture client',invoice_total:100}]}}}};
 const mount=()=>render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,token:'fixture'}}}><CreateNewInvoices setCustomerData={jest.fn()}/></context.Provider>);
-const submitButton=()=>screen.getByRole('button',{name:'Submit'});
+// CSV only is the default output, so the action reads Create CSV until Finalize is chosen.
+const submitButton=()=>screen.getByRole('button',{name:'Create CSV'});
 // Ready: preparation finished and the fixture row's balances are on screen.
 const selectFixtureRow=async()=>{const row=await screen.findByRole('button',{name:'Select Fixture client'});await waitFor(()=>expect(submitButton()).toBeEnabled());fireEvent.click(row);};
-const submitFinalize=()=>{fireEvent.click(screen.getByRole('checkbox',{name:'Create CSV Only'}));fireEvent.click(screen.getByRole('checkbox',{name:'Lock And Finalize Selected Invoices'}));fireEvent.click(submitButton());};
+const submitFinalize=()=>{fireEvent.click(screen.getByRole('checkbox',{name:'Create CSV Only'}));fireEvent.click(screen.getByRole('checkbox',{name:'Lock And Finalize Selected Invoices'}));fireEvent.click(screen.getByRole('button',{name:'Finalize invoices'}));};
 beforeEach(()=>{jest.clearAllMocks();getOutstandingBalanceList.mockResolvedValue(balances);listStatementDrafts.mockResolvedValue([]);recurringCall.mockResolvedValue(ready);});
 test('prepares before eligibility is read and disables submit while preparation is pending',async()=>{let finish;recurringCall.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));mount();await waitFor(()=>expect(recurringCall).toHaveBeenCalledWith('/prepare','post',{entityId:900101},expect.any(String)));expect(getOutstandingBalanceList).not.toHaveBeenCalled();await waitFor(()=>expect(submitButton()).toBeDisabled());await act(async()=>finish(ready));expect(getOutstandingBalanceList).toHaveBeenCalledTimes(1);expect(submitButton()).toBeEnabled();});
 test('failed preparation refuses invoicing and refresh retries preparation before eligibility',async()=>{
@@ -63,7 +64,7 @@ test('a fee generated during finalize requires a fresh review, preserving the re
    submitFinalize();
    const dialog=await screen.findByRole('dialog',{name:'Confirm finalization'});
    expect(postInvoiceCreation).not.toHaveBeenCalled();
-   await act(async()=>fireEvent.click(within(dialog).getByRole('button',{name:'Confirm'})));
+   await act(async()=>fireEvent.click(within(dialog).getByRole('button',{name:'Finalize'})));
    expect(await screen.findByText('Due recurring fees were prepared. Refresh Create Invoice and review the amounts.')).toBeVisible();
    expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
    expect(postInvoiceCreation.mock.calls[0][0].invoicesToCreate).toEqual([expect.objectContaining({customer_id:7})]);

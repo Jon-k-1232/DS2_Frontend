@@ -152,9 +152,26 @@ export default function TaxSeasonCapacityPage() {
             subtitle={`Hours per employee per week, January 1 – April 15 — ${year} vs ${year - 1}.`}
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
+         {/* The tiles show exactly when the tables below do. */}
+         {!(!ready && exclusionsError) && !error && !(loading || !data) && (
+            <StatTileGroup>
+               <StatTile title={`Total Hours ${year}`} value={formatQuantity(totalCurrent)}
+                  explanation='Posted time-entry hours dated January 1 through April 15 of the selected year for clients not filtered out, excluding unposted tracker time.' />
+               <StatTile title={`Total Hours ${year - 1}`} value={formatQuantity(totalPrior)}
+                  explanation='Posted time-entry hours dated January 1 through April 15 of the prior year for clients not filtered out, excluding unposted tracker time.' />
+               <StatTile
+                  title='Change %'
+                  explanation='Change in total hours divided by prior-year hours, expressed as a percentage.'
+                  value={changePct == null ? '—' : `${changePct >= 0 ? '+' : ''}${changePct.toFixed(1)}%`}
+                  note={`vs ${year - 1}`}
+               />
+               <StatTile title='Peak Week' value={peakWeek == null ? '—' : `Week ${peakWeek}`} note={`highest total hours in ${year}`}
+                  explanation='The week with the most posted time-entry hours in the season, excluding unposted tracker time and filtered-out clients.' />
+            </StatTileGroup>
+         )}
          <FilterToolbar>
             {filter}
-            <TextField select size='small' label='Year' value={year} onChange={e => setYear(Number(e.target.value))} sx={{ width: 110 }}>
+            <TextField select variant='outlined' size='small' label='Year' value={year} onChange={e => setYear(Number(e.target.value))} sx={{ width: 110 }}>
                {yearOptions.map(y => (
                   <MenuItem key={y} value={y}>
                      {y}
@@ -174,21 +191,6 @@ export default function TaxSeasonCapacityPage() {
             </Stack>
          ) : (
             <>
-               <StatTileGroup>
-                  <StatTile title={`Total Hours ${year}`} value={formatQuantity(totalCurrent)}
-                     explanation='Posted time-entry hours dated January 1 through April 15 of the selected year for clients not filtered out, excluding unposted tracker time.' />
-                  <StatTile title={`Total Hours ${year - 1}`} value={formatQuantity(totalPrior)}
-                     explanation='Posted time-entry hours dated January 1 through April 15 of the prior year for clients not filtered out, excluding unposted tracker time.' />
-                  <StatTile
-                     title='Change %'
-                     explanation='Change in total hours divided by prior-year hours, expressed as a percentage.'
-                     value={changePct == null ? '—' : `${changePct >= 0 ? '+' : ''}${changePct.toFixed(1)}%`}
-                     note={`vs ${year - 1}`}
-                  />
-                  <StatTile title='Peak Week' value={peakWeek == null ? '—' : `Week ${peakWeek}`} note={`highest total hours in ${year}`}
-                     explanation='The week with the most posted time-entry hours in the season, excluding unposted tracker time and filtered-out clients.' />
-               </StatTileGroup>
-
                <Paper variant='outlined' sx={{ p: 2 }}>
                   <Typography variant='subtitle1' sx={{ mb: 1 }}>
                      All staff by week

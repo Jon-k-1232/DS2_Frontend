@@ -59,7 +59,10 @@ const rowNote = () => within(row()).getByLabelText('(Optional) Note To Appear On
 const writeOffs = () => within(row()).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label'));
 const globalNote = () => screen.getByLabelText('(Optional) Add Note To Appear On All Invoices');
 const option = name => screen.getByRole('checkbox', { name });
-const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+// The action is named after the selected output: CSV only by default, draft PDFs after chooseRoughDraft.
+const CSV = 'Create CSV';
+const DRAFTS = 'Create draft PDFs';
+const submit = (name = CSV) => act(async () => fireEvent.click(screen.getByRole('button', { name })));
 
 // Selects Acme with a row note, write-offs flag and a global note.
 const mountAndPrepare = async () => {
@@ -89,8 +92,8 @@ const expectKept = () => {
    expect(globalNote()).toHaveValue('Note for everyone');
 };
 // The next run sends exactly what the first one did.
-const expectSameRequestAgain = async () => {
-   await submit();
+const expectSameRequestAgain = async name => {
+   await submit(name);
    expect(postInvoiceCreation).toHaveBeenCalledTimes(2);
    const [first, second] = postInvoiceCreation.mock.calls.map(call => call[0]);
    expect(second.invoicesToCreate).toEqual([expect.objectContaining({ customer_id: 20, invoiceNote: 'Client note', showWriteOffs: true })]);
@@ -100,12 +103,12 @@ const expectSameRequestAgain = async () => {
 test('a rough draft keeps the selection, notes and output options', async () => {
    await mountAndPrepare();
    chooseRoughDraft();
-   await submit();
+   await submit(DRAFTS);
 
    expectKept();
    expect(option('Create Rough Draft PDFs')).toBeChecked();
    expect(option('Create CSV Only')).not.toBeChecked();
-   await expectSameRequestAgain();
+   await expectSameRequestAgain(DRAFTS);
 });
 
 test('a CSV-only run keeps the selection, notes and output options', async () => {
@@ -114,18 +117,18 @@ test('a CSV-only run keeps the selection, notes and output options', async () =>
 
    expectKept();
    expect(option('Create CSV Only')).toBeChecked();
-   await expectSameRequestAgain();
+   await expectSameRequestAgain(CSV);
 });
 
 test('finalizing after a rough draft still clears the selection, notes and options', async () => {
    await mountAndPrepare();
    chooseRoughDraft();
-   await submit();
+   await submit(DRAFTS);
 
    fireEvent.click(option('Create Rough Draft PDFs'));
    fireEvent.click(option('Lock And Finalize Selected Invoices'));
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirm' })));
+   fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalize' })));
    await waitFor(() => expect(screen.queryByText('Confirm finalization')).toBeNull(), { timeout: 5000 });
 
    expect(postInvoiceCreation.mock.calls[1][0].invoiceCreationSettings.isFinalized).toBe(true);
@@ -139,20 +142,21 @@ test('finalizing after a rough draft still clears the selection, notes and optio
    expect(postInvoiceCreation).toHaveBeenCalledTimes(2);
 });
 
+// A business change and Refresh billing reset the output options to CSV only; a date change keeps them.
 test.each([
-   ['changing the business', () => fireEvent.change(screen.getByLabelText(/Billing business/), { target: { value: '900102' } })],
-   ['changing the work-through date', () => fireEvent.change(screen.getByLabelText('Work through'), { target: { value: '2026-01-15' } })],
-   ['Refresh billing', () => fireEvent.click(screen.getByRole('button', { name: 'Refresh billing' }))]
-])('%s after a rough draft still clears the selection', async (_, change) => {
+   ['changing the business', () => fireEvent.change(screen.getByLabelText(/Billing business/), { target: { value: '900102' } }), CSV],
+   ['changing the work-through date', () => fireEvent.change(screen.getByLabelText('Work through'), { target: { value: '2026-01-15' } }), DRAFTS],
+   ['Refresh billing', () => fireEvent.click(screen.getByRole('button', { name: 'Refresh billing' })), CSV]
+])('%s after a rough draft still clears the selection', async (_, change, actionAfter) => {
    await mountAndPrepare();
    chooseRoughDraft();
-   await submit();
+   await submit(DRAFTS);
    expect(rowCheckbox()).toBeChecked();
 
    await act(async () => change());
 
    await waitFor(() => expect(rowCheckbox()).not.toBeChecked());
-   await submit();
+   await submit(actionAfter);
    expect(screen.getByText('Selection Error: Select Invoices')).toBeInTheDocument();
    expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
 });

@@ -588,38 +588,24 @@ export default function CreateNewInvoices({ setCustomerData }) {
    // '' once this business's drafts list has loaded, undefined before that.
    const draftFailure = draftErrors[entityId];
    const openDraftsKnown = Boolean(entityId) && (draftFailure === '' || waitingCustomerIds.length > 0);
+   // Name the action after the output the checkboxes select; with none selected, the click reports the selection error.
+   const createLabel = isFinalized
+      ? 'Finalize invoices'
+      : isCsvOnly && isRoughDraft
+         ? 'Create CSV and draft PDFs'
+         : isCsvOnly
+            ? 'Create CSV'
+            : isRoughDraft
+               ? 'Create draft PDFs'
+               : 'Create invoices';
 
    return (
       <>
-         <Stack spacing={3} sx={{ p: { xs: 2, md: 3 } }}>
+         <Stack spacing={3}>
             <PageHeader
                title='Create invoices'
                businessPicker={<EntityPicker allowInactive value={entityId} disabled={isLoading || preparingDrafts || draftsBusy} onChange={(value,entity)=>{entityRef.current=value;setEntityId(value);setInactive(entity?.active===false);setSelectedRowsToInvoice(initialState);setDraftNotice(null);setSubmitError(null);setBatchRevision(n=>n+1);}} />}
             />
-            {inactive && <Alert severity='info'>This business is inactive, so new billing is off. Its open statement drafts can still be reviewed and discarded.</Alert>}
-            <Paper variant='outlined' sx={{ borderRadius: 2 }}>
-               <FilterToolbar>
-                  <TextField
-                     type='date'
-                     size='small'
-                     label='Work through'
-                     id='work-through-date'
-                     sx={{ width: 200 }}
-                     value={workThroughInput}
-                     onChange={e => handleWorkThroughChange(e.target.value)}
-                     disabled={isLoading || preparingDrafts || inactive}
-                     error={!workThroughValid}
-                     InputLabelProps={{ shrink: true }}
-                     inputProps={{ max: today, 'aria-describedby': 'work-through-help' }}
-                  />
-                  <Button disabled={isLoading || preparing || !entityId} onClick={()=>{setSelectedRowsToInvoice(initialState);setBatchRevision(n=>n+1);setReloadRevision(n=>n+1);}}>Refresh billing</Button>
-                  <Typography id='work-through-help' variant='caption' color={workThroughValid ? 'text.secondary' : 'error'} sx={{ flex: '1 1 260px' }}>
-                     {workThroughValid
-                        ? 'Only unbilled work dated on or before the Work through date is billed, except generated recurring charges, which are included if dated on or before today. Other later work waits for the next statement.'
-                        : `Choose a date on or before today (${longDate(today)}).`}
-                  </Typography>
-               </FilterToolbar>
-            </Paper>
 
             <StatTileGroup>
                <StatTile
@@ -649,6 +635,33 @@ export default function CreateNewInvoices({ setCustomerData }) {
                />
             </StatTileGroup>
 
+            <Paper variant='outlined' sx={{ borderRadius: 2 }}>
+               <FilterToolbar>
+                  <TextField
+                     type='date'
+                     variant='outlined'
+                     size='small'
+                     label='Work through'
+                     id='work-through-date'
+                     sx={{ width: 200 }}
+                     value={workThroughInput}
+                     onChange={e => handleWorkThroughChange(e.target.value)}
+                     disabled={isLoading || preparingDrafts || inactive}
+                     error={!workThroughValid}
+                     InputLabelProps={{ shrink: true }}
+                     inputProps={{ max: today, 'aria-describedby': 'work-through-help' }}
+                  />
+                  <Button variant='outlined' disabled={isLoading || preparing || !entityId} onClick={()=>{setSelectedRowsToInvoice(initialState);setBatchRevision(n=>n+1);setReloadRevision(n=>n+1);}}>Refresh billing</Button>
+                  <Typography id='work-through-help' variant='caption' color={workThroughValid ? 'text.secondary' : 'error'} sx={{ flex: '1 1 260px' }}>
+                     {workThroughValid
+                        ? 'Only unbilled work dated on or before the Work through date is billed, except generated recurring charges, which are included if dated on or before today. Other later work waits for the next statement.'
+                        : `Choose a date on or before today (${longDate(today)}).`}
+                  </Typography>
+               </FilterToolbar>
+            </Paper>
+
+            {inactive && <Alert severity='info'>This business is inactive, so new billing is off. Its open statement drafts can still be reviewed and discarded.</Alert>}
+
             {preparing && <LinearProgress aria-label='Preparing recurring charges' />}
             {recurring?.skippedPlans?.length > 0 && (
                <Alert severity='warning'>
@@ -669,6 +682,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
                />
 
                <TextField
+                  variant='outlined'
                   size='small'
                   fullWidth
                   label='(Optional) Add Note To Appear On All Invoices'
@@ -681,7 +695,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
                      Prepare for approval
                   </Button>
                   <Button variant='contained' onClick={handleSubmit} disabled={isLoading || preparing || preparingDrafts || inactive || loadingList}>
-                     Submit
+                     {createLabel}
                   </Button>
                </Box>
                {draftNotice && (
@@ -776,11 +790,11 @@ export default function CreateNewInvoices({ setCustomerData }) {
                )}
             </DialogContent>
             <DialogActions>
-               <Button onClick={submitInvoice} disabled={isLoading}>
-                  Confirm
-               </Button>
-               <Button onClick={handleCloseDialog} disabled={isLoading}>
+               <Button variant='text' onClick={handleCloseDialog} disabled={isLoading}>
                   Cancel
+               </Button>
+               <Button variant='contained' onClick={submitInvoice} disabled={isLoading}>
+                  Finalize
                </Button>
             </DialogActions>
          </Dialog>

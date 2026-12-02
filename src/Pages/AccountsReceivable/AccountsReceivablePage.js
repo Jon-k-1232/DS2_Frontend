@@ -288,6 +288,7 @@ export default function AccountsReceivablePage() {
             <Paper variant='outlined' sx={{ borderRadius: 2 }}>
                <FilterToolbar>
                   <TextField
+                     variant='outlined'
                      size='small'
                      label='Aging as of'
                      type='date'
@@ -298,6 +299,7 @@ export default function AccountsReceivablePage() {
                   />
                   <Box sx={{ flex: '1 1 280px', display: 'flex', gap: 1 }}>
                      <TextField
+                        variant='outlined'
                         size='small'
                         placeholder='Search by business name, client name, display name, or ID'
                         value={searchInput}
@@ -312,7 +314,7 @@ export default function AccountsReceivablePage() {
                      )}
                   </Box>
                   <Button
-                     variant='contained'
+                     variant='outlined'
                      size='small'
                      startIcon={exporting ? <CircularProgress size={16} color='inherit' /> : <FileDownloadIcon />}
                      disabled={exporting || loading || searchPending || !!error || !!loadError || rows.length === 0}

@@ -200,7 +200,7 @@ it('downloads the recorded invoice file and reports the result',async()=>{
  const result={status:200,message:'Downloaded'},setPostStatus=jest.fn();
  fetchFileDownload.mockResolvedValue(result);
  draw({invoice_file_location:'original.zip'},{setPostStatus});
- fireEvent.click(screen.getByRole('button',{name:'Download Invoice'}));
+ fireEvent.click(screen.getByRole('button',{name:'Download invoice'}));
  await waitFor(()=>expect(setPostStatus).toHaveBeenCalledWith(result));
  expect(fetchFileDownload).toHaveBeenCalledWith('original.zip','zipped_invoice.zip',1,1);
 });

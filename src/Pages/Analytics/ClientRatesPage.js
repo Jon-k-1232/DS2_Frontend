@@ -13,6 +13,7 @@ import {
    Dialog,
    DialogTitle,
    DialogContent,
+   DialogActions,
    Table,
    TableHead,
    TableRow,
@@ -210,16 +211,25 @@ export default function ClientRatesPage() {
             subtitle='Issued cohort hourly rate per client and year. Work entered and estimated costs are shown separately.'
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
+         {firm && (
+            <StatTileGroup>
+               <StatTile title={`Firm median rate ${firm.last_full_year}`} value={fmtRate(firm.years?.[firm.last_full_year]?.median_rate)}
+                  explanation='Median effective hourly rate across clients for the last full year.' />
+               <StatTile title='Median YoY rate growth' value={fmtPct(firm.median_yoy_pct)}
+                  explanation={['The median percentage change in effective rate for clients with a nonzero rate in both of the last two full years; 0% is shown when no client qualifies.', suggestionFormula && `Suggested rate = ${suggestionFormula}`].filter(Boolean).join(' ')}
+                  note={suggestionFormula && `Suggested rate = ${suggestionFormula}`} />
+            </StatTileGroup>
+         )}
          <FilterToolbar>
             {filter}
-            <TextField select size='small' label='Years' value={yearsBack} onChange={e => setYearsBack(Number(e.target.value))} sx={{ width: 110 }}>
+            <TextField select variant='outlined' size='small' label='Years' value={yearsBack} onChange={e => setYearsBack(Number(e.target.value))} sx={{ width: 110 }}>
                {[3, 4, 5, 6, 8, 10].map(n => (
                   <MenuItem key={n} value={n}>
                      Last {n}
                   </MenuItem>
                ))}
             </TextField>
-            <TextField size='small' label='Search client' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 200 }} />
+            <TextField variant='outlined' size='small' label='Search client' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 200 }} />
             <Chip
                label={activeOnly ? 'Active clients' : 'All clients'}
                color={activeOnly ? 'primary' : 'default'}
@@ -227,6 +237,7 @@ export default function ClientRatesPage() {
                variant={activeOnly ? 'filled' : 'outlined'}
             />
             <Button
+               variant='outlined'
                startIcon={<DownloadIcon />}
                disabled={!ready}
                onClick={() => downloadClientRatesCsv(accountID, userID, { yearsBack, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'CSV export failed.'))}
@@ -238,16 +249,6 @@ export default function ClientRatesPage() {
 
          {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
          {exclusionsError}
-
-         {firm && (
-            <StatTileGroup>
-               <StatTile title={`Firm median rate ${firm.last_full_year}`} value={fmtRate(firm.years?.[firm.last_full_year]?.median_rate)}
-                  explanation='Median effective hourly rate across clients for the last full year.' />
-               <StatTile title='Median YoY rate growth' value={fmtPct(firm.median_yoy_pct)}
-                  explanation={['The median percentage change in effective rate for clients with a nonzero rate in both of the last two full years; 0% is shown when no client qualifies.', suggestionFormula && `Suggested rate = ${suggestionFormula}`].filter(Boolean).join(' ')}
-                  note={suggestionFormula && `Suggested rate = ${suggestionFormula}`} />
-            </StatTileGroup>
-         )}
 
          {!ready && exclusionsError ? null : loadError ? (
             <LoadError message={loadError} onRetry={() => setReloadTick(t => t + 1)} />
@@ -271,8 +272,8 @@ export default function ClientRatesPage() {
             </Box>
          )}
 
-         <Dialog open={Boolean(detailClient)} onClose={() => setDetailClient(null)} maxWidth='md' fullWidth>
-            <DialogTitle>{detailClient?.display_name} — billing history</DialogTitle>
+         <Dialog open={Boolean(detailClient)} onClose={() => setDetailClient(null)} maxWidth='md' fullWidth aria-labelledby='client-rate-history-title'>
+            <DialogTitle id='client-rate-history-title'>{detailClient?.display_name} — billing history</DialogTitle>
             <DialogContent>
                <Table size='small'>
                   <TableHead>
@@ -328,7 +329,7 @@ export default function ClientRatesPage() {
                      Set agreed rate (engagement letter)
                   </Typography>
                   <Stack direction='row' spacing={1} alignItems='center'>
-                     <TextField select size='small' label='Year' value={agreementYear} onChange={e => setAgreementYear(Number(e.target.value))} sx={{ width: 100 }}>
+                     <TextField select variant='outlined' size='small' label='Year' value={agreementYear} onChange={e => setAgreementYear(Number(e.target.value))} sx={{ width: 100 }}>
                         {[...years].reverse().map(y => (
                            <MenuItem key={y} value={y}>
                               {y}
@@ -336,6 +337,7 @@ export default function ClientRatesPage() {
                         ))}
                      </TextField>
                      <TextField
+                        variant='outlined'
                         size='small'
                         label='Agreed $/hr'
                         type='number'
@@ -343,27 +345,29 @@ export default function ClientRatesPage() {
                         onChange={e => setAgreementRate(e.target.value)}
                         sx={{ width: 130 }}
                      />
-                     <Button
-                        size='small'
-                        variant='contained'
-                        disabled={savingAgreement || !(Number(agreementRate) > 0)}
-                        onClick={() =>
-                           setPendingAgreement({
-                              customerId: detailClient.customer_id,
-                              clientName: detailClient.display_name,
-                              year: agreementYear,
-                              agreedRate: Number(agreementRate)
-                           })
-                        }
-                     >
-                        {savingAgreement ? 'Saving…' : 'Save'}
-                     </Button>
                      <Typography variant='caption' color='text.secondary'>
                         Variance against this shows in the Agreed/Var columns.
                      </Typography>
                   </Stack>
                </Paper>
             </DialogContent>
+            <DialogActions>
+               <Button variant='text' onClick={() => setDetailClient(null)}>Close</Button>
+               <Button
+                  variant='contained'
+                  disabled={savingAgreement || !(Number(agreementRate) > 0)}
+                  onClick={() =>
+                     setPendingAgreement({
+                        customerId: detailClient.customer_id,
+                        clientName: detailClient.display_name,
+                        year: agreementYear,
+                        agreedRate: Number(agreementRate)
+                     })
+                  }
+               >
+                  {savingAgreement ? 'Saving…' : 'Save agreed rate'}
+               </Button>
+            </DialogActions>
          </Dialog>
 
          {pendingAgreement && (
@@ -371,6 +375,7 @@ export default function ClientRatesPage() {
                title='Save agreed rate?'
                description={`Save an agreed rate of ${fmtRate(pendingAgreement.agreedRate)}/hr for ${pendingAgreement.clientName} for ${pendingAgreement.year}?`}
                confirmLabel='Save rate'
+               confirmColor='primary'
                onCancel={() => setPendingAgreement(null)}
                onConfirm={() => {
                   setPendingAgreement(null);

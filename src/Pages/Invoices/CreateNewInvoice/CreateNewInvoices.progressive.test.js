@@ -119,12 +119,12 @@ test('submitting does not wait on the checks, and answers that arrive keep the s
 
    selectRow(/Fresh/);
    fireEvent.change(within(row(/Fresh/)).getByLabelText('(Optional) Note To Appear On Invoice'), { target: { value: 'Keep me' } });
-   expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Create CSV' })).toBeEnabled();
    await act(async () => pending.resolve(checksResponse({ 20: answer(), 21: answer() })));
    expect(within(row(/Fresh/)).getByRole('checkbox', { name: /select row/i })).toBeChecked();
    expect(within(row(/Fresh/)).getByLabelText('(Optional) Note To Appear On Invoice')).toHaveValue('Keep me');
 
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
    expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
 });
 
@@ -134,7 +134,7 @@ test('Submit goes through while every check is still pending', async () => {
    postInvoiceCreation.mockResolvedValue({ status: 200, message: 'CSV created.', fileLocation: '', skippedCustomers: [], invoicesList: {} });
    await mount();
    selectRow(/Fresh/);
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
    expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
    expect(screen.getByText('CSV created.')).toBeInTheDocument();
 });
@@ -209,7 +209,7 @@ test('a failed request keeps the provisional check, which still asks before a CS
    await waitFor(() => expect(within(row(/Acme/)).getByText('checks unavailable')).toBeInTheDocument());
    expect(within(row(/Acme/)).getByText('1 check')).toBeInTheDocument();
    selectRow(/Acme/);
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
    expect(await screen.findByRole('dialog', { name: 'Review checks' })).toHaveTextContent('Acme: Work dated before the last statement');
    expect(postInvoiceCreation).not.toHaveBeenCalled();
 });
@@ -224,7 +224,7 @@ test.each([
    postInvoiceCreation.mockResolvedValue({ status: 200, message: 'CSV created.', fileLocation: '', skippedCustomers: [], invoicesList: {} });
    await mount();
    selectRow(/Acme/);
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
    const dialog = await screen.findByRole('dialog', { name: 'Review checks' });
    expect(dialog).toHaveTextContent('1 client has checks; create the CSV anyway?');
 
@@ -339,7 +339,7 @@ test('a billing date refused again after the reload stops retrying, and nothing 
    expect(screen.queryByRole('grid')).toBeNull();
    expect(gridCalls()).toHaveLength(2);
    expect(checkCalls()).toHaveLength(2);
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
    expect(screen.getByText(/did not load\. Use Refresh billing/)).toBeInTheDocument();
    expect(postInvoiceCreation).not.toHaveBeenCalled();
 
@@ -370,14 +370,14 @@ test('the billing date code on any other status only marks the batch unavailable
 });
 
 test.each([
-   ['finalization', 'Confirm', () => {
+   ['finalization', 'Finalize invoices', 'Finalize', () => {
       selectRow(/Fresh/);
       fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV Only' }));
       fireEvent.click(screen.getByRole('checkbox', { name: 'Lock And Finalize Selected Invoices' }));
    }],
    // Acme's provisional check is what opens this one.
-   ['CSV', 'Yes, create the CSV', () => selectRow(/Acme/)]
-])('a 409 voids an open %s confirmation: nothing posts from it', async (_, confirmName, choose) => {
+   ['CSV', 'Create CSV', 'Yes, create the CSV', () => selectRow(/Acme/)]
+])('a 409 voids an open %s confirmation: nothing posts from it', async (_, actionName, confirmName, choose) => {
    const first = deferred();
    const reload = deferred();
    grids.push(gridResponse(), () => reload.promise);
@@ -386,7 +386,7 @@ test.each([
    choose();
    // Holds the dialog's exit transition, so its button is still there to click.
    jest.useFakeTimers();
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: actionName }));
    const confirm = screen.getByRole('button', { name: confirmName });
 
    await act(async () => first.reject(httpError(409, 'BILLING_DATE_CHANGED')));
@@ -400,13 +400,13 @@ test.each([
    // A reload that fails leaves nothing billable either.
    await act(async () => reload.reject(httpError(500)));
    expect(screen.getByText(/Unable to load balances/)).toBeInTheDocument();
-   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+   fireEvent.click(screen.getByRole('button', { name: actionName }));
    expect(postInvoiceCreation).not.toHaveBeenCalled();
 });
 
 const postedOk = { status: 200, message: 'CSV created.', fileLocation: '', skippedCustomers: [], invoicesList: {} };
 const rowCheckbox = name => within(row(name)).getByRole('checkbox', { name: /select row/i });
-const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
 // Holds the next recurring preparation open.
 const holdPreparation = () => {
    const preparation = deferred();
@@ -499,7 +499,7 @@ test('a grid kept after a failed post-commit refresh still gets its checks', asy
    postInvoiceCreation.mockResolvedValue({ status: 200, message: 'CSV created.', fileLocation: '', skippedCustomers: [], invoicesList: {} });
    await mount();
    selectRow(/Fresh/);
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
    expect(screen.getByText(/refresh the page to see updated balances/)).toBeInTheDocument();
    expect(screen.queryByText('checking...')).toBeNull();
    expect(within(row(/Fresh/)).getByText('1 check')).toBeInTheDocument();

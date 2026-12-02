@@ -160,11 +160,24 @@ export default function JobBudgetsPage() {
             subtitle='Agreed job budgets compared with billable work entered. Set the agreed amount on a job to include it here.'
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
+         {/* The tiles show exactly when the grid below does. */}
+         {!(!ready && exclusionsError) && !loading && !error && data.length > 0 && (
+            <StatTileGroup>
+               <StatTile title='Jobs Tracked' value={rows.length.toLocaleString()}
+                  explanation='Number of jobs matching the current filters.' />
+               <StatTile title='Total Budget' value={fmtMoney(totals.budget)}
+                  explanation='Sum of the agreed budgets for the jobs shown.' />
+               <StatTile title='Billable work entered' value={fmtMoney(totals.actual)}
+                  explanation='Billable work entered against the jobs shown, including unissued work.' />
+               <StatTile title='Over Budget' value={totals.overBudget.toLocaleString()} note='Jobs past 100% consumed'
+                  explanation='Number of jobs where billable work entered exceeds the agreed budget.' />
+            </StatTileGroup>
+         )}
          <FilterToolbar>
-            <TextField size='small' type='date' label='As of' value={asOf} onChange={e => setAsOf(e.target.value)} InputLabelProps={{ shrink: true }} />
+            <TextField variant='outlined' size='small' type='date' label='As of' value={asOf} onChange={e => setAsOf(e.target.value)} InputLabelProps={{ shrink: true }} />
             <ReportHistoryFilter value={recordedThrough} onChange={setRecordedThrough} />
             {filter}
-            <TextField size='small' label='Search client or job' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 220 }} />
+            <TextField variant='outlined' size='small' label='Search client or job' value={search} onChange={e => setSearch(e.target.value)} sx={{ width: 220 }} />
             <Chip
                label={openOnly ? 'Open jobs' : 'All jobs'}
                color={openOnly ? 'primary' : 'default'}
@@ -189,29 +202,16 @@ export default function JobBudgetsPage() {
                </Typography>
             </Paper>
          ) : (
-            <>
-               <StatTileGroup>
-                  <StatTile title='Jobs Tracked' value={rows.length.toLocaleString()}
-                     explanation='Number of jobs matching the current filters.' />
-                  <StatTile title='Total Budget' value={fmtMoney(totals.budget)}
-                     explanation='Sum of the agreed budgets for the jobs shown.' />
-                  <StatTile title='Billable work entered' value={fmtMoney(totals.actual)}
-                     explanation='Billable work entered against the jobs shown, including unissued work.' />
-                  <StatTile title='Over Budget' value={totals.overBudget.toLocaleString()} note='Jobs past 100% consumed'
-                     explanation='Number of jobs where billable work entered exceeds the agreed budget.' />
-               </StatTileGroup>
-
-               <Box sx={{ height: 640, width: '100%' }}>
-                  <DataGrid
-                     rows={rows}
-                     columns={columns}
-                     density='compact'
-                     disableRowSelectionOnClick
-                     initialState={{ sorting: { sortModel: [{ field: 'consumed_pct', sort: 'desc' }] } }}
-                     pageSizeOptions={[25, 50, 100]}
-                  />
-               </Box>
-            </>
+            <Box sx={{ height: 640, width: '100%' }}>
+               <DataGrid
+                  rows={rows}
+                  columns={columns}
+                  density='compact'
+                  disableRowSelectionOnClick
+                  initialState={{ sorting: { sortModel: [{ field: 'consumed_pct', sort: 'desc' }] } }}
+                  pageSizeOptions={[25, 50, 100]}
+               />
+            </Box>
          )}
       </Stack>
    );

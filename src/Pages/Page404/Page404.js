@@ -8,13 +8,11 @@ import Page from '../../Components/Page';
 import { context } from '../../App';
 import { getDefaultLandingRoute } from '../../utils/navigation';
 
-const RootStyle = styled(Page)(({ theme }) => ({
+const RootStyle = styled(Page)({
 	display: 'flex',
 	minHeight: '100%',
-	alignItems: 'center',
-	paddingTop: theme.spacing(15),
-	paddingBottom: theme.spacing(10)
-}));
+	alignItems: 'center'
+});
 
 export default function Page404() {
 	// Home is the signed-in user's own landing page; '/' only bounces to the login screen.
@@ -24,7 +22,8 @@ export default function Page404() {
 		<RootStyle>
 			<Container>
 				<MotionContainer initial='initial' open>
-					<Box sx={{ maxWidth: 480, margin: 'auto', textAlign: 'center' }}>
+					{/* The top space clears the layout's absolutely positioned logo header (24px inset on phones, 40px from sm). */}
+					<Box sx={{ maxWidth: 480, margin: 'auto', textAlign: 'center', pt: { xs: 12, sm: 15 }, pb: { xs: 5, sm: 10 } }}>
 						<motion.div variants={varBounceIn}>
 							<Typography variant='h3' component='h1' paragraph sx={{ color: 'text.primary' }}>
 								Sorry, page not found!
@@ -39,7 +38,7 @@ export default function Page404() {
 						</motion.div>
 
 						<Button to={home} size='large' variant='contained' component={RouterLink}>
-							Go to Home
+							Go to home page
 						</Button>
 					</Box>
 				</MotionContainer>

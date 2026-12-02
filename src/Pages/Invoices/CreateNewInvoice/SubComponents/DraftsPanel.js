@@ -247,11 +247,11 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
                         <TableCell><Chip size='small' color={draft.status === 'approved' ? 'success' : 'default'} label={STATUS[draft.status] || draft.status} /></TableCell>
                         <TableCell>
                            <Stack direction='row' spacing={1}>
-                              <Button size='small' disabled={busy} onClick={() => pdf(draft)} aria-label={`Draft PDF for ${name(draft.customerId)}`}>Draft PDF</Button>
+                              <Button size='small' variant='outlined' disabled={busy} onClick={() => pdf(draft)} aria-label={`Draft PDF for ${name(draft.customerId)}`}>Draft PDF</Button>
                               {isAdmin && draft.status !== 'approved' && (
-                                 <Button size='small' disabled={busy || disabled || billingDisabled} onClick={() => approve(draft)} aria-label={`Approve draft for ${name(draft.customerId)}`}>Approve</Button>
+                                 <Button size='small' variant='outlined' disabled={busy || disabled || billingDisabled} onClick={() => approve(draft)} aria-label={`Approve draft for ${name(draft.customerId)}`}>Approve</Button>
                               )}
-                              <Button size='small' color='error' disabled={busy || disabled} onClick={() => { setError(''); setDiscarding(draft); setReason(''); }} aria-label={`Discard draft for ${name(draft.customerId)}`}>Discard</Button>
+                              <Button size='small' variant='outlined' color='error' disabled={busy || disabled} onClick={() => { setError(''); setDiscarding(draft); setReason(''); }} aria-label={`Discard draft for ${name(draft.customerId)}`}>Discard</Button>
                            </Stack>
                         </TableCell>
                      </TableRow>
@@ -300,6 +300,8 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
                   autoFocus
                   fullWidth
                   required
+                  variant='outlined'
+                  size='small'
                   margin='dense'
                   label='Reason for discarding'
                   value={reason}
@@ -309,8 +311,8 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
                />
             </DialogContent>
             <DialogActions>
-               <Button color='error' onClick={discard} disabled={busy || reason.trim().length < 3}>Discard draft</Button>
-               <Button onClick={() => setDiscarding(null)} disabled={busy}>Cancel</Button>
+               <Button variant='text' onClick={() => setDiscarding(null)} disabled={busy}>Cancel</Button>
+               <Button variant='contained' color='error' onClick={discard} disabled={busy || reason.trim().length < 3}>Discard draft</Button>
             </DialogActions>
          </Dialog>
       </SummaryCard>

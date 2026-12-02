@@ -93,10 +93,53 @@ const EffortGrid = ({ title, rows, columns, getRowId }) => (
  * Effort: all tracked time (posted billable, posted non-billable and unposted
  * tracker work) and its labor cost at the rate captured with the work. It needs
  * no billing, so it serves businesses that never bill by time.
+ * The summary is the page summary (directly under the page header); the
+ * breakdowns sit in the report body below the filters.
  */
-const EffortSection = ({ effort }) => {
+const EffortSummary = ({ effort }) => {
    const s = effort.summary || {};
    const definitions = effort.definitions || {};
+   const estimated = s.estimated_cost_count > 0;
+   const costHint = [
+      estimated ? `${s.estimated_cost_count.toLocaleString()} estimated ${s.estimated_cost_count === 1 ? 'entry' : 'entries'} (${effortMoney(s.estimated_labor_cost)}) priced from a historical rate or quantity-only hours.` : '',
+      s.unknown_cost_count > 0 ? `${s.unknown_cost_count.toLocaleString()} ${s.unknown_cost_count === 1 ? 'entry has' : 'entries have'} no known cost; the rest total ${effortMoney(s.known_labor_cost)}.` : ''
+   ]
+      .filter(Boolean)
+      .join(' ');
+
+   return (
+      <Box role='region' aria-label='Effort summary'>
+         <Typography variant='h6'>Effort and labor cost</Typography>
+         <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
+            Where staff time went and what it cost, whether or not it is billed.
+         </Typography>
+         <StatTileGroup>
+            <StatTile title='Total hours' value={formatQuantity(s.hours)} explanation={definitions.hours}
+               note={s.entries == null ? '' : `${s.entries.toLocaleString()} entries`} />
+            <StatTile title='Billable hours' value={formatQuantity(s.billable_hours)} explanation='Posted hours classified as billable.' />
+            <StatTile title='Non-billable hours' value={formatQuantity(s.nonbillable_hours)} explanation='Posted hours classified as non-billable.' />
+            <StatTile title='Unposted hours' value={formatQuantity(s.unposted_hours)} explanation={definitions.unposted || 'Tracker hours that have not been posted.'} />
+            <StatTile title='Labor cost' value={laborCost(s.labor_cost)} explanation={definitions.labor_cost}
+               note={<>{estimated && <Chip component='span' size='small' color='warning' label='Estimated' sx={{ mr: 0.5 }} />}{costHint}</>} />
+         </StatTileGroup>
+         <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>
+            {`Billable ${formatQuantity(s.billable_hours)} + non-billable ${formatQuantity(s.nonbillable_hours)} + unposted ${formatQuantity(s.unposted_hours)} = ${formatQuantity(s.hours)} total hours`}
+         </Typography>
+         {s.unknown_cost_count > 0 && (
+            <Alert severity='warning' sx={{ mt: 1 }}>
+               Some work has no known cost rate, so total labor cost is unavailable. Known cost is shown where it exists.
+            </Alert>
+         )}
+         {s.entries === 0 && (
+            <Alert severity='info' sx={{ mt: 1 }}>
+               No tracked time for this selection.
+            </Alert>
+         )}
+      </Box>
+   );
+};
+
+const EffortDetails = ({ effort }) => {
    const months = useMemo(() => (effort.byMonth || []).map(r => ({ ...r, period: `${r.year}-${String(r.month).padStart(2, '0')}` })), [effort.byMonth]);
    const staff = useMemo(() => {
       const rows = effort.byStaff || [];
@@ -111,45 +154,9 @@ const EffortSection = ({ effort }) => {
       const label = r => ({ ...r, customer_label: clientLabel(r, counts) });
       return [all.map(label), top.map(label)];
    }, [effort.byClient, effort.topClientsByHours]);
-   const estimated = s.estimated_cost_count > 0;
-   const costHint = [
-      estimated ? `${s.estimated_cost_count.toLocaleString()} estimated ${s.estimated_cost_count === 1 ? 'entry' : 'entries'} (${effortMoney(s.estimated_labor_cost)}) priced from a historical rate or quantity-only hours.` : '',
-      s.unknown_cost_count > 0 ? `${s.unknown_cost_count.toLocaleString()} ${s.unknown_cost_count === 1 ? 'entry has' : 'entries have'} no known cost; the rest total ${effortMoney(s.known_labor_cost)}.` : ''
-   ]
-      .filter(Boolean)
-      .join(' ');
 
    return (
       <Stack spacing={2}>
-         <Box role='region' aria-label='Effort summary'>
-            <Typography variant='h6'>Effort and labor cost</Typography>
-            <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
-               Where staff time went and what it cost, whether or not it is billed.
-            </Typography>
-            <StatTileGroup>
-               <StatTile title='Total hours' value={formatQuantity(s.hours)} explanation={definitions.hours}
-                  note={s.entries == null ? '' : `${s.entries.toLocaleString()} entries`} />
-               <StatTile title='Billable hours' value={formatQuantity(s.billable_hours)} explanation='Posted hours classified as billable.' />
-               <StatTile title='Non-billable hours' value={formatQuantity(s.nonbillable_hours)} explanation='Posted hours classified as non-billable.' />
-               <StatTile title='Unposted hours' value={formatQuantity(s.unposted_hours)} explanation={definitions.unposted || 'Tracker hours that have not been posted.'} />
-               <StatTile title='Labor cost' value={laborCost(s.labor_cost)} explanation={definitions.labor_cost}
-                  note={<>{estimated && <Chip component='span' size='small' color='warning' label='Estimated' sx={{ mr: 0.5 }} />}{costHint}</>} />
-            </StatTileGroup>
-            <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mt: 1 }}>
-               {`Billable ${formatQuantity(s.billable_hours)} + non-billable ${formatQuantity(s.nonbillable_hours)} + unposted ${formatQuantity(s.unposted_hours)} = ${formatQuantity(s.hours)} total hours`}
-            </Typography>
-            {s.unknown_cost_count > 0 && (
-               <Alert severity='warning' sx={{ mt: 1 }}>
-                  Some work has no known cost rate, so total labor cost is unavailable. Known cost is shown where it exists.
-               </Alert>
-            )}
-            {s.entries === 0 && (
-               <Alert severity='info' sx={{ mt: 1 }}>
-                  No tracked time for this selection.
-               </Alert>
-            )}
-         </Box>
-
          <Grid container spacing={2}>
             <Grid item xs={12} md={6}>
                <Paper variant='outlined' sx={{ p: 2 }} role='region' aria-label='Top clients by hours'>
@@ -277,6 +284,22 @@ export default function TimeAllocationPage() {
    const maxDescHours = Math.max(1, ...(data?.byWorkDescription || []).map(r => r.hours));
    const maxMonthHours = Math.max(1, ...(data?.monthly || []).map(r => r.billable_hours + r.nonbillable_hours));
    const maxTrackerHours = Math.max(1, ...(data?.trackerByCategory || []).map(r => r.hours));
+   // The report body below shows exactly when this is true (same exclusions, error and loading checks).
+   const reportShown = !(!ready && exclusionsError) && !loadError && !loading && Boolean(data);
+   const summaryTiles = reportShown && (
+      <StatTileGroup>
+         <StatTile title='Total Hours' value={formatQuantity(data.summary.total_hours)} note={`${data.summary.entries.toLocaleString()} entries`}
+            explanation='Billable and non-billable hours posted for the selected year.' />
+         <StatTile title='Billable Hours' value={formatQuantity(data.summary.billable_hours)} note={data.summary.billable_pct == null ? '' : `${data.summary.billable_pct}% of total`}
+            explanation='Posted billable hours and their share of total posted hours.' />
+         <StatTile title='Non-Billable Hours' value={formatQuantity(data.summary.nonbillable_hours)}
+            explanation='Posted hours classified as non-billable.' />
+         <StatTile title='Work entered value' value={fmtMoney(data.summary.work_entered_value)}
+            explanation='Value of work entered, including unissued work.' />
+         <StatTile title='Net issued' value={fmtMoney(data.summary.billed_amount)}
+            explanation='Net issued amount based on statement and correction dates.' />
+      </StatTileGroup>
+   );
 
    return (
       <Stack spacing={2}>
@@ -285,9 +308,12 @@ export default function TimeAllocationPage() {
             subtitle={`Where ${year}'s hours went — client work vs administrative and everything else.`}
             businessPicker={<BusinessScopePicker label='Billing business' all allowInactive value={entityId} onChange={setEntityId} />}
          />
+         {/* The page summary sits directly under the header: the effort summary when effort is present (the posted tiles
+             then stay under their own heading in the body), otherwise the posted tiles. */}
+         {reportShown && (data.effort ? <EffortSummary effort={data.effort} /> : summaryTiles)}
          <FilterToolbar>
             {filter}
-            <TextField select size='small' label='Year' value={year} onChange={e => setYear(Number(e.target.value))} sx={{ width: 110 }}>
+            <TextField select variant='outlined' size='small' label='Year' value={year} onChange={e => setYear(Number(e.target.value))} sx={{ width: 110 }}>
                {yearOptions.map(y => (
                   <MenuItem key={y} value={y}>
                      {y}
@@ -296,6 +322,7 @@ export default function TimeAllocationPage() {
             </TextField>
             <Button
                startIcon={<DownloadIcon />}
+               variant='outlined'
                disabled={!ready}
                onClick={() => downloadTimeAllocationCsv(accountID, userID, { year, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'CSV export failed.'))}
             >
@@ -307,7 +334,7 @@ export default function TimeAllocationPage() {
                disabled={!ready}
                onClick={() => downloadYearEndPacket(accountID, userID, { year, exclude: excludedIds, entityId }).catch(err => setError(err.message || 'Packet export failed.'))}
             >
-               Year-End Packet
+               Year-end packet
             </Button>
          </FilterToolbar>
          <ReportingBasis kind="time" />
@@ -323,20 +350,9 @@ export default function TimeAllocationPage() {
             </Stack>
          ) : (
             <>
-               {data.effort && <EffortSection effort={data.effort} />}
+               {data.effort && <EffortDetails effort={data.effort} />}
                {data.effort && <Typography variant='h6'>Posted work and billing</Typography>}
-               <StatTileGroup>
-                  <StatTile title='Total Hours' value={formatQuantity(data.summary.total_hours)} note={`${data.summary.entries.toLocaleString()} entries`}
-                     explanation='Billable and non-billable hours posted for the selected year.' />
-                  <StatTile title='Billable Hours' value={formatQuantity(data.summary.billable_hours)} note={data.summary.billable_pct == null ? '' : `${data.summary.billable_pct}% of total`}
-                     explanation='Posted billable hours and their share of total posted hours.' />
-                  <StatTile title='Non-Billable Hours' value={formatQuantity(data.summary.nonbillable_hours)}
-                     explanation='Posted hours classified as non-billable.' />
-                  <StatTile title='Work entered value' value={fmtMoney(data.summary.work_entered_value)}
-                     explanation='Value of work entered, including unissued work.' />
-                  <StatTile title='Net issued' value={fmtMoney(data.summary.billed_amount)}
-                     explanation='Net issued amount based on statement and correction dates.' />
-               </StatTileGroup>
+               {data.effort && summaryTiles}
 
                <Grid container spacing={2}>
                   <Grid item xs={12} md={7}>

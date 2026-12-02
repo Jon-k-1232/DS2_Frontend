@@ -40,7 +40,7 @@ const mountAndSubmit = async () => {
    fireEvent.click(screen.getByRole('button', { name: 'Select fixture' }));
    // isCsvOnly defaults true, so this is already a valid, non-finalize submit
    // (no confirmation dialog) — the simplest path to a committed batch.
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Submit' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
 };
 
 // E4 — a failed download or balance refresh must never hide a finalize that

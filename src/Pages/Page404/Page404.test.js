@@ -38,12 +38,12 @@ test.each([
    ['Manager', '/clients'],
    ['Super Admin', '/clients'],
    ['User', '/time-tracking/upload']
-])('Go to Home takes a signed-in %s to their landing page', (accessLevel, landing) => {
+])('Go to home page takes a signed-in %s to their landing page', (accessLevel, landing) => {
    mount({ accessLevel });
-   expect(screen.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', landing);
+   expect(screen.getByRole('link', { name: 'Go to home page' })).toHaveAttribute('href', landing);
 });
 
-test('with nobody signed in, Go to Home still goes to the root', () => {
+test('with nobody signed in, Go to home page still goes to the root', () => {
    mount(undefined);
-   expect(screen.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/');
+   expect(screen.getByRole('link', { name: 'Go to home page' })).toHaveAttribute('href', '/');
 });
