@@ -188,6 +188,26 @@ export const dateColumn = col => {
    };
 };
 
+// A yes/no flag shows as Yes or No, never the raw true/false; a missing value is a dash.
+// Text and 1/0 flags from the API are read as flags too; anything else shows as it is.
+export const formatBoolean = value => {
+   if (value == null || value === '') return blank;
+   if (value === true || value === 1) return 'Yes';
+   if (value === false || value === 0) return 'No';
+   const text = String(value).trim().toLowerCase();
+   if (text === 'true' || text === '1') return 'Yes';
+   if (text === 'false' || text === '0') return 'No';
+   return String(value);
+};
+
+// The cell, the export and column sizing all read the same Yes/No text. The raw value still sorts and filters.
+export const booleanColumn = col => ({
+   measureValue: formatBoolean,
+   ...col,
+   renderCell: ({ value }) => formatBoolean(value),
+   valueFormatter: ({ value }) => formatBoolean(value)
+});
+
 export const applyStandardColumnTypes = (columns, { money = [], dates = [], hours = [] } = {}) => columns.map(col => {
    if (money.includes(col.field)) return moneyColumn(col);
    if (dates.includes(col.field)) return dateColumn(col);

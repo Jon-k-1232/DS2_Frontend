@@ -45,6 +45,37 @@ test('a detail page links back to its list and ends on its own title', () => {
    expect(screen.getByTestId('workspace-title')).toHaveTextContent('Invoice details and Void and rebill');
 });
 
+test('the route-change focus on the page draws no ring, and only the page loses it', () => {
+   mount('/billing/invoices');
+   const main = screen.getByRole('main');
+   expect(main).toHaveFocus();
+   const css = document.head.textContent + [...document.styleSheets].map(sheet => [...sheet.cssRules].map(rule => rule.cssText).join('')).join('');
+   const own = [...main.classList].find(name => name.startsWith('css-'));
+   // The rule applies only while the route-change marker is on the page.
+   expect(main).toHaveAttribute('data-route-focus');
+   expect(css).toMatch(new RegExp(`\\.${own}\\[data-route-focus\\]:focus[^{]*\\{[^}]*outline:\\s*none`));
+   expect(css).not.toMatch(new RegExp(`\\.${own}:focus[^{]*\\{[^}]*outline:\\s*none`));
+});
+
+test('keyboard focus on the page from the skip link, and on a control inside, is not marked as route focus', () => {
+   mount('/billing/invoices');
+   const main = screen.getByRole('main');
+   // Focus moves off the page: the route marker is cleared.
+   screen.getByRole('link', { name: 'Skip to content' }).focus();
+   expect(main).not.toHaveAttribute('data-route-focus');
+   // Following the skip link focuses the page again, now by keyboard.
+   main.focus();
+   expect(main).toHaveFocus();
+   expect(main).not.toHaveAttribute('data-route-focus');
+   // A focusable control inside the page keeps its own styles.
+   const inner = document.createElement('button');
+   main.appendChild(inner);
+   inner.focus();
+   expect(inner).toHaveFocus();
+   expect(main).not.toHaveAttribute('data-route-focus');
+   expect(inner).not.toHaveAttribute('data-route-focus');
+});
+
 test('a page with no menu entry or help is still named', () => {
    mount('/unlisted', { pageTitle: 'Unlisted page' });
    expect(screen.getByTestId('workspace-title')).toHaveTextContent('Unlisted page');

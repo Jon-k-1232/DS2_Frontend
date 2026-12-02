@@ -42,6 +42,59 @@ function Harness() {
    );
 }
 
+const manyRows = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }));
+const manyData = { rows: manyRows, columns: [{ field: 'name', headerName: 'Name' }], totalCount: 60 };
+
+describe('PaginationGrid — page size', () => {
+   it('a client grid starts at its intended page size, not 100, and keeps all rows-per-page choices', () => {
+      render(<MemoryRouter><PaginationGrid tableData={manyData} useClientPagination pageSize={20} passedHeight={2000} /></MemoryRouter>);
+      expect(screen.getByText(/1–20 of 60/)).toBeInTheDocument();
+      fireEvent.mouseDown(screen.getByLabelText(/rows per page/i));
+      expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['5', '10', '20', '25', '50', '100']);
+   });
+
+   it('a client grid can advance a page at its page size', () => {
+      render(<MemoryRouter><PaginationGrid tableData={manyData} useClientPagination pageSize={20} passedHeight={2000} /></MemoryRouter>);
+      expect(screen.getByText(/1–20 of 60/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /next page/i }));
+      expect(screen.getByText(/21–40 of 60/)).toBeInTheDocument();
+   });
+
+   it('a client grid can change its rows per page, then advance', () => {
+      render(<MemoryRouter><PaginationGrid tableData={manyData} useClientPagination pageSize={20} passedHeight={2000} /></MemoryRouter>);
+      fireEvent.mouseDown(screen.getByLabelText(/rows per page/i));
+      fireEvent.click(screen.getByRole('option', { name: '50' }));
+      expect(screen.getByText(/1–50 of 60/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /next page/i }));
+      expect(screen.getByText(/51–60 of 60/)).toBeInTheDocument();
+   });
+
+   it('a client grid given a model follows it, so a reset to page zero shows the first rows', () => {
+      const Controlled = () => {
+         const [model, setModel] = useState({ page: 0, pageSize: 20 });
+         return (
+            <MemoryRouter>
+               <button onClick={() => setModel({ page: 0, pageSize: 20 })}>Reset page</button>
+               <PaginationGrid tableData={manyData} useClientPagination paginationModel={model} onPaginationModelChange={setModel} passedHeight={2000} />
+            </MemoryRouter>
+         );
+      };
+      render(<Controlled />);
+      fireEvent.click(screen.getByRole('button', { name: /next page/i }));
+      expect(screen.getByText(/21–40 of 60/)).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Reset page'));
+      expect(screen.getByText(/1–20 of 60/)).toBeInTheDocument();
+      expect(screen.getByText('Row 1')).toBeInTheDocument();
+   });
+
+   it('a server grid keeps following its paginationModel', () => {
+      const { rerender } = render(<MemoryRouter><PaginationGrid tableData={{ ...manyData, rows: manyRows.slice(0, 10) }} paginationModel={{ page: 0, pageSize: 10 }} onPaginationModelChange={() => {}} /></MemoryRouter>);
+      expect(screen.getByText(/1–10 of 60/)).toBeInTheDocument();
+      rerender(<MemoryRouter><PaginationGrid tableData={{ ...manyData, rows: manyRows.slice(0, 50) }} paginationModel={{ page: 0, pageSize: 50 }} onPaginationModelChange={() => {}} /></MemoryRouter>);
+      expect(screen.getByText(/1–50 of 60/)).toBeInTheDocument();
+   });
+});
+
 describe('PaginationGrid — toolbar stays mounted across parent re-renders', () => {
    it('keeps an open "Add" dialog open after the parent re-renders', () => {
       render(

@@ -23,7 +23,10 @@ const MainStyle = styled('main')(({ theme }) => ({
    paddingTop: `calc(${APP_BAR_HEIGHT}px + ${theme.spacing(2)})`,
    paddingBottom: theme.spacing(4),
    paddingLeft: theme.spacing(3),
-   paddingRight: theme.spacing(3)
+   paddingRight: theme.spacing(3),
+   // The route-change focus on the page (marked by WorkspaceHeader) only lets assistive tech start at the content,
+   // so it draws no ring. Keyboard focus from the skip link, and controls inside, keep their focus styles.
+   '&[data-route-focus]:focus, &[data-route-focus]:focus-visible': { outline: 'none' }
 }));
 
 export default function DashboardLayout({ pageTitle, referenceLoading, referenceError, retryReference }) {

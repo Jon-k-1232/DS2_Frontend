@@ -79,6 +79,43 @@ test('a column with its own formatter or cell keeps it', () => {
    expect(date.valueFormatter).toBeUndefined();
 });
 
+test('a flag with its own formatter keeps its text for values but shows a dash for null', () => {
+   const own = ({ value }) => (value ? 'Active' : 'Inactive');
+   const [column] = presentationColumns([{ field: 'is_active', valueFormatter: own }]);
+   expect(column.valueFormatter({ value: true })).toBe('Active');
+   expect(column.valueFormatter({ value: false })).toBe('Inactive');
+   expect(column.valueFormatter({ value: null })).toBe('—');
+   expect(column.valueFormatter({ value: undefined })).toBe('—');
+   const renderCell = () => 'custom control';
+   expect(presentationColumns([{ field: 'is_active', renderCell, valueFormatter: own }])[0].renderCell).toBe(renderCell);
+});
+
+test('DataGrid shows and exports an unprefixed flag as Yes, No and a dash', () => {
+   const rows = [{ id: 1, paid: true }, { id: 2, paid: false }, { id: 3, paid: null }];
+   render(<MemoryRouter><DataGrid tableData={{ rows, columns: [{ field: 'paid' }] }} passedHeight={2000} /></MemoryRouter>);
+   for (const text of ['Yes', 'No', '—']) expect(screen.getByRole('cell', { name: text })).toBeInTheDocument();
+   expect(screen.queryByRole('cell', { name: /^(true|false)$/ })).not.toBeInTheDocument();
+   const [column] = presentationColumns([{ field: 'paid' }], rows);
+   expect([true, false, null].map(value => column.valueFormatter({ value }))).toEqual(['Yes', 'No', '—']);
+});
+
+test.each(['boolean', 'string'])('a %s-typed flag with a formatter shows that text for true and false and a dash for null, in the cell and the export', type => {
+   const own = ({ value }) => (value ? 'Active' : 'Inactive');
+   const rows = [{ id: 1, status: true }, { id: 2, status: false }, { id: 3, status: null }];
+   render(<MemoryRouter><DataGrid tableData={{ rows, columns: [{ field: 'status', type, valueFormatter: own }] }} passedHeight={2000} /></MemoryRouter>);
+   for (const text of ['Active', 'Inactive', '—']) expect(screen.getByRole('cell', { name: text })).toBeInTheDocument();
+   expect(screen.queryByTestId('CheckIcon')).not.toBeInTheDocument();
+   expect(screen.queryByTestId('CloseIcon')).not.toBeInTheDocument();
+   const [column] = presentationColumns([{ field: 'status', type, valueFormatter: own }], rows);
+   expect([true, false, null].map(value => column.valueFormatter({ value }))).toEqual(['Active', 'Inactive', '—']);
+});
+
+test('a boolean-typed flag keeps a cell the caller supplies', () => {
+   const renderCell = () => 'custom control';
+   const [column] = presentationColumns([{ field: 'status', type: 'boolean', renderCell, valueFormatter: ({ value }) => (value ? 'Active' : 'Inactive') }]);
+   expect(column.renderCell).toBe(renderCell);
+});
+
 const row = { id: 1, customer_id: 33, invoice_date: '2026-05-22T00:00:00.000Z', total_amount_due: '1234.5', quantity: 1.5 };
 const columns = ['customer_id', 'invoice_date', 'total_amount_due', 'quantity'].map(field => ({ field }));
 
@@ -170,16 +207,23 @@ test('a grid asked for a percentage fills the box the page sized', () => {
 test('a full page of 100 rows is bounded, and filtering it to three leaves a content-sized grid', async () => {
    const rows = Array.from({ length: 100 }, (_, index) => ({ id: index + 1, display_name: index < 3 ? `Match ${index + 1}` : `Other ${index + 1}` }));
    const tableData = { rows, columns: [{ field: 'display_name' }], totalCount: 100 };
-   const { container } = render(
+   render(
       <MemoryRouter><PaginationGrid tableData={tableData} passedHeight={600} paginationModel={{ page: 0, pageSize: 100 }} onPaginationModelChange={() => {}} /></MemoryRouter>
    );
-   const shownRows = () => container.querySelectorAll('.MuiDataGrid-row');
+   // The grid has one column, so each row has exactly one cell.
+   const shownRows = () => screen.queryAllByRole('cell');
    await screen.findByText('Other 100');
    expect(shownRows()).toHaveLength(100);
-   // jsdom has no layout, so the height rules are checked rather than measured.
+   // jsdom has no layout, so the height rules are checked rather than measured: the grid is content-sized, and
+   // PaginationGrid writes the 440px scroller cap on the Box that encloses the grid, so look for it on the grid's ancestors.
    const expectBounded = () => {
-      expect(container.querySelector('.MuiDataGrid-root')).toHaveClass('MuiDataGrid-autoHeight');
-      expect(container.querySelector('.MuiDataGrid-virtualScroller')).toHaveStyle({ maxHeight: '440px' });
+      const grid = screen.getByRole('grid');
+      expect(grid).toHaveClass('MuiDataGrid-autoHeight');
+      const css = document.head.textContent;
+      const capsScroller = name => new RegExp(`\\.${name} \\.MuiDataGrid-virtualScroller\\s*\\{[^}]*max-height:\\s*440px`).test(css);
+      const enclosing = [];
+      for (let node = grid.parentElement; node; node = node.parentElement) enclosing.push(node);
+      expect(enclosing.some(node => [...node.classList].some(name => name.startsWith('css-') && capsScroller(name)))).toBe(true);
    };
    expectBounded();
 
@@ -235,7 +279,7 @@ test.each([
    ['paged', <PaginationGrid {...opens} tableData={flatData} paginationModel={{ page: 0, pageSize: 10 }} />],
    ['expandable', <ExpandableGrid {...opens} idField='id' parentColumnName='parent_id' tableData={treeData} />]
 ])('in the %s grid, Enter on a focused date opens the record and a button keeps its own Enter', async (_, grid) => {
-   const { container } = render(
+   render(
       <MemoryRouter>
          <Routes>
             <Route path='/' element={grid} />
@@ -246,7 +290,7 @@ test.each([
    fireEvent.keyDown(await screen.findByRole('button', { name: 'Act' }), { key: 'Enter' });
    expect(screen.queryByTestId('where')).not.toBeInTheDocument();
 
-   const name = container.querySelector('.MuiDataGrid-cell[data-field="name"]');
+   const name = screen.getByRole('cell', { name: 'Fixture' });
    fireEvent.mouseUp(name);
    fireEvent.keyDown(name, { key: 'ArrowRight' });
    const date = screen.getByText('May 22, 2026');

@@ -1,4 +1,9 @@
-import { DATE_ONLY_FIELDS, dateColumn, hoursColumn, moneyColumn, recordDate } from '../Design/gridFormatters';
+import { DATE_ONLY_FIELDS, booleanColumn, dateColumn, formatBoolean, hoursColumn, moneyColumn, recordDate } from '../Design/gridFormatters';
+
+// The empty-grid messages every grid shares. `emptyLabel` replaces both when rows are missing for a reason.
+export const gridLocaleText=emptyLabel=>({noRowsLabel:emptyLabel || 'No records to show for this selection.',noResultsOverlayLabel:emptyLabel || 'No records match these filters.'});
+// Flags are named is_… or has_…
+const booleanField=/^(?:is|has)_/;
 
 // Money, date and hours columns are recognised by field name.
 const moneyField=/(?:_amount|_total|_balance|_rate|_cost)$|^(?:total_(?:transaction|charges|payments|write_offs|retainers|amount_due)|remaining_balance_on_invoice|amount_quoted)$/;
@@ -13,10 +18,43 @@ const dated=column=>{
  const {field,calendarDate}=shaped;
  return {...shaped,valueFormatter:({value})=>recordDate(value,{field,calendarDate})};
 };
-// A column with its own renderCell or valueFormatter is left as it is.
-export function formatColumn(column){
- if(column.renderCell || column.valueFormatter)return column;
+// A generic column whose row values are true/false (or missing, which includes an empty string, as formatBoolean
+// treats it) is a flag, whatever its name, once at least one value is a real boolean. Children count too.
+const holdsBooleans=(rows,field)=>{
+ let found=false;
+ const scan=row=>{
+  const value=row?.[field];
+  if(typeof value==='boolean')found=true;
+  else if(value!=null && value!=='')return false;
+  return true;
+ };
+ for(const row of rows){
+  if(!scan(row))return false;
+  if(Array.isArray(row?.children))for(const child of row.children)if(!scan(child))return false;
+ }
+ return found;
+};
+const flag=({value})=>formatBoolean(value);
+// Flags are recognised before money and dates, by name, type or actual values. Their own renderCell and
+// valueFormatter are kept; a flag with a custom cell still exports Yes/No.
+export function formatColumn(column,rows){
  const {field}=column;
+ // A generic text column (untyped, or explicitly 'string') whose values are real true/false is a flag too. Number,
+ // date and select columns keep the type they declared.
+ const genericText=!column.type || column.type==='string';
+ const isFlag=booleanField.test(field) || column.type==='boolean' || (genericText && Array.isArray(rows) && holdsBooleans(rows,field));
+ if(isFlag){
+  // An existing formatter keeps its own text for real values; only a missing value gets the shared dash.
+  if(column.valueFormatter){
+   const own=column.valueFormatter;
+   const valueFormatter=params=>params.value==null||params.value===''?formatBoolean(params.value):own(params);
+   // MUI draws its own tick/cross icon for a boolean-typed column, which would disagree with the export. With no
+   // cell of the caller's own, the cell shows the same text the export holds.
+   return column.type==='boolean' && !column.renderCell?{...column,valueFormatter,renderCell:valueFormatter}:{...column,valueFormatter};
+  }
+  return column.renderCell?{...column,valueFormatter:flag}:booleanColumn(column);
+ }
+ if(column.renderCell || column.valueFormatter)return column;
  if(DATE_ONLY_FIELDS.has(field))return dated(column);
  if(moneyField.test(field))return moneyColumn(column);
  if(field==='quantity')return hoursColumn(column);
@@ -41,7 +79,7 @@ export const newIdFields=(columns=[])=>columns.map(c=>c.field).filter(field=>isI
 // A grid that lists its columns decides which IDs it shows. The other ID columns
 // its data carries follow the listed ones, so they stay available but start hidden.
 export const unlistedIdColumns=(available=[],listed=[])=>available.filter(c=>/_id$/i.test(c.field) && !listed.includes(c.field)).map(c=>({...c,defaultHidden:true}));
-export function presentationColumns(columns=[]){
+export function presentationColumns(columns=[],rows){
  const first=['invoice_number','display_name','customer_name','job_versions','business_name','billing_entity_name','job_description','created_by_user_name','actor_name'];
  const order=field=>{
   if(first.includes(field))return first.indexOf(field);
@@ -51,6 +89,6 @@ export function presentationColumns(columns=[]){
   let text=c.headerName || c.field.replace(/_/g,' ').replace(/\bcustomer(?=s?\b)/gi,'client');
   if(isIdField(c.field))text=text.replace(/\bcustomer(?=s?\b)/gi,'client');
   const headerName=labels[c.field] || (text.charAt(0).toUpperCase()+text.slice(1).toLowerCase()).replace(/\b(ar|wip|pdf|csv|ai|id)\b/gi,x=>x.toUpperCase());
-  return formatColumn({...c,headerName});
+  return formatColumn({...c,headerName},rows);
  });
 }

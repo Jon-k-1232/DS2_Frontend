@@ -1,4 +1,4 @@
-import {presentationColumns} from './presentationColumns';
+import {gridLocaleText, presentationColumns} from './presentationColumns';
 import { canonicalPath } from '../../Routes/routePaths';
 import { withSentLockColumn } from './sentLockColumn';
 import { useMemo } from 'react';
@@ -37,7 +37,7 @@ const DataGridTable = ({
 
    const gridProps = {
       density: 'compact',
-      localeText: {noRowsLabel:'No records to show for this selection.',noResultsOverlayLabel:'No records match these filters.'},
+      localeText: gridLocaleText(),
       components: {
          Toolbar: CustomToolbar
       },
@@ -88,14 +88,16 @@ const DataGridTable = ({
             navigate(canonicalPath(routeTo, columnData), { state: { rowData: columnData } });
          }
       },
-      pageSize,
+      // v6 reads the page size from the pagination model; a top-level `pageSize` is ignored.
+      initialState: { pagination: { paginationModel: { pageSize, page: 0 } } },
+      pageSizeOptions: [...new Set([pageSize, 25, 50, 100])].sort((a, b) => a - b),
       getRowId: row => row.id,
       getCellClassName: params => (matchingField(enableColumnsOnClick, params.field) || enableSingleRowClick ? 'clickable-column' : '')
    };
 
    // Recompute widths only when the data changes (canvas-measures every cell).
    // eslint-disable-next-line react-hooks/exhaustive-deps
-   const dynamicColumns = useMemo(() => rows && columns && getDynamicColumnWidths(rows, presentationColumns(columns)), [rows, columns]);
+   const dynamicColumns = useMemo(() => rows && columns && getDynamicColumnWidths(rows, presentationColumns(columns, rows)),[rows, columns]);
 
    // Listed columns and post-June ID columns start hidden.
    const columnVisibility = useColumnVisibility(columns, initiallyHiddenColumns);
