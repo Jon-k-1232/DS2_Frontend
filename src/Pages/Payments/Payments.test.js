@@ -27,6 +27,19 @@ test('reviews one check and blocks double click during an outstanding save',asyn
  fireEvent.click(screen.getByRole('button',{name:'Review payment'}));fireEvent.click(screen.getByRole('button',{name:'Record payment'}));fireEvent.click(screen.getByRole('button',{name:'Saving…'}));expect(receiptCall.mock.calls.filter(c=>c[1]==='post')).toHaveLength(1);
  await act(async()=>resolve({receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}));expect(await screen.findByRole('link',{name:'View receipt'})).toHaveAttribute('href','/payments/receipts/9');
 });
+test('a lost connection keeps the confirmation open and Record payment retries once with the same key',async()=>{
+ await ready();
+ const lost=Object.assign(new Error('Network Error'),{isAxiosError:true});
+ receiptCall.mockImplementation((path,method)=>method==='post'?Promise.reject(lost):Promise.resolve({obligations,ledgerFingerprint:'v1'}));
+ fireEvent.click(screen.getByRole('button',{name:'Review payment'}));fireEvent.click(screen.getByRole('button',{name:'Record payment'}));
+ const dialog=await screen.findByRole('dialog',{name:'Confirm received payment'});
+ expect(await within(dialog).findByText(/Network Error/)).toBeVisible();
+ receiptCall.mockImplementation((path,method)=>method==='post'?Promise.resolve({receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}):Promise.resolve({obligations,ledgerFingerprint:'v1'}));
+ fireEvent.click(within(dialog).getByRole('button',{name:'Record payment'}));
+ expect(await screen.findByRole('link',{name:'View receipt'})).toHaveAttribute('href','/payments/receipts/9');
+ const posts=receiptCall.mock.calls.filter(c=>c[1]==='post');
+ expect(posts).toHaveLength(2);expect(posts[1][3]).toBe(posts[0][3]);
+});
 test('shows the oldest-first allocation and the $350 remainder in the receipt summary',async()=>{
  await ready('1500');
  expect(screen.getByRole('heading',{level:1,name:'Receive payment'})).toBeVisible();
