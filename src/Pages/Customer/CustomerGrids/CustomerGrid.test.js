@@ -3,15 +3,27 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import Customers from './CustomerGrid';
 import { context } from '../../../App';
 import { fetchCustomers } from '../../../Services/ApiCalls/FetchCalls';
+import { mergeWorkspace } from '../../../Services/listViews';
 jest.mock('../../../App', () => ({context:require('react').createContext({})}));
 jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({fetchCustomers:jest.fn()}));
-jest.mock('../CustomerForms/AddCustomer/NewCustomer', () => () => null);
+const mockPendingSaves = [];
+jest.mock('../CustomerForms/AddCustomer/NewCustomer', () => props => (
+ <>
+  <input aria-label='Client draft'/>
+  <button onClick={props.onSuccess}>Mock client saved</button>
+  <button onClick={() => {
+   props.setCustomerData({...props.customerData,customersList:{activeCustomerData:{partial:true,changes:{customers:[{customer_id:5,display_name:'Newly added',is_customer_active:true}]}}}});
+   props.onSuccess();
+  }}>Mock partial save</button>
+  <button onClick={() => mockPendingSaves.push(props.onSuccess)}>Mock slow save</button>
+ </>
+));
 jest.mock('../../../Components/DataGrids/PaginationGrid', () => props => <div>{props.renderToolbarContent()}{props.tableData.rows.map(r => <span key={r.customer_id}>{r.customer_name}</span>)}</div>);
 it('ignores a slow earlier search that answers after a newer one failed, so Retry asks for the newer one',async()=>{
  const page=(searchTerm,rows)=>({customersList:{activeCustomerData:{grid:{rows,columns:[{field:'customer_name'}]},pagination:{page:1,limit:20,totalItems:rows.length},searchTerm}}});
  fetchCustomers.mockResolvedValue(page('',[]));
  render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,token:'synthetic'}}}><Customers customerData={{}} setCustomerData={()=>{}}/></context.Provider>);
- await act(async()=>{});
+ expect(await screen.findByText('0 clients')).toBeInTheDocument();
  const pending=[];fetchCustomers.mockImplementation(()=>new Promise(resolve=>pending.push(resolve)));
  const search=screen.getByPlaceholderText('Search clients');
  fireEvent.change(search,{target:{value:'Ac'}});await waitFor(()=>expect(pending).toHaveLength(1));
@@ -51,9 +63,52 @@ it('heads the page with the client count and the Add client action',async()=>{
  const add=screen.getByRole('button',{name:'Add client'});
  expect(heading.parentElement.parentElement).toContainElement(add);
  fireEvent.click(add);
- expect(screen.getByRole('dialog',{name:'New Client'})).toBeInTheDocument();
+ expect(screen.getByRole('dialog',{name:'Add client'})).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'Cancel'}));
  await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+it('closes the Add client dialog and refreshes the list after a client is saved',async()=>{
+ fetchCustomers.mockResolvedValue({customersList:{activeCustomerData:{grid:{rows:[],columns:[]},pagination:{totalItems:0}}}});
+ mountClients();
+ expect(await screen.findByText('0 clients')).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Add client'}));
+ const before=fetchCustomers.mock.calls.length;
+ fireEvent.click(screen.getByRole('button',{name:'Mock client saved'}));
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+ await waitFor(()=>expect(fetchCustomers).toHaveBeenCalledTimes(before+1));
+ expect(fetchCustomers).toHaveBeenCalledTimes(before+1);
+});
+it('a saved client whose response patches the client directory refreshes the list with exactly one read',async()=>{
+ fetchCustomers.mockResolvedValue({customersList:{activeCustomerData:{grid:{rows:[],columns:[]},pagination:{totalItems:0}}}});
+ const Harness=()=>{
+  const [data,setData]=React.useState({customersList:{activeCustomerData:{activeCustomers:[],threshold:100,revision:0}}});
+  return <Customers customerData={data} setCustomerData={update=>setData(previous=>mergeWorkspace(previous,update))}/>;
+ };
+ render(<context.Provider value={{loggedInUser:{accountID:9001,userID:90013,token:'synthetic'}}}><Harness/></context.Provider>);
+ expect(await screen.findByText('0 clients')).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Add client'}));
+ const before=fetchCustomers.mock.calls.length;
+ fireEvent.click(screen.getByRole('button',{name:'Mock partial save'}));
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+ await waitFor(()=>expect(fetchCustomers).toHaveBeenCalledTimes(before+1));
+ expect(fetchCustomers).toHaveBeenCalledTimes(before+1);
+});
+it('a save that resolves after the dialog was cancelled and reopened refreshes the list but keeps the new draft open',async()=>{
+ fetchCustomers.mockResolvedValue({customersList:{activeCustomerData:{grid:{rows:[],columns:[]},pagination:{totalItems:0}}}});
+ mockPendingSaves.length=0;
+ mountClients();
+ expect(await screen.findByText('0 clients')).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Add client'}));
+ fireEvent.click(screen.getByRole('button',{name:'Mock slow save'}));
+ fireEvent.click(screen.getByRole('button',{name:'Cancel'}));
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+ fireEvent.click(screen.getByRole('button',{name:'Add client'}));
+ fireEvent.change(screen.getByLabelText('Client draft'),{target:{value:'Client B'}});
+ const before=fetchCustomers.mock.calls.length;
+ await act(async()=>mockPendingSaves[0]());
+ expect(screen.getByRole('dialog',{name:'Add client'})).toBeInTheDocument();
+ expect(screen.getByLabelText('Client draft')).toHaveValue('Client B');
+ expect(fetchCustomers.mock.calls.length).toBeGreaterThan(before);
 });
 it('shows no client count when the clients cannot be loaded',async()=>{
  fetchCustomers.mockResolvedValue({status:500});

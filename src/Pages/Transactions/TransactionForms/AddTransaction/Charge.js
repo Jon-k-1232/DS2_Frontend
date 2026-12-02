@@ -1,7 +1,8 @@
 import useFinancialSubmit, { validateFinancialForm } from './FormSubComponents/useFinancialSubmit';
 import { priceQuantity } from './FormSubComponents/TimeTrackingIncrements';
 import React, { useState, useContext, useRef } from 'react';
-import { Box, Button, Typography, Alert } from '@mui/material';
+import { Box, Button, Alert } from '@mui/material';
+import TransactionTotal from './FormSubComponents/TransactionTotal';
 import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions';
 import RetainerSelection from './FormSubComponents/RetainerSelection';
 import { postTransaction } from '../../../../Services/ApiCalls/PostCalls';
@@ -9,7 +10,6 @@ import ChargeOptions from './FormSubComponents/ChargeOptions';
 import { formObjectForTransactionPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import dayjs from 'dayjs';
 import { context } from '../../../../App';
-import { formatTotal } from '../../../../Services/SharedFunctions';
 import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromRejection, blockedFromResponse, responseListsUpdate } from '../../../../Components/BillingRules/BillableBlockedNotice';
 
 const initialState = {
@@ -89,7 +89,7 @@ export default function Charge({ customerData, setCustomerData }) {
 
          <ChargeOptions customerData={customerData} selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-         <Typography variant='body1'>Total: {formatTotal(priceQuantity(quantity, unitCost))}</Typography>
+         <TransactionTotal amount={priceQuantity(quantity, unitCost)} billable={selectedItems.isTransactionBillable} />
 
          <Box style={{ textAlign: 'center' }}>
             <Button onClick={handleSubmit} disabled={submitting}>{submitting ? 'Submitting…' : 'Submit'}</Button>

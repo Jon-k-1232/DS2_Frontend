@@ -9,11 +9,15 @@ jest.mock('../../../../App', () => ({ context: require('react').createContext({}
 jest.mock('../../../../Services/ApiCalls/PostCalls', () => ({ postNewCustomer: jest.fn() }));
 
 const success = { status: 200, message: 'Customer saved.', customersList: { rows: [] }, recurringCustomersList: {} };
-function setup() {
+function mount(props = {}) {
    const update = jest.fn();
    render(<context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
-      <NewCustomer customerData={{}} setCustomerData={update} />
+      <NewCustomer customerData={{}} setCustomerData={update} {...props} />
    </context.Provider>);
+   return update;
+}
+function setup(props) {
+   const update = mount(props);
    fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Mary Ann' } });
    fireEvent.change(screen.getByLabelText('Last Name'), { target: { value: 'Van Buren' } });
    return update;
@@ -66,4 +70,57 @@ test('a body-status refusal retains the draft and allows correction', async () =
    expect(screen.getByLabelText('First Name')).toHaveValue('Mary Ann');
    expect(screen.getByRole('button', { name: 'Submit', exact: true })).toBeEnabled();
    expect(update).not.toHaveBeenCalled();
+});
+
+test('Submit with every field blank is blocked with First Name and Last Name errors', () => {
+   mount();
+   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   expect(postNewCustomer).not.toHaveBeenCalled();
+   expect(screen.getByLabelText('First Name')).toBeInvalid();
+   expect(screen.getByText('First name is required.')).toBeInTheDocument();
+   expect(screen.getByText('Last name is required.')).toBeInTheDocument();
+   // The errors clear as the fields are corrected.
+   fireEvent.change(screen.getByLabelText('First Name'), { target: { value: 'Mary Ann' } });
+   expect(screen.queryByText('First name is required.')).not.toBeInTheDocument();
+   expect(screen.getByText('Last name is required.')).toBeInTheDocument();
+});
+
+test('a business needs its company name, not a first and last name', async () => {
+   postNewCustomer.mockResolvedValueOnce(success);
+   const update = mount();
+   fireEvent.click(screen.getByLabelText('Business'));
+   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   expect(postNewCustomer).not.toHaveBeenCalled();
+   expect(screen.getByText('Business name is required.')).toBeInTheDocument();
+   fireEvent.change(screen.getByLabelText('Business Name'), { target: { value: 'Acme Ltd' } });
+   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+   expect(postNewCustomer).toHaveBeenCalledTimes(1);
+});
+
+test('onSuccess is called once after a saved client and not after a refused one', async () => {
+   const onSuccess = jest.fn();
+   postNewCustomer.mockResolvedValueOnce({ status: 400, message: 'No.' }).mockResolvedValueOnce(success);
+   setup({ onSuccess });
+   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   expect(await screen.findByRole('alert')).toHaveTextContent('No.');
+   expect(onSuccess).not.toHaveBeenCalled();
+   fireEvent.click(screen.getByRole('button', { name: 'Submit', exact: true }));
+   await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+});
+
+test('Zip accepts ZIP+4 as text and State stays free text with USPS suggestions', () => {
+   mount();
+   const zip = screen.getByLabelText('Zip');
+   expect(zip).toHaveAttribute('type', 'text');
+   expect(zip).toHaveAttribute('inputmode', 'numeric');
+   expect(zip).toHaveAttribute('maxlength', '10');
+   fireEvent.change(zip, { target: { value: '85001-1234' } });
+   expect(zip).toHaveValue('85001-1234');
+   const state = screen.getByLabelText('State');
+   fireEvent.change(state, { target: { value: 'Ontario' } });
+   expect(state).toHaveValue('Ontario');
+   fireEvent.change(state, { target: { value: 'A' } });
+   fireEvent.keyDown(state, { key: 'ArrowDown' });
+   expect(screen.getByRole('option', { name: 'AZ' })).toBeInTheDocument();
 });

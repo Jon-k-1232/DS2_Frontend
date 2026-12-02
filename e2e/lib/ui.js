@@ -87,7 +87,7 @@ async function addTransaction(page, customer, type='Time', {entityId} = {}) {
   // (e.g. 0.25h -> rounds up to 0.3h). Use 0.3h to keep quantity/total exact.
   if (type === 'Time') await d.getByLabel('Time (hours)').fill('0.3');
   else { await d.getByLabel('Quantity',{exact:true}).fill('2'); await d.getByLabel('Unit Cost').fill('10'); }
-  await expect(d.getByText(type === 'Time' ? /Total:\s*22\.50/ : /Total:\s*20\.00/)).toBeVisible();
+  await expect(d.getByText(type === 'Time' ? /Total:\s*\$22\.50/ : /Total:\s*\$20\.00/)).toBeVisible();
   await submit(page,d,'/transactions/createTransaction/');
   await closeForm(page);
   await page.getByPlaceholder('Search transactions').fill(customer.prefix);

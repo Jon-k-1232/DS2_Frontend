@@ -48,17 +48,22 @@ describe('handleTimeCalculation', () => {
       const updateSelectedItems = (key, value) => {
          updates[key] = value;
       };
-      // Suppress the "select a team member" alert this branch fires when there's no member.
-      const originalAlert = global.alert;
-      global.alert = () => {};
-
       handleTimeCalculation(0, memberAt(150), dayjs(), dayjs(), updateSelectedItems);
-
-      global.alert = originalAlert;
 
       expect(updates.quantity).toBe(1);
       expect(updates.unitCost).toBe(0);
       expect(updates.minutes).toBeNull();
+   });
+
+   it('reports a missing team member to the form instead of raising a browser alert', () => {
+      const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
+      const onError = jest.fn();
+
+      handleTimeCalculation(30, null, dayjs(), dayjs(), () => {}, 6, onError);
+
+      expect(onError).toHaveBeenCalledWith('Select a team member first');
+      expect(alertSpy).not.toHaveBeenCalled();
+      alertSpy.mockRestore();
    });
 });
 

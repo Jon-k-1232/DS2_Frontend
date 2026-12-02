@@ -52,23 +52,57 @@ test('a missing count shows a dash instead of a short total', async () => {
    expect(within(tile('Trackers to date')).getByText('—')).toBeInTheDocument();
 });
 
-test('Clear resets the date filters and leaves the search alone', async () => {
+test('Clear resets the search text and the date filters', async () => {
    fetchOutstandingTimesheetCounts.mockResolvedValue(employees);
    mount();
    expect(await screen.findByText('Pat Lee')).toBeInTheDocument();
    const clear = screen.getByRole('button', { name: 'Clear' });
    expect(clear).toBeDisabled();
 
-   fireEvent.change(screen.getByPlaceholderText('Search employees…'), { target: { value: 'pat' } });
+   // Search text alone counts as an active filter.
+   fireEvent.change(screen.getByPlaceholderText('Search employees…'), { target: { value: 'zzz' } });
+   expect(screen.getByText('1 active')).toBeInTheDocument();
+   expect(clear).toBeEnabled();
+   expect(screen.queryByText('Pat Lee')).not.toBeInTheDocument();
+
    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-01-01' } });
    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-02-01' } });
-   expect(screen.getByText('2 active')).toBeInTheDocument();
+   expect(screen.getByText('3 active')).toBeInTheDocument();
    fireEvent.click(clear);
 
    expect(screen.getByLabelText('From')).toHaveValue('');
    expect(screen.getByLabelText('To')).toHaveValue('');
-   expect(screen.getByPlaceholderText('Search employees…')).toHaveValue('pat');
+   expect(screen.getByPlaceholderText('Search employees…')).toHaveValue('');
+   expect(screen.getByText('Pat Lee')).toBeInTheDocument();
    expect(clear).toBeDisabled();
+});
+
+test('the download button names its timesheet and the month header is a keyboard-operable button', async () => {
+   fetchOutstandingTimesheetCounts.mockResolvedValue(employees);
+   // The first of the local current month, stored the way trackers are: midnight UTC of a calendar day.
+   const now = new Date();
+   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01T00:00:00.000Z`;
+   fetchAllEmployeeTimesheetsByID.mockResolvedValue({
+      allEmployeeTimesheets: [{ timesheet_name: 'pat-lee-week-1.xlsx', time_tracker_start_date: today, time_tracker_end_date: today, created_at: today }]
+   });
+   mount();
+   fireEvent.click(await screen.findByText('Pat Lee'));
+
+   expect(await screen.findByRole('button', { name: 'Download timesheet pat-lee-week-1.xlsx' })).toBeInTheDocument();
+   const month = screen.getByRole('button', { expanded: true, name: /Current Month/ });
+   expect(month).toHaveAttribute('tabindex', '0');
+   fireEvent.click(month);
+   expect(month).toHaveAttribute('aria-expanded', 'false');
+   expect(screen.queryByRole('button', { name: 'Download timesheet pat-lee-week-1.xlsx' })).not.toBeInTheDocument();
+
+   // The focused header also opens on Enter and closes on Space.
+   month.focus();
+   fireEvent.keyDown(month, { key: 'Enter', code: 'Enter' });
+   expect(month).toHaveAttribute('aria-expanded', 'true');
+   expect(screen.getByRole('button', { name: 'Download timesheet pat-lee-week-1.xlsx' })).toBeInTheDocument();
+   fireEvent.keyDown(month, { key: ' ', code: 'Space' });
+   fireEvent.keyUp(month, { key: ' ', code: 'Space' });
+   expect(month).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('a failed employee load is an error, not "No employees found", and Retry refetches', async () => {

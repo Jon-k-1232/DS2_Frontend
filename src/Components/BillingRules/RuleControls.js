@@ -246,13 +246,14 @@ export function RuleChangeDialog({ rules, request, onClose }) {
          minLength={SETTINGS_REASON_MIN}
          confirmLabel='Save'
          onCancel={onClose}
-         onConfirm={reason => {
+         // The dialog closes only once the save has succeeded; a failure keeps it
+         // open with the typed reason and the error (ReasonDialog shows a thrown message).
+         onConfirm={async reason => {
+            const result = await (request.type === 'category'
+               ? rules.saveCategoryBusiness({ categoryId: request.categoryId, billingEntityId: request.billingEntityId, reason, categoryLabel: request.label, expectedEntityId: request.entityId })
+               : rules.saveRule({ subjectKind: request.kind, subjectId: request.subjectId, isBillable: request.isBillable, reason, expectedEntityId: request.entityId }));
+            if (result && result.saved === false) throw new Error(result.message || 'Unable to save. Please retry.');
             onClose();
-            if (request.type === 'category') {
-               rules.saveCategoryBusiness({ categoryId: request.categoryId, billingEntityId: request.billingEntityId, reason, categoryLabel: request.label, expectedEntityId: request.entityId });
-            } else {
-               rules.saveRule({ subjectKind: request.kind, subjectId: request.subjectId, isBillable: request.isBillable, reason, expectedEntityId: request.entityId });
-            }
          }}
       />
    );

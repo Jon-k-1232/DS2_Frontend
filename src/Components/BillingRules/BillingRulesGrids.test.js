@@ -78,7 +78,9 @@ const mount = (Grid, initial, role = 'admin') =>
 
 const giveReason = async (dialog, reason) => {
    fireEvent.change(within(dialog).getByLabelText(/Reason for change/), { target: { value: reason } });
-   await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Save' })));
+   const save = within(dialog).getByRole('button', { name: 'Save' });
+   // The save settles (or fails) after a few microtasks; the callers assert the settled dialog.
+   await act(async () => save.click());
 };
 
 beforeEach(() => {
@@ -116,6 +118,34 @@ test('admin: changing Billable asks for a 3-character reason and sends the rule 
    expect(putBillingRule).toHaveBeenCalledTimes(1);
    expect(putBillingRule).toHaveBeenCalledWith(9001, 90013, { entityId: 1, subjectKind: 'work_description', subjectId: 1, isBillable: false, reason: 'Not billed to clients' });
    expect(await screen.findByText('Saved for JFK & Associates.')).toBeVisible();
+});
+
+test('a failed save keeps the dialog open with the typed reason and the error, and a retry can succeed', async () => {
+   putBillingRule.mockRejectedValueOnce(Object.assign(new Error('Server unavailable'), { status: 503 }));
+   mount(WorkDescriptionsGrid, wdData);
+   fireEvent.click(await screen.findByRole('checkbox', { name: 'Billable: Tax prep' }));
+   const dialog = screen.getByRole('dialog', { name: 'Mark “Tax prep” not billable' });
+   await giveReason(dialog, 'Not billed to clients');
+   expect(screen.getByRole('dialog', { name: 'Mark “Tax prep” not billable' })).toBeInTheDocument();
+   expect(within(dialog).getByLabelText(/Reason for change/)).toHaveValue('Not billed to clients');
+   expect(within(dialog).getByRole('alert')).toHaveTextContent('Not saved for JFK & Associates: Server unavailable');
+   expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled();
+
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+   await waitFor(() => expect(putBillingRule).toHaveBeenCalledTimes(2));
+   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+test('the dialog waits for the save and closes only after it succeeds', async () => {
+   let finishSave;
+   putBillingRule.mockImplementation(() => new Promise(resolve => { finishSave = resolve; }));
+   mount(WorkDescriptionsGrid, wdData);
+   fireEvent.click(await screen.findByRole('checkbox', { name: 'Billable: Tax prep' }));
+   await giveReason(screen.getByRole('dialog', { name: 'Mark “Tax prep” not billable' }), 'Not billed to clients');
+   expect(screen.getByRole('dialog')).toBeInTheDocument();
+   expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Saving…' })).toBeDisabled();
+   finishSave({ rule: {} });
+   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
 
 function Where() {
@@ -243,10 +273,11 @@ test('switching business: a save that finishes after the switch stays with the b
    await giveReason(screen.getByRole('dialog', { name: 'Mark “Tax prep” not billable' }), 'Internal only');
    expect(putBillingRule).toHaveBeenCalledWith(9001, 90013, expect.objectContaining({ entityId: 1, subjectId: 1, isBillable: false }));
    fireEvent.change(screen.getByLabelText('Business'), { target: { value: '2' } });
-   // JFK's controls disappear in the same render as the switch.
-   expect(screen.queryByRole('checkbox', { name: /Billable:/ })).not.toBeInTheDocument();
-   expect(screen.queryByRole('button', { name: /Clear rule/ })).not.toBeInTheDocument();
-   const kfaTax = await screen.findByRole('checkbox', { name: 'Billable: Tax prep' });
+   // JFK's controls disappear in the same render as the switch. The reason dialog
+   // stays open while the save is pending, so the page behind it is aria-hidden.
+   expect(screen.queryByRole('checkbox', { name: /Billable:/, hidden: true })).not.toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: /Clear rule/, hidden: true })).not.toBeInTheDocument();
+   const kfaTax = await screen.findByRole('checkbox', { name: 'Billable: Tax prep', hidden: true });
    expect(screen.getByText('Billable rules for Kimmel Financial.')).toBeVisible();
    expect(kfaTax).toBeChecked();
    expect(kfaTax).toBeDisabled(); // writes are serialized while the earlier save is pending
@@ -268,7 +299,7 @@ test('a new work type added from the grid dialog gets its Billable control strai
       return { ...base, workDescriptions: [...base.workDescriptions, { id: 3, label: 'Payroll', active: true, rule: null, effective: true }] };
    });
    fireEvent.click(screen.getByRole('button', { name: 'Add Work Description' }));
-   await act(async () => fireEvent.click(screen.getByText('Save new work type')));
+   fireEvent.click(screen.getByText('Save new work type'));
    // The add dialog is still open (the rest of the page is aria-hidden behind it).
    const payroll = await screen.findByRole('checkbox', { name: 'Billable: Payroll', hidden: true });
    expect(payroll).toBeChecked();

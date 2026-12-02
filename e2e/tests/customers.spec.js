@@ -60,7 +60,7 @@ test('a customer transport failure keeps the draft and an explicit retry sends o
   } finally { release(); }
   const result=await response;
   expect(result.status()).toBe(200);expect((await result.json()).status).toBe(200);
-  await expect(dialog.getByRole('alert')).toContainText(/success|created/i);
-  await expect(dialog.getByLabel('First Name',{exact:true})).toHaveValue('');
+  // A saved client closes the Add client dialog and refreshes the list.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(count()).toBe(1);expect(requests).toBe(1);
 });

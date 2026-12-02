@@ -42,9 +42,10 @@ export const handleBillableStatus = (customer, isInAdditionToMonthlyCharge, curr
 };
 
 /**
- * Perform the time calculation and update the parent state's quantity & unitCost
+ * Perform the time calculation and update the parent state's quantity & unitCost.
+ * `onError` receives the message for the form to show inline (no browser alert).
  */
-export const handleTimeCalculation = (minuteDuration, selectedTeamMember, startTime, endTime, updateSelectedItems, billingIncrementMinutes) => {
+export const handleTimeCalculation = (minuteDuration, selectedTeamMember, startTime, endTime, updateSelectedItems, billingIncrementMinutes, onError) => {
    if (!selectedTeamMember || !(Number(minuteDuration) > 0) || !Number.isFinite(Number(minuteDuration))) {
       updateSelectedItems('quantity', 1);
       updateSelectedItems('unitCost', 0);
@@ -53,11 +54,10 @@ export const handleTimeCalculation = (minuteDuration, selectedTeamMember, startT
       // pointing at a duration that no longer matches quantity/unitCost above.
       updateSelectedItems('minutes', null);
 
-      if (!selectedTeamMember) {
-         alert('Please select a team member and enter a valid time duration');
-      }
+      if (onError) onError(selectedTeamMember ? '' : 'Select a team member first');
       return;
    }
+   if (onError) onError('');
 
    const loggedTime = incrementTimeCalculation(startTime, endTime, minuteDuration, billingIncrementMinutes);
    const employeeRate = selectedTeamMember.billing_rate;

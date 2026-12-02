@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, FormControlLabel, Paper, Stack, Switch, TextField, Typography } from '@mui/material';
-import Autocomplete from '@mui/material/Autocomplete';
+import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
 import Checkbox from '@mui/material/Checkbox';
 import { context } from '../../../App';
 import { fetchAccountAutomations } from '../../../Services/ApiCalls/FetchCalls';
@@ -10,6 +10,11 @@ import { PageHeader, SectionSkeleton } from '../../../Components/Design';
 
 // Named delivery chosen but nobody picked: this is never saved.
 const needsRecipients = automation => !automation.sendToAll && automation.recipientUserIds.length === 0;
+
+// A recipient with no email address can never receive the message.
+const hasEmail = user => Boolean(String(user?.email || '').trim());
+const filterByTyping = createFilterOptions();
+const filterEmailOptions = (options, state) => filterByTyping(options.filter(hasEmail), state);
 
 const AccountAutomations = () => {
    const { accountID, userID, token } = useContext(context).loggedInUser;
@@ -265,7 +270,11 @@ const AccountAutomations = () => {
                                        disableCloseOnSelect
                                        clearOnBlur={false}
                                        selectOnFocus
+                                       // Only people who can receive email are offered in the list. A
+                                       // saved recipient without one stays a chip, so it can be removed.
                                        options={userOptions}
+                                       filterOptions={filterEmailOptions}
+                                       disabled={recipientsDisabled || Boolean(updatingKeys[automation.key])}
                                        value={selectedOptions}
                                        onChange={(event, value) => handleRecipientsChange(automation, value)}
                                        getOptionLabel={option => option.label}
@@ -294,14 +303,13 @@ const AccountAutomations = () => {
                                              placeholder='Choose team members'
                                              helperText={
                                                 recipientsDisabled
-                                                   ? 'Currently goes to all active users. Choose team members below to limit delivery.'
+                                                   ? 'Currently goes to all active users. Turn off “Send to all” to limit delivery to specific people.'
                                                    : needsRecipients(automation)
                                                    ? undefined
                                                    : 'Only the selected users will receive this automation.'
                                              }
                                           />
                                        )}
-                                       disabled={Boolean(updatingKeys[automation.key])}
                                        noOptionsText='No team members available.'
                                     />
 

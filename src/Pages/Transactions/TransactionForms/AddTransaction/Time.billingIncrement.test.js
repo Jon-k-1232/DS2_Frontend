@@ -44,7 +44,7 @@ test('a submission during a delayed lookup is refused; it posts five-minute hour
    expect(postTransaction).not.toHaveBeenCalled();
 
    await act(async () => pending.forEach(resolve => resolve(fiveMinutes)));
-   expect(screen.getByText(/Total:\s*25\.01/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$25\.01/)).toBeInTheDocument();
    await submit();
    expect(postTransaction).toHaveBeenCalledTimes(1);
    expect(postTransaction).toHaveBeenCalledWith(billed, 9001, 90013);
@@ -67,6 +67,16 @@ test.each([
    expect(postTransaction).toHaveBeenCalledWith(billed, 9001, 90013);
 });
 
+test('unticking Billable shows the value as not billed', async () => {
+   entitiesCall.mockResolvedValue(fiveMinutes);
+   mount();
+   await useFixture();
+   expect(await screen.findByText('Total: $25.01')).toBeInTheDocument();
+   fireEvent.click(screen.getByLabelText('Billable'));
+   expect(screen.getByText('Value: $25.01 (not billed)')).toBeInTheDocument();
+   expect(screen.queryByText(/^Total:/)).not.toBeInTheDocument();
+});
+
 test('choosing one of the five-minute choices prices and posts it', async () => {
    entitiesCall.mockResolvedValue(fiveMinutes);
    mount();
@@ -75,7 +85,7 @@ test('choosing one of the five-minute choices prices and posts it', async () => 
    const options = screen.getAllByRole('option');
    expect(options.map(option => option.textContent.split(' ')[0])).toEqual(['5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', '60']);
    await act(async () => fireEvent.click(screen.getByRole('option', { name: '25 min (0.4167 h)' })));
-   expect(screen.getByText(/Total:\s*62\.51/)).toBeInTheDocument();
+   expect(screen.getByText(/Total:\s*\$62\.51/)).toBeInTheDocument();
    await submit();
    expect(postTransaction).toHaveBeenCalledWith(expect.objectContaining({ entityId: 2, minutes: 25, quantity: 0.4167, totalTransaction: '62.51' }), 9001, 90013);
 });
@@ -97,7 +107,7 @@ test('an elapsed tracker duration is priced and posted at five minutes', async (
       </context.Provider>
    );
    // 5.5 elapsed minutes round up to 10 minutes.
-   expect(await screen.findByText(/Total:\s*25\.01/)).toBeInTheDocument();
+   expect(await screen.findByText(/Total:\s*\$25\.01/)).toBeInTheDocument();
    await submit();
    expect(postTransaction).toHaveBeenCalledWith(expect.objectContaining({ entityId: 2, minutes: 5.5, quantity: 0.1667, totalTransaction: '25.01' }), 9001, 90013);
 });
@@ -119,7 +129,7 @@ test('15.1 tracker minutes show as hours that give them back and post 0.3333 h',
       </context.Provider>
    );
    // 0.3333 h x $150 = $50.00
-   expect(await screen.findByText(/Total:\s*50\.00/)).toBeInTheDocument();
+   expect(await screen.findByText(/Total:\s*\$50\.00/)).toBeInTheDocument();
    const shown = screen.getByLabelText('Time (hours)').value;
    expect(shown).not.toBe('0.25');
    expect(Number(shown).toFixed(4)).toBe('0.2517');

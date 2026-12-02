@@ -52,6 +52,33 @@ describe('HoldReasonBadge', () => {
       expect(screen.queryByText('no_matching_job')).not.toBeInTheDocument();
    });
 
+   // WCAG contrast of the chip's rendered text over its rendered background.
+   const channel = value => { const c = value / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+   const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+   const parse = css => { const [r, g, b, a = 1] = css.match(/[\d.]+/g).map(Number); return { rgb: [r, g, b], alpha: a }; };
+   const contrastOf = () => {
+      const chip = screen.getByTestId('hold-reason-badge');
+      const { color, backgroundColor } = window.getComputedStyle(chip);
+      const background = parse(backgroundColor).rgb;
+      const text = parse(color);
+      const blended = text.rgb.map((value, index) => value * text.alpha + background[index] * (1 - text.alpha));
+      const [light, dark] = [luminance(blended), luminance(background)].sort((a, b) => b - a);
+      return (light + 0.05) / (dark + 0.05);
+   };
+
+   it('the yellow low-confidence badge has dark text that meets 4.5:1 contrast', () => {
+      render(<HoldReasonBadge reason='low_ai_confidence' />);
+      const chip = screen.getByTestId('hold-reason-badge');
+      expect(chip).toHaveStyle({ backgroundColor: '#fbc02d' });
+      expect(window.getComputedStyle(chip).color).not.toBe('white');
+      expect(contrastOf()).toBeGreaterThanOrEqual(4.5);
+   });
+
+   it('the other badges keep white text', () => {
+      render(<HoldReasonBadge reason='no_matching_customer' />);
+      expect(screen.getByTestId('hold-reason-badge')).toHaveStyle({ color: 'white' });
+   });
+
    it('renders the transaction_deleted hold reason', () => {
       render(<HoldReasonBadge reason='transaction_deleted' />);
       expect(screen.getByText('Transaction deleted — review again')).toBeInTheDocument();

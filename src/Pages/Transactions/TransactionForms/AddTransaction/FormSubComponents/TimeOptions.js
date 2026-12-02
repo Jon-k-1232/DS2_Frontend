@@ -24,6 +24,8 @@ const hoursText = (current, minutes) => {
 // `savedActualMinutes` is a saved line's actual duration, when it has one.
 export default function TimeOptions({ customerData, selectedItems, setSelectedItems, billing, savedActualMinutes }) {
    const [, setMinutes] = useState('');
+   // Reported by handleTimeCalculation; shown inline as the time inputs' helper text.
+   const [timeError, setTimeError] = useState('');
    const [hoursInput, setHoursInput] = useState('');
    const [startTime, setStartTime] = useState(dayjs().format());
    const [endTime, setEndTime] = useState(dayjs().format());
@@ -52,7 +54,7 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
       if (selectedItems.minutes && selectedTeamMember) {
          setMinutes(selectedItems.minutes);
          setHoursInput(current => hoursText(current, selectedItems.minutes));
-         handleTimeCalculation(selectedItems.minutes, selectedTeamMember, startTime, endTime, updateSelectedItems, increment);
+         handleTimeCalculation(selectedItems.minutes, selectedTeamMember, startTime, endTime, updateSelectedItems, increment, setTimeError);
       }
       // A saved line has no entered minutes until the user changes its time, so
       // a different increment never reprices it on its own.
@@ -81,10 +83,25 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
       setStartTime(dayjs().format());
       setEndTime(dayjs().format());
       setMinutes(minutesValue);
-      handleTimeCalculation(minutesValue, selectedTeamMember, dayjs().format(), dayjs().format(), updateSelectedItems, increment);
+      handleTimeCalculation(minutesValue, selectedTeamMember, dayjs().format(), dayjs().format(), updateSelectedItems, increment, setTimeError);
    };
    const minuteChoices = billingMinuteChoices(previewIncrement);
-   const chosenMinutes = minuteChoices.includes(Number(selectedItems.minutes)) ? Number(selectedItems.minutes) : '';
+   // A saved line whose time was never touched has no entered minutes: its quick
+   // choice is derived from the duration the hours box shows. Display only; the
+   // saved value changes when the user edits. Actual minutes match exactly; a
+   // line without them matches the choice that bills its saved hours, since
+   // 0.1667 h converts back to 10.002 minutes, not the 10-minute choice.
+   const untouchedSaved = selectedItems.transactionID && selectedItems.minutes === undefined;
+   let chosenMinutes = '';
+   if (untouchedSaved && !Number.isFinite(savedActualMinutes)) {
+      const savedHours = Number(selectedItems.quantity);
+      const match = selectedItems.quantity === '' || selectedItems.quantity == null ? undefined : minuteChoices.find(choice => incrementHours(choice, previewIncrement) === savedHours);
+      if (match !== undefined) chosenMinutes = match;
+   } else {
+      const shownMinutes = untouchedSaved ? savedActualMinutes : selectedItems.minutes;
+      if (minuteChoices.includes(Number(shownMinutes))) chosenMinutes = Number(shownMinutes);
+   }
+   const teamMemberHint = selectedTeamMember ? timeError : 'Select a team member first';
 
    return (
       <Box sx={{ display: 'grid', gap: 2 }}>
@@ -115,7 +132,7 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
             sx={{ width: '100%', maxWidth: 350 }}
             type='number'
             label='Time (hours)'
-            helperText={`Decimal hours from your tracker (e.g. 0.25 = 15 min, 1.05 = 1h 3m). ${incrementPending ? "Loading this business's billing increment…" : `Rounded up to the next ${incrementHours(previewIncrement, previewIncrement)} hour (${previewIncrement}-minute increments).`}`}
+            helperText={teamMemberHint || `Decimal hours from your tracker (e.g. 0.25 = 15 min, 1.05 = 1h 3m). ${incrementPending ? "Loading this business's billing increment…" : `Rounded up to the next ${incrementHours(previewIncrement, previewIncrement)} hour (${previewIncrement}-minute increments).`}`}
             inputProps={{ step: String(billingHoursStep(previewIncrement)), min: '0' }}
             value={hoursInput}
             disabled={!selectedTeamMember}
@@ -133,6 +150,7 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
             variant='standard'
             sx={{ width: '100%', maxWidth: 350 }}
             label='Minutes (quick choice)'
+            helperText={teamMemberHint || undefined}
             value={chosenMinutes}
             disabled={!selectedTeamMember || incrementPending}
             onChange={e => {

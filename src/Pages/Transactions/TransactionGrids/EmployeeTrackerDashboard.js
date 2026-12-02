@@ -8,6 +8,7 @@ import {
    Typography,
    Chip,
    Box,
+   ButtonBase,
    CircularProgress,
    IconButton,
    Tooltip,
@@ -206,6 +207,7 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
    };
 
    const clearFilters = () => {
+      setSearch('');
       setFilterFrom('');
       setFilterTo('');
    };
@@ -257,7 +259,7 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
             </Typography>
             <Tooltip title={isDownloading ? 'Downloading…' : 'Download original tracker file'}>
                <span>
-                  <IconButton size='small' color='primary' disabled={isDownloading} onClick={() => handleDownload(employeeUserId, ts.timesheet_name)}>
+                  <IconButton size='small' color='primary' aria-label={`Download timesheet ${ts.timesheet_name}`} disabled={isDownloading} onClick={() => handleDownload(employeeUserId, ts.timesheet_name)}>
                      {isDownloading ? <CircularProgress size={16} /> : <DownloadIcon fontSize='small' />}
                   </IconButton>
                </span>
@@ -271,14 +273,19 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
       const open = isMonthExpanded(employeeUserId, label, isCurrent);
       return (
          <Box key={label}>
-            <Box
+            <ButtonBase
+               component='div'
+               aria-expanded={open}
                onClick={() => toggleMonth(employeeUserId, label, isCurrent)}
                sx={{
+                  width: '100%',
                   px: 2.5,
                   py: 0.75,
                   display: 'flex',
+                  justifyContent: 'flex-start',
                   alignItems: 'center',
                   gap: 1,
+                  textAlign: 'left',
                   borderBottom: '1px solid',
                   borderColor: 'divider',
                   bgcolor: isCurrent ? 'rgba(25, 118, 210, 0.06)' : 'grey.50',
@@ -305,7 +312,7 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
                   variant='outlined'
                   sx={{ height: 20, fontSize: '0.7rem' }}
                />
-            </Box>
+            </ButtonBase>
             {open && trackers.map(ts => renderTrackerRow(ts, employeeUserId))}
          </Box>
       );
@@ -330,7 +337,7 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
          )}
 
          <Paper variant='outlined' sx={{ borderRadius: 2 }}>
-            <FilterToolbar activeCount={[filterFrom, filterTo].filter(Boolean).length} onClear={clearFilters}>
+            <FilterToolbar activeCount={[search.trim(), filterFrom, filterTo].filter(Boolean).length} onClear={clearFilters}>
                <TextField
                   size='small'
                   placeholder='Search employees…'

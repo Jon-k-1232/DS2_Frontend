@@ -1,9 +1,12 @@
+import { useContext } from 'react';
 import { motion } from 'framer-motion';
 import { Link as RouterLink } from 'react-router-dom';
 import { styled } from '@mui/material/styles';
 import { Box, Button, Typography, Container } from '@mui/material';
 import { MotionContainer, varBounceIn } from '.';
 import Page from '../../Components/Page';
+import { context } from '../../App';
+import { getDefaultLandingRoute } from '../../utils/navigation';
 
 const RootStyle = styled(Page)(({ theme }) => ({
 	display: 'flex',
@@ -14,13 +17,16 @@ const RootStyle = styled(Page)(({ theme }) => ({
 }));
 
 export default function Page404() {
+	// Home is the signed-in user's own landing page; '/' only bounces to the login screen.
+	const accessLevel = useContext(context)?.loggedInUser?.accessLevel;
+	const home = accessLevel ? getDefaultLandingRoute(accessLevel) : '/';
 	return (
 		<RootStyle>
 			<Container>
 				<MotionContainer initial='initial' open>
 					<Box sx={{ maxWidth: 480, margin: 'auto', textAlign: 'center' }}>
 						<motion.div variants={varBounceIn}>
-							<Typography variant='h3' paragraph>
+							<Typography variant='h3' component='h1' paragraph sx={{ color: 'text.primary' }}>
 								Sorry, page not found!
 							</Typography>
 						</motion.div>
@@ -29,10 +35,10 @@ export default function Page404() {
 						</Typography>
 
 						<motion.div variants={varBounceIn}>
-							<Box component='img' src='/static/illustrations/illustration_404.svg' sx={{ height: 260, mx: 'auto', my: { xs: 5, sm: 10 } }} />
+							<Box component='img' alt='' src='/static/illustrations/illustration_404.svg' sx={{ height: 260, mx: 'auto', my: { xs: 5, sm: 10 } }} />
 						</motion.div>
 
-						<Button to='/' size='large' variant='contained' component={RouterLink}>
+						<Button to={home} size='large' variant='contained' component={RouterLink}>
 							Go to Home
 						</Button>
 					</Box>

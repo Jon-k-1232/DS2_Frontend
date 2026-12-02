@@ -4,7 +4,7 @@ import NewCustomer from '../CustomerForms/AddCustomer/NewCustomer';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { fetchCustomers } from '../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../App';
 import LoadError from '../../../Components/LoadError';
@@ -14,17 +14,32 @@ const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 
 // The header's add action. The form opens in a dialog and stays open until it is closed.
+// Each opening is its own session with a fresh form. The close callback given to the
+// form closes only the session that received it, so a save still pending from an
+// earlier, cancelled opening cannot close (and discard) a later one.
 function AddClientAction({ children }) {
    const titleId = useId();
    const [open, setOpen] = useState(false);
+   const [session, setSession] = useState(0);
+   const sessionRef = useRef(0);
+   const openDialog = () => {
+      sessionRef.current += 1;
+      setSession(sessionRef.current);
+      setOpen(true);
+   };
+   const closeSession = id => () => {
+      if (sessionRef.current === id) setOpen(false);
+   };
    return (
       <>
-         <Button size='small' variant='contained' startIcon={<AddIcon />} onClick={() => setOpen(true)}>
+         <Button size='small' variant='contained' startIcon={<AddIcon />} onClick={openDialog}>
             Add client
          </Button>
          <Dialog aria-labelledby={titleId} maxWidth='md' fullWidth open={open} onClose={() => setOpen(false)}>
-            <DialogTitle id={titleId}>New Client</DialogTitle>
-            <DialogContent>{children}</DialogContent>
+            <DialogTitle id={titleId}>Add client</DialogTitle>
+            <DialogContent>
+               <Fragment key={session}>{typeof children === 'function' ? children(closeSession(session)) : children}</Fragment>
+            </DialogContent>
             <DialogActions>
                <Button onClick={() => setOpen(false)}>Cancel</Button>
             </DialogActions>
@@ -42,6 +57,7 @@ export default function Customers({ customerData, setCustomerData }) {
    const [searchInput, setSearchInput] = useState('');
    const [searchTerm, setSearchTerm] = useState('');
    const [loadFailed, setLoadFailed] = useState(false);
+   const [savedTick, setSavedTick] = useState(0);
 
    // Request counter: a page fetch resolving after a newer one must be dropped.
    // Typing that has not been committed by the debounce sends no replacement
@@ -130,10 +146,13 @@ export default function Customers({ customerData, setCustomerData }) {
 
    // Reference-directory patches invalidate this query; a directory is never
    // a grid page, and a save cannot replace a filtered/paged table with it.
+   // A saved client also lands here (savedTick): when its response patched the
+   // directory the revision moves in the same commit, so the two triggers are
+   // one effect run and one read; when it did not, savedTick alone refreshes.
    useEffect(()=>{
-      if(initializedRef.current && customerData?.customersList?.activeCustomerData?.revision)fetchPageData();
+      if(initializedRef.current && (customerData?.customersList?.activeCustomerData?.revision || savedTick))fetchPageData();
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   },[customerData?.customersList?.activeCustomerData?.revision]);
+   },[customerData?.customersList?.activeCustomerData?.revision, savedTick]);
 
    const fetchPageData = async (page = paginationModel.page + 1, pageSize = paginationModel.pageSize, searchValue = searchTerm) => {
       if (!accountID || !userID || !token) return;
@@ -204,7 +223,18 @@ export default function Customers({ customerData, setCustomerData }) {
             subtitle={clientCount}
             actions={
                <AddClientAction>
-                  <NewCustomer customerData={customerData} setCustomerData={data => setCustomerData(data)} />
+                  {close => (
+                     <NewCustomer
+                        customerData={customerData}
+                        setCustomerData={data => setCustomerData(data)}
+                        onSuccess={() => {
+                           close();
+                           // The refresh effect reads the grid's current page and
+                           // search, even when the save resolves long after its form rendered.
+                           setSavedTick(tick => tick + 1);
+                        }}
+                     />
+                  )}
                </AddClientAction>
             }
          />
