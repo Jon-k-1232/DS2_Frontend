@@ -20,7 +20,7 @@ const businesses=[{billing_entity_id:1,name:'Tax',active:true},{billing_entity_i
 const mount=(child,role='admin',path='/')=>render(<MemoryRouter initialEntries={[path]}><context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:role}}}>{child}</context.Provider></MemoryRouter>);
 // Review also waits for the business name.
 const ready=async(amount='1000')=>{mount(<ReceivePaymentPage customerData={data}/>);fireEvent.change(screen.getByLabelText('Client'),{target:{value:'7'}});fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'1'}});await screen.findByLabelText('Apply to INV-1');fireEvent.change(screen.getByLabelText('Amount received'),{target:{value:amount}});fireEvent.change(screen.getByLabelText('Check / payment reference'),{target:{value:'CHECK-123'}});await waitFor(()=>expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled());};
-beforeEach(()=>{jest.clearAllMocks();Object.defineProperty(window,'crypto',{configurable:true,value:{randomUUID:()=> '10000000-0000-4000-8000-000000000001'}});entitiesCall.mockResolvedValue({entities:businesses});receiptCall.mockImplementation(async(path,method)=>method==='post'?{receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}:{obligations,ledgerFingerprint:'v1',receipts:[],totalCount:0});});
+beforeEach(()=>{jest.clearAllMocks();let uuids=0;Object.defineProperty(window,'crypto',{configurable:true,value:{randomUUID:()=>`10000000-0000-4000-8000-${String(++uuids).padStart(12,'0')}`}});entitiesCall.mockResolvedValue({entities:businesses});receiptCall.mockImplementation(async(path,method)=>method==='post'?{receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}:{obligations,ledgerFingerprint:'v1',receipts:[],totalCount:0});});
 test('allocates integer cents oldest first and leaves excess out of invoice applications',()=>{expect(allocateOldest(obligations,100000)).toEqual({'1':'300.00','2':'450.00','3':'250.00'});expect(allocateOldest(obligations,150000)).toEqual({'1':'300.00','2':'450.00','3':'400.00'});});
 test('reviews one check and blocks double click during an outstanding save',async()=>{
  await ready();let resolve;receiptCall.mockImplementation((path,method)=>method==='post'?new Promise(r=>{resolve=r;}):Promise.resolve({obligations,ledgerFingerprint:'v1'}));
@@ -38,7 +38,41 @@ test('a lost connection keeps the confirmation open and Record payment retries o
  fireEvent.click(within(dialog).getByRole('button',{name:'Record payment'}));
  expect(await screen.findByRole('link',{name:'View receipt'})).toHaveAttribute('href','/payments/receipts/9');
  const posts=receiptCall.mock.calls.filter(c=>c[1]==='post');
- expect(posts).toHaveLength(2);expect(posts[1][3]).toBe(posts[0][3]);
+ expect(posts).toHaveLength(2);expect(posts[0][3]).toBe('10000000-0000-4000-8000-000000000001');expect(posts[1][3]).toBe(posts[0][3]);
+});
+const failFirstPost=async error=>{
+ await ready();
+ receiptCall.mockImplementation((path,method)=>method==='post'?Promise.reject(error):Promise.resolve({obligations,ledgerFingerprint:'v1'}));
+ fireEvent.click(screen.getByRole('button',{name:'Review payment'}));fireEvent.click(screen.getByRole('button',{name:'Record payment'}));
+};
+const axiosError=(message,status)=>Object.assign(new Error(message),{isAxiosError:true,response:{status}});
+test('a server 503 keeps the confirmation open and Record payment retries with the first key',async()=>{
+ await failFirstPost(axiosError('Service Unavailable',503));
+ const dialog=await screen.findByRole('dialog',{name:'Confirm received payment'});
+ expect(await within(dialog).findByText(/Service Unavailable/)).toBeVisible();
+ receiptCall.mockImplementation((path,method)=>method==='post'?Promise.resolve({receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}):Promise.resolve({obligations,ledgerFingerprint:'v1'}));
+ fireEvent.click(within(dialog).getByRole('button',{name:'Record payment'}));
+ await screen.findByRole('link',{name:'View receipt'});
+ const posts=receiptCall.mock.calls.filter(c=>c[1]==='post');
+ expect(posts).toHaveLength(2);expect(posts[0][3]).toBe('10000000-0000-4000-8000-000000000001');expect(posts[1][3]).toBe(posts[0][3]);
+});
+test('a 409 closes the confirmation and Review payment stays disabled until the open invoices are refreshed',async()=>{
+ await failFirstPost(axiosError('The open invoices changed.',409));
+ expect(await screen.findByRole('button',{name:'Refresh open invoices'})).toBeVisible();
+ expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+ expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();
+ expect(screen.queryByText(/will not be recorded twice/)).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Refresh open invoices'}));
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled());
+});
+test('cancelling after a retryable failure warns the payment may already be recorded',async()=>{
+ await failFirstPost(axiosError('Network Error'));
+ const dialog=await screen.findByRole('dialog',{name:'Confirm received payment'});
+ await within(dialog).findByText(/will not be recorded twice/);
+ fireEvent.click(within(dialog).getByRole('button',{name:'Cancel'}));
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+ expect(screen.getByText(/may already have been recorded.*Payment receipts/)).toBeVisible();
+ expect(screen.getByRole('button',{name:'Refresh open invoices'})).toBeVisible();
 });
 test('shows the oldest-first allocation and the $350 remainder in the receipt summary',async()=>{
  await ready('1500');
