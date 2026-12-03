@@ -45,9 +45,15 @@ async function closeForm(page) {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 // Wait for the register search or the MUI quick filter used by older catalogs.
+// GridToolbarQuickFilter (CustomToolbar) puts aria-label="Search" on the
+// TextField's wrapper <div>, which has no role, so that label is not used. The
+// <input type="search"> is named by its placeholder, MUI's
+// toolbarQuickFilterPlaceholder 'Search…' (with the single ellipsis character).
+// It renders inside the DataGrid root (role=grid), so the match is scoped there.
 async function fillQuickFilter(page, value) {
   const registerSearch = page.getByRole('group', { name: 'Filters', exact: true }).getByRole('textbox', { name: /^(Search |Find recurring plan$)/i });
-  await registerSearch.or(page.getByRole('searchbox', { name: 'Search', exact: true })).first().fill(value);
+  const gridQuickFilter = page.getByRole('grid').getByRole('searchbox', { name: 'Search…', exact: true });
+  await registerSearch.or(gridQuickFilter).first().fill(value);
 }
 async function createCustomer(page, prefix) {
   const name = `${prefix} Mary Ann Van Buren`;
@@ -64,7 +70,15 @@ async function createCustomer(page, prefix) {
   return { name, id: customer.customer_id, prefix };
 }
 // entityId: file under this billing business instead of the form's own choice.
-const chooseBusiness = async (dialog, entityId) => { if (entityId) await dialog.getByRole('combobox',{name:/Billing business/}).selectOption(String(entityId)); };
+// Without one, wait for that choice: EntityPicker fetches /billing-entities on
+// mount and only then auto-selects the default business, so saving earlier is
+// refused with "Choose a billing business." (Bug D). The picker renders at once,
+// even while loading, so count() tells whether this dialog has one at all.
+const chooseBusiness = async (dialog, entityId) => {
+  const picker = dialog.getByRole('combobox',{name:/Billing business/});
+  if (entityId) await picker.selectOption(String(entityId));
+  else if (await picker.count()) await expect(picker).not.toHaveValue('');
+};
 async function createJob(page, customer, {entityId} = {}) {
   const d = await openForm(page, routes.jobs, 'Add client job');
   await choose(page,d,'Select client',customer.name);

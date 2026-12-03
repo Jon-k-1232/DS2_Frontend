@@ -14,15 +14,19 @@ export default function EntityPicker({value,onChange,all=false,autoSelect=!all,h
  const {loggedInUser}=useContext(context);const accountId=loggedInUser?.accountID;
  const [entities,setEntities]=useState([]),[error,setError]=useState('');
  const [retryCount,setRetryCount]=useState(0);
+ // Async states are visible: until the list arrives the blank choice says so and the field is aria-busy.
+ const [loaded,setLoaded]=useState(false);
  useEffect(()=>{
     let live=true;
     setEntities([]);
     setError('');
+    setLoaded(false);
     onDefaultIdChange?.(null);
     entitiesCall().then(data=>{
        if(!live)return;
        const businesses=data.entities || [];
        setEntities(businesses);
+       setLoaded(true);
        onDefaultIdChange?.(businesses.find(business=>business.is_default)?.billing_entity_id ?? null);
     }).catch(e=>{
        if(live)setError(entityError(e));
@@ -35,7 +39,8 @@ export default function EntityPicker({value,onChange,all=false,autoSelect=!all,h
  const change=e=>choose(e.target.value?Number(e.target.value):null);
  const custom=renderControl?.({entities,choose});
  const sizing=toolbar?{width:260,maxWidth:'100%'}:compact?{width:280,maxWidth:'100%'}:{minWidth:220};
- return <Box sx={sizing}>{error && <LoadError message={error} onRetry={()=>setRetryCount(count=>count+1)}/>}{custom || <TextField select SelectProps={{native:true}} fullWidth size='small' label={label} value={value || ''} onChange={change} disabled={disabled || !entities.length} required={!all && !compact} InputLabelProps={{shrink:true}} helperText={helperText || (compact || toolbar?undefined:all?'Balances are kept separately for each business.':disabled?'This record keeps its original business.':'Choose the business receiving this work or payment.')}>
- {!compact && <option value=''>{all?'All businesses':'Choose a business'}</option>}{entities.filter(e=>allowInactive || e.active || Number(e.billing_entity_id)===Number(value)).map(e=><option key={e.billing_entity_id} value={e.billing_entity_id} disabled={!e.active && !allowInactive}>{e.name}{e.active?'':' (inactive)'}</option>)}
+ const loading=!loaded && !error;
+ return <Box sx={sizing}>{error && <LoadError message={error} onRetry={()=>setRetryCount(count=>count+1)}/>}{custom || <TextField select SelectProps={{native:true}} fullWidth size='small' label={label} value={value || ''} onChange={change} disabled={disabled || !entities.length} aria-busy={loading} required={!all && !compact} InputLabelProps={{shrink:true}} helperText={helperText || (compact || toolbar?undefined:all?'Balances are kept separately for each business.':disabled?'This record keeps its original business.':'Choose the business receiving this work or payment.')}>
+ {!compact && <option value=''>{loading?'Loading businesses…':all?'All businesses':'Choose a business'}</option>}{entities.filter(e=>allowInactive || e.active || Number(e.billing_entity_id)===Number(value)).map(e=><option key={e.billing_entity_id} value={e.billing_entity_id} disabled={!e.active && !allowInactive}>{e.name}{e.active?'':' (inactive)'}</option>)}
  </TextField>}</Box>;
 }

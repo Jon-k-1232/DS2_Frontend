@@ -56,6 +56,53 @@ it('does not call a failed read "No printed records", and Retry reloads the same
  expect(calls.fetchPrintedRecords).toHaveBeenLastCalledWith({accountID:1,userID:2,customerID:7},0);
 });
 it('ignores a slower response for a previous customer',async()=>{let finish;calls.fetchAuditRecord.mockImplementationOnce(()=>new Promise(r=>{finish=r;}));const result=render(view());result.rerender(view('Admin',8));await screen.findByText('Saved database records');await act(async()=>finish({...history,methodology:'Wrong client'}));expect(screen.queryByText('Wrong client')).not.toBeInTheDocument();});
+it('keeps the history pager and balances for an empty filtered month, while reloading and after reset',async()=>{
+ const empty={...history,entries:[],total:0};let finishReset;
+ calls.fetchAuditRecord.mockImplementation((ids,filter)=>{
+  if(filter.startDate==='1999-08-31')return Promise.resolve(empty);
+  if(!filter.startDate && filter.offset===0 && calls.fetchAuditRecord.mock.calls.length>3)return new Promise(r=>{finishReset=r;});
+  return Promise.resolve(history);
+ });
+ render(view());await screen.findByRole('table',{name:'Account history'});
+ const previous=()=>screen.getByRole('button',{name:'Previous history'}),next=()=>screen.getByRole('button',{name:'Next history'});
+ expect(previous()).toBeDisabled();expect(screen.getByText('1–25 of 26')).toBeInTheDocument();
+ await waitFor(()=>expect(next()).not.toBeDisabled());fireEvent.click(next());
+ await waitFor(()=>expect(previous()).not.toBeDisabled());expect(screen.getByText('26–26 of 26')).toBeInTheDocument();
+ // An empty month from page 2: the empty state, a disabled pager at 0 of 0 and the balances stay on screen.
+ fireEvent.change(screen.getByLabelText('From'),{target:{value:'1999-08-31'}});fireEvent.change(screen.getByLabelText('Through'),{target:{value:'1999-09-01'}});fireEvent.click(screen.getByText('Apply dates'));
+ expect(await screen.findByText('No history in this date range.')).toBeInTheDocument();
+ await waitFor(()=>expect(screen.queryByLabelText('Refreshing audit record')).not.toBeInTheDocument());
+ expect(calls.fetchAuditRecord).toHaveBeenLastCalledWith(expect.any(Object),{startDate:'1999-08-31',endDate:'1999-09-01',offset:0,limit:25});
+ expect(screen.queryByRole('table',{name:'Account history'})).not.toBeInTheDocument();
+ expect(previous()).toBeDisabled();expect(next()).toBeDisabled();expect(screen.getByText('0–0 of 0')).toBeInTheDocument();
+ expect(screen.getByText(/Opening \$10.00 · Closing \$30.00 · Current \$30.00/)).toBeInTheDocument();
+ // Reset: while the first page reloads the pager stays visible and disabled.
+ fireEvent.change(screen.getByLabelText('From'),{target:{value:''}});fireEvent.change(screen.getByLabelText('Through'),{target:{value:''}});fireEvent.click(screen.getByText('Apply dates'));
+ expect(await screen.findByLabelText('Refreshing audit record')).toBeInTheDocument();
+ expect(previous()).toBeDisabled();expect(next()).toBeDisabled();
+ expect(screen.getByText(/Current \$30.00/)).toBeInTheDocument();
+ await act(async()=>finishReset(history));
+ expect(await screen.findByRole('table',{name:'Account history'})).toBeInTheDocument();
+ expect(screen.queryByText('No history in this date range.')).not.toBeInTheDocument();
+ expect(calls.fetchAuditRecord).toHaveBeenLastCalledWith(expect.any(Object),{startDate:'',endDate:'',offset:0,limit:25});
+ expect(previous()).toBeDisabled();expect(next()).not.toBeDisabled();expect(screen.getByText('1–25 of 26')).toBeInTheDocument();
+});
+it('keeps the range of the page on screen until the next page arrives',async()=>{
+ const pageTwo={...history,entries:[{...history.entries[0],id:2,presentation:{...history.entries[0].presentation,description:'Page two entry'}}]};let finishPageTwo;
+ calls.fetchAuditRecord.mockImplementation((ids,filter)=>filter.offset===25?new Promise(r=>{finishPageTwo=r;}):Promise.resolve(history));
+ render(view());await screen.findByRole('table',{name:'Account history'});
+ const next=()=>screen.getByRole('button',{name:'Next history'});
+ await waitFor(()=>expect(next()).not.toBeDisabled());fireEvent.click(next());
+ expect(await screen.findByLabelText('Refreshing audit record')).toBeInTheDocument();
+ expect(calls.fetchAuditRecord).toHaveBeenLastCalledWith(expect.any(Object),{startDate:'',endDate:'',offset:25,limit:25});
+ expect(screen.getByText('1–25 of 26')).toBeInTheDocument();expect(screen.queryByText('26–26 of 26')).not.toBeInTheDocument();
+ expect(screen.getByText('Work changed - Form 1040: 1 h x $30.00')).toBeInTheDocument();expect(screen.queryByText('Page two entry')).not.toBeInTheDocument();
+ expect(screen.getByRole('button',{name:'Previous history'})).toBeDisabled();expect(next()).toBeDisabled();
+ await act(async()=>finishPageTwo(pageTwo));
+ expect(await screen.findByText('Page two entry')).toBeInTheDocument();
+ expect(screen.getByText('26–26 of 26')).toBeInTheDocument();expect(screen.queryByText('1–25 of 26')).not.toBeInTheDocument();
+ expect(screen.getByRole('button',{name:'Previous history'})).not.toBeDisabled();expect(next()).toBeDisabled();
+});
 it('renders empty and reconstructed history honestly',async()=>{calls.fetchAuditRecord.mockResolvedValue({...history,entries:[],total:0});calls.fetchPrintedRecords.mockResolvedValue({records:[],total:0});const result=render(view());expect(await screen.findByText('No history in this date range.')).toBeInTheDocument();expect(screen.getByText('No printed records.')).toBeInTheDocument();result.unmount();calls.fetchAuditRecord.mockResolvedValue({...history,entries:[{...history.entries[0],reconstructed:true}]});render(view());expect(await screen.findByText('Reconstructed from existing records, before audit logging began')).toBeInTheDocument();});
 
 it('offers full evidence printing and shows type without exposing raw fields or payloads',async()=>{

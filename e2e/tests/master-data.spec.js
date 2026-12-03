@@ -142,8 +142,10 @@ test.describe('Job Types: edit', () => {
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: typeName }).click();
     await expect(page).toHaveURL(/settings\/job-types\/\d+\/edit$/);
-    await expect(page.getByLabel('Job description', { exact: true })).toHaveValue(typeName);
-    await page.getByLabel('Job description', { exact: true }).fill(renamed);
+    // The edit page also shows the read-only "Job type details" card, whose
+    // <dd> is labelled "Job description" too — target the editable textbox.
+    await expect(page.getByRole('textbox', { name: 'Job description', exact: true })).toHaveValue(typeName);
+    await page.getByRole('textbox', { name: 'Job description', exact: true }).fill(renamed);
     await submit(page, page, '/jobTypes/updateJobType/', 'Save job type');
     await expect(page).toHaveURL(/settings\/job-types$/);
     await fillQuickFilter(page, prefix);

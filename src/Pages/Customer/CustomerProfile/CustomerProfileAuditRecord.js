@@ -22,6 +22,8 @@ export default function CustomerProfileAuditRecord({profileData}) {
    const [filter,setFilter]=useState({startDate:'',endDate:'',offset:0,limit:25});
    const [result,setResult]=useState(null),[printed,setPrinted]=useState({records:[],total:0});
    const data=result?.ids===ids ? result.history : null;
+   // The offset of the page on screen; filter.offset is the page requested, which may still be loading.
+   const shownOffset=result?.offset ?? 0;
    const [recordOffset,setRecordOffset]=useState(0),[refresh,setRefresh]=useState(0);
    const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[verification,setVerification]=useState('');
    const [loadError,setLoadError]=useState('');
@@ -29,8 +31,9 @@ export default function CustomerProfileAuditRecord({profileData}) {
       let active=true;
       if(!allowed || !customerID)return undefined;
       setLoading(true);setError('');setLoadError('');
+      const offset=filter.offset;
       Promise.all([fetchAuditRecord(ids,filter),fetchPrintedRecords(ids,recordOffset)])
-         .then(([history,records])=>{if(active){setResult({history,ids});setPrinted(records);}})
+         .then(([history,records])=>{if(active){setResult({history,ids,offset});setPrinted(records);}})
          .catch(e=>{if(active){setResult(null);setLoadError(e.response?.data?.message || e.message || 'Unable to load Audit Record.');}})
          .finally(()=>{if(active)setLoading(false);});
       return ()=>{active=false;};
@@ -86,8 +89,9 @@ export default function CustomerProfileAuditRecord({profileData}) {
                <TableCell align='right' sx={{whiteSpace:'nowrap'}}>{entry.presentation.retainer}</TableCell>
             </TableRow>)}
          </TableBody></Table></Paper>
-         <Stack direction='row' spacing={1} alignItems='center'><Button variant='outlined' disabled={!filter.offset || loading} onClick={()=>setFilter({...filter,offset:filter.offset-25})}>Previous history</Button><Typography>{data.total?filter.offset+1:0}–{Math.min(filter.offset+25,data.total)} of {data.total}</Typography><Button variant='outlined' disabled={filter.offset+25>=data.total || loading} onClick={()=>setFilter({...filter,offset:filter.offset+25})}>Next history</Button></Stack>
          </>}
+         {/* Shown with an empty range too, so the page position stays visible. */}
+         <Stack direction='row' spacing={1} alignItems='center'><Button variant='outlined' disabled={!shownOffset || loading} onClick={()=>setFilter({...filter,offset:shownOffset-25})}>Previous history</Button><Typography>{data.total?shownOffset+1:0}–{Math.min(shownOffset+25,data.total)} of {data.total}</Typography><Button variant='outlined' disabled={shownOffset+25>=data.total || loading} onClick={()=>setFilter({...filter,offset:shownOffset+25})}>Next history</Button></Stack>
       </>}
       <Typography variant='h6'>Printed records</Typography>
       <Typography variant='body2'>To confirm a document is authentic and unchanged, give the firm its record ID; the firm's system recomputes the SHA-256 digest and checks it against the stored original and the audit chain. The firm can reopen the exact stored document using this ID.</Typography>
