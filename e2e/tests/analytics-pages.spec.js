@@ -23,8 +23,8 @@ test.describe('Analytics CSV export (account 1, read-only)', () => {
       await authenticate(context, 'admin');
       const page = await context.newPage();
       await page.goto('http://localhost:3003/reports/client-rates');
-      await expect(page.getByRole('heading', { name: 'Unauthorized', exact: true })).toBeVisible();
-      await expect(page.getByText('This page is restricted to super admins.', { exact: true })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: 'Only super admins can open this page.' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Back to home', exact: true })).toBeVisible();
     } finally {
       await context.close();
     }
@@ -32,7 +32,7 @@ test.describe('Analytics CSV export (account 1, read-only)', () => {
 
   test('Client Rates CSV button downloads a file', async ({ page }) => {
     await page.goto('/reports/client-rates');
-    await expect(page.getByRole('heading', { name: 'Client Rates', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Client rates', exact: true })).toBeVisible();
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'CSV', exact: true }).click();
     const download = await downloadPromise;
@@ -42,7 +42,7 @@ test.describe('Analytics CSV export (account 1, read-only)', () => {
 
   test('Time Allocation CSV button downloads a file', async ({ page }) => {
     await page.goto('/reports/time-allocation');
-    await expect(page.getByRole('heading', { name: 'Time Allocation', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Time allocation', exact: true })).toBeVisible();
     const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: 'CSV', exact: true }).click();
     const download = await downloadPromise;

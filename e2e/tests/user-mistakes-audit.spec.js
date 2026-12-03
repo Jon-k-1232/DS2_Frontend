@@ -114,7 +114,7 @@ test('employee refused all manager pages and every Audit Record operation withou
   const employee=await browser.newContext(); await authenticate(employee,'employee'); const p=await employee.newPage();
   try {
     for(const route of [routes.customers,routes.transactions,routes.payments,routes.writeoffs,routes.retainers,routes.createInvoice,'/work/duplicates',url(c)]) {
-      await p.goto('http://localhost:3003'+route); await expect(p.getByRole('heading',{name:'Unauthorized',exact:true})).toBeVisible();
+      await p.goto('http://localhost:3003'+route); await expect(p.getByRole('alert').filter({hasText:'Only managers, admins and super admins can open this page.'})).toBeVisible();
     }
     const base=api(c).replace('/90013','/90011');
     for(const suffix of ['','/verify','/records','/records/00000000-0000-4000-8000-000000000000/pdf','/records/00000000-0000-4000-8000-000000000000/verify','/records/00000000-0000-4000-8000-000000000000/evidence']) {

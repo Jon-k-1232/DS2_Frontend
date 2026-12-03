@@ -9,9 +9,9 @@ test.afterAll(() => {
 });
 for (const [name, route, ready] of [
  ['Create invoices','/billing/create', 'Create invoices'],
- ['Enter time','/work/entries?entry=time', 'Select Transaction Date'],
+ ['Enter time','/work/entries?entry=time', 'Select date'],
  ['Receive payment','/payments/receive', 'Receive payment'],
- ['Jobs','/work/jobs','Jobs']
+ ['Jobs','/work/jobs','Client jobs']
 ]) test(`account-scale ${name} loads`, async ({page,context}) => {
   await authenticate(context, 'readonly');
   const calls=[];

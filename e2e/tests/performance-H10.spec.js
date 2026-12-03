@@ -13,17 +13,19 @@ async function setup(page,context){
  });
  await page.goto('/work/jobs');await page.waitForLoadState('networkidle');
 }
-async function leave(page){await page.locator('a[href="/work/jobs"]').first().click();await expect(page.getByText('Jobs',{exact:true}).first()).toBeVisible();await page.waitForLoadState('networkidle');}
+async function leave(page){await page.locator('a[href="/work/jobs"]').first().click();await expect(page.getByRole('heading',{name:'Client jobs',exact:true}).first()).toBeVisible();await page.waitForLoadState('networkidle');}
 const ready={
  create:async page=>{await expect(page.getByRole('heading',{name:'Create invoices',exact:true})).toBeVisible();await expect(page.getByRole('grid').locator('[role="row"][data-id]').first()).toBeVisible();},
  ar:async page=>{await expect(page.getByRole('heading',{name:'Accounts receivable',exact:true})).toBeVisible();await expect(page.locator('tbody tr').first()).toContainText(/\$[\d,]+\.\d{2}/);},
- audit:async page=>{await expect(page.getByRole('heading',{name:'Account Audit',exact:true})).toBeVisible();await expect(page.locator('tbody tr').first()).toContainText(/\$[\d,]+\.\d{2}/);},
+ audit:async page=>{await expect(page.getByRole('heading',{name:'Account audit',exact:true})).toBeVisible();await expect(page.locator('tbody tr').first()).toContainText(/\$[\d,]+\.\d{2}/);},
  billingPerformance:page=>expect(page.getByText(/^Cost basis:/)).toBeVisible(),
  clientRates:page=>expect(page.getByRole('grid').locator('[role="row"][data-id]').first()).toBeVisible(),
- timeAllocation:page=>expect(page.getByText('Total Hours',{exact:true}).first()).toBeVisible(),
- wipAging:page=>expect(page.getByText('Total Unbilled',{exact:true}).first()).toBeVisible(),
+ // With effort data the page summary's "Total hours" is the effort total (includes unposted time); the posted
+ // total sits under "Posted work and billing". Without effort data the posted tile is the only "Total hours" tile.
+ timeAllocation:(page,body)=>expect((body.timeAllocation?.effort?page.getByRole('region',{name:'Posted work and billing',exact:true}):page).getByRole('group',{name:'Total hours',exact:true})).toBeVisible(),
+ wipAging:page=>expect(page.getByText('Total unbilled',{exact:true}).first()).toBeVisible(),
  jobBudgets:page=>expect(page.getByText(/No jobs have an agreed amount yet/)).toBeVisible(),
- taxSeasonCapacity:page=>expect(page.getByText(`Total Hours ${new Date().getFullYear()}`,{exact:true}).first()).toBeVisible()
+ taxSeasonCapacity:page=>expect(page.getByText(`Total hours ${new Date().getFullYear()}`,{exact:true}).first()).toBeVisible()
 };
 for(const [name,route,endpoint,budget] of [
  ['create','/billing/create','/invoices/createInvoice/AccountsWithBalance/1/21',1000],
@@ -38,7 +40,7 @@ for(const [name,route,endpoint,budget] of [
   if(!await link.isVisible())await page.getByRole('button',{name:route.startsWith('/reports/')?'Reports':route.startsWith('/receivables/')?'Receivables':'Billing',exact:true}).click();
   const start=Date.now();await link.click();
   const r=await response;expect(r.ok()).toBeTruthy();const body=await r.json();expect(body.status).toBe(200);
-  await ready[name](page);const firstRowsMs=Date.now()-start;
+  await ready[name](page,body);const firstRowsMs=Date.now()-start;
   if(name==='create')await expect(page.getByRole('button',{name:'Create CSV',exact:true})).toBeEnabled();
   const allReadyMs=Date.now()-start;
   await expect(page.locator('[role="alert"].MuiAlert-standardError')).toHaveCount(0);

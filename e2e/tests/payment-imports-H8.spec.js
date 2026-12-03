@@ -1,6 +1,10 @@
 const {test,expect}=require('../lib/fixtures');
 const {rows}=require('../lib/db');
 const audit=()=>rows('SELECT count(*)::int AS events,max(event_id)::text AS last FROM audit_events WHERE account_id=9001');
+// 'New payments' and 'All payments' carry a count badge (max 999, shown as '999+') when the count is positive.
+const escape=text=>text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const tabName=label=>['New payments','All payments'].includes(label)?new RegExp(`^${escape(label)}(\\s*\\d+\\+?)?$`):label;
+const tabByName=(page,label)=>page.getByRole('tab',{name:tabName(label),exact:true});
 for(const [tab,status,message] of [
  ['New payments','new','No new payments to review. Use Upload to add a payment file.'],
  ['Processed','processed','No processed payments for this month. Choose another month to see earlier payments.'],
@@ -11,10 +15,10 @@ for(const [tab,status,message] of [
   if(new URL(route.request().url()).searchParams.get('status')!==status)return route.continue();
   return failed?route.fulfill({status:503,json:{status:503,message:'Synthetic unavailable list'}}):route.fulfill({json:{status:200,payments:[],pagination:{totalItems:0}}});
  });
- await page.goto('/payments/imports');if(status!=='new')await page.getByRole('tab',{name:tab,exact:true}).click();
+ await page.goto('/payments/imports');if(status!=='new')await tabByName(page,tab).click();
  await expect(page.getByRole('alert')).toContainText('Payments could not be loaded. Reload the list to try again.');
  await expect(page.getByRole('grid')).toHaveCount(0);await expect(page.getByText(message,{exact:true})).toHaveCount(0);
- expect(audit()).toEqual(before);failed=false;await page.getByRole('button',{name:'Reload payments',exact:true}).click();
+ expect(audit()).toEqual(before);failed=false;await page.getByRole('alert').filter({hasText:'Payments could not be loaded. Reload the list to try again.'}).getByRole('button',{name:'Retry',exact:true}).click();
  await expect(page.getByText(message,{exact:true})).toBeVisible();
  await expect(page.getByRole('columnheader',{name:'Name on payment',exact:true})).toBeVisible();
  await expect(page.getByRole('columnheader',{name:'Matched client',exact:true})).toBeVisible();
@@ -26,7 +30,7 @@ test('payment imports Upload tab can be reached and opened on a 320 px screen',a
  await page.setViewportSize({width:320,height:700});
  await page.route('**/pending-payments/counts/**',route=>route.fulfill({json:{status:200,counts:{newPayments:999,all:999}}}));
  await page.goto('/payments/imports');
- await expect(page.getByRole('tab',{name:/All payments/})).toContainText('999');
+ await expect(tabByName(page,'All payments')).toContainText('999');
  const upload=page.getByRole('tab',{name:'Upload',exact:true});
  // Scroll with the on-screen arrow, as a user would, until the whole tab is inside the tab strip.
  const strip=page.getByRole('tablist',{name:'Pending payments tabs'}).locator('..');
@@ -37,7 +41,7 @@ test('payment imports Upload tab can be reached and opened on a 320 px screen',a
  await expect.poll(hidden).toBeLessThanOrEqual(1);
  await upload.click();
  await expect(upload).toHaveAttribute('aria-selected','true');
- await expect(page.getByText('Upload Payment Documents',{exact:true})).toBeVisible();
+ await expect(page.getByText('Upload payment documents',{exact:true})).toBeVisible();
  expect(audit()).toEqual(before);
 });
 test('payment imports keep the selected month when an earlier request finishes last',async({page})=>{
@@ -65,7 +69,7 @@ test('payment imports preserve page two while its rows load',async({page})=>{
   const payments=second?[{payment_id:2147483101,customer_name:'Second page payer'}]:Array.from({length:20},(_,i)=>({payment_id:2147483001+i,customer_name:'First page payer '+i}));
   await route.fulfill({json:{status:200,payments,pagination:{totalItems:21}}});
  });
- await page.goto('/payments/imports');await page.getByRole('tab',{name:'All payments',exact:true}).click();await expect(page.getByText('First page payer 0',{exact:true})).toBeVisible();
+ await page.goto('/payments/imports');await tabByName(page,'All payments').click();await expect(page.getByText('First page payer 0',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Go to next page',exact:true}).click();await started;releaseSecond();
  await expect(page.getByText('Second page payer',{exact:true})).toBeVisible();await expect(page.getByText('First page payer 0',{exact:true})).toHaveCount(0);
  await expect(page.getByText('21–21 of 21',{exact:true})).toBeVisible();expect(audit()).toEqual(before);

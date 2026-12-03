@@ -7,18 +7,18 @@ test('super admin manages a synthetic user through stable editor URLs, refresh a
  try {
   await page.goto('/settings/users');await page.getByRole('button',{name:'Add user',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Add user',exact:true});
-  await dialog.getByLabel('First Name',{exact:true}).fill(prefix);await dialog.getByLabel('Last Name',{exact:true}).fill('Staff');
-  await dialog.getByLabel('Display Name',{exact:true}).fill(name);await dialog.getByLabel('Email',{exact:true}).fill(email);
-  await dialog.getByLabel('Role',{exact:true}).fill('Test employee');await choose(page,dialog,'Access Level','User');
+  await dialog.getByLabel('First name',{exact:true}).fill(prefix);await dialog.getByLabel('Last name',{exact:true}).fill('Staff');
+  await dialog.getByLabel('Display name',{exact:true}).fill(name);await dialog.getByLabel('Email',{exact:true}).fill(email);
+  await dialog.getByLabel('Role',{exact:true}).fill('Test employee');await choose(page,dialog,'Access level','User');
   await submit(page,dialog,'/user/createUser/');await closeForm(page);
   const user=rows(`SELECT * FROM users WHERE account_id=9001 AND email=${literal(email)}`)[0];expect(user.display_name).toBe(name);
   await fillQuickFilter(page,name);await page.getByRole('row').filter({hasText:name}).click();
   await expect(page).toHaveURL(`/settings/users/${user.user_id}/edit`);
-  await page.reload();await expect(page.getByLabel('Display Name',{exact:true})).toHaveValue(name);
-  await page.getByLabel('Display Name',{exact:true}).fill(name+'_Updated');await submit(page,page,'/user/updateUser/','Save user');
+  await page.reload();await expect(page.getByLabel('Display name',{exact:true})).toHaveValue(name);
+  await page.getByLabel('Display name',{exact:true}).fill(name+'_Updated');await submit(page,page,'/user/updateUser/','Save user');
   await expect(page).toHaveURL('/settings/users');expect(rows(`SELECT display_name FROM users WHERE account_id=9001 AND user_id=${user.user_id}`)[0].display_name).toBe(name+'_Updated');
   await page.goto(`/settings/users/${user.user_id}/delete`);await page.reload();
-  const displayName=page.locator('dt:text-is("User Display Name:") + dd');
+  const displayName=page.locator('dt:text-is("User display name") + dd');
   await expect(displayName).toHaveText(name+'_Updated');
   await expect(displayName).toBeVisible();
   await page.getByRole('button',{name:'Delete user',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();

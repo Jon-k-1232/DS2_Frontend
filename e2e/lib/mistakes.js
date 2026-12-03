@@ -4,10 +4,10 @@ const { expect } = require('@playwright/test');
 const { rows, literal } = require('./db');
 const { openForm, choose, routes, primaryAction } = require('./ui');
 const types = {
-  payment: { route: routes.payments, button: 'Add payment', endpoint: '/payments/createPayment/', table: 'customer_payments', amount: 'payment_amount', field: 'Payment Amount', value: '5' },
-  writeoff: { route: routes.writeoffs, button: 'Add write-off', endpoint: '/writeOffs/createWriteOffs/', table: 'customer_writeoffs', amount: 'writeoff_amount', field: 'Write Off Amount', value: '2' },
-  retainer: { route: routes.retainers, button: 'Add retainer', endpoint: '/retainers/create', table: 'customer_retainers_and_prepayments', amount: 'current_amount', field: 'Payment Amount', value: '25' },
-  charge: { route: routes.transactions, button: 'Add charge', endpoint: '/transactions/createTransaction/', table: 'customer_transactions', amount: 'total_transaction', field: 'Unit Cost', value: '10' },
+  payment: { route: routes.payments, button: 'Add payment', endpoint: '/payments/createPayment/', table: 'customer_payments', amount: 'payment_amount', field: 'Payment amount', value: '5' },
+  writeoff: { route: routes.writeoffs, button: 'Add write-off', endpoint: '/writeOffs/createWriteOffs/', table: 'customer_writeoffs', amount: 'writeoff_amount', field: 'Write-off amount', value: '2' },
+  retainer: { route: routes.retainers, button: 'Add retainer', endpoint: '/retainers/create', table: 'customer_retainers_and_prepayments', amount: 'current_amount', field: 'Payment amount', value: '25' },
+  charge: { route: routes.transactions, button: 'Add charge', endpoint: '/transactions/createTransaction/', table: 'customer_transactions', amount: 'total_transaction', field: 'Unit cost', value: '10' },
   time: { route: routes.transactions, button: 'Add time', endpoint: '/transactions/createTransaction/', table: 'customer_transactions', amount: 'total_transaction', field: 'Time (hours)', value: '0.25' }
 };
 function saved(type, customer) {
@@ -23,28 +23,28 @@ function financial(customer) {
 async function prepare(page, c, type, value = types[type].value) {
   const t = types[type];
   const d = await openForm(page, t.route, t.button);
-  await choose(page, d, 'Select Client', c.name);
+  await choose(page, d, 'Select client', c.name);
   if (type === 'charge' || type === 'time') {
-    await choose(page, d, 'Select Job', '1040 Individual Return');
-    await choose(page, d, 'Select Team Member', 'Eliza Smith');
-    await choose(page, d, 'General Work Description', 'Tax Return Preparation');
-    await d.getByLabel('Work Completed On Job').fill(c.prefix);
+    await choose(page, d, 'Select job', '1040 Individual Return');
+    await choose(page, d, 'Select team member', 'Eliza Smith');
+    await choose(page, d, 'General work description', 'Tax Return Preparation');
+    await d.getByLabel('Work completed on job').fill(c.prefix);
     if (type === 'charge') await d.getByLabel('Quantity', { exact: true }).fill('2');
   } else {
-    if (type === 'payment') await choose(page, d, 'Select Team Member', 'Admin Person');
+    if (type === 'payment') await choose(page, d, 'Select team member', 'Admin Person');
     if (type === 'payment' || type === 'writeoff') {
       const [invoice] = rows(`SELECT invoice_number FROM customer_invoices WHERE account_id=9001 AND customer_id=${c.id} AND parent_invoice_id IS NULL ORDER BY customer_invoice_id DESC LIMIT 1`);
-      const label = type === 'payment' ? 'Select Invoice For Invoice Payment' : 'Select Prior Invoice';
+      const label = type === 'payment' ? 'Select invoice for invoice payment' : 'Select prior invoice';
       await d.getByRole('combobox', { name: label, exact: true }).fill(invoice.invoice_number);
       await page.getByRole('option').filter({ hasText: invoice.invoice_number }).click();
     }
-    if (type === 'writeoff') await d.getByLabel('Reason For Write Off').fill(`${c.prefix} courtesy`);
+    if (type === 'writeoff') await d.getByLabel('Reason for write-off').fill(`${c.prefix} courtesy`);
     else {
-      await choose(page, d, 'Form Of Payment', 'Check');
-      await d.getByLabel('Payment Reference Number').fill(c.prefix);
+      await choose(page, d, 'Form of payment', 'Check');
+      await d.getByLabel('Payment reference number').fill(c.prefix);
       if (type === 'retainer') {
-        await d.getByLabel('Label of Retainer Or Payment').fill(c.prefix);
-        await choose(page, d, 'Type of Hold', 'Retainer');
+        await d.getByLabel('Label of retainer or payment').fill(c.prefix);
+        await choose(page, d, 'Type of hold', 'Retainer');
         await d.getByLabel('Note', { exact: true }).fill(c.prefix);
       }
     }

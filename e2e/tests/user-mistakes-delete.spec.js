@@ -7,7 +7,7 @@ const cases=[
  ['payment','payment_id','Delete payment','Search payments','/payments/deletePayment/'],
  ['writeoff','writeoff_id','Delete write-off','Search write-offs','/writeOffs/deleteWriteOffs/'],
  ['retainer','retainer_id','Delete retainer',null,'/retainers/deleteRetainer/'],
- ['charge','transaction_id','Delete charge','Search transactions','/transactions/deleteTransaction/']
+ ['charge','transaction_id','Delete charge','Search work entries','/transactions/deleteTransaction/']
 ];
 async function setup(page,prefix,type){
  const c=['payment','writeoff'].includes(type)?await billedCustomer(page,prefix):await createCustomer(page,prefix);
@@ -28,7 +28,7 @@ async function detail(page,c,type,id,search){
 }
 for(const [type,id,label,search,endpoint] of cases)test(`${type}: cancel and failed delete preserve money; explicit retry removes only the eligible entry`,async({page,prefix})=>{
  const c=await setup(page,prefix,type);await detail(page,c,type,id,search);
- if(type==='retainer'){await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');}
+ if(type==='retainer'){await expect(page.locator('dt:text-is("Created by") + dd')).toContainText('Admin Person');}
  // The trigger and the dialog's confirm share the label; the confirm is always scoped to the dialog.
  const before=financial(c);const button=page.getByRole('button',{name:label,exact:true});
  await expect(button).toBeEnabled();await button.click();await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
@@ -57,7 +57,7 @@ test('retainer linked-payment lookup failure refuses deletion until a successful
 test('used retainer cannot be deleted: root dependency guidance and draw refusal preserve $5 credit',async({page,prefix})=>{
  const c=await setup(page,prefix,'retainer');const [root]=saved('retainer',c);
  await createJob(page,c);const d=await prepare(page,c,'charge');
- await d.getByRole('combobox',{name:'Apply Retainer or Pre-Payment',exact:true}).fill(prefix);
+ await d.getByRole('combobox',{name:'Apply retainer or prepayment',exact:true}).fill(prefix);
  await page.getByRole('option').filter({hasText:prefix}).click();
  await submit(page,d,types.charge.endpoint);await closeForm(page);
  const [work]=saved('charge',c),[payment]=saved('payment',c);const retainers=saved('retainer',c);
@@ -82,7 +82,7 @@ test('used retainer cannot be deleted: root dependency guidance and draw refusal
  await expectGridValue(page,page.locator(`[role=row][data-id="${root.retainer_id}"]`),'current_amount','-$25.00');
  await expectGridValue(page,page.locator(`[role=row][data-id="${draw.retainer_id}"]`),'current_amount','-$5.00');
  await page.locator(`[role=row][data-id="${draw.retainer_id}"]`).click();
- await page.getByRole('tab', { name: 'Delete Retainer' }).click();
+ await page.getByRole('tab', { name: 'Delete retainer', exact: true }).click();
  await page.getByRole('button',{name:'Delete retainer',exact:true}).click();
  const response=page.waitForResponse(r=>r.request().method()==='DELETE' && r.url().includes('/retainers/deleteRetainer/'));
  await page.getByRole('dialog').getByRole('button',{name:'Delete retainer',exact:true}).click();

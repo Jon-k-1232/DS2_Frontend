@@ -11,13 +11,13 @@ test.describe('Employee role gating', () => {
     const nav=page.getByRole('navigation',{name:'Primary navigation'});
     await expect(nav.getByRole('link',{name:'Upload time tracker',exact:true})).toBeVisible();
     await expect(nav.getByRole('link',{name:'Your trackers',exact:true})).toBeVisible();
-    for(const group of ['Clients','Time & Work','Billing','Payments & Credits','Receivables','Reports','Settings'])await expect(nav.getByRole('button',{name:group,exact:true})).toHaveCount(0);
+    for(const group of ['Clients','Time & work','Billing','Payments & credits','Receivables','Reports','Settings'])await expect(nav.getByRole('button',{name:group,exact:true})).toHaveCount(0);
     await expect(nav.getByRole('link',{name:'Clients',exact:true})).toHaveCount(0);
     await expect(nav.getByRole('link',{name:'Credit transfers',exact:true})).toHaveCount(0);
     for (const path of ['/payments/transfers','/clients','/work/entries','/billing/invoices','/work/jobs','/customers/customersList','/transactions/customerTransactions','/jobs/jobsList','/invoices/invoices']) {
       await page.goto(path);
-      await expect(page.getByRole('heading', { name: 'Unauthorized', exact: true })).toBeVisible();
-      await expect(page.getByText('You are not authorized to access this page.', { exact: true })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: 'Only managers, admins and super admins can open this page.' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Back to home', exact: true })).toBeVisible();
     }
   });
 
@@ -36,11 +36,11 @@ test.describe('Employee role gating', () => {
   test('Time Tracking upload and history stay reachable', async ({ page }) => {
     await page.goto('/time-tracking/upload');
     await expect(page.getByRole('heading', { name: 'Upload time tracker', exact: true })).toBeVisible();
-    await expect(page.getByText('Unauthorized', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Back to home', exact: true })).toHaveCount(0);
 
     await page.goto('/time-tracking/history');
     await expect(page.getByRole('heading', { name: 'Your trackers', exact: true })).toBeVisible();
-    await expect(page.getByText('Unauthorized', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Back to home', exact: true })).toHaveCount(0);
 
     await page.getByRole('button',{name:'Account menu',exact:true}).click();await page.getByRole('menuitem',{name:'Home',exact:true}).click();await expect(page).toHaveURL('/time-tracking/upload');
 
@@ -49,7 +49,7 @@ test.describe('Employee role gating', () => {
     // route also gated the same way — all three should refuse an employee.
     for (const path of ['/settings/tracker', '/work/review', '/time-tracking/trackingAdministration']) {
       await page.goto(path);
-      await expect(page.getByRole('heading', { name: 'Unauthorized', exact: true })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: 'Only managers, admins and super admins can open this page.' })).toBeVisible();
     }
   });
 });

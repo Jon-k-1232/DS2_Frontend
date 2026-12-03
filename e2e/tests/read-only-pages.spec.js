@@ -51,7 +51,7 @@ test('account 1 Accounts Receivable has aging rows, chips and CSV export', async
 
 test('account 1 Account Audit list displays real customers without running an audit', async ({page}) => {
   await page.goto('/reports/account-audit');
-  await expect(page.getByRole('heading',{name:'Account Audit',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Account audit',exact:true})).toBeVisible();
   await expect(page.locator('tbody tr').first()).toContainText(/\$[\d,]+\.\d{2}/);
   await healthy(page);
 });
@@ -92,11 +92,11 @@ test('account 1 Invoices grid search narrows results and handles no match', asyn
 });
 
 for (const [route, heading, metric] of [
-  ['clientRates','Client Rates',/Firm median rate/],
-  ['timeAllocation','Time Allocation','Total Hours'],
-  ['wipAging','WIP / Unbilled Aging','Total Unbilled'],
-  ['jobBudgets','Job Budgets','Jobs Tracked'],
-  ['taxSeasonCapacity','Tax Season Capacity',`Total Hours ${new Date().getFullYear()}`]
+  ['clientRates','Client rates',/Firm median rate/],
+  ['timeAllocation','Time allocation','Total hours'],
+  ['wipAging','WIP / unbilled aging','Total unbilled'],
+  ['jobBudgets','Job budgets','Jobs tracked'],
+  ['taxSeasonCapacity','Tax season capacity',`Total hours ${new Date().getFullYear()}`]
 ]) {
   // Time Allocation, Job Budgets and Tax Season Capacity render an MUI
   // LinearProgress per row as an actual data visualization (percent consumed /
@@ -108,7 +108,9 @@ for (const [route, heading, metric] of [
   test(`account 1 Analytics / ${heading} shows numeric data`, async ({page}) => {
     const api = page.waitForResponse(r => r.url().includes(`/analytics/${route}/1/21`) && r.request().method()==='GET');
     await page.goto(require('../../src/Routes/legacyRoutes.json')['/analytics/'+route]);
-    expect((await api).ok()).toBe(true);
+    const response = await api;
+    expect(response.ok()).toBe(true);
+    const body = await response.json();
     await expect(page.getByRole('heading',{name:heading,exact:true})).toBeVisible();
     if (route === 'jobBudgets') {
       // account 1 has zero customer_jobs with an agreed_job_amount on this
@@ -118,7 +120,12 @@ for (const [route, heading, metric] of [
       await expect(page.getByText(/No jobs have an agreed amount yet\./)).toBeVisible();
     } else {
       // Each summary figure is a StatTile: a group named by its title that holds the title, a "?" hint and the number.
-      const tile = page.getByRole('group',{name:metric,exact:typeof metric==='string'}).first();
+      // With effort data, Time allocation shows two "Total hours" tiles: the effort total (includes unposted time) in
+      // the page summary and the posted total under "Posted work and billing". Check the posted one. Without effort
+      // data the posted tiles are the page summary and there is exactly one "Total hours" tile.
+      const tile = route === 'timeAllocation'
+        ? (body.timeAllocation?.effort ? page.getByRole('region',{name:'Posted work and billing',exact:true}) : page).getByRole('group',{name:'Total hours',exact:true})
+        : page.getByRole('group',{name:metric,exact:typeof metric==='string'}).first();
       await expect(tile).toBeVisible();
       if (route === 'clientRates') await expect(tile).toContainText(/\$\d/);
       else await expect(tile).toContainText(/\d/);

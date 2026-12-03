@@ -52,9 +52,9 @@ async function fillQuickFilter(page, value) {
 async function createCustomer(page, prefix) {
   const name = `${prefix} Mary Ann Van Buren`;
   const dialog = await openForm(page, routes.customers, 'Add client');
-  await dialog.getByLabel('First Name', { exact: true }).fill(`${prefix} Mary Ann`);
-  await dialog.getByLabel('Last Name', { exact: true }).fill('Van Buren');
-  for (const [label, value] of Object.entries({ 'Street Address':'123 Sandbox Lane', City:'Phoenix', State:'AZ', Zip:'85001', Phone:'6025550100', Email:`${prefix.toLowerCase()}@example.com` })) await dialog.getByLabel(label, {exact:true}).fill(value);
+  await dialog.getByLabel('First name', { exact: true }).fill(`${prefix} Mary Ann`);
+  await dialog.getByLabel('Last name', { exact: true }).fill('Van Buren');
+  for (const [label, value] of Object.entries({ 'Street address':'123 Sandbox Lane', City:'Phoenix', State:'AZ', Zip:'85001', Phone:'6025550100', Email:`${prefix.toLowerCase()}@example.com` })) await dialog.getByLabel(label, {exact:true}).fill(value);
   await submit(page, dialog, '/customer/createCustomer/');
   await closeForm(page);
   await page.getByPlaceholder('Search clients').fill(prefix);
@@ -67,33 +67,33 @@ async function createCustomer(page, prefix) {
 const chooseBusiness = async (dialog, entityId) => { if (entityId) await dialog.getByRole('combobox',{name:/Billing business/}).selectOption(String(entityId)); };
 async function createJob(page, customer, {entityId} = {}) {
   const d = await openForm(page, routes.jobs, 'Add client job');
-  await choose(page,d,'Select Client',customer.name);
+  await choose(page,d,'Select client',customer.name);
   await chooseBusiness(d,entityId);
-  await choose(page,d,'Filter Job Types By Category','Tax Compliance');
-  await choose(page,d,'Type Of Job','1040 Individual Return');
-  await d.getByLabel('Job Notes').fill(customer.prefix);
+  await choose(page,d,'Filter job types by category','Tax Compliance');
+  await choose(page,d,'Type of job','1040 Individual Return');
+  await d.getByLabel('Job notes').fill(customer.prefix);
   await submit(page,d,'/jobs/create');
   await closeForm(page);
 }
 async function addTransaction(page, customer, type='Time', {entityId} = {}) {
   const d = await openForm(page, routes.transactions, type === 'Time' ? 'Add time' : 'Add charge');
-  await choose(page,d,'Select Client',customer.name);
+  await choose(page,d,'Select client',customer.name);
   await chooseBusiness(d,entityId);
-  await choose(page,d,'Select Job','1040 Individual Return');
-  await choose(page,d,'Select Team Member','Eliza Smith');
-  await choose(page,d,'General Work Description','Tax Return Preparation');
-  await d.getByLabel('Work Completed On Job').fill(`${customer.prefix} ${type}`);
+  await choose(page,d,'Select job','1040 Individual Return');
+  await choose(page,d,'Select team member','Eliza Smith');
+  await choose(page,d,'General work description','Tax Return Preparation');
+  await d.getByLabel('Work completed on job').fill(`${customer.prefix} ${type}`);
   // 0.3h is an exact 6-minute increment: TimeOptions/handleTimeCalculation
   // rounds logged time UP to the next 0.1h (6-minute) increment (see the
   // "Time (hours)" field's own helper text), so a value that isn't already on
   // a 6-minute boundary would silently bill a different quantity than typed
   // (e.g. 0.25h -> rounds up to 0.3h). Use 0.3h to keep quantity/total exact.
   if (type === 'Time') await d.getByLabel('Time (hours)').fill('0.3');
-  else { await d.getByLabel('Quantity',{exact:true}).fill('2'); await d.getByLabel('Unit Cost').fill('10'); }
+  else { await d.getByLabel('Quantity',{exact:true}).fill('2'); await d.getByLabel('Unit cost').fill('10'); }
   await expect(d.getByText(type === 'Time' ? /Total:\s*\$22\.50/ : /Total:\s*\$20\.00/)).toBeVisible();
   await submit(page,d,'/transactions/createTransaction/');
   await closeForm(page);
-  await page.getByPlaceholder('Search transactions').fill(customer.prefix);
+  await page.getByPlaceholder('Search work entries').fill(customer.prefix);
   const [transaction] = rows(`SELECT transaction_id FROM customer_transactions WHERE account_id=9001 AND customer_id=${customer.id} AND detailed_work_description=${literal(`${customer.prefix} ${type}`)} ORDER BY transaction_id DESC LIMIT 1`);
   expect(transaction).toBeTruthy();
   const row = page.locator(`[role="row"][data-id="${transaction.transaction_id}"]`);
@@ -161,8 +161,8 @@ async function finalize(page, customer, { duplicate=false, testInfo,entityId,exp
   const row = await findInvoiceRow(page, customer,entityId);
   if (!duplicate) await expectGridValue(page,customer.name,'invoice_total',expectedTotal);
   await selectInvoiceRow(page, row);
-  await page.getByLabel('Create CSV Only').uncheck();
-  await page.getByLabel('Lock And Finalize Selected Invoices').check();
+  await page.getByLabel('Create CSV only').uncheck();
+  await page.getByLabel('Lock and finalize selected invoices').check();
   await page.getByRole('button',{name:'Finalize invoices',exact:true}).click();
   const responsePromise = page.waitForResponse(r => r.url().includes('/invoices/create') && r.request().method() === 'POST');
   const downloadPromise = duplicate ? null : page.waitForEvent('download');
@@ -225,7 +225,7 @@ async function invoicePreview(page, customer, testInfo, {entityId,expectedTotal=
   const row = await findInvoiceRow(page, customer,entityId);
   await expectGridValue(page,customer.name,'invoice_total',expectedTotal);
   await selectInvoiceRow(page, row);
-  await expect(page.getByLabel('Create CSV Only')).toBeChecked();
+  await expect(page.getByLabel('Create CSV only')).toBeChecked();
   const downloadPromise = page.waitForEvent('download');
   const body = await submit(page,page,'/invoices/createInvoice/','Create CSV');
   rememberObject(customer.prefix,body.fileLocation);
@@ -242,7 +242,7 @@ async function deleteCustomer(page, customer) {
   await page.getByPlaceholder('Search clients').fill(customer.prefix);
   await page.getByRole('row').filter({hasText:customer.name}).click();
   await page.getByRole('tab',{name:'Edit client'}).click();
-  await expect(page.getByLabel('First Name',{exact:true})).not.toHaveValue('');
+  await expect(page.getByLabel('First name',{exact:true})).not.toHaveValue('');
   await page.getByRole('button',{name:'Delete client',exact:true}).click();
   await submit(page,page.getByRole('dialog',{name:'Delete client'}),'/customer/deleteCustomer/','Delete client');
   await expect(page).toHaveURL(/clients$/);

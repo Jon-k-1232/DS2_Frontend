@@ -312,6 +312,11 @@ test('monthly effort, breakdowns and top lists come from the effort payload', as
    // The posted-work and billing sections stay alongside effort.
    const posted = screen.getByRole('region', { name: 'Posted work and billing' });
    expect(within(posted).getByRole('group', { name: 'Total hours' })).toBeInTheDocument();
+   // The region label alone is not enough: the tile's visible caption must be there too.
+   expect(within(posted).getByText('Total hours', { exact: true })).toBeVisible();
+   // The posted top-clients table has its own region, separate from the effort list of the same title.
+   const postedTopClients = screen.getByRole('region', { name: 'Posted top clients by hours' });
+   expect(within(postedTopClients).getByText('Top clients by hours', { exact: true })).toBeVisible();
    expect(screen.getByText('By work description')).toBeInTheDocument();
 });
 

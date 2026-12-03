@@ -9,22 +9,22 @@ test.describe('Invoice detail', () => {
     const [invoice] = rows(`SELECT customer_invoice_id,invoice_number FROM customer_invoices WHERE account_id=9001 AND customer_id=${customer.id} AND parent_invoice_id IS NULL`);
 
     let d = await openForm(page, routes.payments, 'Add payment');
-    await choose(page, d, 'Select Client', customer.name);
-    await d.getByRole('combobox', { name: 'Select Invoice For Invoice Payment', exact: true }).fill(invoice.invoice_number);
+    await choose(page, d, 'Select client', customer.name);
+    await d.getByRole('combobox', { name: 'Select invoice for invoice payment', exact: true }).fill(invoice.invoice_number);
     await page.getByRole('option').filter({ hasText: invoice.invoice_number }).click();
-    await choose(page, d, 'Select Team Member', 'Admin Person');
-    await choose(page, d, 'Form Of Payment', 'Check');
-    await d.getByLabel('Payment Reference Number').fill(prefix);
-    await d.getByLabel('Payment Amount', { exact: true }).fill('5');
+    await choose(page, d, 'Select team member', 'Admin Person');
+    await choose(page, d, 'Form of payment', 'Check');
+    await d.getByLabel('Payment reference number').fill(prefix);
+    await d.getByLabel('Payment amount', { exact: true }).fill('5');
     await submit(page, d, '/payments/createPayment/');
     await closeForm(page);
 
     d = await openForm(page, routes.writeoffs, 'Add write-off');
-    await choose(page, d, 'Select Client', customer.name);
-    await d.getByRole('combobox', { name: 'Select Prior Invoice' }).fill(invoice.invoice_number);
+    await choose(page, d, 'Select client', customer.name);
+    await d.getByRole('combobox', { name: 'Select prior invoice' }).fill(invoice.invoice_number);
     await page.getByRole('option').filter({ hasText: invoice.invoice_number }).click();
-    await d.getByLabel('Reason For Write Off').fill(`${prefix} courtesy`);
-    await d.getByLabel('Write Off Amount').fill('2');
+    await d.getByLabel('Reason for write-off').fill(`${prefix} courtesy`);
+    await d.getByLabel('Write-off amount').fill('2');
     await submit(page, d, '/writeOffs/createWriteOffs/');
     await closeForm(page);
 
@@ -47,7 +47,7 @@ test.describe('Invoice detail', () => {
     await expect(page).toHaveURL(/billing\/invoices\/\d+\/payments$/);
     await expect(page.getByRole('grid').locator('[role="row"][data-id]')).toHaveCount(0);
 
-    await page.getByRole('tab', { name: 'Write Offs', exact: true }).click();
+    await page.getByRole('tab', { name: 'Write-offs', exact: true }).click();
     await expect(page).toHaveURL(/billing\/invoices\/\d+\/write-offs$/);
     await expect(page.getByRole('grid').locator('[role="row"][data-id]')).toHaveCount(0);
     expect(rows(`SELECT payment_amount FROM customer_payments WHERE account_id=9001 AND customer_id=${customer.id}`).map(r=>Number(r.payment_amount))).toEqual([-5]);
@@ -84,6 +84,8 @@ test.describe('Quotes', () => {
     await page.goto('/billing/quotes');
     await expect(page.getByRole('grid')).toBeVisible();
     await expect(page.getByText('Loading...', { exact: true })).toHaveCount(0);
+    // QuotesGrid now waits behind a SectionSkeleton status named "Loading quotes".
+    await expect(page.getByRole('status', { name: 'Loading quotes', exact: true })).toHaveCount(0);
   });
 });
 
@@ -112,7 +114,7 @@ test.describe('Account Audit (super-admin gate)', () => {
   // navigation fixture exercises the authorized destination separately.
   test('admin identity is refused the Account Audit page', async ({ page }) => {
     await page.goto('/reports/account-audit');
-    await expect(page.getByRole('heading', { name: 'Unauthorized', exact: true })).toBeVisible();
-    await expect(page.getByText('This page is restricted to super admins.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Only super admins can open this page.' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to home', exact: true })).toBeVisible();
   });
 });

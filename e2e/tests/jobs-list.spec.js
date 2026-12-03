@@ -13,15 +13,15 @@ test.describe('Jobs list', () => {
     // This transaction references a historical job version, not necessarily
     // a choice on the first job page. Its edit form must retain the label.
     await timeRow.click();
-    await page.getByRole('tab',{name:'Edit Transaction',exact:true}).click();
-    await expect(page.getByRole('combobox',{name:'Select Job',exact:true})).toHaveValue('1040 Individual Return');
+    await page.getByRole('tab',{name:'Edit work entry',exact:true}).click();
+    await expect(page.getByRole('combobox',{name:'Select job',exact:true})).toHaveValue('1040 Individual Return');
 
     await page.goto(routes.jobs);
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: customer.name }).click();
-    await page.getByRole('tab', { name: 'Delete Job', exact: true }).click();
+    await page.getByRole('tab', { name: 'Delete job', exact: true }).click();
     await expect(page).toHaveURL(/work\/jobs\/\d+\/delete$/);
-    await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');
+    await expect(page.locator('dt:text-is("Created by") + dd')).toContainText('Admin Person');
     const deleteJobButton = page.getByRole('button', { name: 'Delete job', exact: true });
     await expect(deleteJobButton).toBeDisabled();
     await expect(page.getByText('Before deleting this job, move the linked records to the correct job:', { exact: true })).toBeVisible();
@@ -29,22 +29,22 @@ test.describe('Jobs list', () => {
     // (Transactions are linked to this job...) even if the disabled button
     // were somehow bypassed — the grid below is the same backend-computed
     // link the disabled state relies on.
-    await expect(page.getByText('Linked Transactions', { exact: true })).toBeVisible();
+    await expect(page.getByText('Linked work entries', { exact: true })).toBeVisible();
     await expect(page.getByRole('row').filter({ hasText: `${prefix} Time` })).toBeVisible();
 
     // Clear the guard by deleting the transaction first (unbilled — UI delete
     // is available), then the job becomes deletable.
     await page.goto(routes.transactions);
-    await page.getByPlaceholder('Search transactions').fill(prefix);
+    await page.getByPlaceholder('Search work entries').fill(prefix);
     await timeRow.click();
-    await page.getByRole('tab', { name: 'Delete Transaction' }).click();
+    await page.getByRole('tab', { name: 'Delete work entry', exact: true }).click();
     await page.getByRole('button', { name: 'Delete time entry', exact: true }).click();
     await submit(page, page.getByRole('dialog'), '/transactions/delete', 'Delete time entry');
 
     await page.goto(routes.jobs);
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: customer.name }).click();
-    await page.getByRole('tab', { name: 'Delete Job', exact: true }).click();
+    await page.getByRole('tab', { name: 'Delete job', exact: true }).click();
     await expect(page).toHaveURL(/work\/jobs\/\d+\/delete$/);
     await expect(page.getByText('Before deleting this job, move the linked records to the correct job:', { exact: true })).toHaveCount(0);
     await expect(deleteJobButton).toBeEnabled();
@@ -71,8 +71,8 @@ test.describe('Jobs list: edit', () => {
     // Lands on an editable job form pre-filled from the clicked row
     // (NewJobSelections, same fields createJob() uses), toggle completion,
     // and submit.
-    await expect(page.getByLabel('Job Notes', { exact: true })).toHaveValue(prefix);
-    await page.getByLabel('Is Job Complete?', { exact: true }).check();
+    await expect(page.getByLabel('Job notes', { exact: true })).toHaveValue(prefix);
+    await page.getByLabel('Job complete', { exact: true }).check();
     await submit(page, page, '/jobs/updateJob/', 'Save job');
     await expect(page).toHaveURL(/work\/jobs$/);
   });

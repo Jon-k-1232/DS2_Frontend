@@ -2,18 +2,18 @@ const {test,expect}=require('../lib/workspace-fixtures');
 const {authenticate}=require('../lib/auth');
 const groups=require('../../src/Routes/navigation.json');
 const markers={
- '/work/duplicates':['heading','Possible duplicates'], '/reports/account-audit':['heading','Account Audit'],
- '/reports/time-allocation':['heading','Time Allocation'], '/reports/client-rates':['heading','Client Rates'],
- '/reports/wip-aging':['heading','WIP / Unbilled Aging'], '/reports/job-budgets':['heading','Job Budgets'],
- '/reports/tax-capacity':['heading','Tax Season Capacity'],
- '/clients':['placeholder','Search clients'], '/work/entries':['placeholder','Search transactions'],
+ '/work/duplicates':['heading','Possible duplicates'], '/reports/account-audit':['heading','Account audit'],
+ '/reports/time-allocation':['heading','Time allocation'], '/reports/client-rates':['heading','Client rates'],
+ '/reports/wip-aging':['heading','WIP / unbilled aging'], '/reports/job-budgets':['heading','Job budgets'],
+ '/reports/tax-capacity':['heading','Tax season capacity'],
+ '/clients':['placeholder','Search clients'], '/work/entries':['placeholder','Search work entries'],
  '/work/review':['heading','Work review'], '/work/review/entities':['heading','Business assignments'],
  '/billing/create':['heading','Create invoices'], '/payments/receive':['heading','Receive payment'],
  '/payments/receipts':['heading','Payment receipts'], '/payments/credits':['heading','Client credits and refunds'],
  '/payments/refunds':['heading','Refunds'], '/payments/transfers':['heading','Credit transfers between businesses'],
  '/billing/credit-memos':['heading','Credit memos'], '/receivables/aging':['heading','Accounts receivable'],
  '/time-tracking/upload':['heading','Upload time tracker'], '/time-tracking/history':['heading','Your trackers'],
- '/time-tracking/trackingAdministration':['heading','Employee trackers'], '/settings/tracker':['heading','Time Tracker Staff'],
+ '/time-tracking/trackingAdministration':['heading','Employee trackers'], '/settings/tracker':['heading','Time tracker staff'],
  '/settings/account':['heading','Account settings'], '/settings/automations':['heading','Automations'],
  '/settings/entities':['heading','Billing businesses'], '/reports/billing-performance':['heading','Billing performance'],
  '/settings/ai-monitoring':['heading','AI accuracy']
@@ -35,7 +35,8 @@ for(const group of groups)for(const leaf of group.children){
   else if(leaf.path==='/payments/imports')await expect(page.getByRole('tab',{name:/New payments/})).toBeVisible();
   else if(leaf.path==='/settings/tracker-template')await expect(page.getByText(/Upload|Template/).first()).toBeVisible();
   else await expect(page.getByRole('grid').first()).toBeVisible();
-  await expect(page.getByText(/Unauthorized|Something went wrong|Page Not Found/i)).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Back to home',exact:true})).toHaveCount(0);
+  await expect(page.getByText(/Something went wrong|Page Not Found/i)).toHaveCount(0);
   await expect(page.locator('[role="alert"].MuiAlert-standardError')).toHaveCount(0);expect(errors).toEqual([]);
  });
 }

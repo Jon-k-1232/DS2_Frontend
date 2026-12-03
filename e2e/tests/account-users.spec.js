@@ -14,8 +14,8 @@ const { submit } = require('../lib/ui');
 test.describe('Account Users', () => {
   test('admin identity is refused the Account Users page, and the sidebar hides its link', async ({ page }) => {
     await page.goto('/settings/users');
-    await expect(page.getByRole('heading', { name: 'Unauthorized', exact: true })).toBeVisible();
-    await expect(page.getByText('This page is restricted to super admins.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Only super admins can open this page.' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to home', exact: true })).toBeVisible();
 
     await page.goto('/settings/account');
     await expect(page.getByRole('heading', { name: 'Account settings', exact: true })).toBeVisible();
@@ -56,7 +56,7 @@ test.describe('Account Settings', () => {
       // account and saves only the changed fields; an untouched Save profile sends
       // no request. Wait for the loaded value, then make one real change. The
       // finally block below restores the row.
-      const statement = page.getByLabel('Statement To Appear On Invoices', { exact: true });
+      const statement = page.getByLabel('Statement to appear on invoices', { exact: true });
       await expect(statement).toHaveValue(accountBefore.account_statement || '');
       await statement.fill(`${accountBefore.account_statement || ''} E2E`);
       const businessResult = await submit(page, page, '/account/updateAccount', 'Save profile');
@@ -71,7 +71,7 @@ test.describe('Account Settings', () => {
 
       // Address form (UpdateAccountAddress.js) pre-loads the current address —
       // wait for that fetch before submitting untouched, a true no-op resave.
-      await expect(page.getByLabel('Street Address', { exact: true })).toHaveValue(addressBefore.account_street);
+      await expect(page.getByLabel('Street address', { exact: true })).toHaveValue(addressBefore.account_street);
       const addressResult = await submit(page, page, '/account/updateAccount', 'Save address');
       expect(addressResult.status).toBe(200);
 

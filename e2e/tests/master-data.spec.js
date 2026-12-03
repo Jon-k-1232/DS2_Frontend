@@ -24,7 +24,7 @@ test.describe('Job Categories', () => {
   test('add a job category, confirm no duplicate-name refusal exists, then delete', async ({ page, prefix }) => {
     const name = `${prefix} Category`;
     let dialog = await openForm(page, '/settings/job-categories', 'Add job category');
-    await dialog.getByLabel('New Job Category', { exact: true }).fill(name);
+    await dialog.getByLabel('New job category', { exact: true }).fill(name);
     await submit(page, dialog, '/jobCategories/createJobCategory/');
     await closeForm(page);
     // This grid (DataGridTable, pageSize=5) now carries ~20 pre-existing rows
@@ -41,7 +41,7 @@ test.describe('Job Categories', () => {
     // Submitting the identical name again succeeds a second time rather than
     // being refused — real behavior given no uniqueness is enforced anywhere.
     dialog = await openForm(page, '/settings/job-categories', 'Add job category');
-    await dialog.getByLabel('New Job Category', { exact: true }).fill(name);
+    await dialog.getByLabel('New job category', { exact: true }).fill(name);
     await submit(page, dialog, '/jobCategories/createJobCategory/');
     await closeForm(page);
     await fillQuickFilter(page, prefix);
@@ -50,10 +50,10 @@ test.describe('Job Categories', () => {
     // DeleteJobCategory.js's button and confirmation once said "Job Type"
     // (copy/pasted from DeleteJobTypes.js). Assert they name the job category.
     await row.first().click();
-    await page.getByRole('tab', { name: 'Delete Job Category', exact: true }).click();
+    await page.getByRole('tab', { name: 'Delete job category', exact: true }).click();
     await expect(page).toHaveURL(/settings\/job-categories\/\d+\/delete$/);
     await expect(page.getByRole('region', { name: 'Job category details', exact: true })).toContainText(name);
-    await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');
+    await expect(page.locator('dt:text-is("Created by") + dd')).toContainText('Admin Person');
     const deleteButton = page.getByRole('button', { name: 'Delete job category', exact: true });
     await expect(deleteButton).toBeVisible();
     await deleteButton.click();
@@ -70,14 +70,14 @@ test.describe('Job Categories: edit', () => {
     const name = `${prefix} Category`;
     const renamed = `${prefix} Category Renamed`;
     const dialog = await openForm(page, '/settings/job-categories', 'Add job category');
-    await dialog.getByLabel('New Job Category', { exact: true }).fill(name);
+    await dialog.getByLabel('New job category', { exact: true }).fill(name);
     await submit(page, dialog, '/jobCategories/createJobCategory/');
     await closeForm(page);
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: name }).click();
     await expect(page).toHaveURL(/settings\/job-categories\/\d+\/edit$/);
-    await expect(page.getByLabel('New Job Category', { exact: true })).toHaveValue(name);
-    await page.getByLabel('New Job Category', { exact: true }).fill(renamed);
+    await expect(page.getByLabel('New job category', { exact: true })).toHaveValue(name);
+    await page.getByLabel('New job category', { exact: true }).fill(renamed);
     await submit(page, page, '/jobCategories/updateJobCategory/', 'Save job category');
     await expect(page).toHaveURL(/settings\/job-categories$/);
     await fillQuickFilter(page, prefix);
@@ -87,7 +87,7 @@ test.describe('Job Categories: edit', () => {
 
 async function addCategory(page, name) {
   const dialog = await openForm(page, '/settings/job-categories', 'Add job category');
-  await dialog.getByLabel('New Job Category', { exact: true }).fill(name);
+  await dialog.getByLabel('New job category', { exact: true }).fill(name);
   await submit(page, dialog, '/jobCategories/createJobCategory/');
   await closeForm(page);
 }
@@ -99,10 +99,10 @@ test.describe('Job Types', () => {
 
     const typeName = `${prefix} Type`;
     const dialog = await openForm(page, '/settings/job-types', 'Add job type');
-    await dialog.getByLabel('Job Description', { exact: true }).fill(typeName);
-    await choose(page, dialog, 'Job Category', categoryName);
-    await dialog.getByLabel('Book Rate', { exact: true }).fill('150');
-    await dialog.getByLabel('Estimated Time In Hours', { exact: true }).fill('3');
+    await dialog.getByLabel('Job description', { exact: true }).fill(typeName);
+    await choose(page, dialog, 'Job category', categoryName);
+    await dialog.getByLabel('Book rate', { exact: true }).fill('150');
+    await dialog.getByLabel('Estimated time in hours', { exact: true }).fill('3');
     await submit(page, dialog, '/jobTypes/createJobType/');
     await closeForm(page);
     await fillQuickFilter(page, prefix);
@@ -115,10 +115,10 @@ test.describe('Job Types', () => {
     expect(Number(created.estimated_straight_time)).toBe(3);
 
     await row.click();
-    await page.getByRole('tab', { name: 'Delete Job Type', exact: true }).click();
+    await page.getByRole('tab', { name: 'Delete job type', exact: true }).click();
     await expect(page).toHaveURL(/settings\/job-types\/\d+\/delete$/);
     await expect(page.getByRole('region', { name: 'Job type details', exact: true })).toContainText(typeName);
-    await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');
+    await expect(page.locator('dt:text-is("Created by") + dd')).toContainText('Admin Person');
     await page.getByRole('button', { name: 'Delete job type', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText(`Delete the job type “${typeName}”?`);
     await submit(page, page.getByRole('dialog'), '/jobTypes/deleteJobType/', 'Delete job type');
@@ -135,15 +135,15 @@ test.describe('Job Types: edit', () => {
     const typeName = `${prefix} Type`;
     const renamed = `${prefix} Type Renamed`;
     const dialog = await openForm(page, '/settings/job-types', 'Add job type');
-    await dialog.getByLabel('Job Description', { exact: true }).fill(typeName);
-    await choose(page, dialog, 'Job Category', categoryName);
+    await dialog.getByLabel('Job description', { exact: true }).fill(typeName);
+    await choose(page, dialog, 'Job category', categoryName);
     await submit(page, dialog, '/jobTypes/createJobType/');
     await closeForm(page);
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: typeName }).click();
     await expect(page).toHaveURL(/settings\/job-types\/\d+\/edit$/);
-    await expect(page.getByLabel('Job Description', { exact: true })).toHaveValue(typeName);
-    await page.getByLabel('Job Description', { exact: true }).fill(renamed);
+    await expect(page.getByLabel('Job description', { exact: true })).toHaveValue(typeName);
+    await page.getByLabel('Job description', { exact: true }).fill(renamed);
     await submit(page, page, '/jobTypes/updateJobType/', 'Save job type');
     await expect(page).toHaveURL(/settings\/job-types$/);
     await fillQuickFilter(page, prefix);
@@ -155,8 +155,8 @@ test.describe('Work Descriptions', () => {
   test('add and delete a work description through the UI', async ({ page, prefix }) => {
     const name = `${prefix} Work Description`;
     const dialog = await openForm(page, '/settings/work-descriptions', 'Add work description');
-    await dialog.getByLabel('Generalized Work Description', { exact: true }).fill(name);
-    await dialog.getByLabel('Estimated Time For Task', { exact: true }).fill('2');
+    await dialog.getByLabel('Generalized work description', { exact: true }).fill(name);
+    await dialog.getByLabel('Estimated time for task', { exact: true }).fill('2');
     await submit(page, dialog, '/workDescriptions/createWorkDescription/');
     await closeForm(page);
     // This grid also now carries ~20 pre-existing rows from concurrent
@@ -170,10 +170,10 @@ test.describe('Work Descriptions', () => {
     expect(Number(created.estimated_time)).toBe(2);
 
     await row.click();
-    await page.getByRole('tab', { name: 'Delete Work Description', exact: true }).click();
+    await page.getByRole('tab', { name: 'Delete work description', exact: true }).click();
     await expect(page).toHaveURL(/settings\/work-descriptions\/\d+\/delete$/);
     await expect(page.getByRole('region', { name: 'Work description details', exact: true })).toContainText(name);
-    await expect(page.locator('dt:text-is("Created by:") + dd')).toContainText('Admin Person');
+    await expect(page.locator('dt:text-is("Created by") + dd')).toContainText('Admin Person');
     await page.getByRole('button', { name: 'Delete work description', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText(`Delete the work description “${name}”?`);
     await submit(page, page.getByRole('dialog'), '/workDescriptions/deleteWorkDescription/', 'Delete work description');
@@ -188,15 +188,15 @@ test.describe('Work Descriptions: edit', () => {
     const name = `${prefix} Work Description`;
     const renamed = `${prefix} Work Description Renamed`;
     const dialog = await openForm(page, '/settings/work-descriptions', 'Add work description');
-    await dialog.getByLabel('Generalized Work Description', { exact: true }).fill(name);
-    await dialog.getByLabel('Estimated Time For Task', { exact: true }).fill('2');
+    await dialog.getByLabel('Generalized work description', { exact: true }).fill(name);
+    await dialog.getByLabel('Estimated time for task', { exact: true }).fill('2');
     await submit(page, dialog, '/workDescriptions/createWorkDescription/');
     await closeForm(page);
     await fillQuickFilter(page, prefix);
     await page.getByRole('row').filter({ hasText: name }).click();
     await expect(page).toHaveURL(/settings\/work-descriptions\/\d+\/edit$/);
-    await expect(page.getByLabel('Generalized Work Description', { exact: true })).toHaveValue(name);
-    await page.getByLabel('Generalized Work Description', { exact: true }).fill(renamed);
+    await expect(page.getByLabel('Generalized work description', { exact: true })).toHaveValue(name);
+    await page.getByLabel('Generalized work description', { exact: true }).fill(renamed);
     await submit(page, page, '/workDescriptions/updateWorkDescription/', 'Save work description');
     await expect(page).toHaveURL(/settings\/work-descriptions$/);
     await fillQuickFilter(page, prefix);
@@ -210,14 +210,14 @@ test.describe('Work Descriptions: failed submission', () => {
   // submit, so a failed create never showed its error Alert — the sibling
   // Add forms (NewJobCategory.js, NewJobType.js) always called
   // setPostStatus(postedItem) correctly. Reproduced with a fractional
-  // "Estimated Time For Task" (estimated_time is an integer column with no
+  // "Estimated time for task" (estimated_time is an integer column with no
   // rounding in restoreDataTypesWorkDescriptionTableOnCreate, so Postgres
   // rejects the insert) and confirmed via network response below.
   test('a failed submission shows its error message', async ({ page, prefix }) => {
     const name = `${prefix} Bad Work Description`;
     const dialog = await openForm(page, '/settings/work-descriptions', 'Add work description');
-    await dialog.getByLabel('Generalized Work Description', { exact: true }).fill(name);
-    await dialog.getByLabel('Estimated Time For Task', { exact: true }).fill('1.5');
+    await dialog.getByLabel('Generalized work description', { exact: true }).fill(name);
+    await dialog.getByLabel('Estimated time for task', { exact: true }).fill('1.5');
     const responsePromise = page.waitForResponse(r => r.url().includes('/workDescriptions/createWorkDescription/') && r.request().method() === 'POST');
     await dialog.getByRole('button', { name: 'Save work description', exact: true }).click();
     const body = await (await responsePromise).json();

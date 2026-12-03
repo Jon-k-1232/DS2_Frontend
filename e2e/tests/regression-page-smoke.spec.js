@@ -70,12 +70,17 @@ async function visit(context, leaf, allowed) {
     const remaining = () => Math.max(1,deadline - Date.now());
     await check('page did not open', () => page.goto(leaf.path,{timeout:remaining()}));
     if (!allowed) {
-      await check('Unauthorized heading not shown', () => expect(page.getByRole('heading',{name:'Unauthorized',exact:true})).toBeVisible({timeout:remaining()}));
+      // AccessDeniedNotice: one warning Alert saying who may open the page, with a way back home.
+      await check('access denied notice not shown', () => expect(page.getByRole('alert').filter({hasText:/^Only .+ can open /})).toBeVisible({timeout:remaining()}));
+      await check('"Back to home" not offered', () => expect(page.getByRole('link',{name:'Back to home',exact:true})).toBeVisible({timeout:remaining()}));
     } else {
       await check(`page title is not "${leaf.title}"`, () => expect(page.getByTestId('workspace-title')).toHaveText(leaf.title,{timeout:remaining()}));
       // These two waits only let the page settle; what is still wrong is reported below.
       await page.waitForLoadState('networkidle',{timeout:remaining()}).catch(() => {});
-      await check('"Loading..." still visible after 20 s', () => expect(page.getByText('Loading...',{exact:true}).filter({visible:true})).toHaveCount(0,{timeout:remaining()}));
+      // Loading shows either as text ("Loading...", "Loading page…") or as a status named by its aria-label
+      // (SectionSkeleton, e.g. "Loading time allocation"), which has no visible text.
+      await check('loading text still visible after 20 s', () => expect(page.getByText(/^Loading\b.*(\.\.\.|…)$/).filter({visible:true})).toHaveCount(0,{timeout:remaining()}));
+      await check('loading status still visible after 20 s', () => expect(page.getByRole('status',{name:/^Loading\b/}).filter({visible:true})).toHaveCount(0,{timeout:remaining()}));
       if (leaf.path === '/billing/create') {
         await check('"Loading balances" still visible after 20 s', () => expect(page.getByRole('status',{name:'Loading balances',exact:true})).toBeHidden({timeout:remaining()}));
       }
@@ -85,8 +90,8 @@ async function visit(context, leaf, allowed) {
       const {pathname} = new URL(page.url());
       if (pathname !== leaf.path) fail(`ended on ${pathname}`);
       await check('quick actions shown in the page header', () => expectNoQuickActions(page,remaining()));
-      await check('could not check for Unauthorized text', async () => {
-        if (await page.getByText(/Unauthorized/).filter({visible:true}).count()) fail('shows "Unauthorized"');
+      await check('could not check for the access denied notice', async () => {
+        if (await page.getByRole('link',{name:'Back to home',exact:true}).filter({visible:true}).count()) fail('shows the access denied notice');
       });
     }
     await check('could not measure form controls', async () => { for (const overlap of await page.evaluate(overlappingControls)) fail(overlap); });

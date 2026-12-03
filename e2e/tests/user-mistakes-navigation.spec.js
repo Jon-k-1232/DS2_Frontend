@@ -9,19 +9,19 @@ test('pagination and no-match filters reset correctly; audit history pages prese
  test.setTimeout(240000);
  const c=await createCustomer(page,prefix);await createJob(page,c);
  for(let n=0;n<26;n++){
-  const d=await prepare(page,c,'charge');await d.getByLabel('Work Completed On Job').fill(`${prefix} entry ${n+1}`);
+  const d=await prepare(page,c,'charge');await d.getByLabel('Work completed on job').fill(`${prefix} entry ${n+1}`);
   await submit(page,d,types.charge.endpoint);await closeForm(page);
  }
  expect(saved('charge',c)).toHaveLength(26);expect(saved('charge',c).reduce((n,r)=>n+Number(r.total_transaction),0)).toBe(520);
  const before=financial(c);
- await page.getByPlaceholder('Search transactions').fill(prefix);
+ await page.getByPlaceholder('Search work entries').fill(prefix);
  await expect(page.getByText('1–20 of 26',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Go to next page',exact:true}).click();
  await expect(page.getByText('21–26 of 26',{exact:true})).toBeVisible();
- await page.getByPlaceholder('Search transactions').fill(`${prefix} no-such-entry`);
+ await page.getByPlaceholder('Search work entries').fill(`${prefix} no-such-entry`);
  await expect(page.getByText('No records to show for this selection.',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Go to previous page',exact:true})).toBeDisabled();
- await page.getByPlaceholder('Search transactions').fill(prefix);
+ await page.getByPlaceholder('Search work entries').fill(prefix);
  await expect(page.getByText('1–20 of 26',{exact:true})).toBeVisible();
  await page.goto(`/clients/${c.id}/auditRecord`);
  await expect(page.getByRole('table',{name:'Account history'})).toBeVisible();

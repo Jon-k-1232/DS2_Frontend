@@ -26,7 +26,7 @@ async function issue(page,c,{sameDay=false,credit=false,double=false}={}) {
   const selection=row.locator('.MuiDataGrid-cellCheckbox input');
   await selection.click();await expect(selection).toBeChecked();
   if(sameDay) await page.getByLabel(/Allow.*same.day|Include.*today|same.day.*rebill/i).check();
-  await page.getByLabel('Create CSV Only').uncheck(); await page.getByLabel('Lock And Finalize Selected Invoices').check();
+  await page.getByLabel('Create CSV only').uncheck(); await page.getByLabel('Lock and finalize selected invoices').check();
   await page.getByRole('button',{name:'Finalize invoices',exact:true}).click();
   let requests=0;
   await page.route('**/invoices/createInvoice/9001/90013',async route=>{requests++;await new Promise(r=>setTimeout(r,400));await route.fallback();});
@@ -53,9 +53,9 @@ test('double finalization and browser Back create one sent invoice without repla
 
 test('stale delete page after another session finalizes refuses and preserves the entire sent record',async({page,browser,prefix})=>{
   const c=await billedCustomer(page,prefix);const [work]=saved('time',c);
-  await page.goto(routes.transactions);await page.getByPlaceholder('Search transactions').fill(prefix);
+  await page.goto(routes.transactions);await page.getByPlaceholder('Search work entries').fill(prefix);
   await page.locator(`[role=row][data-id="${work.transaction_id}"]`).click();
-  await page.getByRole('tab', { name: 'Delete Transaction' }).click();
+  await page.getByRole('tab', { name: 'Delete work entry', exact: true }).click();
   await page.getByRole('button',{name:'Delete time entry',exact:true}).click();
   const other=await browser.newContext();await authenticate(other,'admin');const p=await other.newPage();
   try {await finalize(p,c);} finally {await other.close();}
@@ -82,10 +82,10 @@ test('stale payment after another session pays in full refuses without a second 
 
 test('optional credit excludes bulk selection and explicitly issues -$27.50 without a second deduction',async({page,prefix})=>{
   const c=await billedCustomer(page,prefix);
-  const d=await openForm(page,routes.writeoffs,'Add write-off');await choose(page,d,'Select Client',c.name);
-  await d.getByRole('combobox',{name:'Select Current Cycle Job',exact:true}).fill('1040');
+  const d=await openForm(page,routes.writeoffs,'Add write-off');await choose(page,d,'Select client',c.name);
+  await d.getByRole('combobox',{name:'Select current cycle job',exact:true}).fill('1040');
   await page.getByRole('option').filter({hasText:'1040 Individual Return'}).click();
-  await d.getByLabel('Reason For Write Off').fill('Courtesy credit');await d.getByLabel('Write Off Amount').fill('50');
+  await d.getByLabel('Reason for write-off').fill('Courtesy credit');await d.getByLabel('Write-off amount').fill('50');
   await submit(page,d,types.writeoff.endpoint);await closeForm(page);
   await issue(page,c,{credit:true});
   const [invoice]=rows(`SELECT total_amount_due FROM customer_invoices WHERE account_id=9001 AND customer_id=${c.id} AND parent_invoice_id IS NULL`);
@@ -159,7 +159,7 @@ test('finalize locks the work, payment, write-off and retainer screens and keeps
   const invoices=rows(`SELECT total_amount_due FROM customer_invoices WHERE account_id=9001 AND customer_id=${c.id} AND parent_invoice_id IS NULL ORDER BY customer_invoice_id`);
   expect(invoices.map(r=>Number(r.total_amount_due))).toEqual([22.5,15.5]);
   expect(Number(saved('retainer',c)[0].current_amount)).toBe(-25);
-  for(const [type,idField,search] of [['time','transaction_id','Search transactions'],['payment','payment_id','Search payments'],['writeoff','writeoff_id','Search write-offs'],['retainer','retainer_id',null]]){
+  for(const [type,idField,search] of [['time','transaction_id','Search work entries'],['payment','payment_id','Search payments'],['writeoff','writeoff_id','Search write-offs'],['retainer','retainer_id',null]]){
     const row=saved(type,c)[0];await page.goto(types[type].route);
     if(search)await page.getByPlaceholder(search).fill(prefix);else await require('../lib/ui').fillQuickFilter(page,prefix);
     await page.locator(`[role=row][data-id="${row[idField]}"]`).click();

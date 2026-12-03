@@ -6,7 +6,7 @@ const { rememberObject } = require('../lib/storage');
 test('upload clean XLSX for user 90013 and retain unprocessed entries with AI off', async ({page,prefix},testInfo) => {
   const {buffer,count} = trackerBuffer(prefix);
   await page.goto('/time-tracking/upload');
-  await expect(page.getByRole('combobox',{name:'Submitting For'})).toContainText('Admin Person');
+  await expect(page.getByRole('combobox',{name:'Submitting for'})).toContainText('Admin Person');
   await page.locator('input[type=file]').setInputFiles({name:`${prefix}.xlsx`,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer});
   const responsePromise = page.waitForResponse(r => r.url().includes('/time-tracking/upload/9001/90013') && r.request().method()==='POST');
   await page.getByRole('button',{name:`Upload ${prefix}.xlsx`,exact:true}).click();

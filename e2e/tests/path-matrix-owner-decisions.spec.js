@@ -51,11 +51,11 @@ test.describe.serial('Pass 3 owner decisions on the local screens', () => {
   });
   test('retainer refund requires complete fields, refuses overdraft and leaves $20 credit with debt unchanged', async ({ page }) => {
     const d = await openForm(page, routes.retainers, 'Add retainer');
-    await choose(page, d, 'Select Client', customer.name);
-    await choose(page, d, 'Form Of Payment', 'Cash');
-    await d.getByLabel('Payment Amount', { exact: true }).fill('25');
-    await d.getByLabel('Label of Retainer Or Payment').fill(prefix);
-    await choose(page, d, 'Type of Hold', 'Retainer');
+    await choose(page, d, 'Select client', customer.name);
+    await choose(page, d, 'Form of payment', 'Cash');
+    await d.getByLabel('Payment amount', { exact: true }).fill('25');
+    await d.getByLabel('Label of retainer or payment').fill(prefix);
+    await choose(page, d, 'Type of hold', 'Retainer');
     await d.getByLabel('Note', { exact: true }).fill(prefix);
     await submit(page, d, '/retainers/create'); await closeForm(page);
     const before = financial();
@@ -122,7 +122,7 @@ test.describe.serial('Pass 3 owner decisions on the local screens', () => {
     guard(); const context = await browser.newContext(); await authenticate(context, 'employee'); const page = await context.newPage();
     try {
       await page.goto(`http://localhost:3003/clients/${customer.id}/auditRecord`);
-      await expect(page.getByRole('heading', { name: 'Unauthorized', exact: true })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: 'Only managers, admins and super admins can open this page.' })).toBeVisible();
       await expect(page.getByRole('tab', { name: 'Audit record', exact: true })).toHaveCount(0);
       const response = await context.request.get(`http://localhost:8003/auditRecord/customer/${customer.id}/9001/90011`);
       expect(response.status()).toBe(403); expect((await response.json()).message).toMatch(/Unauthorized/);

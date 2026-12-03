@@ -4,18 +4,18 @@ const { billedCustomer, createCustomer, finalize, openForm, closeForm, choose, s
 const { rows, literal } = require('../lib/db');
 
 // Regression for the client page: one summary card for one business, with the tabs below it.
-const tileNames = ['Current Balance','Outstanding Total','Charges This Cycle','Payments Since Last Bill','Current Retainer'];
+const tileNames = ['Current balance','Outstanding total','Charges this cycle','Payments since last bill','Current retainer'];
 const tileExplanations = {
   // Retainer draws are payments, so the breakdown no longer lists "Retainers applied this cycle" separately.
-  'Current Balance': 'Payments not yet on a statement',
+  'Current balance': 'Payments not yet on a statement',
   // The tile explanations were rewritten to match the rolling-balance rules (help-text review, 2026-12-01).
-  'Outstanding Total': "The net balance on the client's latest statement(s) for this business",
-  'Charges This Cycle': 'Billable work and charges not yet on a statement',
-  'Payments Since Last Bill': 'Net payments posted since the last statement',
-  'Current Retainer': 'Unused retainer and prepayment funds now held'
+  'Outstanding total': "The net balance on the client's latest statement(s) for this business",
+  'Charges this cycle': 'Billable work and charges not yet on a statement',
+  'Payments since last bill': 'Net payments posted since the last statement',
+  'Current retainer': 'Unused retainer and prepayment funds now held'
 };
-const contactLabels = ['Company','Contact name','Cell / Email','Billing address','Billing address active','Mailing address','Mailing address active'];
-const billingLabels = ['Billable','Last billed / Due','Last statement balance','Multiple outstanding','Outstanding total','Starting retainers'];
+const contactLabels = ['Company','Contact name','Cell / email','Billing address','Billing address active','Mailing address','Mailing address active'];
+const billingLabels = ['Billable','Last billed / due','Last statement balance','Multiple outstanding','Outstanding total','Starting retainers'];
 const recurringLabels = ['Recurring client','Recurring frequency','Billing day','Recurring amount','Recurring start','Recurring end'];
 const quickActions = ['Enter time','Create invoices','Receive payment','Receive payment for this client','Recurring plans'];
 const currency = /^-?\$\d{1,3}(,\d{3})*\.\d{2}$/;
@@ -77,7 +77,7 @@ async function limitDirectory(page, businesses) {
 }
 // Columns far to the right are virtualized: scroll the grid until the header is rendered.
 async function expectScrolledHeader(page, grid, name) {
-  const header = grid.getByRole('columnheader',{name});
+  const header = grid.getByRole('columnheader',{name,exact:true});
   const scroller = grid.locator('.MuiDataGrid-virtualScroller');
   await expect(async () => {
     const width = await scroller.evaluate(el => el.scrollWidth);
@@ -150,9 +150,9 @@ test('a client opens on its only active business, with the summary card and deta
     await expect(amount,name).toHaveCount(1);
     amounts.push(amount);
   }
-  await expect(tile(page,'Current Balance')).toContainText('$22.50');
-  await expect(tile(page,'Outstanding Total')).toContainText('$22.50');
-  // Current Balance is the hero tile: first, wider, with the larger amount.
+  await expect(tile(page,'Current balance')).toContainText('$22.50');
+  await expect(tile(page,'Outstanding total')).toContainText('$22.50');
+  // Current balance is the hero tile: first, wider, with the larger amount.
   const boxes = [], sizes = [];
   for (let i=0;i<tileNames.length;i++) {
     boxes.push(await tile(page,tileNames[i]).boundingBox());
@@ -166,7 +166,7 @@ test('a client opens on its only active business, with the summary card and deta
   for (const name of tileNames) {
     await tile(page,name).hover();
     await expect(page.getByRole('tooltip').filter({hasText:tileExplanations[name]}),name).toBeVisible();
-    if (name === 'Current Balance') await expect(page.getByRole('tooltip').filter({hasText:'Retainers applied this cycle'}),name).toHaveCount(0);
+    if (name === 'Current balance') await expect(page.getByRole('tooltip').filter({hasText:'Retainers applied this cycle'}),name).toHaveCount(0);
   }
 
   const contact = section(page,'Contact');
@@ -176,7 +176,7 @@ test('a client opens on its only active business, with the summary card and deta
   await expect(billing.locator('dt')).toHaveText(billingLabels);
   await expect(recurring.locator('dt')).toHaveText(recurringLabels);
   await expect(valueOf(contact,'Contact name')).toHaveText(customer.name);
-  await expect(valueOf(contact,'Cell / Email')).toContainText(`${prefix.toLowerCase()}@example.com`);
+  await expect(valueOf(contact,'Cell / email')).toContainText(`${prefix.toLowerCase()}@example.com`);
   await expect(valueOf(contact,'Billing address')).toContainText('123 Sandbox Lane');
   await expect(valueOf(billing,'Billable')).toHaveText('Yes');
   await expect(valueOf(billing,'Last statement balance')).toHaveText('$22.50');
@@ -186,7 +186,7 @@ test('a client opens on its only active business, with the summary card and deta
   for (const part of [contact,billing,recurring]) await expect(part).toHaveCount(0);
   const show = card.getByRole('button',{name:'Show details',exact:true});
   await expect(show).toHaveAttribute('aria-expanded','false');
-  await expect(tile(page,'Current Balance')).toBeVisible();
+  await expect(tile(page,'Current balance')).toBeVisible();
   // The choice survives a reload.
   await page.reload();
   await expect(show).toBeVisible();
@@ -202,11 +202,11 @@ test('no tab offers quick actions or All businesses, and Statements holds the st
   const customer = await createCustomer(page,prefix);
   const business = defaultBusiness();
   await openOnBusiness(page,customer,business);
-  await expect(tile(page,'Current Balance')).toBeVisible();
+  await expect(tile(page,'Current balance')).toBeVisible();
 
   const from = page.getByLabel('Statement from',{exact:true});
-  const to = page.getByLabel('to',{exact:true});
-  const download = page.getByRole('button',{name:'Download Statement (PDF)',exact:true});
+  const to = page.getByLabel('To',{exact:true});
+  const download = page.getByRole('button',{name:'Download statement (PDF)',exact:true});
   for (const control of [from,to,download]) await expect(control).toBeVisible();
   await expect(summary(page).getByLabel('Statement from',{exact:true})).toHaveCount(0);
 
@@ -231,7 +231,7 @@ test('switching business changes the URL and keeps the client card and the toggl
   await openOnBusiness(page,customer,business);
   await expect(toggle(page).getByRole('button')).toHaveCount(2);
   const heading = summary(page).getByRole('heading',{name:customer.name,exact:true});
-  await expect(tile(page,'Current Balance')).toBeVisible();
+  await expect(tile(page,'Current balance')).toBeVisible();
 
   // Hold the next profile read so the loading state can be seen.
   let release;
@@ -249,7 +249,7 @@ test('switching business changes the URL and keeps the client card and the toggl
     await expectSelected(page,other);
     await expect(choice(page,other)).toBeFocused();
   } finally { release(); }
-  await expect(tile(page,'Current Balance')).toBeVisible();
+  await expect(tile(page,'Current balance')).toBeVisible();
   await expect(summary(page).getByRole('status')).toHaveCount(0);
   await expect(section(page,`Billing & balances (${other.name})`)).toBeVisible();
   await expect(heading).toBeVisible();
@@ -264,8 +264,8 @@ test('switching business changes the URL and keeps the client card and the toggl
 test('a client with no address shows a dash, never a bare comma', async ({page,prefix}) => {
   const name = `${prefix} No Address`;
   const dialog = await openForm(page,routes.customers,'Add client');
-  await dialog.getByLabel('First Name',{exact:true}).fill(`${prefix} No`);
-  await dialog.getByLabel('Last Name',{exact:true}).fill('Address');
+  await dialog.getByLabel('First name',{exact:true}).fill(`${prefix} No`);
+  await dialog.getByLabel('Last name',{exact:true}).fill('Address');
   await dialog.getByLabel('Phone',{exact:true}).fill('6025550101');
   await dialog.getByLabel('Email',{exact:true}).fill(`${prefix.toLowerCase()}@example.com`);
   await submit(page,dialog,'/customer/createCustomer/');
@@ -309,10 +309,10 @@ test('Statements starts with both invoice IDs hidden and offers both in Columns'
   await expect(grid.locator('[role="row"][data-id]')).toHaveCount(1);
   await expect(grid.getByText(invoice.invoice_number,{exact:true})).toBeVisible();
 
-  const names = [/^(?:(?:client|customer) )?invoice id$/i,/^parent invoice id$/i];
+  const names = ['Client invoice ID','Parent invoice ID'];
   await page.getByRole('button',{name:'Select columns',exact:true}).click();
   for (const name of names) {
-    const toggle = page.getByRole('checkbox',{name});
+    const toggle = page.getByRole('checkbox',{name,exact:true});
     await expect(toggle).not.toBeChecked();
     await toggle.check();
   }
@@ -332,11 +332,11 @@ test('Credits & retainers shows the empty ledger message, then the ledger as the
   await expect(page.getByRole('grid')).toHaveCount(0);
 
   const dialog = await openForm(page,routes.retainers,'Add retainer');
-  await choose(page,dialog,'Select Client',customer.name);
-  await choose(page,dialog,'Form Of Payment','Cash');
-  await dialog.getByLabel('Payment Amount',{exact:true}).fill('15');
-  await dialog.getByLabel('Label of Retainer Or Payment').fill(prefix);
-  await choose(page,dialog,'Type of Hold','Retainer');
+  await choose(page,dialog,'Select client',customer.name);
+  await choose(page,dialog,'Form of payment','Cash');
+  await dialog.getByLabel('Payment amount',{exact:true}).fill('15');
+  await dialog.getByLabel('Label of retainer or payment').fill(prefix);
+  await choose(page,dialog,'Type of hold','Retainer');
   await dialog.getByLabel('Note',{exact:true}).fill(prefix);
   await submit(page,dialog,'/retainers/create');
   await closeForm(page);
@@ -385,12 +385,12 @@ async function expectApart(first, second) {
   expect(intersects(a,b),`overlap: ${JSON.stringify({a,b})}`).toBe(false);
 }
 
-test('Work entries keeps the Billing business picker clear of the transaction search', async ({page}) => {
+test('Work entries keeps the Billing business picker clear of the work entry search', async ({page}) => {
   await page.goto('/work/entries');
   const picker = page.getByRole('combobox',{name:'Billing business',exact:true});
   await expect(picker).toBeEnabled();
   const control = field => page.locator('.MuiFormControl-root').filter({has:field});
-  const search = control(page.getByPlaceholder('Search transactions'));
+  const search = control(page.getByPlaceholder('Search work entries'));
   await expectApart(control(picker),search);
   // The floating label sits above its control's box, so measure it too.
   await expectApart(page.locator('label').filter({hasText:/^Billing business/}),search);

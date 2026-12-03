@@ -11,7 +11,7 @@ test.describe('Billed transaction delete refusal', () => {
     const [transaction] = rows(`SELECT transaction_id FROM customer_transactions WHERE account_id=9001 AND customer_id=${customer.id}`);
     await finalize(page, customer);
     await page.goto(routes.transactions);
-    await page.getByPlaceholder('Search transactions').fill(prefix);
+    await page.getByPlaceholder('Search work entries').fill(prefix);
     await page.locator(`[role="row"][data-id="${transaction.transaction_id}"]`).click();
     await expect(page).toHaveURL(/edit$/);
     await expect(page.getByRole('alert')).toContainText('Sent — locked');

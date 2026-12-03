@@ -47,14 +47,14 @@ test('receipt correction controls wait for open invoices and a read error can be
  await page.goto(`/payments/receipts/${r.receipt.receipt_id}`);await expect(page.getByRole('heading',{name:`Receipt #${r.receipt.receipt_id}`})).toBeVisible();
  await expect(page.getByRole('button',{name:'Flag complete receipt as bounced'})).toHaveCount(0);release();
  await expect(page.getByText('Open invoice service unavailable')).toBeVisible();await expect(page.getByRole('button',{name:'Flag complete receipt as bounced'})).toHaveCount(0);
- await page.getByRole('button',{name:'Refresh receipt'}).click();await expect(page.getByText('Receipt history',{exact:true})).toBeVisible();expect(evidence(c)).toEqual(before);
+ await page.getByRole('alert').filter({hasText:'Open invoice service unavailable'}).getByRole('button',{name:'Retry',exact:true}).click();await expect(page.getByText('Receipt history',{exact:true})).toBeVisible();expect(evidence(c)).toEqual(before);
 });
 for(const kind of ['credit-memos','refunds'])test(`${kind} handles server and network read errors without stale actions`,async({page,prefix})=>{
  const c=await createCustomer(page,prefix),before=evidence(c);const url=kind==='credit-memos'?'/billing/credit-memos':'/payments/refunds';
  await page.route(`**/${kind}?**`,r=>r.fulfill({status:500,json:{message:'Records temporarily unavailable'}}),{times:1});
  await page.goto(url);await expect(page.getByText('Records temporarily unavailable')).toBeVisible();await expect(page.getByRole('button',{name:/Reverse memo/})).toHaveCount(0);
- await page.route(`**/${kind}?**`,r=>r.abort('failed'),{times:1});await page.getByRole('button',{name:'Try again'}).click();await expect(page.locator('[role="alert"].MuiAlert-standardError')).toBeVisible();
- await page.getByRole('button',{name:'Try again'}).click();await expect(page.getByText(kind==='credit-memos'?'No credit memos match this business.':'No refunds match this business.',{exact:true})).toBeVisible();expect(evidence(c)).toEqual(before);
+ await page.route(`**/${kind}?**`,r=>r.abort('failed'),{times:1});await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.locator('[role="alert"].MuiAlert-standardError')).toBeVisible();
+ await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.getByText(kind==='credit-memos'?'No credit memos match this business.':'No refunds match this business.',{exact:true})).toBeVisible();expect(evidence(c)).toEqual(before);
 });
 test('two tabs cannot finalize the same reviewed credit memo twice; back and refresh preserve the issued original',async({page,context,prefix})=>{
  const c=await billedCustomer(page,prefix);await finalize(page,c);const i=rows(`SELECT * FROM customer_invoices WHERE account_id=9001 AND customer_id=${c.id} AND parent_invoice_id IS NULL`)[0];

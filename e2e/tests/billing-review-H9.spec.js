@@ -23,7 +23,7 @@ test('remote inline billing review changes client with scoped jobs and preserves
  await page.getByRole('option',{name:source.name,exact:true}).click();
  const row=page.getByRole('row').filter({hasText:source.name}).filter({has:page.getByRole('button',{name:'Edit',exact:true})});
  await expect(row).toHaveCount(1);await row.getByRole('button',{name:'Edit',exact:true}).click();
- const client=page.getByRole('combobox',{name:'Client for transaction',exact:true}),job=page.getByRole('combobox',{name:'Select Job',exact:true});
+ const client=page.getByRole('combobox',{name:'Client for work entry',exact:true}),job=page.getByRole('combobox',{name:'Select job',exact:true});
  await expect(client).toHaveValue(source.name);await client.fill(target.name);
  await expect(page.getByRole('cell').filter({has:client}).getByText('Synthetic client search failure',{exact:true})).toBeVisible();expect(failedReads).toBeGreaterThan(0);
  expect([financial(source),financial(target)]).toEqual(before);
@@ -32,7 +32,7 @@ test('remote inline billing review changes client with scoped jobs and preserves
  await page.getByRole('option',{name:target.name,exact:true}).click();
  const jobRead=await jobs;expect(new URL(jobRead.url()).searchParams.get('entityId')).toBe(String(work.billing_entity_id));expect(new URL(jobRead.url()).searchParams.get('search')).toBe('');
  await expect(job).toHaveValue('');await page.getByRole('button',{name:'Save',exact:true}).click();
- await expect(page.getByRole('alert')).toContainText('Select a job for this transaction before saving.');
+ await expect(page.getByRole('alert')).toContainText('Select a job for this work entry before saving.');
  expect([financial(source),financial(target)]).toEqual(before);
  await job.fill('1040 Individual Return');await page.getByRole('option',{name:'1040 Individual Return',exact:true}).click();
  let failSave=true,attempts=0;

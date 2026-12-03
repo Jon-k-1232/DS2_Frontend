@@ -7,7 +7,8 @@ for(const [old,target] of Object.entries(aliases)){
  test(`bookmark redirects ${old}`,async({page})=>{
   await page.goto(old+'?keep=1#section');await expect(page).toHaveURL(target+'?keep=1#section');
   await expect(page.getByTestId('workspace-title')).not.toHaveText('');
-  await expect(page.getByText(/Unauthorized|Page Not Found/)).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Back to home',exact:true})).toHaveCount(0);
+  await expect(page.getByText(/Page Not Found/)).toHaveCount(0);
   await page.reload();await expect(page).toHaveURL(target+'?keep=1#section');
  });
 }
@@ -37,9 +38,9 @@ test('invoice bookmark selects the original by ID; a link without an ID offers r
 test('work editor refresh, invalid IDs and injected load failure never change money',async({page,prefix})=>{
  const c=await billedCustomer(page,prefix);const work=rows(`SELECT * FROM customer_transactions WHERE account_id=9001 AND customer_id=${c.id}`)[0];
  const path=`/work/entries/${c.id}/${work.transaction_id}/edit`;
- await page.goto(path);await expect(page.getByRole('tab',{name:'Edit Transaction',exact:true})).toBeVisible();await page.reload();await expect(page.getByLabel('Work Completed On Job')).toHaveValue(work.detailed_work_description);
+ await page.goto(path);await expect(page.getByRole('tab',{name:'Edit work entry',exact:true})).toBeVisible();await page.reload();await expect(page.getByLabel('Work completed on job')).toHaveValue(work.detailed_work_description);
  await page.route('**/transactions/getSingleTransaction/**',r=>r.fulfill({status:500,contentType:'application/json',body:JSON.stringify({message:'Synthetic record load failure'})}),{times:1});
- await page.reload();await expect(page.getByText('Synthetic record load failure')).toBeVisible();await expect(page.getByRole('button',{name:/^(Save time entry|Save charge)$/})).toHaveCount(0);await page.getByRole('button',{name:'Try again',exact:true}).click();await expect(page.getByLabel('Work Completed On Job')).toHaveValue(work.detailed_work_description);
+ await page.reload();await expect(page.getByText('Synthetic record load failure')).toBeVisible();await expect(page.getByRole('button',{name:/^(Save time entry|Save charge)$/})).toHaveCount(0);await page.getByRole('button',{name:'Try again',exact:true}).click();await expect(page.getByLabel('Work completed on job')).toHaveValue(work.detailed_work_description);
  await page.goto(`/work/entries/${c.id}/2147483646/edit`);await expect(page.locator('[role="alert"].MuiAlert-standardError')).toBeVisible();
  await page.goto(`/work/entries/${c.id}/bad/edit`);await expect(page.getByText(/does not identify a record/)).toBeVisible();
  expect(rows(`SELECT * FROM customer_transactions WHERE account_id=9001 AND customer_id=${c.id}`)).toEqual([work]);
@@ -116,10 +117,10 @@ test('client credits carry the selected client and business, and payments are re
  await expect(receipts.getByText('No receipts match this business.',{exact:true})).toBeVisible();
  await expect(receipts.getByRole('link',{name:'Receive payment',exact:true})).toHaveCount(0);
  await page.goto('/payments/receipts');
- // The receipts page has no Receive payment shortcut either; the Payments & Credits menu is where it is reached.
+ // The receipts page has no Receive payment shortcut either; the Payments & credits menu is where it is reached.
  await expect(page.locator('#main-content').getByRole('link',{name:'Receive payment',exact:true})).toHaveCount(0);
  const menu=page.getByRole('navigation',{name:'Primary navigation'});
- const group=menu.getByRole('button',{name:'Payments & Credits',exact:true});
+ const group=menu.getByRole('button',{name:'Payments & credits',exact:true});
  if(await group.getAttribute('aria-expanded')!=='true')await group.click();
  await expect(menu.getByRole('link',{name:'Receive payment',exact:true})).toHaveAttribute('href','/payments/receive');
  await page.goto(`/payments/receive?customerId=${c.id}&entityId=${entity}`);

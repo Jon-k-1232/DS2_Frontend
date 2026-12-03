@@ -24,22 +24,22 @@ test.describe('Customer profile', () => {
     const [invoice] = rows(`SELECT invoice_number, billing_entity_id FROM customer_invoices WHERE account_id=9001 AND customer_id=${customer.id} AND parent_invoice_id IS NULL`);
 
     let d = await openForm(page, routes.payments, 'Add payment');
-    await choose(page, d, 'Select Client', customer.name);
-    await d.getByRole('combobox', { name: 'Select Invoice For Invoice Payment', exact: true }).fill(invoice.invoice_number);
+    await choose(page, d, 'Select client', customer.name);
+    await d.getByRole('combobox', { name: 'Select invoice for invoice payment', exact: true }).fill(invoice.invoice_number);
     await page.getByRole('option').filter({ hasText: invoice.invoice_number }).click();
-    await choose(page, d, 'Select Team Member', 'Admin Person');
-    await choose(page, d, 'Form Of Payment', 'Check');
-    await d.getByLabel('Payment Reference Number').fill(prefix);
-    await d.getByLabel('Payment Amount', { exact: true }).fill('5');
+    await choose(page, d, 'Select team member', 'Admin Person');
+    await choose(page, d, 'Form of payment', 'Check');
+    await d.getByLabel('Payment reference number').fill(prefix);
+    await d.getByLabel('Payment amount', { exact: true }).fill('5');
     await submit(page, d, '/payments/createPayment/');
     await closeForm(page);
 
     d = await openForm(page, routes.retainers, 'Add retainer');
-    await choose(page, d, 'Select Client', customer.name);
-    await choose(page, d, 'Form Of Payment', 'Cash');
-    await d.getByLabel('Payment Amount', { exact: true }).fill('15');
-    await d.getByLabel('Label of Retainer Or Payment').fill(prefix);
-    await choose(page, d, 'Type of Hold', 'Retainer');
+    await choose(page, d, 'Select client', customer.name);
+    await choose(page, d, 'Form of payment', 'Cash');
+    await d.getByLabel('Payment amount', { exact: true }).fill('15');
+    await d.getByLabel('Label of retainer or payment').fill(prefix);
+    await choose(page, d, 'Type of hold', 'Retainer');
     await d.getByLabel('Note', { exact: true }).fill(prefix);
     await submit(page, d, '/retainers/create');
     await closeForm(page);
@@ -110,9 +110,9 @@ test.describe('Customer profile: multi-word first name', () => {
     const lastName = 'Smith';
     const name = `${firstName} ${lastName}`;
     const dialog = await openForm(page, routes.customers, 'Add client');
-    await dialog.getByLabel('First Name', { exact: true }).fill(firstName);
-    await dialog.getByLabel('Last Name', { exact: true }).fill(lastName);
-    for (const [label, value] of Object.entries({ 'Street Address': '123 Sandbox Lane', City: 'Phoenix', State: 'AZ', Zip: '85001', Phone: '6025550100', Email: `${prefix.toLowerCase()}@example.com` })) {
+    await dialog.getByLabel('First name', { exact: true }).fill(firstName);
+    await dialog.getByLabel('Last name', { exact: true }).fill(lastName);
+    for (const [label, value] of Object.entries({ 'Street address': '123 Sandbox Lane', City: 'Phoenix', State: 'AZ', Zip: '85001', Phone: '6025550100', Email: `${prefix.toLowerCase()}@example.com` })) {
       await dialog.getByLabel(label, { exact: true }).fill(value);
     }
     await submit(page, dialog, '/customer/createCustomer/');
@@ -124,8 +124,8 @@ test.describe('Customer profile: multi-word first name', () => {
     // As above: wait for the business in the URL so the tab click does not race its selection.
     await expect(page).toHaveURL(/\/clients\/\d+\/statements\?entityId=\d+/);
     await page.getByRole('tab', { name: 'Edit client', exact: true }).click();
-    await expect(page.getByLabel('First Name', { exact: true })).toHaveValue(firstName);
-    await expect(page.getByLabel('Last Name', { exact: true })).toHaveValue(lastName);
+    await expect(page.getByLabel('First name', { exact: true })).toHaveValue(firstName);
+    await expect(page.getByLabel('Last name', { exact: true })).toHaveValue(lastName);
   });
 });
 
@@ -148,5 +148,7 @@ test.describe('Customer profile: nonexistent customer id', () => {
     await page.goto('/clients/999999999/jobs');
     await expect(page.getByText(/not found|no such customer|unknown customer/i)).toBeVisible();
     await expect(page.getByText('Loading...', { exact: true })).toHaveCount(0);
+    // CustomerProfileJobs now waits behind a SectionSkeleton status named "Loading jobs".
+    await expect(page.getByRole('status', { name: 'Loading jobs', exact: true })).toHaveCount(0);
   });
 });

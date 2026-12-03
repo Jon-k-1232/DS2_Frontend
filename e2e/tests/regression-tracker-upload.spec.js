@@ -12,7 +12,7 @@ const entriesFor = prefix => rows(`SELECT user_id,is_processed,hold_reason,durat
 
 async function openUpload(page) {
   await page.goto('/time-tracking/upload');
-  await expect(page.getByRole('combobox',{name:'Submitting For'})).toContainText('Admin Person');
+  await expect(page.getByRole('combobox',{name:'Submitting for'})).toContainText('Admin Person');
 }
 async function chooseFile(page, prefix, buffer) {
   await page.locator('input[type=file]').setInputFiles({name:`${prefix}.xlsx`,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer});
@@ -94,7 +94,7 @@ test('a tracker with two blank Durations is refused with one error per bad row',
   const {response,body} = await upload(page,prefix,buffer);
   await testInfo.attach('upload-result',{body:JSON.stringify({blankRows,body},null,2),contentType:'application/json'});
   expect(response.status(),JSON.stringify(body)).toBe(400);
-  await expect(page.getByText('Validation Errors',{exact:true})).toBeVisible();
+  await expect(page.getByText('Validation errors',{exact:true})).toBeVisible();
   const messages = page.getByRole('grid').locator('.MuiDataGrid-row [data-field="message"]');
   await expect(messages).toHaveCount(blankRows.length);
   for (const number of blankRows) {
@@ -129,7 +129,7 @@ test('uploading the same tracker twice names the earlier file and saves nothing 
   await expect(alerts).toContainText(/already uploaded as/i);
   await expect(alerts).toContainText(names[0]);
   await expect(alerts).toContainText('Nothing was saved');
-  await expect(page.getByText('Validation Errors',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('Validation errors',{exact:true})).toHaveCount(0);
   expect(entriesFor(prefix)).toEqual(saved);
   // No second stored file or ownership record: this test still owns exactly one.
   expect(storedUploads()).toEqual(stored);
