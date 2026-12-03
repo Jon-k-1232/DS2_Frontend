@@ -75,3 +75,11 @@ describe('savedCategory', () => {
     expect(savedCategory({}, [])).toBeUndefined();
   });
 });
+
+test('a 409 on save shows the server message and keeps the job description', async () => {
+  postEditJobType.mockRejectedValueOnce({ message: 'Request failed with status code 409', response: { status: 409, data: { message: 'This job type already exists.' } } });
+  renderType({ job_type_id: 3, job_description: 'Audit', customer_job_category_id: 5 });
+  fireEvent.click(screen.getByRole('button', { name: 'Save job type' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('This job type already exists.');
+  expect(screen.getByLabelText('Job description')).toHaveValue('Audit');
+});

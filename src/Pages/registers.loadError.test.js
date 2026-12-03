@@ -94,3 +94,9 @@ test.each(registers)('%s: typing and erasing before debounce preserves the curre
       jest.useRealTimers();
    }
 });
+
+test('the payments register shows the server message for a failed page', async () => {
+   fetchPayments.mockResolvedValue({ status: 500, message: 'Payment history is unavailable.' });
+   renderRegister(PaymentsGrid);
+   expect(await screen.findByRole('alert')).toHaveTextContent('Payment history is unavailable.');
+});

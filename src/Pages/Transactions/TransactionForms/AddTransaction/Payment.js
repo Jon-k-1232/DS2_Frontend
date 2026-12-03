@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../../../Services/apiErrorMessage';
 import React, { useState, useEffect, useContext } from 'react';
 import { Grid, Box, Typography, Alert, Stack, TextField, Checkbox, FormControlLabel } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
@@ -117,7 +118,7 @@ export default function Payment({ customerData, setCustomerData }) {
             }
          }
       } catch (error) {
-         setPostStatus({ status: 500, message: error.response?.data?.message || error.message || 'An error occurred while creating the payment.' });
+         setPostStatus({ status: error?.response?.status || 500, message: apiErrorMessage(error, 'An error occurred while creating the payment.') });
       } finally {
          setSubmitting(false);
       }

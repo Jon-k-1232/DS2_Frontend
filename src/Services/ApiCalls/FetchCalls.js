@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../apiErrorMessage';
 import axios from 'axios';
 import config from '../../config';
 
@@ -37,7 +38,7 @@ export const fetchSingleJobCategory = async (jobCategoryID, accountID, userID, t
       return jobCategoryData;
    } catch (error) {
       console.error('Error fetching job category data:', error);
-      return [];
+      return { status: error?.response?.status || 500, message: apiErrorMessage(error, 'Unable to load job category.') };
    }
 };
 
@@ -277,8 +278,8 @@ export const fetchPayments = async (accountID, userID, token, page = 1, limit = 
    } catch (error) {
       console.error('Error fetching payments:', error);
       return {
-         status: 500,
-         message: error.message || 'Unable to fetch payments.',
+         status: error?.response?.status || 500,
+         message: apiErrorMessage(error, 'Payments could not be loaded.'),
          paymentsList: {
             activePaymentsData: {
                grid: { rows: [], columns: [] },
@@ -327,7 +328,7 @@ export const fetchSinglePayment = async (paymentID, accountID, userID, token) =>
       return payment;
    } catch (error) {
       console.error('Error fetching single payment:', error);
-      return [];
+      return { status: error?.response?.status || 500, message: apiErrorMessage(error, 'Unable to load payment.') };
    }
 };
 
@@ -386,7 +387,7 @@ export const fetchSingleJobType = async (jobTypeID, accountID, userID, token) =>
       return job;
    } catch (error) {
       console.error('Error fetching single job:', error);
-      return [];
+      return { status: error?.response?.status || 500, message: apiErrorMessage(error, 'Unable to load job type.') };
    }
 };
 

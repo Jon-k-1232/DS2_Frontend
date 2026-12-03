@@ -1,3 +1,4 @@
+import { postNewPayment } from '../../../../Services/ApiCalls/PostCalls';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { entitiesCall } from '../../../../Services/ApiCalls/BillingEntitiesCalls';
 import { context } from '../../../../App';
@@ -5,6 +6,7 @@ import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/F
 import Payment from './Payment';
 import { preferredPaymentEntity } from './FormSubComponents/usePreferredPaymentEntity';
 
+jest.mock('../../../../Services/ApiCalls/PostCalls', () => ({ postNewPayment: jest.fn() }));
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../../Services/ApiCalls/FetchCalls', () => ({ fetchCustomerProfileInformation: jest.fn() }));
 jest.mock('../../../../Components/Lookups/useJobChoices', () => () => ({ rows: [], loading: false }));
@@ -119,4 +121,18 @@ test('the referenced invoice decides the business; otherwise only a single open 
    // A newer paid statement at one business does not hide the other's open invoice.
    expect(preferredPaymentEntity([{ ...invoice(5, 1), invoice_date: '2026-01-31' }, { ...invoice(6, 2, 0), invoice_date: '2026-09-30' }])).toBe(1);
    expect(preferredPaymentEntity([])).toBeNull();
+});
+
+test('creating a payment shows the database refusal and leaves the amount in the form', async () => {
+   entitiesCall.mockResolvedValue(businesses(1));
+   answer([]);
+   postNewPayment.mockRejectedValueOnce({ message: 'Request failed with status code 500', response: { status: 500, data: { message: 'Payment could not be recorded.' } } });
+   await selectClient();
+   fireEvent.click(await screen.findByRole('checkbox', { name: /hold this payment/i }));
+   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Form of payment' }));
+   fireEvent.click(await screen.findByRole('option', { name: 'Cash' }));
+   fireEvent.change(screen.getByLabelText('Payment amount'), { target: { value: '25' } });
+   fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
+   expect(await screen.findByRole('alert')).toHaveTextContent('Payment could not be recorded.');
+   expect(screen.getByLabelText('Payment amount')).toHaveValue(25);
 });

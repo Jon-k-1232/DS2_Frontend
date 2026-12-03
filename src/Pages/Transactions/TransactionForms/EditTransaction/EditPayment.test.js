@@ -86,3 +86,13 @@ test('a saved credit keeps the same sign in the total and the post before and af
    expect(await screen.findByText('Held for test.')).toBeVisible();
    expect(putEditPayment.mock.calls[1][0].unitCost).toBe(100);
 });
+
+test('a 500 on save shows the server message and permits retrying the payment', async () => {
+   putEditPayment.mockRejectedValueOnce({ message: 'Request failed with status code 500', response: { status: 500, data: { message: 'Payment could not be recorded.' } } });
+   mount();
+   const save = screen.getByRole('button', { name: 'Save payment' });
+   fireEvent.click(save);
+   expect(await screen.findByRole('alert')).toHaveTextContent('Payment could not be recorded.');
+   expect(screen.getByLabelText('Optional note')).toHaveValue('Saved note');
+   expect(save).toBeEnabled();
+});

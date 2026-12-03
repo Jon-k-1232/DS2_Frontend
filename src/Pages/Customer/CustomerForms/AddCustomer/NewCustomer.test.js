@@ -52,8 +52,8 @@ test('lost confirmation is visible, retains the draft and permits an explicit re
    expect(postNewCustomer).toHaveBeenCalledTimes(2);
 });
 
-test('a transport error with a server refusal retains the draft and displays the server message', async () => {
-   postNewCustomer.mockRejectedValueOnce({ response: { status: 403, data: { message: 'Not authorized to create this client.' } } });
+test.each([400, 403])('an HTTP %i refusal retains the draft and displays the server message', async status => {
+   postNewCustomer.mockRejectedValueOnce({ message: `Request failed with status code ${status}`, response: { status, data: { message: 'Not authorized to create this client.' } } });
    const update = setup();
    fireEvent.click(screen.getByRole('button', { name: 'Save client', exact: true }));
    expect(await screen.findByRole('alert')).toHaveTextContent('Not authorized to create this client.');

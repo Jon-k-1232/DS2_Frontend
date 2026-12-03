@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../../Services/apiErrorMessage';
 import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
 import { Button, Stack } from '@mui/material';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
@@ -39,7 +40,7 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
    const [loading, setLoading] = useState(false);
    const [searchInput, setSearchInput] = useState('');
    const [searchTerm, setSearchTerm] = useState('');
-   const [loadFailed, setLoadFailed] = useState(false);
+   const [loadError, setLoadError] = useState(null);
 
    const requestRef = useRef(0);
    const initializedRef = useRef(false);
@@ -140,13 +141,13 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
       // over: it isn't the latest request AND the input has already moved on.
       const request = ++requestRef.current;
       setLoading(true);
-      setLoadFailed(false);
+      setLoadError(null);
       try {
          const response = await fetchPayments(accountID, userID, token, page, pageSize, searchValue, entityId);
          if (request !== requestRef.current) return;
          // A failed fetch resolves with an error status and an empty grid.
          if (response?.status >= 400) {
-            setLoadFailed(true);
+            setLoadError(apiErrorMessage(response, 'Payments could not be loaded.'));
             return;
          }
          if (response?.paymentsList?.activePaymentsData) {
@@ -160,7 +161,7 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
          }
       } catch (error) {
          console.error('Error fetching payments:', error);
-         if (request === requestRef.current) setLoadFailed(true);
+         if (request === requestRef.current) setLoadError(apiErrorMessage(error, 'Payments could not be loaded.'));
       } finally {
          if (request === requestRef.current) setLoading(false);
       }
@@ -206,12 +207,12 @@ export default function PaymentsGrid({ customerData, setCustomerData }) {
                   <Payment customerData={customerData} setCustomerData={data => setCustomerData(data)} dialogSize='xl' />
                </AddPaymentAction>
             }/>
-            {loadFailed && <LoadError message='Payments could not be loaded.' onRetry={() => fetchPageData()} />}
+            {loadError && <LoadError message={loadError} onRetry={() => fetchPageData()} />}
             <SearchFilterToolbar label='Search payments' value={searchInput} onChange={setSearchInput} />
             <PaginationGrid
                passedHeight={window.innerHeight - 140}
-               tableData={loadFailed ? { ...gridData, rows: [] } : gridData}
-               emptyLabel={loadFailed ? 'Payments could not be loaded.' : undefined}
+               tableData={loadError ? { ...gridData, rows: [] } : gridData}
+               emptyLabel={loadError || undefined}
                checkboxSelection={false}
                enableSingleRowClick
                rowSelectionOnly

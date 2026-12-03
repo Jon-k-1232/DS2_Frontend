@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../../../Services/apiErrorMessage';
 import React, { useState, useContext, useRef } from 'react';
 import { Stack, Alert } from '@mui/material';
 import FormActions from '../../../../Components/Design/FormActions';
@@ -96,7 +97,7 @@ export default function NewCustomer({ customerData, setCustomerData, onSuccess }
             if (onSuccess) onSuccess(postedItem);
          }
       } catch (error) {
-         const message = error?.response?.data?.message || error?.message || 'Unable to save client.';
+         const message = apiErrorMessage(error, 'Unable to save client.');
          setPostStatus({
             status: error?.response?.status || 500,
             message: error?.response ? message : `${message} Check the client list before submitting again.`

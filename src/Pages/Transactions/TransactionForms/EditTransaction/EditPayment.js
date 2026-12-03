@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../../../Services/apiErrorMessage';
 import ReceiptApplicationNotice from '../../../../Components/ReceiptApplicationNotice';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import React, { useState, useEffect, useContext } from 'react';
@@ -115,6 +116,9 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
       let postedItem;
       try {
          postedItem = await putEditPayment(dataToPost, accountID, userID);
+      } catch (error) {
+         setPostStatus({ status: error?.response?.status || 500, message: apiErrorMessage(error, 'Unable to save payment.') });
+         return;
       } finally {
          setSaving(false);
       }
