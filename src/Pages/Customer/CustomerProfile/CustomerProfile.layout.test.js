@@ -40,7 +40,11 @@ describe('the summary card', () => {
       const view = renderProfile(2);
       await screen.findByText('$290.00');
       const card = within(screen.getByRole('region', { name: 'Client summary' }));
-      expect(card.getByRole('heading', { name: 'Fixture LLC' })).toBeVisible();
+      // The client name is the page's only h1, still styled as the h4 it was.
+      const title = card.getByRole('heading', { level: 1, name: 'Fixture LLC' });
+      expect(title).toBeVisible();
+      expect(title).toHaveClass('MuiTypography-h4');
+      expect(screen.getAllByRole('heading', { level: 1 })).toEqual([title]);
       expect(card.getByText('Active')).toBeVisible();
       expect(card.getByText('Commercial')).toBeVisible();
       expect(card.getByText('Client #900101')).toBeVisible();

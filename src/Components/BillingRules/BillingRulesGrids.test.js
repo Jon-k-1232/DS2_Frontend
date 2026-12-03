@@ -416,6 +416,22 @@ test('job categories: an ownership change that finishes after switching business
    expect(putCategoryBusiness).toHaveBeenCalledTimes(1);
 });
 
+// Registers list 20 rows a page and call their status column "Active", not "Is … active".
+const withRows = (data, listKey, dataKey, makeRow) => ({
+   [listKey]: { [dataKey]: { grid: { ...data[listKey][dataKey].grid, rows: Array.from({ length: 25 }, (_, i) => makeRow(i + 1)) } } }
+});
+test.each([
+   ['Work descriptions', WorkDescriptionsGrid, withRows(wdData, 'workDescriptionsList', 'activeWorkDescriptionsData', id => ({ id, general_work_description_id: id, general_work_description: `Work ${id}`, estimated_time: 1, is_general_work_description_active: true }))],
+   ['Job types', JobTypesGrid, withRows(jtData, 'jobTypesList', 'activeJobTypesData', id => ({ id, job_type_id: id, job_description: `Type ${id}`, customer_job_category: 'Tax', customer_job_category_id: 3, is_job_type_active: true, book_rate: 1, estimated_straight_time: 1 }))],
+   ['Job categories', JobCatagoriesGrid, withRows(catData, 'jobCategoriesList', 'activeJobCategoriesData', id => ({ id, customer_job_category_id: id, customer_job_category: `Category ${id}`, is_job_category_active: true }))]
+])('%s register shows 20 rows per page and an "Active" column', async (_, Grid, data) => {
+   mount(Grid, data);
+   expect(await screen.findByText(/1–20 of 25/)).toBeInTheDocument();
+   expect(screen.getByRole('columnheader', { name: 'Active' })).toBeInTheDocument();
+   expect(screen.queryByRole('columnheader', { name: /^Is .* active$/i })).not.toBeInTheDocument();
+   await waitFor(() => expect(fetchBillingRules).toHaveBeenCalled());
+});
+
 test('job categories: managers see the business but cannot change it', async () => {
    fetchBillingRules.mockImplementation(async (_a, _u, id) => catRules(id));
    mount(JobCatagoriesGrid, catData, 'manager');

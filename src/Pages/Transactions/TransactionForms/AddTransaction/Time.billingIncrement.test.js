@@ -3,7 +3,6 @@ import { context } from '../../../../App';
 import Time from './Time';
 import { postTransaction } from '../../../../Services/ApiCalls/PostCalls';
 import { entitiesCall } from '../../../../Services/ApiCalls/BillingEntitiesCalls';
-import { hoursToMinutes, incrementHours } from './FormSubComponents/TimeTrackingIncrements';
 
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../../Services/ApiCalls/PostCalls', () => ({ postTransaction: jest.fn() }));
@@ -112,9 +111,7 @@ test('an elapsed tracker duration is priced and posted at five minutes', async (
    expect(postTransaction).toHaveBeenCalledWith(expect.objectContaining({ entityId: 2, minutes: 5.5, quantity: 0.1667, totalTransaction: '25.01' }), 9001, 90013);
 });
 
-// Two decimals showed 15.1 tracker minutes as 0.25 h (15 minutes, billed 0.25 h
-// if entered again) while the form bills 0.3333 h.
-test('15.1 tracker minutes show as hours that give them back and post 0.3333 h', async () => {
+test('15.1 tracker minutes display as 0.2517 h and post as 15.1 minutes billed at 0.3333 h', async () => {
    entitiesCall.mockResolvedValue(fiveMinutes);
    const customerData = {
       teamMembersList: { activeUserData: { activeUsers: [{ user_id: 90013, billing_rate: 150 }] } },
@@ -130,11 +127,7 @@ test('15.1 tracker minutes show as hours that give them back and post 0.3333 h',
    );
    // 0.3333 h x $150 = $50.00
    expect(await screen.findByText(/Total:\s*\$50\.00/)).toBeInTheDocument();
-   const shown = screen.getByLabelText('Time (hours)').value;
-   expect(shown).not.toBe('0.25');
-   expect(Number(shown).toFixed(4)).toBe('0.2517');
-   expect(hoursToMinutes(shown)).toBe(15.1);
-   expect(incrementHours(hoursToMinutes(shown), 5)).toBe(0.3333);
+   expect(screen.getByLabelText('Time (hours)').value).toBe('0.2517');
    await submit();
    expect(postTransaction).toHaveBeenCalledWith(expect.objectContaining({ entityId: 2, minutes: 15.1, quantity: 0.3333, totalTransaction: '50.00' }), 9001, 90013);
 });

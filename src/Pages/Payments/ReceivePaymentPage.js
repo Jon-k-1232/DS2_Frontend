@@ -2,7 +2,7 @@ import { EmptyState, LoadError, SectionSkeleton } from '../../Components/Design/
 import CustomerPicker,{useCustomerName} from '../../Components/Lookups/CustomerPicker';
 import React,{useCallback,useContext,useEffect,useRef,useState} from 'react';
 import {Link,useSearchParams} from 'react-router-dom';
-import {Alert,Button,CircularProgress,Dialog,DialogActions,DialogContent,DialogTitle,Stack,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,TextField,Typography} from '@mui/material';
+import {Alert,Box,Button,CircularProgress,Dialog,DialogActions,DialogContent,DialogTitle,Stack,Table,TableBody,TableCell,TableContainer,TableHead,TableRow,TextField,Typography} from '@mui/material';
 import {context} from '../../App';
 import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import {entitiesCall,entityError} from '../../Services/ApiCalls/BillingEntitiesCalls';
@@ -103,7 +103,8 @@ export default function ReceivePaymentPage({customerData}){
   <SummaryCard label='Receipt details'>
    <Stack direction={{xs:'column',md:'row'}} spacing={2}>
     <CustomerPicker native size='small' customerData={customerData} InputLabelProps={{shrink:true}} label='Client' value={form.customerId} onChange={value=>change('customerId',value)} disabled={busy} fullWidth />
-    <EntityPicker customerId={form.customerId} value={form.entityId} onChange={v=>change('entityId',v)} disabled={busy}/>
+    {/* Room for a long business name beside the client; stacked below md, it already spans the card. */}
+    <Box sx={{minWidth:{md:300}}}><EntityPicker customerId={form.customerId} value={form.entityId} onChange={v=>change('entityId',v)} disabled={busy}/></Box>
    </Stack>
    {owedElsewhere.length>0 && <Alert severity='warning' action={<Stack direction='row' spacing={1}>{owedElsewhere.map(e=><Button key={e.billing_entity_id} color='inherit' size='small' disabled={busy} onClick={()=>chooseBusiness(e.billing_entity_id)}>Switch to {e.name}</Button>)}</Stack>}>This client has open invoices in {owedElsewhere.map(e=>e.name).join(', ')}</Alert>}
    {state && !owesHere && checked?.status==='failed' && <LoadError message={`Open invoices could not be checked in ${checked.failed.map(e=>e.name).join(', ')}. Check again before recording this payment.`} onRetry={retryCheck} />}

@@ -66,7 +66,9 @@ export function formatColumn(column,rows){
 // every ID stays available in the Columns menu.
 const labels={display_name:'Display name',customer_name:'Client name',business_name:'Client company',billing_entity_name:'Our business',created_by_user_name:'Created by',user_display_name:'Staff member',actor_name:'Recorded by',
  // Time and charge rows are work entries on screen; the field keys stay as the API names them.
- transaction_id:'Work entry ID',transaction_date:'Work entry date',transaction_type:'Work entry type',total_transaction:'Work entry total',is_transaction_billable:'Billable'};
+ transaction_id:'Work entry ID',transaction_date:'Work entry date',transaction_type:'Work entry type',total_transaction:'Work entry total',is_transaction_billable:'Billable',
+ // Register status flags: the register already names the record.
+ is_general_work_description_active:'Active',is_job_type_active:'Active',is_job_category_active:'Active'};
 export const isIdField=field=>/(?:^id$|_id$)/i.test(field);
 // Listed IDs that were visible before ID columns started hidden. Keep them in the
 // default export unless the caller already hid them in this particular grid.

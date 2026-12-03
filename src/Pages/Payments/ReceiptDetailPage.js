@@ -18,6 +18,13 @@ const confirmations={
  rollForward:{title:'Roll correction into next statement',describe:r=>`Resolve the reversed ${r} by carrying the correction into the next statement.`,label:'Roll forward',path:'resolve',body:{action:'roll_forward'},color:'primary'},
  revision:{title:'Create statement revisions',describe:r=>`Resolve the reversed ${r} by creating statement revisions.`,label:'Create revisions',path:'resolve',body:{action:'revision'},color:'primary'}
 };
+// Receipt history event codes as shown. Codes not listed read in sentence case: 'resolved_roll_forward' is 'Resolved roll forward'.
+const EVENT_LABELS={reversed:'Reversed',exception_flagged:'Exception flagged',application_corrected:'Application corrected'};
+export const receiptEventLabel=kind=>{
+ if(EVENT_LABELS[kind])return EVENT_LABELS[kind];
+ const words=String(kind || '').replaceAll('_',' ').trim().toLowerCase();
+ return words?words[0].toUpperCase()+words.slice(1):'—';
+};
 // A right-aligned row of receipt actions.
 const ActionRow=({children})=><Stack direction='row' useFlexGap flexWrap='wrap' justifyContent='flex-end' gap={1}>{children}</Stack>;
 function HistoricalReceiptNotice({ receipt }) {
@@ -66,7 +73,7 @@ export default function ReceiptDetailPage({customerData}){
  const receiptText=data && [`receipt #${receiptId}`,`from ${clientName || `Client #${data.receipt.customer_id}`}`,`for ${formatMoney(data.receipt.amount)}`,
   data.receipt.receipt_date && `received ${formatDate(data.receipt.receipt_date,{calendarDate:true})}`].filter(Boolean).join(' ');
  const dateNote=data && !data.receipt.receipt_date?' Payment date unavailable.':'';
- const askCancel=()=>setPending({title:'Cancel unissued receipt',label:'Yes, cancel receipt',path:'cancellations',body:{},cancel:true});
+ const askCancel=()=>setPending({title:'Cancel unissued receipt',label:'Yes, cancel receipt',dismissLabel:'Keep receipt',path:'cancellations',body:{},cancel:true});
  const askCorrect=()=>{
   const from=applications.find(a=>String(a.application_id)===applicationId),to=open.find(o=>String(o.obligation_id)===obligationId);
   setPending({title:'Move application',label:'Move application',color:'primary',path:`applications/${applicationId}/correct`,body:{obligationId,amount:from?.amount},
@@ -119,9 +126,9 @@ export default function ReceiptDetailPage({customerData}){
    {!data.events.length ? <EmptyState title='No receipt history recorded.' /> : <TableContainer><Table size='small' aria-label='Receipt history'>
     <TableHead><TableRow><TableCell>Date</TableCell><TableCell>Event</TableCell><TableCell>Reason</TableCell></TableRow></TableHead>
     <TableBody>{data.events.map(e=><TableRow key={e.event_id}>
-     <TableCell><TimestampText value={e.created_at}/></TableCell><TableCell>{e.kind.replaceAll('_',' ')}</TableCell><TableCell>{e.reason}</TableCell>
+     <TableCell><TimestampText value={e.created_at}/></TableCell><TableCell>{receiptEventLabel(e.kind)}</TableCell><TableCell>{e.reason}</TableCell>
     </TableRow>)}</TableBody>
    </Table></TableContainer>}
   </>}
-  {pending && <ConfirmDialog title={pending.title} description={pending.cancel?cancelText:pending.describe?pending.describe(receiptText)+dateNote:pending.description} confirmLabel={pending.label} confirmColor={pending.color} onCancel={()=>setPending(null)} onConfirm={()=>{setPending(null);submit(pending.path,pending.body);}}/>}</Stack>;
+  {pending && <ConfirmDialog title={pending.title} description={pending.cancel?cancelText:pending.describe?pending.describe(receiptText)+dateNote:pending.description} confirmLabel={pending.label} cancelLabel={pending.dismissLabel} confirmColor={pending.color} onCancel={()=>setPending(null)} onConfirm={()=>{setPending(null);submit(pending.path,pending.body);}}/>}</Stack>;
 }

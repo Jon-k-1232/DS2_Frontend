@@ -99,8 +99,12 @@ function DeleteWriteOffForm({ customerData, setCustomerData, writeOffData }) {
                writeoffAmount={writeoffAmount}
             />
 
-            <Box style={{ margin: '10px', textAlign: 'center' }}>
-               {!sentLocked && <Button variant='outlined' color='error' onClick={handleSubmit} disabled={submitting}>Delete write-off</Button>}
+            <Box sx={{ my: '10px' }}>
+               {!sentLocked && (
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                     <Button variant='outlined' color='error' onClick={handleSubmit} disabled={submitting}>Delete write-off</Button>
+                  </Box>
+               )}
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
             </Box>
 

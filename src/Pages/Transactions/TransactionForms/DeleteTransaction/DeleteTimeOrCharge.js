@@ -163,8 +163,12 @@ export default function DeleteTimeOrCharge({ customerData, setCustomerData, tran
                totalTransaction={totalTransaction}
             />
 
-            <Box style={{ margin: '10px', textAlign: 'center' }}>
-               {!lockNotice && <Button variant='outlined' color='error' onClick={handleSubmit} disabled={submitting}>{deleteLabel}</Button>}
+            <Box sx={{ my: '10px' }}>
+               {!lockNotice && (
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                     <Button variant='outlined' color='error' onClick={handleSubmit} disabled={submitting}>{deleteLabel}</Button>
+                  </Box>
+               )}
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
                {postStatus?.warning && (
                   <Alert severity='info' sx={{ mt: 1 }}>

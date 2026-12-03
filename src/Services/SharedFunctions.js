@@ -1,6 +1,10 @@
 import { formatColumn, unlistedIdColumns } from '../Components/DataGrids/presentationColumns';
 import { DATE_ONLY_FIELDS } from '../Components/Design/gridFormatters';
 
+// Row fields kept even when no column names them: the sent-lock and duplicate columns (sentLockColumn.js)
+// and row ids / absorbed checks (InvoicesGrid, CustomerProfileInvoices) read them.
+const ROW_FIELDS_KEPT = ['billing_entity_id', 'sent_locked', 'locked_invoice_number', 'possible_duplicate', 'duplicate_ids', 'notes'];
+
 /**
  * The backend Api generally gives all the column data nd row data. this will allow a user to specify what columns they want.
  * @param {*} data- the table data object
@@ -31,13 +35,15 @@ export const filterGridByColumnName = (data, columns, { oneBusiness = false } = 
    // Recursive function to filter and transform rows
    const filterRows = rows => {
       return rows.map(row => {
+         const kept = { id: row.id };
+         ROW_FIELDS_KEPT.forEach(field => { if (row[field] !== undefined) kept[field] = row[field]; });
          const filteredRow = filteredColumns.reduce(
             (acc, col) => {
                acc[col.field] = row[col.field];
                return acc;
             },
-            { id: row.id, ...(row.billing_entity_id!==undefined?{billing_entity_id:row.billing_entity_id}:{}), ...(row.sent_locked!==undefined?{sent_locked:row.sent_locked}:{}) }
-         ); // Initialize with the 'id' field
+            kept
+         ); // Initialize with the 'id' field and the row fields shared grid code reads
 
          // If the row has children, recursively filter them
          if (row.children && row.children.length > 0) {

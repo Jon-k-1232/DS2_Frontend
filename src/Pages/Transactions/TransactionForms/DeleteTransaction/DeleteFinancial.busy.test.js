@@ -39,3 +39,9 @@ test.each(cases)('a confirmed %s delete keeps the dialog open and busy until it 
  expect(await screen.findByText('Deleted.')).toBeInTheDocument();
  expect(remove).toHaveBeenCalledTimes(1);
 });
+test.each(cases)('the %s delete button is right-aligned under the details card',async(_,Component,prop,row,remove,label)=>{
+ render(<MemoryRouter><context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:'admin'}}}><Component {...{[prop]:{...row,customer_id:17,customer_name:'Local client'},customerData:{},setCustomerData:jest.fn()}} /></context.Provider></MemoryRouter>);
+ const button=await screen.findByRole('button',{name:label,exact:true});
+ expect(button.parentElement).toHaveStyle({display:'flex',justifyContent:'flex-end'});
+ expect(button.parentElement.parentElement).not.toHaveStyle({textAlign:'center'});
+});

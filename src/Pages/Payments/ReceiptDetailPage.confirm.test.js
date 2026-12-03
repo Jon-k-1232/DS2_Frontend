@@ -32,12 +32,13 @@ const mount = props => render(
 );
 
 test.each([
-   ['Flag complete receipt as bounced', [], 'Flag receipt as bounced', 'Flag receipt', 'exceptions', { condition: 'bounced_check' }],
-   ['Cancel unissued receipt entered in error', [], 'Cancel unissued receipt', 'Yes, cancel receipt', 'cancellations', {}],
-   ['Reverse complete receipt', [flagged], 'Reverse complete receipt', 'Reverse receipt', 'reversals', {}],
-   ['Roll correction into next statement', [flagged, reversed], 'Roll correction into next statement', 'Roll forward', 'resolve', { action: 'roll_forward' }],
-   ['Create statement revisions', [flagged, reversed], 'Create statement revisions', 'Create revisions', 'resolve', { action: 'revision' }]
-])('"%s" asks first; Cancel posts nothing and Confirm posts once', async (button, events, title, confirmLabel, path, body) => {
+   ['Flag complete receipt as bounced', [], 'Flag receipt as bounced', 'Flag receipt', 'exceptions', { condition: 'bounced_check' }, 'Cancel'],
+   // 'Cancel' beside 'Yes, cancel receipt' read as either choice.
+   ['Cancel unissued receipt entered in error', [], 'Cancel unissued receipt', 'Yes, cancel receipt', 'cancellations', {}, 'Keep receipt'],
+   ['Reverse complete receipt', [flagged], 'Reverse complete receipt', 'Reverse receipt', 'reversals', {}, 'Cancel'],
+   ['Roll correction into next statement', [flagged, reversed], 'Roll correction into next statement', 'Roll forward', 'resolve', { action: 'roll_forward' }, 'Cancel'],
+   ['Create statement revisions', [flagged, reversed], 'Create statement revisions', 'Create revisions', 'resolve', { action: 'revision' }, 'Cancel']
+])('"%s" asks first; dismissing posts nothing and Confirm posts once', async (button, events, title, confirmLabel, path, body, dismissLabel) => {
    serve({ detail: { events } });
    mount({ customerData: clients });
    await screen.findByText('Receipt history');
@@ -45,7 +46,8 @@ test.each([
 
    fireEvent.click(screen.getByRole('button', { name: button }));
    let dialog = screen.getByRole('dialog', { name: title });
-   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+   expect(within(dialog).getAllByRole('button').map(b => b.textContent)).toEqual([dismissLabel, confirmLabel]);
+   fireEvent.click(within(dialog).getByRole('button', { name: dismissLabel }));
    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
    expect(posts()).toHaveLength(0);
 
@@ -73,6 +75,14 @@ test.each([
    fireEvent.click(screen.getByRole('button', { name: button }));
    expect(screen.getByRole('dialog', { name: title })).toHaveTextContent(description);
    expect(posts()).toHaveLength(0);
+});
+
+test('receipt history shows event names in sentence case', async () => {
+   serve({ detail: { events: [flagged, reversed, { event_id: 3, kind: 'application_corrected', reason: 'Other invoice' }, { event_id: 4, kind: 'resolved_roll_forward', reason: 'Next statement' }] } });
+   mount({ customerData: clients });
+   const history = within(await screen.findByRole('table', { name: 'Receipt history' }));
+   for (const name of ['Exception flagged', 'Reversed', 'Application corrected', 'Resolved roll forward']) expect(history.getByRole('cell', { name })).toBeInTheDocument();
+   expect(history.queryByRole('cell', { name: 'reversed' })).not.toBeInTheDocument();
 });
 
 test('cancelling an unissued receipt still needs a reason, and the confirmation names the receipt, client and amount', async () => {

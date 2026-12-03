@@ -176,11 +176,13 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
                {sentLocked && <SentInvoiceNotice row={retainerData} />}
                {details}
 
-               <Box style={{ margin: '10px', textAlign: 'center' }}>
+               <Box sx={{ my: '10px' }}>
                   {canDelete && (
-                     <Button variant='outlined' color='error' disabled={!retainerID || submitting || loadingLinkedPayments || !!linkedPaymentsError || paymentsWithMatchingRetainer.rows.length > 0} onClick={handleSubmit}>
-                        Delete retainer
-                     </Button>
+                     <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <Button variant='outlined' color='error' disabled={!retainerID || submitting || loadingLinkedPayments || !!linkedPaymentsError || paymentsWithMatchingRetainer.rows.length > 0} onClick={handleSubmit}>
+                           Delete retainer
+                        </Button>
+                     </Box>
                   )}
                   {loadingLinkedPayments && (
                      <Box style={{ marginTop: '10px' }}>

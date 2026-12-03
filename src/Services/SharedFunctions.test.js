@@ -25,6 +25,22 @@ describe('filterGridByColumnName', () => {
       expect(fields(result)).toEqual(['billing_entity_name', 'created_at']);
       expect(result.columns[0].defaultHidden).toBeUndefined();
    });
+
+   it('keeps the lock, duplicate and notes fields that shared grid code reads, at every tree level', () => {
+      const flags = { sent_locked: true, locked_invoice_number: 'INV-7', possible_duplicate: true, duplicate_ids: [8], notes: '[absorbed_by:INV-8@2026-09-25]', billing_entity_id: 2 };
+      const result = filterGridByColumnName(
+         { ...grid, rows: [{ ...grid.rows[0], ...flags, unlisted: 'dropped', children: [{ id: 2, ...flags }] }] },
+         ['created_at']
+      );
+      expect(result.rows[0]).toMatchObject(flags);
+      expect(result.rows[0].children[0]).toMatchObject(flags);
+      expect(result.rows[0]).not.toHaveProperty('unlisted');
+   });
+
+   it('does not add the kept fields to rows that lack them', () => {
+      const result = filterGridByColumnName(grid, ['created_at']);
+      expect(Object.keys(result.rows[0]).sort()).toEqual(['billing_entity_name', 'created_at', 'id']);
+   });
 });
 
 const scopedChoices = rows => getOpenInvoicesForPayment(rows?.map(row => ({ ...row, billing_entity_id: 1 })), 1);

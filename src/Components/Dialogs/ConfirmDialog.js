@@ -7,8 +7,9 @@ import { Button, Dialog, DialogActions, DialogContent, DialogContentText, Dialog
  * confirmColor stays 'error' for destructive actions; pass 'primary' for the rest.
  * While busy (the confirmed action is running) neither button, Escape nor the backdrop responds.
  * confirmDisabled disables only the confirm button (e.g. a blocker found after the dialog opened); Cancel still works.
+ * cancelLabel renames the dismiss button when 'Cancel' would be ambiguous, e.g. 'Keep receipt' beside 'Yes, cancel receipt'.
  */
-export default function ConfirmDialog({ title, description, confirmLabel = 'Confirm', confirmColor = 'error', busy = false, confirmDisabled = false, onCancel, onConfirm }) {
+export default function ConfirmDialog({ title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel', confirmColor = 'error', busy = false, confirmDisabled = false, onCancel, onConfirm }) {
    const titleId = useId();
    const descriptionId = useId();
 
@@ -20,7 +21,7 @@ export default function ConfirmDialog({ title, description, confirmLabel = 'Conf
          </DialogContent>
          <DialogActions>
             <Button autoFocus variant='text' onClick={onCancel} disabled={busy}>
-               Cancel
+               {cancelLabel}
             </Button>
             <Button variant='contained' color={confirmColor} onClick={onConfirm} disabled={busy || confirmDisabled} aria-busy={busy || undefined}>
                {confirmLabel}

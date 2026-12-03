@@ -203,4 +203,15 @@ describe('ConfirmDialog', () => {
       expect(cancel).toHaveBeenCalledTimes(1);
       expect(confirm).toHaveBeenCalledTimes(1);
    });
+
+   it('cancelLabel renames the dismiss button, which keeps its tier, place and callback', () => {
+      const cancel = jest.fn();
+      render(<ConfirmDialog title='Cancel unissued receipt' description='Cancel receipt #9?' confirmLabel='Yes, cancel receipt' cancelLabel='Keep receipt' onCancel={cancel} onConfirm={() => {}} />);
+      const dialog = screen.getByRole('dialog', { name: 'Cancel unissued receipt' });
+      expect(dialogButtons(dialog)).toEqual(['Keep receipt', 'Yes, cancel receipt']);
+      const keep = within(dialog).getByRole('button', { name: 'Keep receipt' });
+      expect(keep).toHaveClass('MuiButton-text');
+      fireEvent.click(keep);
+      expect(cancel).toHaveBeenCalledTimes(1);
+   });
 });

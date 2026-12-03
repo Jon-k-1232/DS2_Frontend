@@ -11,9 +11,9 @@ import LoadError from '../../../../../Components/LoadError';
 // The hours box for a given duration. Text that already means these minutes
 // (to four decimals of an hour: typed text, a spinner step or a quick choice)
 // is kept, since rewriting it would pull the spinner back. Otherwise, e.g. for
-// minutes prefilled from a tracker, the box shows hours precise enough to give
-// back the exact minutes: 15.1 minutes is not shown as 0.25 h (15 minutes),
-// which would bill less if entered again.
+// minutes prefilled from a tracker, the box shows the hours to at most four
+// decimals (10 minutes as 0.1667, 15.1 as 0.2517, not 0.25); the form bills
+// the minutes themselves, not the shown text.
 const hoursText = (current, minutes) => {
    const meansMinutes = current !== '' && Number(Number(current).toFixed(4)) === Number((Number(minutes) / 60).toFixed(4));
    return meansMinutes ? current : minutesToHoursText(minutes);

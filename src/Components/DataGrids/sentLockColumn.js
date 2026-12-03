@@ -7,6 +7,6 @@ export const withSentLockColumn = (columns = [], rows = []) => {
    },...columns.filter(c => !['possible_duplicate','duplicate_ids'].includes(c.field))];
    if (!rows.some(r => r.sent_locked)) return columns;
    return [{ field: 'sent_lock_status', headerName: 'Statement status', width: 230,
-      valueGetter: params => params.row.sent_locked ? `Sent — locked · ${params.row.locked_invoice_number || ''}` : '' },
+      valueGetter: params => params.row.sent_locked ? (params.row.locked_invoice_number ? `Sent — locked · ${params.row.locked_invoice_number}` : 'Sent — locked') : '' },
       ...columns.filter(c => !['sent_locked', 'locked_invoice_number', 'sent_lock_status'].includes(c.field))];
 };

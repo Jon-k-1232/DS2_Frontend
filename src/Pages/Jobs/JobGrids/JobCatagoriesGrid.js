@@ -42,6 +42,7 @@ export default function JobCatagoriesGrid({ customerData, setCustomerData }) {
             <DataGridTable
                tableData={filteredGrid}
                checkboxSelection={false}
+               pageSize={20}
                enableSingleRowClick
                rowSelectionOnly
                routeToPass={'/settings/job-categories/editJobCategory'}

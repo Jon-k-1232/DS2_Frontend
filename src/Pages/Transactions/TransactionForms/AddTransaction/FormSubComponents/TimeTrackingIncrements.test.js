@@ -92,19 +92,26 @@ describe('other billing increments',()=>{
          expect(incrementHours(hoursToMinutes(0.2500000000001),15)).toBe(.5);
          expect(incrementHours(hoursToMinutes('0.25'),5)).toBe(.25);
       });
-      // Shown hours give back the exact minutes when entered again.
-      test.each([[6,'0.10'],[12,'0.20'],[15,'0.25'],[63,'1.05'],[7.002,'0.1167'],[5.4,'0.09']])('%s minutes show as %s h',(minutes,shown)=>{
+      // Shown hours carry two to four decimals, never a raw float.
+      test.each([[6,'0.10'],[10,'0.1667'],[12,'0.20'],[15,'0.25'],[63,'1.05'],[60,'1.00'],[7,'0.1167'],[7.002,'0.1167'],[5.4,'0.09'],[15.1,'0.2517'],[7.5,'0.125']])('%s minutes show as %s h',(minutes,shown)=>{
          expect(minutesToHoursText(minutes)).toBe(shown);
-         expect(hoursToMinutes(shown)).toBe(minutes);
       });
-      test.each([15.1,15.001,7,5,10.002,5.00004])('%s minutes show as hours that give them back',minutes=>{
-         const shown=minutesToHoursText(minutes);
-         expect(hoursToMinutes(shown)).toBe(minutes);
-         expect(incrementHours(hoursToMinutes(shown),5)).toBe(incrementHours(minutes,5));
+      test('no duration shows more than four decimals',()=>{
+         for (let minutes=0;minutes<=600;minutes+=0.5) expect(minutesToHoursText(minutes)).toMatch(/^\d+\.\d{2,4}$/);
+         expect(minutesToHoursText('abc')).toBe('');
+      });
+      // TimeOptions keeps the box text when it matches the minutes to four decimals.
+      test.each([10,7,15.1,5.00004,10.002,63])('%s minutes: the shown text matches them to four decimals',minutes=>{
+         expect(Number(Number(minutesToHoursText(minutes)).toFixed(4))).toBe(Number((minutes/60).toFixed(4)));
       });
       test('15.1 minutes do not show as 0.25 h, which is 15 minutes and bills less',()=>{
-         expect(minutesToHoursText(15.1)).not.toBe('0.25');
-         expect(Number(minutesToHoursText(15.1)).toFixed(4)).toBe('0.2517');
+         expect(minutesToHoursText(15.1)).toBe('0.2517');
+      });
+      // The shorter text changes no billing: durations and typed hours bill as before.
+      test.each([[1,.1667,.1833],[5,.1667,.25],[6,.2,.2],[10,.1667,.3333],[15,.25,.25]])('at %s-minute increments 10 minutes bill %s h and typed 0.1667 h bills %s h',(increment,tenMinutes,typed)=>{
+         expect(incrementHours(10,increment)).toBe(tenMinutes);
+         expect(hoursToMinutes('0.1667')).toBe(10.002);
+         expect(incrementHours(hoursToMinutes('0.1667'),increment)).toBe(typed);
       });
    });
    test('choices and step follow the increment',()=>{

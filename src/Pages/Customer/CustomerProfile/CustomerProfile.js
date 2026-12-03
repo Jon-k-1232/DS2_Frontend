@@ -172,7 +172,8 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
    const header = (
       <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' justifyContent='space-between' gap={1.5}>
          <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={1}>
-            <Typography component='h2' variant='h4' sx={{ overflowWrap: 'anywhere' }}>{business_name || customer_name}</Typography>
+            {/* The client name is the profile page's title. */}
+            <Typography component='h1' variant='h4' sx={{ overflowWrap: 'anywhere' }}>{business_name || customer_name}</Typography>
             <Chip size='small' label={contact.is_customer_active ? 'Active' : 'Inactive'} sx={contact.is_customer_active ? {
                color: 'primary.dark', bgcolor: theme => alpha(theme.palette.primary.main, 0.12)
             } : undefined} />

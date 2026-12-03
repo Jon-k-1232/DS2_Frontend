@@ -52,6 +52,7 @@ export default function WorkDescriptionsGrid({ customerData, setCustomerData }) 
             <DataGridTable
                tableData={{ ...filteredGrid, columns: applyStandardColumnTypes(filteredGrid.columns, { hours: ['estimated_time'] }) }}
                checkboxSelection={false}
+               pageSize={20}
                enableSingleRowClick
                rowSelectionOnly
                routeToPass={'/settings/work-descriptions/editWorkDescription'}

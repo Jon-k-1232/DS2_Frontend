@@ -21,6 +21,16 @@ const mount=(child,role='admin',path='/')=>render(<MemoryRouter initialEntries={
 // Review also waits for the business name.
 const ready=async(amount='1000')=>{mount(<ReceivePaymentPage customerData={data}/>);fireEvent.change(screen.getByLabelText('Client'),{target:{value:'7'}});fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'1'}});await screen.findByLabelText('Apply to INV-1');fireEvent.change(screen.getByLabelText('Amount received'),{target:{value:amount}});fireEvent.change(screen.getByLabelText('Check / payment reference'),{target:{value:'CHECK-123'}});await waitFor(()=>expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled());};
 beforeEach(()=>{jest.clearAllMocks();let uuids=0;Object.defineProperty(window,'crypto',{configurable:true,value:{randomUUID:()=>`10000000-0000-4000-8000-${String(++uuids).padStart(12,'0')}`}});entitiesCall.mockResolvedValue({entities:businesses});receiptCall.mockImplementation(async(path,method)=>method==='post'?{receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}:{obligations,ledgerFingerprint:'v1',receipts:[],totalCount:0});});
+// The 220px default cut off names such as "James F. Kimmel & Associates" beside the client.
+test('gives the billing business picker at least 300px in the side-by-side (md and up) layout only',async()=>{
+ mount(<ReceivePaymentPage customerData={data}/>);
+ const wrapper=screen.getByLabelText('Billing business').closest('label').parentElement;
+ const css=Array.from(document.querySelectorAll('style')).map(s=>s.textContent).join('\n');
+ const classes=Array.from(wrapper.classList).join('|');
+ expect(css).toMatch(new RegExp(`@media \\(min-width:\\s*900px\\)\\s*\\{\\s*\\.(${classes})\\s*\\{[^}]*min-width:\\s*300px`));
+ expect(wrapper).not.toHaveStyle({minWidth:'300px'});
+ await waitFor(()=>expect(entitiesCall).toHaveBeenCalled());
+});
 test('allocates integer cents oldest first and leaves excess out of invoice applications',()=>{expect(allocateOldest(obligations,100000)).toEqual({'1':'300.00','2':'450.00','3':'250.00'});expect(allocateOldest(obligations,150000)).toEqual({'1':'300.00','2':'450.00','3':'400.00'});});
 test('reviews one check and blocks double click during an outstanding save',async()=>{
  await ready();let resolve;receiptCall.mockImplementation((path,method)=>method==='post'?new Promise(r=>{resolve=r;}):Promise.resolve({obligations,ledgerFingerprint:'v1'}));
@@ -160,7 +170,7 @@ test('receipt summary counts active applications and remaining credit across bus
  }
  expect(summary.getByText('Sep 1, 2026')).toBeVisible();
  expect(within(screen.getByRole('table',{name:'Applications'})).getAllByRole('row')).toHaveLength(5);
- expect(within(screen.getByRole('table',{name:'Receipt history'})).getByRole('row',{name:/exception flagged Returned check/})).toBeVisible();
+ expect(within(screen.getByRole('table',{name:'Receipt history'})).getByRole('row',{name:/Exception flagged Returned check/})).toBeVisible();
 });
 
 // The business remembered from earlier work is already chosen when the client is; the client owes only in `owes`.

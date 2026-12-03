@@ -123,8 +123,10 @@ export default function DeletePayment({ customerData, setCustomerData, paymentDa
          <Box sx={{ maxWidth: 720 }}>
             {details}
 
-            <Box style={{ margin: '10px', textAlign: 'center' }}>
-               <Button variant='outlined' color='error' onClick={handleSubmit} disabled={submitting}>Delete payment</Button>
+            <Box sx={{ my: '10px' }}>
+               <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <Button variant='outlined' color='error' onClick={handleSubmit} disabled={submitting}>Delete payment</Button>
+               </Box>
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
             </Box>
 

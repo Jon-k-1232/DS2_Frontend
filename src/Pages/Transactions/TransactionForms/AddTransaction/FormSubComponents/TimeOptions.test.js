@@ -2,7 +2,7 @@ import React from 'react';
 import {render,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
 import TimeOptions from './TimeOptions';
 import {entitiesCall} from '../../../../../Services/ApiCalls/BillingEntitiesCalls';
-import {hoursToMinutes,incrementHours} from './TimeTrackingIncrements';
+import {incrementHours} from './TimeTrackingIncrements';
 const member={user_id:3,billing_rate:137.5};
 function Harness({initial={}}){
  const [value,setValue]=React.useState({selectedTeamMember:member,isTransactionBillable:true,selectedCustomer:{},quantity:1,unitCost:137.5,detailedJobDescription:'',...initial});
@@ -96,13 +96,27 @@ describe('a five-minute business',()=>{
   render(<Harness initial={{entityId:2,minutes:7}}/>);
   await waitFor(()=>expect(values().quantity).toBe(.1667));expect(values().minutes).toBe(7);
  });
- // Two decimals showed 15.1 tracker minutes as 0.25 h, which is 15 minutes and
- // bills 0.25 h if entered again, while the form bills 0.3333 h.
- it('shows prefilled 15.1 minutes as hours that give back 15.1 minutes',async()=>{
+ // Two decimals showed 15.1 tracker minutes as 0.25 h, which is 15 minutes,
+ // while the form bills 0.3333 h.
+ it('shows prefilled 15.1 minutes as 0.2517 h and bills the 15.1 minutes',async()=>{
   render(<Harness initial={{entityId:2,minutes:15.1}}/>);await loaded();
   await waitFor(()=>expect(values().quantity).toBe(.3333));expect(values().minutes).toBe(15.1);
-  expect(input()).not.toHaveValue(.25);expect(Number(input().value).toFixed(4)).toBe('0.2517');
-  expect(hoursToMinutes(input().value)).toBe(15.1);expect(incrementHours(hoursToMinutes(input().value),5)).toBe(.3333);
+  expect(input().value).toBe('0.2517');expect(incrementHours(values().minutes,5)).toBe(.3333);
+ });
+ // A 10-minute tracker entry showed 0.166666666666667 h.
+ it('shows prefilled 10 minutes as 0.1667 h, keeps that text when the increment loads, and bills exactly 10 minutes',async()=>{
+  render(<Harness initial={{entityId:2,minutes:10}}/>);
+  expect(input().value).toBe('0.1667');
+  await loaded();
+  await waitFor(()=>expect(values().quantity).toBe(.1667));
+  expect(values().minutes).toBe(10);expect(input().value).toBe('0.1667');
+ });
+ it('a saved 10-minute tracker line opens at 0.1667 h with its saved quantity untouched',async()=>{
+  function Saved(){const [value,setValue]=React.useState({entityId:2,selectedTeamMember:member,isTransactionBillable:true,selectedCustomer:{},quantity:.1667,unitCost:75,transactionID:17,detailedJobDescription:''});return <><TimeOptions customerData={{}} selectedItems={value} setSelectedItems={setValue} savedActualMinutes={10}/><output data-testid='values'>{JSON.stringify(value)}</output></>;}
+  render(<Saved/>);await loaded();
+  expect(input().value).toBe('0.1667');
+  expect(values().quantity).toBe(.1667);expect(values()).not.toHaveProperty('minutes');
+  expect(screen.getByLabelText(/Minutes \(quick choice\)/)).toHaveTextContent('10 min (0.1667 h)');
  });
  it('leaves a saved line alone until its time changes',async()=>{
   render(<Harness initial={{entityId:2,transactionID:17,quantity:.3,unitCost:75}}/>);await loaded();

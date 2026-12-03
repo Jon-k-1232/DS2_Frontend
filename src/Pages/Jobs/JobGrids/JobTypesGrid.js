@@ -41,6 +41,7 @@ export default function JobTypesGrid({ customerData, setCustomerData }) {
             <DataGridTable
                tableData={{ ...filteredGrid, columns: applyStandardColumnTypes(filteredGrid.columns, { money: ['book_rate'], hours: ['estimated_straight_time'] }) }}
                checkboxSelection={false}
+               pageSize={20}
                enableSingleRowClick
                rowSelectionOnly
                routeToPass={'/settings/job-types/editJobType'}

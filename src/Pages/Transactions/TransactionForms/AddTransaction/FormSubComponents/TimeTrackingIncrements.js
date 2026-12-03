@@ -33,19 +33,14 @@ export const hoursToMinutes = hours => {
 };
 
 /**
- * The shortest hours text (two decimals at least) whose minutes are exactly
- * these, so re-entering the shown duration bills the same: 6 minutes is
- * "0.10", 15.1 minutes is 0.25166… h rather than 0.25 (which is 15 minutes).
+ * Hours text for a duration, two to four decimals like billed hours: 6 minutes
+ * is "0.10", 10 is "0.1667", 15 is "0.25", 63 is "1.05", 15.1 is "0.2517"
+ * (not 0.25, which is 15 minutes). Display only: the form bills its minutes,
+ * and TimeOptions keeps this text for them since it matches to four decimals.
  */
 export const minutesToHoursText = minutes => {
-   const target = Number(minutes);
-   const hours = target / 60;
-   if (!Number.isFinite(hours)) return '';
-   for (let places = 2; places <= 20; places += 1) {
-      const text = hours.toFixed(places);
-      if (hoursToMinutes(text) === target) return text;
-   }
-   return String(hours);
+   const hours = Number(minutes) / 60;
+   return Number.isFinite(hours) ? formatBilledHours(hours) : '';
 };
 
 /** The billable durations within one hour, e.g. 6, 12, ... 60. */
