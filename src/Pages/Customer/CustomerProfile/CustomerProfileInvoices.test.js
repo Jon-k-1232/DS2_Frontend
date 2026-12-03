@@ -90,25 +90,25 @@ test('the statement date range sits above the statements and downloads the selec
    downloadCustomerStatement.mockResolvedValue();
    mountStatements();
    const from = screen.getByLabelText('Statement from');
-   const to = screen.getByLabelText('to');
+   const to = screen.getByLabelText('To');
    expect(from).toHaveValue(dayjs().startOf('year').format('YYYY-MM-DD'));
    expect(to).toHaveValue(dayjs().format('YYYY-MM-DD'));
    expect(from.compareDocumentPosition(screen.getByRole('grid')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
    fireEvent.change(from, { target: { value: '2026-02-01' } });
    fireEvent.change(to, { target: { value: '2026-03-31' } });
-   fireEvent.click(screen.getByRole('button', { name: 'Download Statement (PDF)' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Download statement (PDF)' }));
 
    expect(downloadCustomerStatement).toHaveBeenCalledWith(9001, 90013, 3, { start: '2026-02-01', end: '2026-03-31', entityId: 5 });
-   await waitFor(() => expect(screen.getByRole('button', { name: 'Download Statement (PDF)' })).toBeEnabled());
+   await waitFor(() => expect(screen.getByRole('button', { name: 'Download statement (PDF)' })).toBeEnabled());
 });
 
 test('a failed statement download says why', async () => {
    downloadCustomerStatement.mockRejectedValue(new Error('Statement service unavailable'));
    mountStatements();
-   fireEvent.click(screen.getByRole('button', { name: 'Download Statement (PDF)' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Download statement (PDF)' }));
    expect(await screen.findByRole('alert')).toHaveTextContent('Statement service unavailable');
-   expect(screen.getByRole('button', { name: 'Download Statement (PDF)' })).toBeEnabled();
+   expect(screen.getByRole('button', { name: 'Download statement (PDF)' })).toBeEnabled();
 });
 
 test('statement amounts are right-aligned dollars and dates are short', () => {

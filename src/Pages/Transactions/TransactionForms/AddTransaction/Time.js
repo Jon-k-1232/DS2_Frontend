@@ -129,7 +129,7 @@ export default function Time({
 
    return (
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
-         <InformationDialog dialogText={dialogText} dialogTitle='Time transaction help' toolTipText='Info' buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
+         <InformationDialog dialogText={dialogText} dialogTitle='Time entry help' toolTipText='Info' buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
 
          {/* Removed AI reason/confidence informational alert per requirements */}
 

@@ -32,6 +32,18 @@ contained and small.
 - Keep domain verbs where they say more: 'Record payment', 'Finalize', 'Issue credit'.
 - Never use 'Submit'. Never use 'Add a New ...' or 'Add New Type of ...'.
 
+### Casing and vocabulary
+
+- Sentence case for every visible label: page titles, section headings, tabs, stat tiles, checkbox and radio
+  labels, form field labels and placeholders, column headers defined in the frontend, menu items, detail-row labels,
+  and dialog and empty-state titles. Write 'Billing period', not 'Billing Period'.
+- Keep abbreviations and proper nouns as written: AR, WIP, NSF, ACH, CSV, PDF, AI, ID, EIN, PO, QuickBooks, KFA and
+  business names.
+- Say **Client**, not Customer. Say **Business** or **Billing business**, not Entity. A time or charge row is a
+  **Work entry**, not a Transaction.
+- Write confirmation titles as statements, not questions: 'Delete payment', not 'Delete payment?' (see section 6).
+- These rules cover on-screen text only. Leave code identifiers, routes, API fields and test ids unchanged.
+
 ## 3. Footers
 
 Each form has one right-aligned footer row: **[Cancel (text)] then [Primary (contained)]**, with the primary on the right.

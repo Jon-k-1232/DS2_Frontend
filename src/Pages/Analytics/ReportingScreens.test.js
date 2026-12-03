@@ -47,7 +47,7 @@ it('shows WIP aging for the filtered clients and explains the oldest bucket', as
  expect(screen.getByRole('heading', {level: 1, name: 'WIP / unbilled aging'})).toBeVisible();
  expect(await screen.findByRole('group', {name: 'Total unbilled'})).toHaveTextContent('$1,250.50');
  expect(screen.getByText('Jan 3, 2025')).toBeVisible();
- const tile = screen.getByRole('group', {name: 'Over 90 Days'});
+ const tile = screen.getByRole('group', {name: 'Over 90 days'});
  expect(tile).toHaveTextContent('$45.00');
  fireEvent.mouseOver(tile);
  expect(await screen.findByRole('tooltip')).toHaveTextContent('Unbilled value aged more than 90 days');

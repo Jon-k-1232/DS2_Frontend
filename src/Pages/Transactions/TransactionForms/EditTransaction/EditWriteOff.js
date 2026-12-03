@@ -121,7 +121,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
                         customerData={customerData}
                         selectedItems={selectedItems}
                         setSelectedItems={data => setSelectedItems(data)}
-                        dropDownPlaceholderText={'Select Prior Invoice'}
+                        dropDownPlaceholderText={'Select prior invoice'}
                         helperText={'For previously invoiced amounts, select an invoice with an outstanding invoice.'}
                      />
                   </Grid>
@@ -131,7 +131,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
                         customerData={customerData}
                         selectedItems={selectedItems}
                         setSelectedItems={data => setSelectedItems(data)}
-                        dropDownPlaceholderText={'Select Current Cycle Job'}
+                        dropDownPlaceholderText={'Select current cycle job'}
                         helperText={'For not yet invoiced amounts, select a job with an outstanding invoice.'}
                      />
                   </Grid>

@@ -28,7 +28,7 @@ const ServerStatus = () => {
             <tbody>
                <tr>
                   <td style={{ padding: '3px 5px' }}>
-                     <Typography variant='caption'>File System Connected:</Typography>
+                     <Typography variant='caption'>File system connected:</Typography>
                   </td>
                   <td style={{ padding: '3px 5px', display: 'flex', alignItems: 'center' }}>
                      <CircleIcon
@@ -42,7 +42,7 @@ const ServerStatus = () => {
                </tr>
                <tr>
                   <td style={{ padding: '3px 5px' }}>
-                     <Typography variant='caption'>Server Health:</Typography>
+                     <Typography variant='caption'>Server health:</Typography>
                   </td>
                   <td style={{ padding: '3px 5px', display: 'flex', alignItems: 'center' }}>
                      <CircleIcon
@@ -56,7 +56,7 @@ const ServerStatus = () => {
                </tr>
                <tr>
                   <td style={{ padding: '3px 5px' }}>
-                     <Typography variant='caption'>Database Health:</Typography>
+                     <Typography variant='caption'>Database health:</Typography>
                   </td>
                   <td style={{ padding: '3px 5px', display: 'flex', alignItems: 'center' }}>
                      <CircleIcon
@@ -71,7 +71,7 @@ const ServerStatus = () => {
 
                <tr>
                   <td style={{ padding: '3px 5px' }}>
-                     <Typography variant='caption'>Backend Environment:</Typography>
+                     <Typography variant='caption'>Backend environment:</Typography>
                   </td>
                   <td style={{ padding: '3px 5px' }}>
                      <Typography variant='caption'>{(serverHealth?.backendEnvironmentName || '').toUpperCase()}</Typography>

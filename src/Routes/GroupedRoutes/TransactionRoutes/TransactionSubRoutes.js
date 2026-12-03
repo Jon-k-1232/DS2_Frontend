@@ -25,7 +25,7 @@ export default function TransactionSubRoutes({ customerData, setCustomerData }) 
             try {
                const fetchTransaction = await fetchSingleTransaction(customer_id, transaction_id, accountID, userID, token);
                if(live) setTransactionData(fetchTransaction.activeTransactionsData?.transactionData?.[0] || {});
-            } catch(e) { if(live) setError(e.response?.data?.message || 'Unable to load this transaction.'); }
+            } catch(e) { if(live) setError(e.response?.data?.message || 'Unable to load this work entry.'); }
          }
       };
       fetchTransactionData();
@@ -33,8 +33,8 @@ export default function TransactionSubRoutes({ customerData, setCustomerData }) 
       // eslint-disable-next-line
    }, [rowData]);
 
-   if(error || (!rowData && !transactionData.transaction_id)) return <Alert severity='info'>{error || 'Select a transaction to view its details.'} <Link href='/transactions/customerTransactions'>Open transactions</Link></Alert>;
-   if(!transactionData.transaction_id) return <Alert severity='info'>Loading transaction…</Alert>;
+   if(error || (!rowData && !transactionData.transaction_id)) return <Alert severity='info'>{error || 'Select a work entry to view its details.'} <Link href='/transactions/customerTransactions'>Open work entries</Link></Alert>;
+   if(!transactionData.transaction_id) return <Alert severity='info'>Loading work entry…</Alert>;
    return (
       <>
          <PageNavigationHeader menuOptions={menuOptions} onClickNavigation={() => {}} currentLocation={location} />

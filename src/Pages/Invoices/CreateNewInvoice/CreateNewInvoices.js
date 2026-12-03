@@ -26,6 +26,9 @@ const initialState = {
 // only while it matches the current selection.
 const balanceKey = (entityId, through) => (entityId && through ? `${entityId}|${through}` : null);
 const EMPTY_BALANCES = { key: null, entityId: null, data: null, error: null };
+// Selection errors; choosing rows or an output clears the matching one.
+const SELECT_INVOICES = 'Select at least one invoice.';
+const SELECT_OUTPUT = 'Select an output: finalized invoices, rough draft PDFs or CSV only.';
 // Most rows one pre-bill checks request may carry.
 const CHECKS_BATCH = 500;
 // A pending row whose answer will not come keeps what the grid itself showed.
@@ -374,7 +377,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
       if (!balancesReady) return balanceError
          ? `Balances for work through ${longDate(workThroughDate)} did not load. Use Refresh billing.`
          : `Wait for the balances for work through ${longDate(workThroughDate)} to load.`;
-      if (invoicesToCreate.length === 0) return 'Selection Error: Select Invoices';
+      if (invoicesToCreate.length === 0) return SELECT_INVOICES;
       return null;
    };
 
@@ -383,7 +386,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
       if (blocked) {setSubmitError(blocked);return;}
 
       if (!isFinalized && !isRoughDraft && !isCsvOnly) {
-         setSubmitError('Selection Error: Select checkbox to create Invoices, Rough Draft, or CSV');
+         setSubmitError(SELECT_OUTPUT);
          return;
       }
 
@@ -562,11 +565,11 @@ export default function CreateNewInvoices({ setCustomerData }) {
       // The grid reports its selection after every render of its rows, usually still empty: that
       // must not render the whole page again when the balances have just arrived.
       setSelectedRowsToInvoice(prev => (!prev.invoicesToCreate.length && !selectedRows.length ? prev : { ...prev, invoicesToCreate: selectedRows }));
-      if (submitError === 'Selection Error: Select Invoices') setSubmitError(null);
+      if (submitError === SELECT_INVOICES) setSubmitError(null);
    };
 
    const handleCreationSettings = (propertyName, propertyValue) => {
-      if (submitError === 'Selection Error: Select checkbox to create Invoices, Rough Draft, or CSV') setSubmitError(null);
+      if (submitError === SELECT_OUTPUT) setSubmitError(null);
       setSelectedRowsToInvoice({
          ...selectedRowsToInvoice,
          invoiceCreationSettings: { ...invoiceCreationSettings, [propertyName]: propertyValue }
@@ -613,7 +616,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
                   title='Selected total'
                   value={formatMoney(gridShown ? selectedTotal : null)}
                   note='Across selected clients'
-                  explanation='Sum of Invoice Total over the selected rows; a selected credit balance reduces it.'
+                  explanation='Sum of Invoice total over the selected rows; a selected credit balance reduces it.'
                />
                <StatTile
                   title='Clients selected'

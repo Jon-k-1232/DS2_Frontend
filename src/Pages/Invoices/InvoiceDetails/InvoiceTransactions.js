@@ -5,7 +5,7 @@ import { SectionSkeleton } from '../../../Components/Design/AsyncState';
 
 export default function InvoiceTransactions({ invoiceData }) {
    if (!invoiceData || !invoiceData.invoiceTransactionsData) {
-      return <SectionSkeleton label='Loading transactions' />;
+      return <SectionSkeleton label='Loading work entries' />;
    }
 
    const customerTransactions = invoiceData?.invoiceTransactionsData?.grid ?? {};

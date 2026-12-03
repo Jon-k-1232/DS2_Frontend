@@ -38,7 +38,7 @@ const mount = () =>
 const openConfirmation = async () => {
    mount();
    fireEvent.click(await screen.findByRole('button', { name: 'Remove Sam Staff' }));
-   return screen.getByRole('dialog', { name: 'Remove tracker staff?' });
+   return screen.getByRole('dialog', { name: 'Remove tracker staff' });
 };
 
 beforeEach(() => {

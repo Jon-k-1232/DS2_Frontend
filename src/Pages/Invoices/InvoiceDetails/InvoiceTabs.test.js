@@ -9,7 +9,7 @@ jest.mock('../../../Components/DataGrids/DataGrid', () => jest.fn(() => null));
 jest.mock('../../../Components/DataGrids/ExpandableGrid', () => () => <div data-testid='grid' />);
 
 test.each([
-   ['Loading transactions', InvoiceTransactions],
+   ['Loading work entries', InvoiceTransactions],
    ['Loading payments', InvoicePayments],
    ['Loading write offs', InvoiceWriteOffs],
    ['Loading outstanding invoices', InvoiceOutstandingInvoices],

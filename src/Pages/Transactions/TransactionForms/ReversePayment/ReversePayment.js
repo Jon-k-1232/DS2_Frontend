@@ -71,7 +71,7 @@ export default function ReversePayment({ paymentData, customerData, setCustomerD
    return (
       <SummaryCard label='Reverse payment' sx={{ maxWidth: 720 }}>
          <Stack spacing={2}>
-            <Typography variant='h6'>Reverse Payment (NSF / bounced check)</Typography>
+            <Typography variant='h6'>Reverse payment (NSF / bounced check)</Typography>
 
             <Paper variant='outlined' sx={{ p: 1.5 }}>
                <Typography variant='body2'>

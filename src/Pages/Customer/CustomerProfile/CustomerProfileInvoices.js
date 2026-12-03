@@ -46,9 +46,9 @@ function StatementDownload({ customerID, entityId }) {
       <Stack spacing={1}>
          <FilterToolbar>
             <TextField size='small' label='Statement from' type='date' value={start} onChange={e => setStart(e.target.value)} InputLabelProps={{ shrink: true }} />
-            <TextField size='small' label='to' type='date' value={end} onChange={e => setEnd(e.target.value)} InputLabelProps={{ shrink: true }} />
+            <TextField size='small' label='To' type='date' value={end} onChange={e => setEnd(e.target.value)} InputLabelProps={{ shrink: true }} />
             <Button size='small' variant='contained' disabled={downloading} onClick={download}>
-               {downloading ? 'Building…' : 'Download Statement (PDF)'}
+               {downloading ? 'Building…' : 'Download statement (PDF)'}
             </Button>
          </FilterToolbar>
          {error && <Alert severity='error'>{error}</Alert>}

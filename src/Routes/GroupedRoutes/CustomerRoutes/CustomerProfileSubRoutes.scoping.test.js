@@ -220,7 +220,7 @@ test('Edit client keeps the contact draft and submits the recurring record for t
    putEditCustomer.mockResolvedValue({ status: 200, customersList: [] });
    renderProfile('/clients/7/edit?entityId=2');
    const field = await screen.findByLabelText('Email');
-   expect(screen.getByLabelText('Recurring amount')).toHaveValue(125);
+   expect(screen.getByRole('spinbutton', { name: 'Recurring amount' })).toHaveValue(125);
    expect(screen.queryByRole('combobox', { name: /Billing business/ })).not.toBeInTheDocument();
    expect(screen.getByRole('heading', { name: 'Dummy Client LLC' })).toBeInTheDocument();
    expect(screen.getByText('Client #7')).toBeInTheDocument();
@@ -240,7 +240,7 @@ test('Edit client keeps the contact draft and submits the recurring record for t
    await act(async () => finishBooks(profileWithPlan(37, 450, 'Annual', 15)));
    expect(field).toHaveValue('draft@example.com');
    expect(screen.getByRole('button', { name: 'Books', pressed: true })).toBeVisible();
-   expect(screen.getByLabelText('Recurring amount')).toHaveValue(450);
+   expect(screen.getByRole('spinbutton', { name: 'Recurring amount' })).toHaveValue(450);
    expect(screen.getByLabelText('Subscription frequency')).toHaveValue('Annual');
    expect(screen.getByLabelText('Fifteenth of the month')).toBeChecked();
    expect(await screen.findByRole('group', { name: 'Current balance' })).toHaveTextContent('$300.00');
@@ -276,10 +276,10 @@ test('the client link in a receipt row keeps the receipt’s business, here not 
 test('the Statements tab downloads the selected business over its date range', async () => {
    renderProfile('/clients/7/statements?entityId=2');
    fireEvent.change(await screen.findByLabelText('Statement from'), { target: { value: '2026-02-01' } });
-   fireEvent.change(screen.getByLabelText('to'), { target: { value: '2026-03-31' } });
-   fireEvent.click(screen.getByRole('button', { name: 'Download Statement (PDF)' }));
+   fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-03-31' } });
+   fireEvent.click(screen.getByRole('button', { name: 'Download statement (PDF)' }));
    expect(downloadCustomerStatement).toHaveBeenCalledWith(9001, 90013, 7, { start: '2026-02-01', end: '2026-03-31', entityId: 2 });
-   await waitFor(() => expect(screen.getByRole('button', { name: 'Download Statement (PDF)' })).toBeEnabled());
+   await waitFor(() => expect(screen.getByRole('button', { name: 'Download statement (PDF)' })).toBeEnabled());
 });
 
 test('retainer events and the credits link follow the selected business', async () => {

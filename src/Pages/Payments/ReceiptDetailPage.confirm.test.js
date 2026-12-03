@@ -33,7 +33,7 @@ const mount = props => render(
 
 test.each([
    ['Flag complete receipt as bounced', [], 'Flag receipt as bounced', 'Flag receipt', 'exceptions', { condition: 'bounced_check' }],
-   ['Cancel unissued receipt entered in error', [], 'Cancel unissued receipt?', 'Yes, cancel receipt', 'cancellations', {}],
+   ['Cancel unissued receipt entered in error', [], 'Cancel unissued receipt', 'Yes, cancel receipt', 'cancellations', {}],
    ['Reverse complete receipt', [flagged], 'Reverse complete receipt', 'Reverse receipt', 'reversals', {}],
    ['Roll correction into next statement', [flagged, reversed], 'Roll correction into next statement', 'Roll forward', 'resolve', { action: 'roll_forward' }],
    ['Create statement revisions', [flagged, reversed], 'Create statement revisions', 'Create revisions', 'resolve', { action: 'revision' }]
@@ -82,7 +82,7 @@ test('cancelling an unissued receipt still needs a reason, and the confirmation 
    expect(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' })).toBeDisabled();
    fireEvent.change(screen.getByLabelText('Reason for correction'), { target: { value: 'Entered twice' } });
    fireEvent.click(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' }));
-   expect(screen.getByRole('dialog', { name: 'Cancel unissued receipt?' })).toHaveTextContent('Cancel receipt #9 from Client One for $1,000.00. This reverses every application.');
+   expect(screen.getByRole('dialog', { name: 'Cancel unissued receipt' })).toHaveTextContent('Cancel receipt #9 from Client One for $1,000.00. This reverses every application.');
    expect(posts()).toHaveLength(0);
 });
 
@@ -98,13 +98,13 @@ test('correcting an application asks first, naming the amount and both invoices'
    fireEvent.change(screen.getByLabelText('Correct open invoice'), { target: { value: '5' } });
 
    fireEvent.click(screen.getByRole('button', { name: 'Correct application' }));
-   let dialog = screen.getByRole('dialog', { name: 'Move this application?' });
+   let dialog = screen.getByRole('dialog', { name: 'Move application' });
    expect(dialog).toHaveTextContent('Move $10.00 from INV-ONE to INV-TWO. The received amount stays the same.');
    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
    expect(posts()).toHaveLength(0);
 
    fireEvent.click(screen.getByRole('button', { name: 'Correct application' }));
-   dialog = screen.getByRole('dialog', { name: 'Move this application?' });
+   dialog = screen.getByRole('dialog', { name: 'Move application' });
    fireEvent.click(within(dialog).getByRole('button', { name: 'Move application' }));
    expect(await screen.findByText('Correction saved.')).toBeInTheDocument();
    expect(posts()).toHaveLength(1);
@@ -137,7 +137,7 @@ test('a past client absent from the directory is named once looked up, and cance
    await act(async () => answer({ data: { customers: [{ customer_id: 70, display_name: 'Former Client' }] } }));
    expect(await screen.findByText('Former Client · Tax · Sep 1, 2026')).toBeVisible();
    fireEvent.click(screen.getByRole('button', { name: 'Cancel unissued receipt entered in error' }));
-   expect(screen.getByRole('dialog', { name: 'Cancel unissued receipt?' })).toHaveTextContent('Cancel receipt #9 from Former Client for $1,000.00. This reverses every application.');
+   expect(screen.getByRole('dialog', { name: 'Cancel unissued receipt' })).toHaveTextContent('Cancel receipt #9 from Former Client for $1,000.00. This reverses every application.');
    expect(posts()).toHaveLength(0);
 });
 

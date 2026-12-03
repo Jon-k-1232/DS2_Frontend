@@ -311,7 +311,7 @@ test('monthly effort, breakdowns and top lists come from the effort payload', as
    expect(within(topWork).getByText(RESEARCH)).toBeInTheDocument();
    // The posted-work and billing sections stay alongside effort.
    expect(screen.getByText('Total hours')).toBeInTheDocument();
-   expect(screen.getByText('By Work Description')).toBeInTheDocument();
+   expect(screen.getByText('By work description')).toBeInTheDocument();
 });
 
 // Cell text of every row in the older (non-effort) table under a heading.
@@ -332,16 +332,16 @@ const expectJkaLegacyFigures = () => {
    expect(within(screen.getByRole('group', { name: 'Total hours' })).getByText('7 entries')).toBeInTheDocument();
    expect(within(screen.getByRole('group', { name: 'Billable hours' })).getByText('77.1% of total')).toBeInTheDocument();
    // The empty cells hold the hours bars.
-   expect(legacyRows('By Work Description')).toEqual([
+   expect(legacyRows('By work description')).toEqual([
       ['Work', 'Hours', '', 'Net issued'],
       ['Tax return preparation', '30.50', '', '$4,900.00'],
       ['Bookkeeping', '22.00', '', '$1,550.00']
    ]);
-   expect(legacyRows('By Month')).toEqual([
+   expect(legacyRows('By month')).toEqual([
       ['Jan', '', '29.50'],
       ['Feb', '', '23.00']
    ]);
-   expect(legacyRows('Top Clients by Hours')).toEqual([
+   expect(legacyRows('Top clients by hours')).toEqual([
       ['Client Gamma (#21)', '33.50', '$5,200.00'],
       ['Client Delta (#22)', '19.00', '$1,250.00']
    ]);
@@ -402,7 +402,7 @@ test('page order is header, page summary, filters, then the report, with and wit
       await screen.findByRole('region', { name: 'Effort by work type' }),
       screen.getByText('Posted work and billing'),
       screen.getByRole('group', { name: 'Total hours' }),
-      screen.getByText('By Work Description')
+      screen.getByText('By work description')
    ]);
    unmount();
 
@@ -414,7 +414,7 @@ test('page order is header, page summary, filters, then the report, with and wit
       screen.getByRole('heading', { level: 1, name: 'Time allocation' }),
       postedTiles,
       screen.getByRole('button', { name: 'Year-end packet' }),
-      screen.getByText('By Work Description')
+      screen.getByText('By work description')
    ]);
 }, 20000);
 
@@ -422,6 +422,6 @@ test('a response without effort still renders the older sections', async () => {
    respond(null);
    mount();
    expect(await screen.findByText('Billable hours')).toBeInTheDocument();
-   expect(screen.getByText('By Work Description')).toBeInTheDocument();
+   expect(screen.getByText('By work description')).toBeInTheDocument();
    expect(screen.queryByRole('region', { name: 'Effort summary' })).not.toBeInTheDocument();
 });

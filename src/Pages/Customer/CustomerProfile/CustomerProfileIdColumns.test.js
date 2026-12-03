@@ -25,10 +25,15 @@ test('the Work tab starts with client ID hidden and offers it in the Columns men
    const grid = gridFor([{ transaction_id: 501, ...shared }]);
    mount(<CustomerProfileTransactions profileData={{ customerTransactionData: { grid } }} />);
    expect(await screen.findByText('Named client')).toBeVisible();
-   expect(header('Transaction ID')).not.toBeInTheDocument();
+   expect(header('Work entry ID')).not.toBeInTheDocument();
    expect(header('Client ID')).not.toBeInTheDocument();
    expect(header('Billing business ID')).not.toBeInTheDocument();
    openColumns();
+   expect(screen.queryByRole('checkbox', { name: 'Transaction ID' })).not.toBeInTheDocument();
+   expect(toggle('Work entry ID')).not.toBeChecked();
+   fireEvent.click(toggle('Work entry ID'));
+   expect(await screen.findByRole('columnheader', { name: 'Work entry ID' })).toBeInTheDocument();
+   expect(screen.getByRole('cell', { name: '501' })).toBeInTheDocument();
    expect(toggle('Client ID')).not.toBeChecked();
    expect(toggle('Billing business ID')).not.toBeChecked();
    fireEvent.click(toggle('Client ID'));
@@ -55,7 +60,7 @@ test('the Receipts tab offers its hidden payment and client IDs', async () => {
 test.each([
    [CustomerProfileJobs, 'Loading jobs'],
    [CustomerRetainers, 'Loading retainers'],
-   [CustomerProfileTransactions, 'Loading transactions'],
+   [CustomerProfileTransactions, 'Loading work entries'],
    [CustomerProfilePayments, 'Loading payment applications']
 ])('the profile tab waits for its first data with a named skeleton', (Tab, label) => {
    mount(<Tab />);

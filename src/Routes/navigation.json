@@ -11,7 +11,7 @@
     ]
   },
   {
-    "title": "Time & Work",
+    "title": "Time & work",
     "icon": "eva:clock-fill",
     "children": [
       {
@@ -73,7 +73,7 @@
     ]
   },
   {
-    "title": "Payments & Credits",
+    "title": "Payments & credits",
     "icon": "eva:credit-card-fill",
     "children": [
       {
@@ -171,7 +171,7 @@
     ]
   },
   {
-    "title": "Time Tracking",
+    "title": "Time tracking",
     "icon": "eva:calendar-fill",
     "children": [
       {

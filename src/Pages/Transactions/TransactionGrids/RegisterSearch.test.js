@@ -28,7 +28,7 @@ test.each([
    ['Search clients', CustomerGrid, fetchCustomers],
    ['Search invoices', InvoicesGrid, fetchInvoices],
    ['Search payments', PaymentsGrid, fetchPayments],
-   ['Search transactions', TransactionsGrid, fetchTransactions],
+   ['Search work entries', TransactionsGrid, fetchTransactions],
    ['Search write-offs', WriteOffsGrid, fetchWriteOffs]
 ])('%s counts and clears the debounced search in the current business', async (label, Register, fetchPage) => {
    fetchPage.mockResolvedValue(undefined);

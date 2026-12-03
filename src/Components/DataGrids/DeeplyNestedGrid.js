@@ -1,4 +1,4 @@
-import React, { useState, useContext, createContext, useCallback } from 'react';
+import React, { useState, createContext, useCallback } from 'react';
 import { Box, Collapse, IconButton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper } from '@mui/material';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
@@ -15,7 +15,6 @@ const HeaderContext = createContext();
 
 const CollapsibleRow = ({ row, children, isSubRow = false }) => {
    const [open, toggle] = useToggle();
-   const headers = useContext(HeaderContext);
    return (
       <>
          <TableRow>

@@ -37,7 +37,7 @@ export function DetailRows({ rows }) {
 export function DetailSection({ title, children }) {
    return (
       <Stack component='section' spacing={1} sx={{ minWidth: 0 }}>
-         <Typography component='h3' variant='overline' color='text.secondary'>{title}</Typography>
+         <Typography component='h3' variant='overline' color='text.secondary' sx={{ textTransform: 'none' }}>{title}</Typography>
          {children}
       </Stack>
    );

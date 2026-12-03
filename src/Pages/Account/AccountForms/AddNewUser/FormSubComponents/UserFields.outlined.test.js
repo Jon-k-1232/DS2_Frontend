@@ -27,7 +27,7 @@ test('on the edit page only the display name and email show, still small and out
    render(<TeamMemberName page='editUser' selectedItems={{ userDisplayName: 'Pat', userEmail: 'pat@example.com' }} setSelectedItems={jest.fn()} />);
    expect(screen.queryByRole('textbox', { name: 'First name' })).toBeNull();
    expect(screen.queryByRole('textbox', { name: 'Last name' })).toBeNull();
-   for (const name of ['Display Name', 'Email']) expectSmallOutlined('textbox', name);
+   for (const name of ['Display name', 'Email']) expectSmallOutlined('textbox', name);
 });
 
 test('the rate fields are small outlined number inputs that keep their labels', () => {

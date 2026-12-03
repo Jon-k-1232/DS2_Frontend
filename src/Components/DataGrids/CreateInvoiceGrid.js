@@ -73,7 +73,7 @@ export const invoiceTotalExplanation = row => {
    const addsUp = hasAmount(row.invoice_total) && parts.reduce((sum, [field, sign]) => sum + sign * cents(row[field]), 0) === cents(row.invoice_total);
    if (!addsUp) return `Calculated by the server and can include amounts not listed here. This row has: ${parts.map(amount).join('; ')}.`;
    const sum = parts.map((part, index) => `${part[1] < 0 ? '− ' : index ? '+ ' : ''}${amount(part)}`).join(' ');
-   return `${sum} = Invoice Total ${formatMoney(row.invoice_total)}`;
+   return `${sum} = ${CURRENCY_FIELDS.invoice_total} ${formatMoney(row.invoice_total)}`;
 };
 
 const InvoiceTotalCell = ({ row, tabIndex }) => (

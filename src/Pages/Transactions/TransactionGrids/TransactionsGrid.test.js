@@ -54,7 +54,7 @@ test('the page header holds the business picker and both add actions', async () 
 
 test('search sits in a filter toolbar between the page header and the grid', async () => {
    await mount();
-   const search = screen.getByPlaceholderText('Search transactions');
+   const search = screen.getByPlaceholderText('Search work entries');
    const grid = screen.getByRole('grid');
    expect(header()).not.toContainElement(search);
    expect(grid).not.toContainElement(search);
@@ -66,7 +66,7 @@ test('search sits in a filter toolbar between the page header and the grid', asy
 test('a search waits for typing to pause, then reads the first page for that term', async () => {
    await mount();
    fetchTransactions.mockClear();
-   fireEvent.change(screen.getByPlaceholderText('Search transactions'), { target: { value: 'Sam' } });
+   fireEvent.change(screen.getByPlaceholderText('Search work entries'), { target: { value: 'Sam' } });
    expect(fetchTransactions).not.toHaveBeenCalled();
    await waitFor(() => expect(fetchTransactions).toHaveBeenCalledWith(9001, 90013, 'local', 1, 20, 'Sam', null));
 });

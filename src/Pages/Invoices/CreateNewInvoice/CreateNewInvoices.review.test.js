@@ -138,7 +138,7 @@ test('finalizing after a rough draft still clears the selection, notes and optio
    expect(option('Lock and finalize selected invoices')).not.toBeChecked();
    expect(option('Create CSV only')).toBeChecked();
    await submit();
-   expect(screen.getByText('Selection Error: Select Invoices')).toBeInTheDocument();
+   expect(screen.getByText('Select at least one invoice.')).toBeInTheDocument();
    expect(postInvoiceCreation).toHaveBeenCalledTimes(2);
 });
 
@@ -157,6 +157,6 @@ test.each([
 
    await waitFor(() => expect(rowCheckbox()).not.toBeChecked());
    await submit(actionAfter);
-   expect(screen.getByText('Selection Error: Select Invoices')).toBeInTheDocument();
+   expect(screen.getByText('Select at least one invoice.')).toBeInTheDocument();
    expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
 });

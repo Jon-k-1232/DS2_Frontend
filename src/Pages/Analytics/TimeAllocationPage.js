@@ -355,7 +355,7 @@ export default function TimeAllocationPage() {
                   <Grid item xs={12} md={7}>
                      <Paper variant='outlined' sx={{ p: 2 }}>
                         <Typography variant='subtitle1' sx={{ mb: 1 }}>
-                           By Work Description
+                           By work description
                         </Typography>
                         {data.byWorkDescription.length === 0 ? <EmptyState title='No records for this selection.' /> : <Table size='small'>
                            <TableHead>
@@ -386,7 +386,7 @@ export default function TimeAllocationPage() {
                      <Stack spacing={2}>
                         <Paper variant='outlined' sx={{ p: 2 }}>
                            <Typography variant='subtitle1' sx={{ mb: 1 }}>
-                              By Month
+                              By month
                            </Typography>
                            {data.monthly.length === 0 ? <EmptyState title='No records for this selection.' /> : <Table size='small'>
                               <TableBody>
@@ -430,7 +430,7 @@ export default function TimeAllocationPage() {
                   <Grid item xs={12} md={5}>
                      <Paper variant='outlined' sx={{ p: 2 }}>
                         <Typography variant='subtitle1' sx={{ mb: 1 }}>
-                           Top Clients by Hours
+                           Top clients by hours
                         </Typography>
                         {data.byCustomer.length === 0 ? <EmptyState title='No records for this selection.' /> : <Table size='small'>
                            <TableBody>

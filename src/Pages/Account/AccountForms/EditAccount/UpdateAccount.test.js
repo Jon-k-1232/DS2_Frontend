@@ -27,14 +27,14 @@ beforeEach(() => {
 test('the form opens with the saved values, not blanks', async () => {
    render(<UpdateAccount />);
    expect(await screen.findByLabelText('Business name')).toHaveValue('TEST FIXTURE ACCOUNT');
-   expect(screen.getByLabelText('Statement To Appear On Invoices')).toHaveValue('Thank you for your business.');
-   await waitFor(() => expect(screen.getByLabelText('Account Type')).toHaveValue('Business'));
+   expect(screen.getByLabelText('Statement to appear on invoices')).toHaveValue('Thank you for your business.');
+   await waitFor(() => expect(screen.getByLabelText('Account type')).toHaveValue('Business'));
    await waitFor(() => expect(screen.getByLabelText('Template')).toHaveValue('Template One'));
 });
 
 test('changing only the interest rate sends only the interest rate', async () => {
    render(<UpdateAccount />);
-   fireEvent.change(await screen.findByLabelText('Interest Rate On Unpaid Invoices'), { target: { value: '1.5' } });
+   fireEvent.change(await screen.findByLabelText('Interest rate on unpaid invoices'), { target: { value: '1.5' } });
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save profile' })));
    expect(putUpdateAccount).toHaveBeenCalledTimes(1);
    expect(putUpdateAccount).toHaveBeenCalledWith({ account_invoice_interest_rate: 1.5 }, 't');

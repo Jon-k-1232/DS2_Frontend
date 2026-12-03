@@ -59,7 +59,7 @@ test('a linked write-off opens its populated admin editor without cached invoice
    fireEvent.click(await screen.findByRole('cell', { name: 'Courtesy' }));
    expect(screen.getByTestId('location')).toHaveTextContent('/receivables/write-offs/7/edit');
    expect(await screen.findByDisplayValue('Courtesy')).toBeVisible();
-   expect(await screen.findByDisplayValue('#19')).toHaveAccessibleName('Select Prior Invoice');
+   expect(await screen.findByDisplayValue('#19')).toHaveAccessibleName('Select prior invoice');
 });
 test.each(configs)('%s editor loads the URL record without browser state',async(...c)=>{
  axios.get.mockResolvedValue({data:{status:200,...c[3]}});mount(c);

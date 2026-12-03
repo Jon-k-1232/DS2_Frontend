@@ -232,7 +232,7 @@ const TimeTrackingSettings = () => {
 
          {pendingRemove && (
             <ConfirmDialog
-               title='Remove tracker staff?'
+               title='Remove tracker staff'
                description={`Remove ${pendingRemove.name} from time tracker staff?`}
                confirmLabel='Remove'
                onCancel={() => setPendingRemove(null)}

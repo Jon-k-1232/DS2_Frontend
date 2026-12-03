@@ -12,7 +12,7 @@ import SuperAdminProtectedAccessRoute from '../../SuperAdminAccess';
 
 export default function TimeTrackingRoutes({ setPageTitle, customerData, setCustomerData }) {
    useEffect(() => {
-      setPageTitle('Time Tracking');
+      setPageTitle('Time tracking');
    }, [setPageTitle]);
 
    return (

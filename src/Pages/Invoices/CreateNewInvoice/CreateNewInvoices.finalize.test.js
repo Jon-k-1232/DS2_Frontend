@@ -96,7 +96,7 @@ describe('CreateNewInvoices — finalize confirmation path against the real grid
 
       // A second Submit with nothing (re-)selected must not resubmit Acme.
       fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
-      expect(screen.getByText('Selection Error: Select Invoices')).toBeVisible();
+      expect(screen.getByText('Select at least one invoice.')).toBeVisible();
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
    });
 
@@ -160,7 +160,7 @@ describe('CreateNewInvoices — finalize confirmation path against the real grid
       expect(screen.getByRole('checkbox', { name: /Allow same-day re-bill/ })).not.toBeChecked();
 
       fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
-      expect(screen.getByText('Selection Error: Select Invoices')).toBeVisible();
+      expect(screen.getByText('Select at least one invoice.')).toBeVisible();
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
 
       silence.mockRestore();
@@ -190,7 +190,7 @@ describe('CreateNewInvoices — finalize confirmation path against the real grid
       expect(within(await screen.findByRole('row', { name: /Acme/ })).getByRole('checkbox', { name: 'Select row' })).not.toBeChecked();
 
       fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
-      expect(screen.getByText('Selection Error: Select Invoices')).toBeVisible();
+      expect(screen.getByText('Select at least one invoice.')).toBeVisible();
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
    });
 });

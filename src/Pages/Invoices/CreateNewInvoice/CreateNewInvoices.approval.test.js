@@ -138,7 +138,7 @@ describe('work-through date', () => {
       expect(screen.getByRole('checkbox', { name: 'Create rough draft PDFs' })).not.toBeChecked();
       expect(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' })).not.toBeChecked();
       await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create invoices' })));
-      expect(screen.getByText('Selection Error: Select checkbox to create Invoices, Rough Draft, or CSV')).toBeInTheDocument();
+      expect(screen.getByText('Select an output: finalized invoices, rough draft PDFs or CSV only.')).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(postInvoiceCreation).not.toHaveBeenCalled();
       expect(createStatementDrafts).not.toHaveBeenCalled();

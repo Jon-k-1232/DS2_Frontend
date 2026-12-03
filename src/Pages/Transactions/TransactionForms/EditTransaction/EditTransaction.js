@@ -393,7 +393,7 @@ export default function EditTransaction({ customerData, setCustomerData, transac
       );
    }
 
-   if (!referencesReady || selectedItems.transactionID !== transaction_id) return <Alert severity='info'>Loading transaction choices…</Alert>;
+   if (!referencesReady || selectedItems.transactionID !== transaction_id) return <Alert severity='info'>Loading work entry choices…</Alert>;
 
    return (
       <>

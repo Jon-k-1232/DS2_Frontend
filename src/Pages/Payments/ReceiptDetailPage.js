@@ -66,10 +66,10 @@ export default function ReceiptDetailPage({customerData}){
  const receiptText=data && [`receipt #${receiptId}`,`from ${clientName || `Client #${data.receipt.customer_id}`}`,`for ${formatMoney(data.receipt.amount)}`,
   data.receipt.receipt_date && `received ${formatDate(data.receipt.receipt_date,{calendarDate:true})}`].filter(Boolean).join(' ');
  const dateNote=data && !data.receipt.receipt_date?' Payment date unavailable.':'';
- const askCancel=()=>setPending({title:'Cancel unissued receipt?',label:'Yes, cancel receipt',path:'cancellations',body:{},cancel:true});
+ const askCancel=()=>setPending({title:'Cancel unissued receipt',label:'Yes, cancel receipt',path:'cancellations',body:{},cancel:true});
  const askCorrect=()=>{
   const from=applications.find(a=>String(a.application_id)===applicationId),to=open.find(o=>String(o.obligation_id)===obligationId);
-  setPending({title:'Move this application?',label:'Move application',color:'primary',path:`applications/${applicationId}/correct`,body:{obligationId,amount:from?.amount},
+  setPending({title:'Move application',label:'Move application',color:'primary',path:`applications/${applicationId}/correct`,body:{obligationId,amount:from?.amount},
    description:`Move ${formatMoney(from?.amount)} from ${from?.invoice_number || 'Historical opening balance'} to ${to?.invoice_number}. The received amount stays the same.`});
  };
  return <Stack spacing={2} sx={{maxWidth:1050}}>

@@ -94,7 +94,7 @@ export default function useExcludedCustomers() {
    const value = useMemo(() => customers.filter(c => excludedIds.includes(c.customer_id)), [customers, excludedIds]);
 
    const filter = (
-      <Tooltip disableInteractive title='Clients excluded from every analytics page. Defaults to the firm’s own related entities.'>
+      <Tooltip disableInteractive title='Clients excluded from every analytics page. Defaults to the firm’s own related businesses.'>
          <Autocomplete
             multiple
             disabled={Boolean(loadWarning)}

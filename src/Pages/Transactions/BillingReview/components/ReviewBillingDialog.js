@@ -360,7 +360,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
             source: jobR.source,
             unmatchedNote:
                jobR.source === 'none' && customerR.value
-                  ? `No open job for ${customerR.value} matches the tracker category. Pick one below or use the "Create New Job" button.`
+                  ? `No open job for ${customerR.value} matches the tracker category. Pick one below or choose "Add job" in the job list.`
                   : null
          },
          {
@@ -618,7 +618,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                            )}
                            {entry.entity && (
                               <Typography variant='caption' color='text.secondary'>
-                                 <strong>Logged for entity:</strong> {entry.entity} <em>(employer, not the client)</em>
+                                 <strong>Logged for business:</strong> {entry.entity} <em>(employer, not the client)</em>
                               </Typography>
                            )}
                         </Stack>
@@ -734,7 +734,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                      disabled: reprocessing,
                      variant: 'outlined'
                   }}
-                  helperText='Manual submission bypasses AI review and inserts directly into processed transactions. Rerun AI processing re-runs the AI orchestrator with your manual edits as trusted hints.'
+                  helperText='Manual submission bypasses AI review and saves it directly as a work entry. Rerun AI processing re-runs the AI orchestrator with your manual edits as trusted hints.'
                />}
             </Stack>
          </DialogContent>

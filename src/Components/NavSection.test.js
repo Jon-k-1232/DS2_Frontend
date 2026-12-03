@@ -34,15 +34,15 @@ test('the chevron expands and collapses a group without changing the page',()=>{
 });
 test('a group opens the first page this role may see, and a group with none is absent',()=>{
  mount('/time-tracking/history','employee');
- fireEvent.click(group('Time Tracking'));
+ fireEvent.click(group('Time tracking'));
  expect(screen.getByRole('status')).toHaveTextContent('/time-tracking/upload');
  expect(screen.queryByRole('link',{name:'Employee trackers',exact:true})).not.toBeInTheDocument();
- expect(screen.queryByRole('button',{name:'Payments & Credits'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Payments & credits'})).not.toBeInTheDocument();
  expect(screen.queryByRole('link',{name:'Credit transfers'})).not.toBeInTheDocument();
 });
 test('deep links open the correct category and employee menus contain only permitted links',()=>{
  mount('/time-tracking/history','employee');
- expect(group('Time Tracking')).toHaveAttribute('aria-expanded','true');expect(screen.getAllByRole('link')).toHaveLength(2);expect(screen.getByRole('link',{name:'Your trackers'})).toHaveAttribute('aria-current','page');expect(screen.queryByRole('button',{name:'Settings'})).not.toBeInTheDocument();
+ expect(group('Time tracking')).toHaveAttribute('aria-expanded','true');expect(screen.getAllByRole('link')).toHaveLength(2);expect(screen.getByRole('link',{name:'Your trackers'})).toHaveAttribute('aria-current','page');expect(screen.queryByRole('button',{name:'Settings'})).not.toBeInTheDocument();
 });
 test('Clients, a group with one page, is a direct link with no expand control',()=>{
  mount('/billing/invoices','admin');
@@ -61,7 +61,7 @@ test('the Clients link stays current on a client page',()=>{
  expect(screen.getByRole('link',{name:'Clients'})).toHaveAttribute('aria-current','page');
 });
 test('each child link displays its own icon or inherits the group icon',()=>{
- const group=buildSidebarRoutes({accessLevel:'employee'}).find(g=>g.title==='Time Tracking');
+ const group=buildSidebarRoutes({accessLevel:'employee'}).find(g=>g.title==='Time tracking');
  const [upload,history]=group.children;
  render(<MemoryRouter initialEntries={[upload.path]}><NavSection navConfig={[{...group,children:[upload,{...history,icon:'eva:clock-fill'}]}]}/></MemoryRouter>);
  const icon=title=>screen.getByRole('link',{name:title}).querySelector('svg[aria-hidden="true"]');

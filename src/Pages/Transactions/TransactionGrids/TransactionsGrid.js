@@ -190,7 +190,7 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
          await exportAllTransactions(accountID, userID, token, normalizedSearch,entityId);
       } catch (error) {
          console.error('Error exporting all transactions:', error);
-         window.alert('Unable to export all transactions. Please try again.');
+         window.alert('Unable to export all work entries. Please try again.');
       } finally {
          setExportingAll(false);
       }
@@ -269,7 +269,7 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
          <Stack spacing={3}>
             {searchParams.get('entry')==='time' && <GeneralDialog dialogTitle='Add time' openDialogWindow onClose={closeTime}><Time customerData={customerData} setCustomerData={setCustomerData}/></GeneralDialog>}
             {loadFailed && <LoadError message='Charges and time could not be loaded.' onRetry={() => fetchPageData()} />}
-            <SearchFilterToolbar label='Search transactions' value={searchInput} onChange={setSearchInput} />
+            <SearchFilterToolbar label='Search work entries' value={searchInput} onChange={setSearchInput} />
             <PaginationGrid
                // Leaves room for the page header above the grid.
                passedHeight={window.innerHeight - 200}

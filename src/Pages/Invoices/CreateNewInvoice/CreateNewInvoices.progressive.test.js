@@ -448,7 +448,7 @@ test.each([
    expect(queryRow(/Acme/)).toBeNull();
    expect(rowCheckbox(/Fresh/)).not.toBeChecked();
    await submit();
-   expect(screen.getByText('Selection Error: Select Invoices')).toBeInTheDocument();
+   expect(screen.getByText('Select at least one invoice.')).toBeInTheDocument();
    expect(postInvoiceCreation).not.toHaveBeenCalled();
 
    selectRow(/Fresh/);

@@ -71,7 +71,7 @@ export default function RecheckUnbilled({ entityId, name, disabled }) {
                </Typography>}
                {rows.length === 0 ? <Typography>No unbilled lines need changes.</Typography> : <>
                   <TableContainer><Table size='small' aria-label='Re-check lines'>
-                     <TableHead><TableRow>{['Transaction', 'Date', 'Client ID', 'Amount', 'Reasons', 'Result'].map(label => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
+                     <TableHead><TableRow>{['Work entry', 'Date', 'Client ID', 'Amount', 'Reasons', 'Result'].map(label => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
                      <TableBody>{rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map(row => <TableRow key={row.transactionId}>
                         <TableCell><Link component={RouterLink} to={`/work/entries/${row.customerId}/${row.transactionId}/edit`}>#{row.transactionId}</Link></TableCell>
                         <TableCell>{formatDate(row.date, { field: 'date' })}</TableCell><TableCell>{row.customerId}</TableCell><TableCell>{formatCurrency(row.amount)}</TableCell>

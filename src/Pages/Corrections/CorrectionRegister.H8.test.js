@@ -46,7 +46,7 @@ test.each(['2026-02-30', '2026-02-30T00:00:00.000Z', '2026-11-20T25:00:00Z'])('a
 });
 test.each([
   ['credit-memos', 'No credit memos match this business.', 'To issue one, open a finalized invoice from Invoices in the Billing menu.'],
-  ['refunds', 'No refunds match this business.', 'To record money returned, use Client credits in the Payments & Credits menu.']
+  ['refunds', 'No refunds match this business.', 'To record money returned, use Client credits in the Payments & credits menu.']
 ])('empty %s register says where to start without a shortcut', async (kind, title, hint) => {
   correctionCall.mockResolvedValue({ records: [], totalCount: 0 });
   mount(kind);

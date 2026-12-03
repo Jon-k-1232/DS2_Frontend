@@ -4,7 +4,7 @@ import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 
 export default function CustomerProfileTransactions({ profileData }) {
-   if (!profileData?.customerTransactionData) return <SectionSkeleton label='Loading transactions' />;
+   if (!profileData?.customerTransactionData) return <SectionSkeleton label='Loading work entries' />;
    const customerTransactions = profileData?.customerTransactionData?.grid ?? {};
 
    const arrayOfColumnNames = [
