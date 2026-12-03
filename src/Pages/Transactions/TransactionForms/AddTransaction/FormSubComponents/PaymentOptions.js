@@ -40,7 +40,7 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                size='small'
                value={formOfPayment}
                onChange={handleAutocompleteChange('formOfPayment')}
-               getOptionLabel={option => (option ? option.toString() : undefined)}
+               getOptionLabel={option => (option ? option.toString().replace(/ Card$/, ' card') : undefined)}
                options={paymentForms}
                renderInput={params => <TextField {...params} fullWidth size='small' label='Form of payment' variant='outlined' />}
             />

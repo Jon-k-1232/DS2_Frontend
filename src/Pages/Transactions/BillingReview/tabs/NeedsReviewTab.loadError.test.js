@@ -146,7 +146,9 @@ test.each(['list', 'count'])('a deferred %s from the first selection cannot fini
    expect(screen.queryByText(/Reprocess complete|Automated matching is unavailable/)).not.toBeInTheDocument();
    expect(screen.getByText('Second entry')).toBeVisible();
    fireEvent.click(screen.getAllByRole('checkbox')[2]);
-   expect(screen.queryByRole('button', { name: 'Run AI on 1 selected' })).not.toBeInTheDocument();
+   const pendingRun = screen.getByRole('button', { name: 'Run AI on 1 selected' });
+   expect(pendingRun).toBeDisabled();
+   expect(pendingRun).toHaveAttribute('aria-busy', 'true');
 
    fetchReprocessCount.mockResolvedValue({ count: 0, eligible: true });
    await act(async () => { jest.advanceTimersByTime(4000); });

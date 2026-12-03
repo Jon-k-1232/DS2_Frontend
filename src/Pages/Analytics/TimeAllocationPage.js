@@ -348,8 +348,12 @@ export default function TimeAllocationPage() {
          ) : (
             <>
                {data.effort && <EffortDetails effort={data.effort} />}
-               {data.effort && <Typography variant='h6'>Posted work and billing</Typography>}
-               {data.effort && summaryTiles}
+               {data.effort && (
+                  <Stack spacing={2} role='region' aria-label='Posted work and billing'>
+                     <Typography variant='h6'>Posted work and billing</Typography>
+                     {summaryTiles}
+                  </Stack>
+               )}
 
                <Grid container spacing={2}>
                   <Grid item xs={12} md={7}>
@@ -428,7 +432,7 @@ export default function TimeAllocationPage() {
                   </Grid>
 
                   <Grid item xs={12} md={5}>
-                     <Paper variant='outlined' sx={{ p: 2 }}>
+                     <Paper variant='outlined' sx={{ p: 2 }} role='region' aria-label='Posted top clients by hours'>
                         <Typography variant='subtitle1' sx={{ mb: 1 }}>
                            Top clients by hours
                         </Typography>

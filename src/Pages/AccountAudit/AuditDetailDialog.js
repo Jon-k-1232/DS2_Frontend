@@ -129,7 +129,7 @@ export default function AuditDetailDialog({ auditId, open, onClose }) {
                   </Stack>
                   {audit.narrative && (
                      <Paper variant='outlined' sx={{ p: 2, mb: 2, backgroundColor: 'action.hover' }}>
-                        <Typography variant='overline' color='text.secondary'>
+                        <Typography variant='overline' color='text.secondary' sx={{ textTransform: 'none' }}>
                            Executive summary
                            {audit.narrative_model ? ` · ${audit.narrative_model.split('.').pop()}` : ''}
                         </Typography>

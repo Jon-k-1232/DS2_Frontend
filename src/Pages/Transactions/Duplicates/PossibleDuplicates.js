@@ -13,6 +13,7 @@ import {EmptyState,SectionSkeleton} from '../../../Components/Design/AsyncState'
 import {formatDate,formatMoney,TimestampText} from '../../../Components/Design/gridFormatters';
 // Display labels for the Record kind choices; the values sent stay as they are.
 const KIND_LABELS={transaction:'Work entry',payment:'Payment',writeoff:'Write-off',retainer:'Retainer',payment_receipt:'Receipt'};
+const kindLabel=kind=>KIND_LABELS[kind] || kind;
 // A record's own date is a calendar day. A record without one shows the local day it was created, with the time.
 const recordDay=row=>{
  const day=row.transaction_date || row.payment_date || row.writeoff_date || row.receipt_date;
@@ -59,8 +60,8 @@ export default function PossibleDuplicates(){
   {loadError ? <LoadError message={loadError} onRetry={load}/> : <>
   {!loaded && (rows ? <LinearProgress /> : <SectionSkeleton label='Loading possible duplicates' />)}
   {rows?.length>0 && <TableContainer component={Paper} variant='outlined' sx={{maxHeight:480,borderRadius:2}}>
-   <Table size='small' stickyHeader aria-label='Possible duplicate reviews' sx={{fontVariantNumeric:'tabular-nums'}}><TableHead><TableRow>{['Review','Client / Kind','Candidate','Original','Status'].map(t=><TableCell key={t}>{t}</TableCell>)}</TableRow></TableHead><TableBody>{rows.map(r=><TableRow key={r.duplicate_id} hover selected={selected===r.duplicate_id}>
-    <TableCell><Button variant='outlined' sx={{whiteSpace:'nowrap'}} onClick={()=>{setSelected(r.duplicate_id);setConfirm(null);}}>Review #{r.duplicate_id}</Button></TableCell><TableCell>{r.customer_name || 'Client name not recorded'} / {r.kind==='payment_receipt'?'Receipt':r.kind}</TableCell><TableCell>#{r.record_id}: {details(r.record)}</TableCell><TableCell>{r.canonical_id ? <>#{r.canonical_id}: {details(r.canonical)}</>:'Not specified'}</TableCell><TableCell>{r.status}{r.locked_invoice_number && ` · Sent — locked ${r.locked_invoice_number}`}</TableCell>
+   <Table size='small' stickyHeader aria-label='Possible duplicate reviews' sx={{fontVariantNumeric:'tabular-nums'}}><TableHead><TableRow>{['Review','Client / kind','Candidate','Original','Status'].map(t=><TableCell key={t}>{t}</TableCell>)}</TableRow></TableHead><TableBody>{rows.map(r=><TableRow key={r.duplicate_id} hover selected={selected===r.duplicate_id}>
+    <TableCell><Button variant='outlined' sx={{whiteSpace:'nowrap'}} onClick={()=>{setSelected(r.duplicate_id);setConfirm(null);}}>Review #{r.duplicate_id}</Button></TableCell><TableCell>{r.customer_name || 'Client name not recorded'} / {kindLabel(r.kind)}</TableCell><TableCell>#{r.record_id}: {details(r.record)}</TableCell><TableCell>{r.canonical_id ? <>#{r.canonical_id}: {details(r.canonical)}</>:'Not specified'}</TableCell><TableCell>{r.status}{r.locked_invoice_number && ` · Sent — locked ${r.locked_invoice_number}`}</TableCell>
    </TableRow>)}</TableBody></Table>
   </TableContainer>}
   {loaded && !rows?.length && <EmptyState title='No possible duplicates in this view.'/>}
@@ -76,7 +77,7 @@ export default function PossibleDuplicates(){
    </Stack>}
    {!admin && <Alert severity='info'>Only admins may remove a duplicate that affects money.</Alert>}
    {confirming && <ConfirmDialog title='Remove duplicate' confirmLabel='Confirm removal' busy={busy}
-    description={<>Remove {current.kind} #{current.record_id}? This reverses its effect on the ledger and preserves this review history.{removalError && <Typography component='span' role='alert' display='block' color='error' sx={{mt:1}}>{removalError}</Typography>}</>}
+    description={<>Remove {kindLabel(current.kind).toLowerCase()} #{current.record_id}? This reverses its effect on the ledger and preserves this review history.{removalError && <Typography component='span' role='alert' display='block' color='error' sx={{mt:1}}>{removalError}</Typography>}</>}
     onCancel={()=>setConfirm(null)} onConfirm={()=>act('resolve',{duplicateID:current.duplicate_id,body:{action:'remove'}},true)}/>}
    <DetailSection title='Review history'>
     {(current.history || []).map(e=><Typography key={e.history_id}><TimestampText value={e.created_at} /> · <ActorName id={e.actor_id} name={e.actor_name}/> · {e.action} · {e.reason}</Typography>)}

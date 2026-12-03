@@ -52,6 +52,12 @@ test('anyone else gets the picker and the notice, but no Add write-off action', 
    expect(screen.getByRole('alert')).toHaveTextContent('Only admins may apply, edit or remove write-offs.');
 });
 
+test('the write-off type column is headed Type, not Work entry type', async () => {
+   await mount('admin', [{ ...row, transaction_type: 'Charge' }]);
+   expect(screen.getByRole('columnheader', { name: 'Type' })).toBeInTheDocument();
+   expect(screen.queryByRole('columnheader', { name: 'Work entry type' })).not.toBeInTheDocument();
+});
+
 test.each([
    ['contains', '1234', ['13']],
    // -99 is greater than -1000; -1234.56 is not.

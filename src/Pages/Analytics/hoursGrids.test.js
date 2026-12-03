@@ -63,8 +63,10 @@ test('the WIP and time allocation summaries show ten minutes as their grids do',
       effort: { summary: { hours }, topClientsByHours: [{ customer_id: 1, customer: 'Acme', hours }] }
    } });
    mount(TimeAllocationPage);
-   expect(await screen.findByRole('group', { name: 'Total hours' })).toHaveTextContent('0.1667');
-   expect(screen.getByRole('group', { name: 'Total hours' })).toHaveTextContent('0.1667');
+   const effortSummary = await screen.findByRole('region', { name: 'Effort summary' });
+   expect(within(effortSummary).getByRole('group', { name: 'Total hours' })).toHaveTextContent('0.1667');
+   const posted = screen.getByRole('region', { name: 'Posted work and billing' });
+   expect(within(posted).getByRole('group', { name: 'Total hours' })).toHaveTextContent('0.1667');
    expect(within(screen.getByRole('region', { name: 'Top clients by hours' })).getByRole('cell', { name: '0.1667' })).toBeInTheDocument();
    expect(screen.getByRole('cell', { name: 'Payroll' }).closest('tr')).toHaveTextContent('0.1667');
 });

@@ -33,7 +33,7 @@ const HOLD_EXPLANATIONS = {
    ambiguous_customer_match: "The tracker's client name matched more than one plausible client.",
    missing_current_year_job: 'No job exists yet for the tax year this entry needs.',
    no_matching_job: "No allowed job matched this entry and DS2 could not safely pick one. Use a suggested job type in the Work review list, or choose the job below.",
-   transaction_deleted: 'The transaction created from this row was deleted, so it is back here for review.',
+   transaction_deleted: 'The work entry created from this row was deleted, so it is back here for review.',
    not_processed: 'Not processed yet. This tracker row has not been through processing.'
 };
 

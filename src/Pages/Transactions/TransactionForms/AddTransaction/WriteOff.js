@@ -97,7 +97,7 @@ function WriteOffForm({ customerData, setCustomerData }) {
 
 const helpText = [
    'Only admins may create, edit or remove write-offs and adjustments.',
-   'For a finalized invoice, use Credit memo or Void and rebill from invoice detail. Unissued work may be edited from the transactions list.',
+   'For a finalized invoice, use Credit memo or Void and rebill from invoice detail. Unissued work may be edited from the Work entries register.',
    'You can either write off a portion or the entire amount of a job as long as the job has an outstanding amount for the current billing cycle.',
    'Definition of a Write Off: The inability to collect payment from a client for a job that has been completed.',
    'When writing off a prior amount (an invoice) you need to include the invoice number in the reason field.',

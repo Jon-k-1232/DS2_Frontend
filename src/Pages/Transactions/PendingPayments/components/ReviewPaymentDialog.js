@@ -305,6 +305,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                         value={formOfPayment}
                         onChange={(_, value) => setFormOfPayment(value)}
                         options={PAYMENT_METHODS}
+                        getOptionLabel={option => String(option ?? '').replace(/ Card$/, ' card')}
                         renderInput={params => <TextField {...params} label='Form of payment' variant='outlined' size='small' />}
                         fullWidth
                      />

@@ -117,7 +117,7 @@ export default function WipAgingPage() {
                <StatTile title='Clients' value={rows.length.toLocaleString('en-US')}
                   explanation='Number of rows shown, including clients with only held or future-dated work and any "Unassigned tracker work" row.' />
                <StatTile title='Over 90 days' value={formatMoney(summary.over90)} note='Oldest unbilled work'
-                  explanation='Unbilled value aged more than 90 days from the transaction date.' />
+                  explanation='Unbilled value aged more than 90 days from the work entry date.' />
             </StatTileGroup>
          )}
          <FilterToolbar>

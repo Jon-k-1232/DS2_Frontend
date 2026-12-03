@@ -22,7 +22,9 @@ export default function InvoiceWriteOffs({ invoiceData }) {
       'writeoff_reason',
       'note'
    ];
-   const filteredGrid = filterGridByColumnName(customerWriteOffs, arrayOfColumnNames, { oneBusiness: true });
+   const writeOffGrid = filterGridByColumnName(customerWriteOffs, arrayOfColumnNames, { oneBusiness: true });
+   // These rows are write-offs, so the shared "Work entry type" label does not fit.
+   const filteredGrid = { ...writeOffGrid, columns: writeOffGrid.columns.map(c => (c.field === 'transaction_type' ? { ...c, exactHeader: 'Type' } : c)) };
 
    return (
       <>

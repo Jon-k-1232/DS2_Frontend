@@ -77,7 +77,9 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
       const filteredGrid = filterGridByColumnName(grid, arrayOfColumnNames, { oneBusiness: Boolean(scope) });
       const totalCount = activeWriteOffsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
 
-      setGridData({ rows: filteredGrid.rows, columns: filteredGrid.columns, totalCount });
+      // A write-off's transaction_type is the kind of write-off, not a work entry type.
+      const columns = filteredGrid.columns.map(c => (c.field === 'transaction_type' ? { ...c, exactHeader: 'Type' } : c));
+      setGridData({ rows: filteredGrid.rows, columns, totalCount });
 
       // Query controls only hydrate from the initial context-supplied page.
       if (!syncQuery) return;

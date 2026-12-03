@@ -310,16 +310,28 @@ test('monthly effort, breakdowns and top lists come from the effort payload', as
    const topWork = screen.getByRole('region', { name: 'Top work types by labor cost' });
    expect(within(topWork).getByText(RESEARCH)).toBeInTheDocument();
    // The posted-work and billing sections stay alongside effort.
-   expect(screen.getByText('Total hours')).toBeInTheDocument();
+   const posted = screen.getByRole('region', { name: 'Posted work and billing' });
+   expect(within(posted).getByRole('group', { name: 'Total hours' })).toBeInTheDocument();
    expect(screen.getByText('By work description')).toBeInTheDocument();
 });
 
 // Cell text of every row in the older (non-effort) table under a heading.
-const legacyRows = heading =>
-   within(screen.getByText(heading).closest('.MuiPaper-root'))
-      .getAllByRole('row')
-      .map(row => Array.from(row.querySelectorAll('th, td'), cell => cell.textContent));
+// "Top clients by hours" is also an effort heading, so the older table is found by its own region name.
+const legacyRows = heading => {
+   let scope;
+   if (heading === 'Top clients by hours') {
+      scope = within(screen.getByRole('region', { name: 'Posted top clients by hours' }));
+      // The region label only separates the two tables; the visible title must still be exact.
+      expect(scope.getByText('Top clients by hours', { exact: true })).toBeVisible();
+   } else {
+      scope = within(screen.getByText(heading).closest('.MuiPaper-root'));
+   }
+   return scope.getAllByRole('row').map(row => Array.from(row.querySelectorAll('th, td'), cell => cell.textContent));
+};
+// The posted tiles sit in their own region beside effort, and directly on the page without it.
+const postedScope = () => screen.queryByRole('region', { name: 'Posted work and billing' }) || document.body;
 const expectJkaLegacyFigures = () => {
+   const posted = postedScope();
    for (const [label, value] of [
       ['Total hours', '52.50'],
       ['Billable hours', '40.50'],
@@ -327,10 +339,10 @@ const expectJkaLegacyFigures = () => {
       ['Work entered value', '$8,100.00'],
       ['Net issued', '$6,450.00']
    ]) {
-      expect(cardValue(document.body, label)).toBe(value);
+      expect(cardValue(posted, label)).toBe(value);
    }
-   expect(within(screen.getByRole('group', { name: 'Total hours' })).getByText('7 entries')).toBeInTheDocument();
-   expect(within(screen.getByRole('group', { name: 'Billable hours' })).getByText('77.1% of total')).toBeInTheDocument();
+   expect(within(within(posted).getByRole('group', { name: 'Total hours' })).getByText('7 entries')).toBeInTheDocument();
+   expect(within(within(posted).getByRole('group', { name: 'Billable hours' })).getByText('77.1% of total')).toBeInTheDocument();
    // The empty cells hold the hours bars.
    expect(legacyRows('By work description')).toEqual([
       ['Work', 'Hours', '', 'Net issued'],
@@ -401,7 +413,7 @@ test('page order is header, page summary, filters, then the report, with and wit
       screen.getByRole('button', { name: 'Year-end packet' }),
       await screen.findByRole('region', { name: 'Effort by work type' }),
       screen.getByText('Posted work and billing'),
-      screen.getByRole('group', { name: 'Total hours' }),
+      within(screen.getByRole('region', { name: 'Posted work and billing' })).getByRole('group', { name: 'Total hours' }),
       screen.getByText('By work description')
    ]);
    unmount();
