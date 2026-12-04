@@ -1,5 +1,6 @@
 // Billing-period helpers for Create invoices (docs/backend-ref/2026-11-28-billing-period-and-approval.md).
 // All dates are plain YYYY-MM-DD strings in America/Phoenix, the server's billing calendar.
+import { formatMoney } from '../../../Components/Design/gridFormatters';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -30,12 +31,7 @@ export const longDate = value => {
    return match ? `${shortDate(value)}, ${match[1]}` : String(value || '');
 };
 
-export const money = value => {
-   const n = Number(value) || 0;
-   return Number.isInteger(n)
-      ? `$${n.toLocaleString('en-US')}`
-      : `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-};
+export const money = value => formatMoney(Number(value) || 0);
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 

@@ -4,6 +4,21 @@ import CircleIcon from '@mui/icons-material/Circle';
 import { Typography, Box } from '@mui/material';
 import { context } from '../../App';
 
+// The coloured dot is decoration; the Up/Down text carries the status.
+const StatusDot = ({ up }) => (
+   <>
+      <CircleIcon
+         aria-hidden='true'
+         fontSize='small'
+         style={{
+            color: up ? '#00AB55' : '#fd2828',
+            marginTop: '5px'
+         }}
+      />
+      <Typography variant='caption' sx={{ ml: 0.5, mt: '5px' }}>{up ? 'Up' : 'Down'}</Typography>
+   </>
+);
+
 const ServerStatus = () => {
    const [serverHealth, setServerHealth] = useState({});
    const {
@@ -23,7 +38,7 @@ const ServerStatus = () => {
    }, []);
 
    return (
-      <Box style={{ padding: '20px', backgroundColor: '#1c2536', color: '#637381' }}>
+      <Box style={{ padding: '20px', backgroundColor: '#1c2536', color: '#c4cdd5' }}>
          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <tbody>
                <tr>
@@ -31,13 +46,7 @@ const ServerStatus = () => {
                      <Typography variant='caption'>File system connected:</Typography>
                   </td>
                   <td style={{ padding: '3px 5px', display: 'flex', alignItems: 'center' }}>
-                     <CircleIcon
-                        fontSize='small'
-                        style={{
-                           color: serverHealth?.fileSystem?.message === 'UP' ? '#00AB55' : '#fd2828',
-                           marginTop: '5px'
-                        }}
-                     />
+                     <StatusDot up={serverHealth?.fileSystem?.message === 'UP'} />
                   </td>
                </tr>
                <tr>
@@ -45,13 +54,7 @@ const ServerStatus = () => {
                      <Typography variant='caption'>Server health:</Typography>
                   </td>
                   <td style={{ padding: '3px 5px', display: 'flex', alignItems: 'center' }}>
-                     <CircleIcon
-                        fontSize='small'
-                        style={{
-                           color: serverHealth?.cpu?.message === 'UP' ? '#00AB55' : '#fd2828',
-                           marginTop: '5px'
-                        }}
-                     />
+                     <StatusDot up={serverHealth?.cpu?.message === 'UP'} />
                   </td>
                </tr>
                <tr>
@@ -59,13 +62,7 @@ const ServerStatus = () => {
                      <Typography variant='caption'>Database health:</Typography>
                   </td>
                   <td style={{ padding: '3px 5px', display: 'flex', alignItems: 'center' }}>
-                     <CircleIcon
-                        fontSize='small'
-                        style={{
-                           color: serverHealth?.database?.message === 'UP' ? '#00AB55' : '#fd2828',
-                           marginTop: '5px'
-                        }}
-                     />
+                     <StatusDot up={serverHealth?.database?.message === 'UP'} />
                   </td>
                </tr>
 

@@ -18,8 +18,10 @@ const obligations=[300,450,400].map((n,i)=>({obligation_id:String(i+1),invoice_n
 const data={customersList:{activeCustomerData:{activeCustomers:[{customer_id:7,display_name:'Client One'},{customer_id:8,display_name:'Client Two'}]}}};
 const businesses=[{billing_entity_id:1,name:'Tax',active:true},{billing_entity_id:2,name:'Advisory',active:true},{billing_entity_id:3,name:'Books',active:true},{billing_entity_id:4,name:'Closed',active:false}];
 const mount=(child,role='admin',path='/')=>render(<MemoryRouter initialEntries={[path]}><context.Provider value={{loggedInUser:{accountID:9001,userID:90013,accessLevel:role}}}>{child}</context.Provider></MemoryRouter>);
+// Required labels carry an asterisk, so these fields are found by role and name; their requiredness is asserted on its own.
+const amountBox=()=>screen.getByRole('textbox',{name:/^Amount received/}),referenceBox=()=>screen.getByRole('textbox',{name:/^Check \/ payment reference/}),dateBox=()=>screen.getByLabelText(/^Payment date/);
 // Review also waits for the business name.
-const ready=async(amount='1000')=>{mount(<ReceivePaymentPage customerData={data}/>);fireEvent.change(screen.getByLabelText('Client'),{target:{value:'7'}});fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'1'}});await screen.findByLabelText('Apply to INV-1');fireEvent.change(screen.getByLabelText('Amount received'),{target:{value:amount}});fireEvent.change(screen.getByLabelText('Check / payment reference'),{target:{value:'CHECK-123'}});await waitFor(()=>expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled());};
+const ready=async(amount='1000')=>{mount(<ReceivePaymentPage customerData={data}/>);fireEvent.change(screen.getByLabelText('Client'),{target:{value:'7'}});fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'1'}});await screen.findByLabelText('Apply to INV-1');fireEvent.change(amountBox(),{target:{value:amount}});fireEvent.change(referenceBox(),{target:{value:'CHECK-123'}});await waitFor(()=>expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled());};
 beforeEach(()=>{jest.clearAllMocks();let uuids=0;Object.defineProperty(window,'crypto',{configurable:true,value:{randomUUID:()=>`10000000-0000-4000-8000-${String(++uuids).padStart(12,'0')}`}});entitiesCall.mockResolvedValue({entities:businesses});receiptCall.mockImplementation(async(path,method)=>method==='post'?{receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}:{obligations,ledgerFingerprint:'v1',receipts:[],totalCount:0});});
 // The 220px default cut off names such as "James F. Kimmel & Associates" beside the client.
 test('gives the billing business picker at least 300px in the side-by-side (md and up) layout only',async()=>{
@@ -36,6 +38,38 @@ test('reviews one check and blocks double click during an outstanding save',asyn
  await ready();let resolve;receiptCall.mockImplementation((path,method)=>method==='post'?new Promise(r=>{resolve=r;}):Promise.resolve({obligations,ledgerFingerprint:'v1'}));
  fireEvent.click(screen.getByRole('button',{name:'Review payment'}));fireEvent.click(screen.getByRole('button',{name:'Record payment'}));const saving=screen.getByRole('button',{name:'Record payment'});expect(saving).toHaveAttribute('aria-busy','true');fireEvent.click(saving);expect(receiptCall.mock.calls.filter(c=>c[1]==='post')).toHaveLength(1);
  await act(async()=>resolve({receipt:{receipt_id:9},applied:'1000.00',remainingCredit:'0.00'}));expect(await screen.findByRole('link',{name:'View receipt'})).toHaveAttribute('href','/payments/receipts/9');
+ // Focus moves to the saved receipt once the confirmation has closed (the dialog would otherwise return it to its opener).
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+ const saved=screen.getByRole('link',{name:'View receipt'}).closest('[role="alert"]');
+ expect(saved).toHaveTextContent('Receipt #9 saved');expect(saved).toHaveAttribute('tabindex','-1');expect(saved).toHaveFocus();
+});
+test('marks the required receipt fields and the Over-applied tile with the absolute amount',async()=>{
+ await ready('1000');
+ expect(amountBox()).toBeRequired();expect(referenceBox()).toBeRequired();expect(dateBox()).toBeRequired();
+ expect(amountBox()).not.toHaveAttribute('aria-invalid','true');
+ fireEvent.change(screen.getByLabelText('Apply to INV-1'),{target:{value:'300'}});fireEvent.change(screen.getByLabelText('Apply to INV-2'),{target:{value:'450'}});fireEvent.change(screen.getByLabelText('Apply to INV-3'),{target:{value:'400'}});
+ const tile=screen.getByRole('group',{name:'Over-applied'});
+ expect(tile).toHaveTextContent('$150.00');expect(tile).not.toHaveTextContent(/-\s*\$|\$\s*-/);
+ expect(screen.queryByRole('group',{name:'Remaining credit'})).not.toBeInTheDocument();
+ expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();
+});
+test('clearing a required field marks that field whatever the amount holds',async()=>{
+ await ready('1000');
+ fireEvent.change(amountBox(),{target:{value:''}});
+ expect(amountBox()).toHaveAttribute('aria-invalid','true');expect(amountBox()).toHaveAccessibleDescription(/positive amount/i);
+ fireEvent.change(amountBox(),{target:{value:'1000'}});
+ expect(amountBox()).not.toHaveAttribute('aria-invalid','true');
+ fireEvent.change(referenceBox(),{target:{value:''}});
+ expect(referenceBox()).toHaveAttribute('aria-invalid','true');expect(referenceBox()).toHaveAccessibleDescription('Enter the check or payment reference.');
+});
+test('a future date is marked before any amount is entered, and an untouched empty amount is not',()=>{
+ mount(<ReceivePaymentPage customerData={data}/>);
+ expect(dateBox()).not.toHaveAttribute('aria-invalid','true');expect(amountBox()).not.toHaveAttribute('aria-invalid','true');
+ fireEvent.change(dateBox(),{target:{value:'2999-01-01'}});
+ expect(dateBox()).toHaveAttribute('aria-invalid','true');expect(dateBox()).toHaveAccessibleDescription('Choose a date that is not in the future.');
+ expect(amountBox()).not.toHaveAttribute('aria-invalid','true');
+ fireEvent.blur(amountBox());
+ expect(amountBox()).toHaveAttribute('aria-invalid','true');
 });
 test('a lost connection keeps the confirmation open and Record payment retries once with the same key',async()=>{
  await ready();
@@ -111,8 +145,21 @@ test('shows the oldest-first allocation and the $350 remainder in the receipt su
  expect(allocation.getByRole('cell',{name:'$300.00'})).toHaveStyle({textAlign:'right'});
 });
 for(const [amount,message] of [['0','Allocation lines must be positive'],['-1','Allocation lines must be positive'],['300.001','Allocation lines must be positive'],['1001','Applied total exceeds'],['301','allocation exceeds']])test(`prevents an invalid application ${amount}`,async()=>{await ready(amount==='301'?'1500':'1000');fireEvent.change(screen.getByLabelText('Apply to INV-1'),{target:{value:amount}});expect(screen.getByText(new RegExp(message,'i'))).toBeVisible();expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();});
-test('preserves entered receipt details after stale failure and explicitly refreshes allocations',async()=>{await ready();receiptCall.mockRejectedValueOnce(new Error('The open invoices changed. Refresh and review.'));fireEvent.click(screen.getByRole('button',{name:'Review payment'}));fireEvent.click(screen.getByRole('button',{name:'Record payment'}));expect(await screen.findByText(/open invoices changed/)).toBeVisible();expect(screen.getByLabelText('Check / payment reference')).toHaveValue('CHECK-123');await waitFor(()=>expect(screen.getByRole('button',{name:'Refresh open invoices'})).toBeVisible());fireEvent.click(screen.getByRole('button',{name:'Refresh open invoices'}));await screen.findByLabelText('Apply to INV-1');expect(screen.getByLabelText('Amount received')).toHaveValue('1000');});
-test('requires a reason to deviate from FIFO and discards allocations when changing the client',async()=>{await ready();fireEvent.change(screen.getByLabelText('Apply to INV-1'),{target:{value:''}});expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();fireEvent.change(screen.getByLabelText('Allocation reason'),{target:{value:'Client identified the later invoice'}});expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled();fireEvent.change(screen.getByLabelText('Client'),{target:{value:'8'}});expect(screen.queryByLabelText('Apply to INV-1')).not.toBeInTheDocument();await waitFor(()=>expect(receiptCall).toHaveBeenLastCalledWith('/open-obligations?customerId=8&entityId=1'));});
+test('preserves entered receipt details after stale failure and explicitly refreshes allocations', async () => {
+   await ready();
+   receiptCall.mockRejectedValueOnce(new Error('The open invoices changed. Refresh and review.'));
+   fireEvent.click(screen.getByRole('button', { name: 'Review payment' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Record payment' }));
+   expect(await screen.findByText(/open invoices changed/)).toBeVisible();
+   const refresh = await screen.findByRole('button', { name: 'Refresh open invoices' });
+   expect(referenceBox()).toHaveValue('CHECK-123');
+
+   receiptCall.mockResolvedValueOnce({ obligations: [{ ...obligations[0], openCents: 25000 }], ledgerFingerprint: 'v2' });
+   fireEvent.click(refresh);
+   expect(await screen.findByLabelText('Apply to INV-1')).toHaveValue('250.00');
+   expect(amountBox()).toHaveValue('1000');
+});
+test('requires a reason to deviate from FIFO and discards allocations when changing the client',async()=>{await ready();fireEvent.change(screen.getByLabelText('Apply to INV-1'),{target:{value:''}});expect(screen.getByRole('button',{name:'Review payment'})).toBeDisabled();fireEvent.change(screen.getByLabelText(/^Allocation reason/),{target:{value:'Client identified the later invoice'}});expect(screen.getByRole('button',{name:'Review payment'})).toBeEnabled();fireEvent.change(screen.getByLabelText('Client'),{target:{value:'8'}});expect(screen.queryByLabelText('Apply to INV-1')).not.toBeInTheDocument();await waitFor(()=>expect(receiptCall).toHaveBeenLastCalledWith('/open-obligations?customerId=8&entityId=1'));});
 test('lists receipt history with business and a detail link',async()=>{receiptCall.mockResolvedValue({receipts:[{receipt_id:9,display_name:'Client One',billing_entity_name:'Tax',receipt_date:'2026-09-01',amount:1000,reference:'123'}],totalCount:1});mount(<ReceiptsPage/>);expect(await screen.findByRole('link',{name:'Receipt #9'})).toHaveAttribute('href','/payments/receipts/9');expect(screen.getByText('$1,000.00')).toBeVisible();expect(screen.getByText('Sep 1, 2026')).toBeVisible();});
 const mountCorrectionControls=async role=>{
   receiptCall.mockImplementation(async path=>path.includes('open-obligations')?{obligations}: {receipt:{receipt_id:9,source_kind:'manual',amount:1000,method:'check',customer_id:7,billing_entity_id:1},applications:[],events:[],ledgerFingerprint:'v'});
@@ -245,8 +292,8 @@ const enterPaymentFor=async client=>{
  mount(<ReceivePaymentPage customerData={data}/>);
  fireEvent.change(screen.getByLabelText('Billing business'),{target:{value:'1'}});
  fireEvent.change(screen.getByLabelText('Client'),{target:{value:client}});
- fireEvent.change(screen.getByLabelText('Amount received'),{target:{value:'1000'}});
- fireEvent.change(screen.getByLabelText('Check / payment reference'),{target:{value:'CHECK-123'}});
+ fireEvent.change(amountBox(),{target:{value:'1000'}});
+ fireEvent.change(referenceBox(),{target:{value:'CHECK-123'}});
 };
 const posts=()=>receiptCall.mock.calls.filter(c=>c[1]==='post');
 test('review waits for the other businesses to answer, and a changed business closes an open confirmation',async()=>{

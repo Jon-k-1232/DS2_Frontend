@@ -7,7 +7,7 @@ import {context} from '../../App';
 import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import {isAdjustmentAdmin} from '../../Components/AdminAdjustment';
 import {correctionCall,correctionError,correctionPdf} from '../../Services/ApiCalls/CorrectionCalls';
-import {formatDate} from '../../Components/Design/gridFormatters';
+import {formatDate,formatMoney} from '../../Components/Design/gridFormatters';
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Phoenix',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const initialForm = () => ({amount:'',reason:'',date:today(),replacementEntityId:null,allowCreditExcess:false,transferReleasedCredit:false});
 
@@ -62,7 +62,7 @@ export default function InvoiceCorrections({invoiceID,onChanged,statusSlot}){
        )}
        {excess && (
          <Grid item xs={12}>
-           <FormControlLabel control={<Checkbox checked={form.allowCreditExcess} disabled={busy} onChange={e=>change('allowCreditExcess',e.target.checked)}/>} label={`Confirm $${Math.max(0,Number(form.amount)-Number(data.openAmount)).toFixed(2)} becomes client credit`}/>
+           <FormControlLabel control={<Checkbox checked={form.allowCreditExcess} disabled={busy} onChange={e=>change('allowCreditExcess',e.target.checked)}/>} label={`Confirm ${formatMoney(Math.max(0,Number(form.amount)-Number(data.openAmount)))} becomes client credit`}/>
          </Grid>
        )}
      </>

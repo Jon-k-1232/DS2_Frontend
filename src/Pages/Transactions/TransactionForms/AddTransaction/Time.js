@@ -1,4 +1,4 @@
-import useFinancialSubmit, { validateFinancialForm } from './FormSubComponents/useFinancialSubmit';
+import useFinancialSubmit, { transactionDateError } from './FormSubComponents/useFinancialSubmit';
 import { priceTimeQuantity, withBilledHours } from './FormSubComponents/TimeTrackingIncrements';
 import useBillingIncrement, { billingIncrementError } from './FormSubComponents/useBillingIncrement';
 import React, { useState, useEffect, useContext, useMemo, useRef } from 'react';
@@ -37,6 +37,28 @@ const initialState = {
 };
 // A blank form dated today: initialState's date is when this module loaded, which goes stale in a long session.
 const emptyForm = () => ({ ...initialState, selectedDate: dayjs() });
+
+const isNumber = v => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));
+
+// Every rule that can block saving, in the order the first failure is reported, as [field, message] pairs.
+// The field names match the controls that show them; a field can fail more than one rule (the first message wins).
+const invalidEntries = (items, employeeReasonError) => {
+   const minutesValid = isNumber(items.minutes) && Number(items.minutes) > 0;
+   const rateValid = isNumber(items.quantity) && Number(items.quantity) >= 0 && isNumber(items.unitCost) && Number(items.unitCost) >= 0;
+   return [
+      ['reason', employeeReasonError],
+      ['customer', items.selectedCustomer ? null : 'Select a client.'],
+      ['date', transactionDateError(items)],
+      ['job', items.selectedJob ? null : 'Select a job.'],
+      ['teamMember', items.selectedTeamMember ? null : 'Select a team member.'],
+      ['description', items.selectedGeneralWorkDescription ? null : 'Select a general work description.'],
+      ['time', items.selectedTeamMember && !minutesValid ? 'Enter a positive time duration.' : null],
+      ['teamMember', items.selectedTeamMember && minutesValid && !rateValid ? 'This team member has no valid billing rate.' : null],
+      ['entity', items.entityId ? null : 'Choose a billing business before saving time.']
+   ].filter(([, message]) => message);
+};
+// The message for each failing field.
+const fieldMessages = entries => entries.reduce((messages, [field, message]) => ({ [field]: message, ...messages }), {});
 
 export default function Time({
    customerData,
@@ -99,8 +121,27 @@ export default function Time({
    const employeeChanged = passedTransactionData.timesheet_entry_id && passedTransactionData.user_id && selectedItems.selectedTeamMember && Number(passedTransactionData.user_id) !== Number(selectedItems.selectedTeamMember.user_id);
    const employeeReasonError = employeeChanged && !selectedItems.costChangeReason?.trim() ? 'Enter a reason for changing the employee.' : null;
 
+   // After a failed submit, each failing field is marked until it is fixed, and the first one takes focus.
+   const rootRef = useRef(null);
+   const clientInputRef = useRef(null);
+   const [showFieldErrors, setShowFieldErrors] = useState(false);
+   const [focusRequest, setFocusRequest] = useState({ invalid: 0, client: 0 });
+   // The same rules mark the fields, name the failure and decide whether the form can be saved.
+   const problems = invalidEntries(selectedItems, employeeReasonError);
+   const fieldErrors = showFieldErrors ? fieldMessages(problems) : {};
+   useEffect(() => {
+      if (focusRequest.invalid) rootRef.current?.querySelector('[aria-invalid="true"]:not(:disabled)')?.focus();
+   }, [focusRequest.invalid]);
+   useEffect(() => {
+      if (focusRequest.client) clientInputRef.current?.focus();
+   }, [focusRequest.client]);
+
    const handleSubmit = () => {
       setRejected(null);
+      if (problems.length) {
+         setShowFieldErrors(true);
+         setFocusRequest(prev => ({ ...prev, invalid: prev.invalid + 1 }));
+      }
       return submit(async () => {
          // Billed hours come from the selected business's record, checked below.
          const dataToPost = formObjectForTransactionPost(withBilledHours(selectedItems, billing.increment), loggedInUser);
@@ -117,6 +158,8 @@ export default function Time({
          if (postedItem.status === 200) {
             showBlocked(blockedFromResponse(postedItem, dataToPost));
             setSelectedItems(emptyForm());
+            setShowFieldErrors(false);
+            setFocusRequest(prev => ({ ...prev, client: prev.client + 1 }));
             // Only the lists the response returned, applied to the CURRENT
             // workspace: an update that landed while the POST was pending survives.
             setCustomerData(responseListsUpdate(postedItem));
@@ -126,11 +169,11 @@ export default function Time({
                onSuccess();
             }
          }
-      }, employeeReasonError || validateFinancialForm(selectedItems, 'Time') || billingIncrementError(billing, selectedItems.entityId));
+      }, problems[0]?.[1] || billingIncrementError(billing, selectedItems.entityId));
    };
 
    return (
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
+      <Box ref={rootRef} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
          <InformationDialog dialogText={dialogText} dialogTitle='Time entry help' toolTipText='Info' buttonLocation={{ position: 'absolute', top: '1em', right: '1em', cursor: 'pointer' }} />
 
          {/* Removed AI reason/confidence informational alert per requirements */}
@@ -141,6 +184,8 @@ export default function Time({
             selectedItems={selectedItems}
             setSelectedItems={data => setSelectedItems(data)}
             initialState={initialState}
+            fieldErrors={fieldErrors}
+            customerInputRef={clientInputRef}
          />
 
          <RetainerSelection selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
@@ -150,13 +195,14 @@ export default function Time({
             selectedItems={selectedItems}
             setSelectedItems={data => setSelectedItems(data)}
             billing={billing}
+            fieldErrors={fieldErrors}
             fieldSuggestions={{ generalWorkDescription: suggestionDetails.generalWorkDescription, confidence: suggestionDetails.confidence }}
          />
 
          {employeeChanged && (
             <Grid container spacing={2}>
                <Grid item xs={12}>
-                  <TextField fullWidth required variant='outlined' size='small' label='Reason for employee change' value={selectedItems.costChangeReason || ''} onChange={e => setSelectedItems(prev => ({...prev, costChangeReason:e.target.value}))} helperText='Captures the selected employee’s cost rate for this work.' />
+                  <TextField fullWidth required variant='outlined' size='small' label='Reason for employee change' value={selectedItems.costChangeReason || ''} onChange={e => setSelectedItems(prev => ({...prev, costChangeReason:e.target.value}))} error={Boolean(fieldErrors.reason)} helperText={fieldErrors.reason || 'Captures the selected employee’s cost rate for this work.'} />
                </Grid>
             </Grid>
          )}

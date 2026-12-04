@@ -309,7 +309,10 @@ test('a shared employee name requires the reviewer to choose an employee before 
    expect(employee).toHaveValue('');
    const submit = dialog.getByRole('button', { name: 'Manual submission' });
    fireEvent.click(submit);
-   expect(dialog.getByText('Select a team member.')).toBeVisible();
+   expect(dialog.getAllByRole('alert').map(alert => alert.textContent)).toContain('Select a team member.');
+   expect(employee).toHaveAttribute('aria-invalid', 'true');
+   expect(employee).toHaveAccessibleDescription('Select a team member.');
+   expect(employee).toHaveFocus();
    expect(applyHeldEntry).not.toHaveBeenCalled();
 
    fireEvent.mouseDown(employee);
