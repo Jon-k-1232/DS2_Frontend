@@ -364,6 +364,134 @@ it('shows the billing definition on the formatted tile and itemizes reconciliati
  expect(screen.getByRole('definition', {name: 'Gross issued'})).toHaveTextContent('$180.00');
 });
 
+const withReconciliation = (rec, extra = {}) => {
+ const report = data();
+ report.totals = {...report.totals, gross_billed: 180, unused_retainer_cash: '250.00', reconciliation: rec, ...extra};
+ fetchBillingPerformance.mockResolvedValue({billingPerformance: report});
+ return report;
+};
+
+it('itemizes retainer movement, unapplied cash, other legs and a zero Difference in the reconciliation', async () => {
+ withReconciliation({gross_billed: 180, unused_retainer_cash_movement: '40.00', unapplied_cash: '15.50', refund_holds: '7.25', difference: '0.00'});
+ mount();
+ expect(await screen.findByRole('definition', {name: 'Unused retainer cash (change in period)'})).toHaveTextContent('$40.00');
+ expect(screen.getByRole('definition', {name: 'Unapplied cash'})).toHaveTextContent('$15.50');
+ expect(screen.getByRole('definition', {name: 'Refund holds'})).toHaveTextContent('$7.25');
+ // a leg the panel already shows from totals is not repeated
+ expect(screen.getAllByRole('definition', {name: 'Gross issued'})).toHaveLength(1);
+ const difference = screen.getByRole('definition', {name: 'Difference'});
+ expect(difference).toHaveTextContent('$0.00');
+ expect(difference).not.toHaveTextContent('needs review');
+ const labels = screen.getAllByRole('term').map(t => t.textContent);
+ expect(labels[labels.length - 1]).toMatch(/^Open retainer balance at /);
+ expect(labels.indexOf('Difference')).toBeGreaterThan(labels.indexOf('Refund holds'));
+});
+
+it('highlights a nonzero Difference as needing review', async () => {
+ withReconciliation({unused_retainer_cash_movement: '40.00', unapplied_cash: '15.50', difference: '-12.34'});
+ mount();
+ const difference = await screen.findByRole('definition', {name: 'Difference'});
+ expect(difference).toHaveTextContent('-$12.34');
+ expect(difference).toHaveTextContent('needs review');
+ expect(difference.querySelector('strong')).toBeInTheDocument();
+});
+
+it.each([[0.004], [-0.004], ['0.004']])('flags a sub-cent Difference of %s for review', async difference => {
+ withReconciliation({difference});
+ mount();
+ expect(await screen.findByRole('definition', {name: 'Difference'})).toHaveTextContent('needs review');
+});
+
+it.each([[0], ['0'], ['0.00'], [-0]])('does not flag an exactly zero Difference of %s', async difference => {
+ withReconciliation({difference});
+ mount();
+ const row = await screen.findByRole('definition', {name: 'Difference'});
+ expect(row).toHaveTextContent('$0.00');
+ expect(row).not.toHaveTextContent('needs review');
+});
+
+it('fills a known row from its reconciliation field when the legacy total is absent', async () => {
+ const report = withReconciliation({gross_cash_received: 80, difference: '0.00'});
+ delete report.totals.gross_cash_received;
+ mount();
+ expect(await screen.findByRole('definition', {name: 'Cash received'})).toHaveTextContent('$80.00');
+ expect(screen.getAllByRole('definition', {name: 'Cash received'})).toHaveLength(1);
+ expect(screen.getAllByText('$80.00')).toHaveLength(1);
+});
+
+it('does not call a period empty when only an additional reconciliation leg moved', async () => {
+ const report = withReconciliation({refund_holds: 7.25, difference: '0.00'});
+ report.totals = {...report.totals, entries: 0, issued_statements: 0, gross_cash_received: 0, collected: 0, net_billed: 0};
+ mount();
+ expect(await screen.findByRole('definition', {name: 'Refund holds'})).toHaveTextContent('$7.25');
+ expect(screen.queryByText('No activity in this period.')).not.toBeInTheDocument();
+});
+
+it('omits non-amount reconciliation fields but keeps a numeric zero', async () => {
+ withReconciliation({flagged: true, notes: '  ', tags: [], refund_holds: 0, difference: '0.00'});
+ mount();
+ expect(await screen.findByRole('definition', {name: 'Refund holds'})).toHaveTextContent('$0.00');
+ for (const name of ['Flagged', 'Notes', 'Tags']) expect(screen.queryByRole('definition', {name})).not.toBeInTheDocument();
+});
+
+it('shows the open retainer balance separately, labeled with the As of date', async () => {
+ withReconciliation({unused_retainer_cash_movement: '40.00', difference: '0.00'});
+ mount();
+ const balance = await screen.findByRole('definition', {name: 'Open retainer balance at Sep 26, 2026'});
+ expect(balance).toHaveTextContent('$250.00');
+ expect(screen.getByRole('heading', {level: 2, name: 'Retainer balance'})).toBeVisible();
+ expect(screen.getByRole('definition', {name: 'Unused retainer cash (change in period)'})).toHaveTextContent('$40.00');
+ expect(screen.queryByRole('definition', {name: 'Unused retainer cash (change in period)'})).not.toHaveTextContent('$250.00');
+});
+
+it('hides the new lines when the server does not send them', async () => {
+ const report = data();
+ report.totals.gross_billed = 180;
+ fetchBillingPerformance.mockResolvedValue({billingPerformance: report});
+ mount();
+ expect(await screen.findByRole('definition', {name: 'Gross issued'})).toHaveTextContent('$180.00');
+ for (const name of ['Unused retainer cash (change in period)', 'Unapplied cash', 'Difference']) expect(screen.queryByRole('definition', {name})).not.toBeInTheDocument();
+ expect(screen.queryByRole('heading', {name: 'Retainer balance'})).not.toBeInTheDocument();
+});
+
+it('adds an open retainer balance column to the business totals only when entities carry it', async () => {
+ mockGridColumns = [];
+ const report = withReconciliation({difference: '0.00'});
+ report.byEntity = [{entity_id: 1, name: 'Advisory', unused_retainer_cash: '90.00'}];
+ mount();
+ await screen.findByText('Cost basis: estimated');
+ expect(mockGridColumns.flat().find(c => c.field === 'unused_retainer_cash')).toEqual(expect.objectContaining({headerName: 'Open retainer balance'}));
+ mockGridColumns = [];
+ report.byEntity = [{entity_id: 1, name: 'Advisory'}];
+ fireEvent.click(screen.getByRole('button', {name: 'Refresh'}));
+ await waitFor(() => expect(fetchBillingPerformance).toHaveBeenCalledTimes(2));
+ await screen.findByText('Cost basis: estimated');
+ await waitFor(() => expect(mockGridColumns.length).toBeGreaterThan(0));
+ expect(mockGridColumns.flat().find(c => c.field === 'unused_retainer_cash')).toBeUndefined();
+});
+
+it('shows an em dash, not an invented balance, for a business whose open retainer balance is not an amount', async () => {
+ mockGridProps = [];
+ const report = withReconciliation({difference: '0.00'});
+ report.byEntity = [{entity_id: 1, name: 'Advisory', unused_retainer_cash: 90}, {entity_id: 3, name: 'Legal', unused_retainer_cash: true}];
+ mount();
+ await screen.findByText('Cost basis: estimated');
+ const grid = mockGridProps.filter(p => p.tableData.columns.some(c => c.field === 'unused_retainer_cash')).slice(-1)[0];
+ const column = grid.tableData.columns.find(c => c.field === 'unused_retainer_cash');
+ const [advisory, legal] = grid.tableData.rows;
+ expect(column.renderCell({value: advisory.unused_retainer_cash})).toBe('$90.00');
+ expect(legal.unused_retainer_cash).toBeNull();
+ expect(column.renderCell({value: legal.unused_retainer_cash})).toBe('—');
+});
+
+it('does not call a period with only retainer movement empty', async () => {
+ const report = withReconciliation({unused_retainer_cash_movement: '40.00', difference: '0.00'});
+ report.totals = {...report.totals, entries: 0, issued_statements: 0, gross_cash_received: 0, collected: 0, net_billed: 0};
+ mount();
+ await screen.findByText('Cost basis: estimated');
+ expect(screen.queryByText('No activity in this period.')).not.toBeInTheDocument();
+});
+
 it('shows Not applicable only for charges without staff in the work detail', async () => {
  const report = data();
  report.work = [

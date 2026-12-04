@@ -29,6 +29,27 @@ const PagedReportGrid=({rows,columns,getRowId,title,state,onPagingChange})=>stat
 // The grid search matches the raw value and the exact text the cell shows, including '—' for an unknown amount.
 const amountQuickFilter=term=>{const needle=String(term ?? '').toLowerCase();return needle?({value})=>[value,formatMoney(value)].some(text=>text!=null && String(text).toLowerCase().includes(needle)):null;};
 const amountColumn=(field,headerName,width=140)=>moneyColumn({field,headerName,width,measureValue:undefined,renderCell:({value})=>formatMoney(value),getApplyQuickFilterFn:amountQuickFilter});
+// totals.reconciliation is optional: a line the server leaves out is hidden rather than shown as $0.00.
+// An amount is a finite number or a nonblank numeric string; booleans, arrays and whitespace are not amounts.
+const hasAmount=v=>typeof v==='number' ? Number.isFinite(v) : typeof v==='string' && v.trim()!=='' && Number.isFinite(Number(v));
+// A leg the panel shows from the matching totals field: the reconciliation value when sent, else the legacy total.
+const legAmount=(t,key)=>hasAmount(t.reconciliation?.[key]) ? t.reconciliation[key] : t[key];
+// Any period leg in the reconciliation that moved. Difference is a check on the legs, not activity.
+const hasLegActivity=rec=>!!rec && typeof rec==='object' && Object.keys(rec).some(k=>k!=='difference' && hasAmount(rec[k]) && Number(rec[k])!==0);
+// Legs the panel already shows from the matching totals fields.
+const SHOWN_LEGS=['gross_billed','prebill_concessions','credit_memos','voided_charges','writeoffs','gross_cash_received','cash_reversed','cash_returned','noncash_applications','held_work_value'];
+const LEG_LABELS={unused_retainer_cash_movement:'Unused retainer cash (change in period)',unapplied_cash:'Unapplied cash'};
+const legLabel=key=>LEG_LABELS[key] || key.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());
+// The new legs, then any leg the server sends that has no line yet, then Difference. Any difference other than
+// exactly zero is flagged for review, even when it formats as $0.00.
+const reconciliationRows=rec=>{
+ if(!rec || typeof rec!=='object')return [];
+ const extra=Object.keys(rec).filter(k=>!SHOWN_LEGS.includes(k) && !(k in LEG_LABELS) && k!=='difference' && hasAmount(rec[k]));
+ const legs=[...Object.keys(LEG_LABELS),...extra].filter(k=>hasAmount(rec[k])).map(k=>[legLabel(k),formatMoney(rec[k])]);
+ if(!hasAmount(rec.difference))return legs;
+ const off=Number(rec.difference)!==0;
+ return [...legs,['Difference',off?<Typography component='strong' variant='inherit' sx={{fontWeight:700,color:'error.main'}}>{formatMoney(rec.difference)} — needs review</Typography>:formatMoney(0)]];
+};
 export default function BillingPerformancePage(){
  const {loggedInUser:{accountID,userID}}=useContext(context);
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Phoenix'});
@@ -114,23 +135,27 @@ export default function BillingPerformancePage(){
    <Typography variant='caption'>Through {formatDate(data.period.asOf,{calendarDate:true})}; known at <TimestampText value={data.period.recordedThrough} />. Amounts in USD.</Typography>
    <Stack direction='row' spacing={1} alignItems='center'><Chip label={`Cost basis: ${t.cost_status}`}/><Typography>{t.estimated_cost_count} estimated cost records; {t.unknown_cost_count} unknown cost records.</Typography></Stack>
    {t.unknown_cost_count>0 && <Alert severity='warning'>Some supporting work has unknown labor cost. Margin is unavailable until reliable cost evidence exists.</Alert>}
-   {!t.entries && !t.issued_statements && !t.held_work_hours && !t.held_work_value && !SECTIONS.some(s=>(data.pagination?.[s]?.totalItems ?? data[s]?.length ?? 0)>0) &&!t.gross_cash_received && !t.collected && !t.net_billed && !t.cash_returned && !t.writeoffs && <EmptyState title='No activity in this period.' />}
+   {!t.entries && !t.issued_statements && !t.held_work_hours && !t.held_work_value && !SECTIONS.some(s=>(data.pagination?.[s]?.totalItems ?? data[s]?.length ?? 0)>0) &&!t.gross_cash_received && !t.collected && !t.net_billed && !t.cash_returned && !t.writeoffs && !hasLegActivity(t.reconciliation) && <EmptyState title='No activity in this period.' />}
    <SummaryCard label='Reconciliation' header={<Typography component='h2' variant='h6'>Reconciliation</Typography>}>
     <DetailRows rows={[
-     ['Gross issued', formatMoney(t.gross_billed)],
-     ['Prebill concessions', formatMoney(t.prebill_concessions)],
-     ['Credit memos', formatMoney(t.credit_memos)],
-     ['Voided charges', formatMoney(t.voided_charges)],
-     ['Bad-debt write-offs', formatMoney(shownAmount(t.writeoffs))],
-     ['Cash received', formatMoney(t.gross_cash_received)],
-     ['Reversed', formatMoney(t.cash_reversed)],
-     ['Returned', formatMoney(t.cash_returned)],
-     ['Noncash applications', formatMoney(t.noncash_applications)],
-     ['Held work', formatMoney(t.held_work_value)]
+     ['Gross issued', formatMoney(legAmount(t,'gross_billed'))],
+     ['Prebill concessions', formatMoney(legAmount(t,'prebill_concessions'))],
+     ['Credit memos', formatMoney(legAmount(t,'credit_memos'))],
+     ['Voided charges', formatMoney(legAmount(t,'voided_charges'))],
+     ['Bad-debt write-offs', formatMoney(shownAmount(legAmount(t,'writeoffs')))],
+     ['Cash received', formatMoney(legAmount(t,'gross_cash_received'))],
+     ['Reversed', formatMoney(legAmount(t,'cash_reversed'))],
+     ['Returned', formatMoney(legAmount(t,'cash_returned'))],
+     ['Noncash applications', formatMoney(legAmount(t,'noncash_applications'))],
+     ['Held work', formatMoney(legAmount(t,'held_work_value'))],
+     ...reconciliationRows(t.reconciliation)
     ]} />
    </SummaryCard>
+   {hasAmount(t.unused_retainer_cash) && <SummaryCard label='Open retainer balance' header={<Typography component='h2' variant='h6'>Retainer balance</Typography>}>
+    <DetailRows rows={[[`Open retainer balance at ${formatDate(data.period.asOf,{calendarDate:true})}`, formatMoney(t.unused_retainer_cash), 'The whole unused retainer cash still held for clients as of the As of date, regardless of the start date. This is a balance, not the change in the period shown in Reconciliation.']]} />
+   </SummaryCard>}
    <Typography variant='h6'>Business totals</Typography>
-   <Box sx={{height:260}}><ReportGrid rows={data.byEntity} getRowId={r=>r.entity_id} columns={[{field:'name',headerName:'Billing business',minWidth:250,flex:1},amountColumn('work_entered_value','Work entered'),amountColumn('net_billed','Net billed'),amountColumn('collected','Applied receipts'),amountColumn('margin','Cohort margin'),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
+   <Box sx={{height:260}}><ReportGrid rows={data.byEntity.some(r=>hasAmount(r.unused_retainer_cash)) ? data.byEntity.map(r=>hasAmount(r.unused_retainer_cash)?r:{...r,unused_retainer_cash:null}) : data.byEntity} getRowId={r=>r.entity_id} columns={[{field:'name',headerName:'Billing business',minWidth:250,flex:1},amountColumn('work_entered_value','Work entered'),amountColumn('net_billed','Net billed'),amountColumn('collected','Applied receipts'),amountColumn('margin','Cohort margin'),...(data.byEntity.some(r=>hasAmount(r.unused_retainer_cash))?[amountColumn('unused_retainer_cash','Open retainer balance',170)]:[]),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
    <Typography>Unattributed legacy work: {formatMoney(data.unattributed_legacy_work.value)} / {formatQuantity(data.unattributed_legacy_work.hours)} hours.</Typography>
    <Typography variant='h6'>Issued cohorts</Typography>
    <Typography variant='body2'>{data.definitions.cohort}</Typography>
