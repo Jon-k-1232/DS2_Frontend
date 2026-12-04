@@ -5,7 +5,7 @@ import { GoogleLogin } from '@react-oauth/google';
 import { postGoogleAuth } from '../../Services/ApiCalls/PostCalls';
 import TokenService from '../../Services/TokenService';
 import { context } from '../../App';
-import { getDefaultLandingRoute } from '../../utils/navigation';
+import { getPostLoginRoute } from '../../utils/navigation';
 
 export default function LoginForm() {
    const navigate = useNavigate();
@@ -45,8 +45,7 @@ export default function LoginForm() {
          token: TokenService.authMarker()
       });
       setErrorMessage(null);
-      const next=state?.from;
-      navigate(typeof next==='string' && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : getDefaultLandingRoute(access_level),{replace:true});
+      navigate(getPostLoginRoute(access_level,state?.from),{replace:true});
    };
 
    return (

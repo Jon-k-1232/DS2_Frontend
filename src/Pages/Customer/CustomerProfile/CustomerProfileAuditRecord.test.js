@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,waitFor,act} from '@testing-library/react';
+import {render,screen,fireEvent,waitFor,act,within} from '@testing-library/react';
 import AuditRecord,{auditTime} from './CustomerProfileAuditRecord';
 import Guard,{canAccessAuditRecord} from '../../../Routes/AuditRecordProtectedAccess';
 import {context} from '../../../App';
@@ -29,6 +29,37 @@ it('covers every business: says so, and names no business when reading or printi
  fireEvent.click(screen.getByText('Print record'));
  await waitFor(()=>expect(calls.printAuditRecord.mock.calls).toEqual([[{accountID:1,userID:2,customerID:7},{startDate:'',endDate:'',recordType:'client'}]]));
  await waitFor(()=>expect(screen.getByText('Print record')).not.toBeDisabled());
+});
+it('shows progress, keeps buttons disabled and sets aria-busy while the record is created, then restores',async()=>{
+ let resolve;calls.printAuditRecord.mockReturnValue(new Promise(r=>{resolve=r;}));
+ render(view());await screen.findByText(/SHA-256: 123abc/);
+ fireEvent.click(screen.getByRole('button',{name:/Print record/}));
+ expect(await screen.findByText('Preparing record…')).toBeInTheDocument();
+ expect(screen.getByRole('status')).toHaveTextContent('Preparing record…');
+ const spinner=within(screen.getByRole('button',{name:/Print record/})).getByRole('progressbar',{hidden:true});
+ expect(spinner).toBeVisible();
+ expect(screen.getByRole('button',{name:/Print record/})).toBeDisabled();expect(screen.getByRole('button',{name:/Print record/})).toHaveAttribute('aria-busy','true');
+ expect(screen.getByRole('button',{name:'Apply dates'})).toBeDisabled();
+ await act(async()=>{resolve({record});});
+ await waitFor(()=>expect(screen.queryByText('Preparing record…')).not.toBeInTheDocument());
+ expect(screen.getByRole('button',{name:'Print record'})).not.toBeDisabled();expect(screen.getByRole('button',{name:'Print record'})).toHaveAttribute('aria-busy','false');
+});
+it('clears the creation indicator once the record is saved, while the PDF is still opening',async()=>{
+ let finishOpen;calls.openAuditRecord.mockReturnValue(new Promise(r=>{finishOpen=r;}));
+ render(view());await screen.findByText(/SHA-256: 123abc/);
+ fireEvent.click(screen.getByRole('button',{name:/Print record/}));
+ await waitFor(()=>expect(calls.openAuditRecord).toHaveBeenCalled());
+ expect(screen.queryByText('Preparing record…')).not.toBeInTheDocument();
+ expect(screen.getByRole('button',{name:'Print record'})).toHaveAttribute('aria-busy','false');
+ expect(screen.getByRole('button',{name:'Print record'})).toBeDisabled();
+ await act(async()=>finishOpen());
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Print record'})).not.toBeDisabled());
+});
+it('restores the buttons and shows the error when creating the record fails',async()=>{
+ calls.printAuditRecord.mockRejectedValue(new Error('boom'));
+ render(view());await screen.findByText(/SHA-256: 123abc/);fireEvent.click(screen.getByText('Print record'));
+ expect(await screen.findByRole('alert')).toHaveTextContent('boom');
+ expect(screen.queryByText('Preparing record…')).not.toBeInTheDocument();expect(screen.getByRole('button',{name:'Print record'})).not.toBeDisabled();
 });
 it('validates reversed ranges without fetching',async()=>{render(view());await screen.findByText(/SHA-256: 123abc/);const count=calls.fetchAuditRecord.mock.calls.length;fireEvent.change(screen.getByLabelText('From'),{target:{value:'2027-01-01'}});fireEvent.change(screen.getByLabelText('Through'),{target:{value:'2026-01-01'}});fireEvent.click(screen.getByText('Apply dates'));expect(screen.getByRole('alert')).toHaveTextContent('Start date');expect(calls.fetchAuditRecord).toHaveBeenCalledTimes(count);});
 it('prints the applied range, reopens its ID and reopens older stored bytes without regeneration',async()=>{

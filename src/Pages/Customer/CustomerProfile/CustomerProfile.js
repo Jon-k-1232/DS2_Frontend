@@ -8,6 +8,7 @@ import { sameEntity } from '../../../Components/BillingEntities/EntityPicker';
 import { DetailRows, DetailSection } from '../../../Components/Design/DetailSection';
 import { StatTile, StatTileGroup, SummaryCard } from '../../../Components/Design/SummaryCard';
 import { formatDate, formatMoney } from '../../../Components/Design/gridFormatters';
+import { phoenixToday } from '../../Invoices/CreateNewInvoice/billingPeriod';
 import useRecurringPlans from './useRecurringPlans';
 
 const money = (value, sign = 1) => formatMoney(String(value ?? '').trim() ? Number(value) * sign : null);
@@ -53,7 +54,7 @@ function RowSkeletons({ label }) {
    );
 }
 
-export default function CustomerProfile({ profileData, heldContact, entityId, isDefaultBusiness, businessName, businessPicker, onEdit }) {
+export default function CustomerProfile({ profileData, explained, heldContact, entityId, isDefaultBusiness, businessName, businessPicker, onEdit }) {
    const { loggedInUser: { accountID, userID, token } } = useContext(context);
    const customerData = profileData?.customerData?.customerData;
    const contact = customerData || heldContact;
@@ -123,9 +124,9 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
    const received = recorded(receivedTotal) ? money(Number(receivedTotal) === 0 ? 0 : -receivedTotal) : 'unavailable';
    // The retainer on file when the last statement was issued, stored negative. Show it as funds held.
    // It is history, so a failed preview still shows it from the profile's statements.
-   const startingRetainer = money(current && startingRetainers, -1);
+   const startingRetainer = money(customerData && startingRetainers, -1);
    // "No statement" is only known once the balances or the profile's statements have been read.
-   const statementsRead = balance || (current && (invoiceData?.customerInvoices || invoiceData?.treeGrid?.rows));
+   const statementsRead = balance || (customerData && (invoiceData?.customerInvoices || invoiceData?.treeGrid?.rows));
    const startingExplanation = statementsRead && startingRetainer === '—'
       ? 'No statement yet for this business.'
       : 'Unused retainer and prepayment funds on file when the last statement was issued.';
@@ -134,25 +135,38 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
    const retainerDraws = Number(retainerAppliedToInvoice) ? ` (includes ${money(Math.abs(retainerAppliedToInvoice))} retainer)` : '';
    const separateWriteOffs = balance?.writeOffs?.writeOffTotal;
    const heldCreditApplied = balance?.heldCreditApplied;
+   // Explain's engine balance counts for this client and business. It is as of Explain's work-through date, which
+   // is labeled unless it is today, the date the preview (sending no date) uses.
+   const explainedBalance = explained?.now?.balanceSource === 'engine' && recorded(explained.now.balance)
+      && String(explained.customerId) === String(customerData?.customer_id) && Number(explained.entityId) === Number(entityId)
+      ? explained.now.balance : null;
+   // The preview's figure wins once it arrives; until then Explain's matching one stands in.
+   const currentBalance = balance ? invoiceTotal : explainedBalance;
+   const balanceAsOf = !balance && explainedBalance != null && explained.workThroughDate !== phoenixToday()
+      ? `Balance as of ${date(explained.workThroughDate)}` : null;
+   // The breakdown comes from the preview, so its parts are pending until it arrives.
+   const part = value => !balance && loadingBalances ? 'Pending' : value;
    const balanceTooltip = (
       <Stack spacing={1}>
          <Typography variant='caption'>Current balance is the outstanding statement balance plus unbilled billable work through today (net of job write-offs), plus payments not yet on a statement (which already include retainer draws) less separately counted write-offs and held receipt credit applied.</Typography>
          <DetailRows rows={[
-            ['Outstanding statements', balanceMoney(outstandingInvoices?.outstandingInvoiceTotal)],
-            ['Unbilled work', money(transactions?.transactionsTotal)],
-            [`Payments not yet on a statement${retainerDraws}`, money(payments?.paymentTotal)],
+            ['Outstanding statements', part(balanceMoney(outstandingInvoices?.outstandingInvoiceTotal))],
+            ['Unbilled work', part(money(transactions?.transactionsTotal))],
+            [`Payments not yet on a statement${retainerDraws}`, part(money(payments?.paymentTotal))],
             ...(Number(separateWriteOffs) ? [[Number(separateWriteOffs) < 0 ? 'Less separately counted write-offs' : 'Reversed write-offs', money(Math.abs(separateWriteOffs))]] : []),
             ...(heldCreditApplied != null ? [['Held receipt credit applied', money(heldCreditApplied, -1)]] : []),
-            ['Current balance', balanceMoney(invoiceTotal)]
+            [balanceAsOf || 'Current balance', balanceMoney(currentBalance)]
          ]} />
       </Stack>
    );
    const paymentsTooltip = (
       <Stack spacing={1}>
          <Typography variant='caption'>Net payments posted since the last statement, including invoice-applied payments, applied receipt credit, retainer draws and reversals, but not unapplied receipt money or new retainer deposits. A retainer draw linked to unbilled work is instead counted when that work enters the billing period, whether the draw was posted before or after the last statement. The receipts total includes the retainer draws shown below, which count only draws not linked to an invoice.</Typography>
-         <DetailRows rows={[['Receipts total', received], ['Retainer draws not linked to an invoice', money(Math.abs(retainerAppliedToInvoice || 0))]]} />
+         <DetailRows rows={[['Receipts total', part(received)], ['Retainer draws not linked to an invoice', part(money(Math.abs(retainerAppliedToInvoice || 0)))]]} />
       </Stack>
    );
+
+   const pendingValue = (value, ready = !loadingBalances) => ready ? value : <Skeleton width='60%' />;
 
    if (!contact) return (
       <SummaryCard label='Loading client summary' aria-busy='true' sx={cardSx} header={<Skeleton width='45%' height={42} />}>
@@ -197,20 +211,21 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
 
    return (
       <SummaryCard label='Client summary' sx={cardSx} header={header}>
-         {loadingBalances ? <BalanceSkeletons /> : (
-            <StatTileGroup>
-               <StatTile hero title='Current balance' value={balanceMoney(invoiceTotal)} note={outstanding[0]?.due_date && `Due ${date(outstanding[0].due_date)}`} explanation={balanceTooltip} />
-               <StatTile title='Outstanding total' value={balanceMoney(outstandingInvoices?.outstandingInvoiceTotal)} note={`Multiple open: ${multipleOpen}`}
-                  explanation="The net balance on the client's latest statement(s) for this business, including carried-forward debt; credit balances reduce it and can make it negative." />
-               <StatTile title='Charges this cycle' value={money(transactions?.transactionsTotal)} note={`Last billed ${date(lastBill?.invoice_date)}`}
-                  explanation='Billable work and charges not yet on a statement and dated through today, net of pending job write-offs; non-billable and future-dated entries are excluded.' />
-               <StatTile title='Payments since last bill' value={balance ? received : '—'}
-                  note={Number(retainerAppliedToInvoice) ? `Received · Includes ${money(Math.abs(retainerAppliedToInvoice))} retainer draws not linked to an invoice` : 'Received'}
-                  explanation={paymentsTooltip} />
-               <StatTile title='Current retainer' value={money(remainingRetainer, -1)} note={`Starting cycle: ${startingRetainer}`}
-                  explanation={`Current: Unused retainer and prepayment funds now held for this client in the selected business. Starting cycle: ${startingExplanation}`} />
-            </StatTileGroup>
-         )}
+         {/* Each tile shows what it already has. Only a figure still waiting on the invoice preview is a skeleton. */}
+         <StatTileGroup {...(loadingBalances ? { role: 'status', 'aria-label': 'Loading balances', 'aria-busy': 'true' } : {})}>
+            <StatTile hero title='Current balance' value={pendingValue(balanceMoney(currentBalance), !loadingBalances || explainedBalance != null)} note={balanceAsOf || (!loadingBalances && outstanding[0]?.due_date && `Due ${date(outstanding[0].due_date)}`)} explanation={balanceTooltip} />
+            <StatTile title='Outstanding total' value={pendingValue(balanceMoney(outstandingInvoices?.outstandingInvoiceTotal))} note={!loadingBalances && `Multiple open: ${multipleOpen}`}
+               explanation="The net balance on the client's latest statement(s) for this business, including carried-forward debt; credit balances reduce it and can make it negative." />
+            <StatTile title='Charges this cycle' value={pendingValue(money(transactions?.transactionsTotal))} note={!loadingBalances && `Last billed ${date(lastBill?.invoice_date)}`}
+               explanation='Billable work and charges not yet on a statement and dated through today, net of pending job write-offs; non-billable and future-dated entries are excluded.' />
+            <StatTile title='Payments since last bill' value={pendingValue(balance ? received : '—')}
+               note={Number(retainerAppliedToInvoice) ? `Received · Includes ${money(Math.abs(retainerAppliedToInvoice))} retainer draws not linked to an invoice` : 'Received'}
+               explanation={paymentsTooltip} />
+            {/* Before the preview arrives, the starting figure comes from the profile's loaded statements, which may lack a newer one. */}
+            <StatTile title='Current retainer' value={pendingValue(money(remainingRetainer, -1))}
+               note={customerData ? `Starting cycle: ${startingRetainer}${loadingBalances ? ' (latest loaded statement)' : ''}` : undefined}
+               explanation={`Current: Unused retainer and prepayment funds now held for this client in the selected business. Starting cycle: ${startingExplanation}`} />
+         </StatTileGroup>
 
          <Collapse in={detailsOpen} id='client-details' unmountOnExit>
             <Box sx={{

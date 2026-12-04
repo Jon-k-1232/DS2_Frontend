@@ -122,6 +122,8 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
    const [callProfileData, setCallProfileData] = useState(new Date());
    const profileKey = `${customerID}:${entityId}:${callProfileData.getTime()}`;
    const [loadedProfile, setLoadedProfile] = useState(null);
+   // The Explain tab's latest result, offered to the summary for the figures it already knows.
+   const [explained, setExplained] = useState(null);
    const profileData = entityId && loadedProfile && loadedProfile.key === profileKey ? loadedProfile.data : null;
    // Keep the shared contact available while Edit client loads another business or retries a failed load.
    const isEdit = /\/edit\/*$/i.test(location.pathname);
@@ -168,6 +170,8 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
       let cancelled = false;
       const key = `${customerID}:${entityId}:${callProfileData.getTime()}`;
       setLoadedProfile(null);
+      // A reload or another client or business starts without the figure the Explain tab last published.
+      setExplained(null);
       // The profile is loaded for one business, so it waits for the selection.
       if (!entityId) return;
       const apiCall = async () => {
@@ -204,6 +208,7 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
          ) : (
             <CustomerProfile
                profileData={businessProfile}
+               explained={explained}
                heldContact={editContact || switchingContact}
                entityId={entityId}
                isDefaultBusiness={entityId === defaultId}
@@ -223,7 +228,7 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
                      <Route path='receipts' element={<CustomerProfilePayments onRetry={() => setCallProfileData(new Date())} entityId={entityId} defaultEntityId={defaultId} profileData={businessProfile} />} />
                      <Route path='credits' element={<CustomerRetainers entityId={entityId} profileData={businessProfile} onChanged={() => setCallProfileData(new Date())} />} />
                      {/* CustomerProfileExplain gates itself with canExplainAccount (Manager, Admin, Super Admin) before any request. */}
-                     <Route path='explain' element={<CustomerProfileExplain profileData={businessProfile} entityId={entityId} />} />
+                     <Route path='explain' element={<CustomerProfileExplain profileData={businessProfile} entityId={entityId} onExplained={setExplained} />} />
                      <Route
                         path='aiAudit'
                         element={

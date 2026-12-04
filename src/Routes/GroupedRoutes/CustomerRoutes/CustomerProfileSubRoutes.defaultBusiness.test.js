@@ -174,7 +174,9 @@ it('keeps the client card, the toggle and its focus while another business loads
    expect(tax).toHaveFocus();
    // Only the tiles and the two business columns wait; nothing of the old business is left in them.
    expect(within(card).getAllByRole('status').map(status => status.getAttribute('aria-label'))).toEqual(loadingSections);
-   expect(screen.queryByRole('group', { name: 'Current balance' })).not.toBeInTheDocument();
+   // The tile stays visible with a pending value; the previous business's amount is gone.
+   expect(screen.getByRole('group', { name: 'Current balance' })).toBeVisible();
+   expect(screen.getByRole('group', { name: 'Current balance' })).not.toHaveTextContent('$300.00');
    expect(screen.queryByRole('definition', { name: 'Outstanding total' })).not.toBeInTheDocument();
    expect(screen.queryByRole('definition', { name: 'Recurring client' })).not.toBeInTheDocument();
 

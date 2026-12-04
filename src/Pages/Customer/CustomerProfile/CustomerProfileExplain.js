@@ -37,7 +37,7 @@ const printStyles = (
  * profile's business picker, which also owns the URL's ?entityId= (CustomerProfileSubRoutes). Used on its own
  * (entityId undefined) the tab shows its own picker, starting from the URL's business.
  */
-export default function CustomerProfileExplain({ profileData, entityId: parentEntityId }) {
+export default function CustomerProfileExplain({ profileData, entityId: parentEntityId, onExplained }) {
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser || {};
    const allowed = canExplainAccount(loggedInUser);
@@ -82,6 +82,14 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
       return () => { revision.current += 1; };
    }, [allowed, customerId, entityId, workThroughDate, accountID, userID, token, reload, scope]);
 
+   // The client summary reuses Explain's engine balance for this exact client, business and work-through date.
+   // A same-scope refresh keeps publishing the figure it already had until a fresh one replaces it. The parent keeps
+   // the last figure, with its date, across tab changes; the profile only uses one for its own client and business.
+   const explainedNow = explained.scope === scope && explained.data ? splitTimeline(explained.data.timeline).now : null;
+   useEffect(() => {
+      if (onExplained && explainedNow) onExplained({ customerId, entityId, workThroughDate, now: explainedNow });
+   }, [onExplained, explainedNow, customerId, entityId, workThroughDate]);
+
    if (!allowed) {
       return <AccessDeniedNotice accessLevel={loggedInUser?.accessLevel}>{explainAccessNotice}</AccessDeniedNotice>;
    }
@@ -100,14 +108,19 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
 
    const explainReady = explained.status === 'ready';
    const flagsReady = flagged.status === 'ready';
-   const loading = explained.status === 'loading' || flagged.status === 'loading';
-   const refreshing = loading && explained.scope === scope && explained.refreshing;
-   const data = explainReady || refreshing ? explained.data : {};
+   // Each read gates only what it supplies: the explanation renders as soon as it arrives, even while the flags list is slower.
+   const explainLoading = explained.status === 'loading';
+   const flagsLoading = flagged.status === 'loading';
+   const loading = explainLoading || flagsLoading;
+   const refreshing = explainLoading && explained.scope === scope && explained.refreshing;
+   const data = (explainReady && !explainLoading) || refreshing ? explained.data : {};
    const { statements, now } = splitTimeline(data.timeline);
    const numbers = Object.fromEntries(statements.filter(s => s.number).map(s => [s.invoiceId, s.number]));
    const showBusiness = new Set(statements.map(s => s.entityName).filter(Boolean)).size > 1;
    const groups = groupIssues(data.issues);
-   const flags = loading ? [] : openFlags(data.issues, flagsReady ? flagged.flags : []);
+   // Each response contributes its flags as it arrives. The all-clear below still waits for both reads.
+   // Issues kept from before a refresh are not used: a flag just acknowledged would still show as blocking.
+   const flags = openFlags(explainLoading ? [] : data.issues, flagsReady ? flagged.flags : []);
    // Business names Explain knows (empty when Explain failed: flagBusiness then shows the flags route's entityId).
    const businessNames = Object.fromEntries([
       ...(Array.isArray(now?.byEntity) ? now.byEntity : []).map(part => [String(part.entityId), part.entityName]),
@@ -122,7 +135,7 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
          <Stack direction='row' spacing={2} alignItems='center' justifyContent='space-between' flexWrap='wrap'>
             <Box>
                <Typography variant='h5'>Explain this account</Typography>
-               {explainReady && !loading && (
+               {explainReady && !explainLoading && (
                   <Typography variant='caption' color='text.secondary'>
                      {data.customerName ? `${data.customerName} · ` : ''}{entityId ? 'One business' : 'All businesses'} · as of {fmtDateTime(data.generatedAt)}
                   </Typography>
@@ -139,14 +152,18 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
 
          {notice && <Alert severity='success' onClose={() => setNotice('')}>{notice}</Alert>}
 
-         {loading && (refreshing ? <LinearProgress aria-label='Refreshing explanation' /> : <SectionSkeleton label='Explaining this account' />)}
+         {explainLoading && (refreshing ? <LinearProgress aria-label='Refreshing explanation' /> : <SectionSkeleton label='Explaining this account' />)}
 
-         {(!loading || refreshing) && (
+         {(!explainLoading || refreshing) && (
             <>
                {explained.status === 'error' && <LoadError message={explained.message} onRetry={retry} />}
-               {flagged.status === 'error' && <LoadError message={`Integrity flags could not be listed. ${flagged.message}`} onRetry={retry} />}
+               {flagsLoading && <SectionSkeleton label='Checking integrity flags' />}
+               {flagged.status === 'error' &&<LoadError message={`Integrity flags could not be listed. ${flagged.message}`} onRetry={retry} />}
+            </>
+         )}
 
-               {flags.length > 0 && (
+         {/* Known flags show as soon as either response supplies them, even while the other read is pending. */}
+         {flags.length > 0 && (
                   <Paper variant='outlined' sx={{ p: 2, borderColor: 'error.main' }} aria-label='Open integrity flags'>
                      <Typography variant='h6'>Billing is blocked by {flags.length === 1 ? 'an open integrity flag' : `${flags.length} open integrity flags`}</Typography>
                      <Typography variant='body2' sx={{ mb: 1 }}>
@@ -172,8 +189,10 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
                      </Stack>
                      {!isAdmin && <Typography variant='caption' color='text.secondary'>Only an admin can acknowledge a flag.</Typography>}
                   </Paper>
-               )}
+         )}
 
+         {(!explainLoading || refreshing) && (
+            <>
                {(explainReady || refreshing) && (
                   <>
                      <Box>
@@ -199,16 +218,17 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
 
                      <Box>
                         <Typography variant='h6'>What looks wrong</Typography>
-                        {!groups.length && flagsReady && !flags.length && (
+                        {/* Issues kept from before a refresh say nothing about now: the all-clear needs both fresh reads. */}
+                        {!groups.length && explainReady && flagsReady && !flags.length && (
                            <EmptyState title={`Nothing to fix: no problems were found for this client${inBusiness}.`} />
                         )}
-                        {!groups.length && flags.length > 0 && (
+                        {!groups.length && explainReady && flags.length > 0 && (
                            <Typography variant='body2'>No other problems were found, but billing stays blocked by the open flag{flags.length === 1 ? '' : 's'} above.</Typography>
                         )}
-                        {!groups.length && !flags.length && flagged.status === 'error' && (
+                        {!groups.length && explainReady && !flags.length && flagged.status === 'error' && (
                            <Typography variant='body2'>No problems were found in the statements, but the integrity flags could not be checked, so this is not an all-clear. Retry above.</Typography>
                         )}
-                        {!loading && groups.map(group => (
+                        {!explainLoading && groups.map(group => (
                            <Box key={group.severity} sx={{ mt: 1 }} data-testid={`issues-${group.severity}`}>
                               <Typography variant='subtitle1' fontWeight={600}>{SEVERITY_HEADINGS[group.severity]}</Typography>
                               <Stack spacing={1}>

@@ -1,6 +1,6 @@
 import { SectionSkeleton, EmptyState } from '../../../Components/Design/AsyncState';
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, LinearProgress, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, LinearProgress, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { context } from '../../../App';
 import { auditRecordAccessNotice, canAccessAuditRecord } from '../../../Routes/AuditRecordProtectedAccess';
 import AccessDeniedNotice from '../../../Components/Design/AccessDeniedNotice';
@@ -26,7 +26,7 @@ export default function CustomerProfileAuditRecord({profileData}) {
    const shownOffset=result?.offset ?? 0;
    const [recordOffset,setRecordOffset]=useState(0),[refresh,setRefresh]=useState(0);
    const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[verification,setVerification]=useState('');
-   const [loadError,setLoadError]=useState('');
+   const [loadError,setLoadError]=useState(''),[preparing,setPreparing]=useState(false);
    useEffect(()=>{
       let active=true;
       if(!allowed || !customerID)return undefined;
@@ -42,7 +42,11 @@ export default function CustomerProfileAuditRecord({profileData}) {
    if(!allowed)return <AccessDeniedNotice accessLevel={loggedInUser.accessLevel}>{auditRecordAccessNotice}</AccessDeniedNotice>;
    const apply=()=>{if(range.startDate && range.endDate && range.startDate>range.endDate){setError('Start date must not be after end date.');return;}setFilter({...range,offset:0,limit:25});};
    const print=()=>action(async()=>{
-      const result=await printAuditRecord(ids,{startDate:filter.startDate,endDate:filter.endDate,recordType});
+      setPreparing(true);
+      let result;
+      // The indicator covers creating the record only; opening the saved PDF keeps the buttons disabled through `busy`.
+      try{result=await printAuditRecord(ids,{startDate:filter.startDate,endDate:filter.endDate,recordType});}
+      finally{setPreparing(false);}
       setRefresh(n=>n+1);await openAuditRecord(ids,result.record.record_id);
    });
    return <Box sx={{pt:2}}><Stack spacing={2}>
@@ -52,9 +56,10 @@ export default function CustomerProfileAuditRecord({profileData}) {
       <Stack direction='row' spacing={1} flexWrap='wrap'>
          <TextField size='small' label='From' type='date' value={range.startDate} onChange={e=>setRange({...range,startDate:e.target.value})} InputLabelProps={{shrink:true}} />
          <TextField size='small' label='Through' type='date' value={range.endDate} onChange={e=>setRange({...range,endDate:e.target.value})} InputLabelProps={{shrink:true}} />
-         <Button variant='outlined' onClick={apply} disabled={busy}>Apply dates</Button>
+         <Button variant='outlined' onClick={apply} disabled={busy} aria-busy={preparing}>Apply dates</Button>
          <TextField select size='small' label='Print option' value={recordType} onChange={e=>setRecordType(e.target.value)} SelectProps={{native:true}}><option value='client'>Client record</option><option value='full_evidence'>Full evidence record</option></TextField>
-         <Button variant='outlined' onClick={print} disabled={loading || busy || !data || !!loadError}>Print record</Button>
+         <Button variant='outlined' onClick={print} disabled={loading || busy || !data || !!loadError} aria-busy={preparing} startIcon={preparing ? <CircularProgress size={16} aria-hidden='true' /> : undefined}>Print record</Button>
+         {preparing && <Typography variant='body2' role='status' sx={{alignSelf:'center'}}>Preparing record…</Typography>}
       </Stack>
       {error && <Alert severity='error'>{error}</Alert>}
       {loadError && <LoadError message={loadError} onRetry={()=>setRefresh(n=>n+1)} />}

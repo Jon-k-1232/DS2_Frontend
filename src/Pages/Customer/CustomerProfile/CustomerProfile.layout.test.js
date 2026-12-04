@@ -4,6 +4,7 @@ import CustomerProfile from './CustomerProfile';
 import scopeProfile from './scopeProfile';
 import { context } from '../../../App';
 import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
+import { phoenixToday } from '../../Invoices/CreateNewInvoice/billingPeriod';
 import { recurringCall } from '../../../Services/ApiCalls/RecurringCalls';
 
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
@@ -87,12 +88,55 @@ describe('the summary card', () => {
       postInvoiceCreation.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
       renderProfile(2);
       expect(screen.getByRole('status', { name: 'Loading balances' })).toBeVisible();
-      expect(screen.queryByRole('group', { name: 'Current balance' })).not.toBeInTheDocument();
+      // The tile is there with a pending value, not hidden.
+      const tile = screen.getByRole('group', { name: 'Current balance' });
+      expect(tile).toBeVisible();
+      expect(tile).not.toHaveTextContent('$');
       expect(screen.getByRole('status', { name: 'Loading billing and balances' })).toBeVisible();
       expect(detail('Company')).toBe('Fixture LLC');
       await act(async () => finish(preview()));
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
       expect(screen.getByText('$290.00')).toBeVisible();
+   });
+
+   describe('with Explain’s balance while the preview is pending', () => {
+      const explainedFor = (changes = {}) => ({
+         customerId: client.customer_id, entityId: 2, workThroughDate: phoenixToday(),
+         now: { kind: 'now', balanceSource: 'engine', balance: 555.5 }, ...changes
+      });
+      const renderHeld = explained => {
+         postInvoiceCreation.mockImplementationOnce(() => new Promise(() => {}));
+         render(
+            <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+               <CustomerProfile entityId={2} isDefaultBusiness={false} businessName='Tax' explained={explained}
+                  profileData={scopeProfile({ customerData: { customerData: client }, customerInvoiceData: { customerInvoices: [] } }, 2, false)} />
+            </context.Provider>
+         );
+      };
+
+      it('fills Current balance and keeps the other amounts as skeletons', () => {
+         renderHeld(explainedFor());
+         expect(screen.getByRole('group', { name: 'Current balance' })).toHaveTextContent('$555.50');
+         expect(screen.getByRole('group', { name: 'Outstanding total' })).not.toHaveTextContent('$');
+         expect(screen.getByRole('group', { name: 'Charges this cycle' })).not.toHaveTextContent('$');
+         expect(screen.getByRole('status', { name: 'Loading balances' })).toBeVisible();
+      });
+
+      it('shows a matching balance of an earlier date, labeled with that date', () => {
+         renderHeld(explainedFor({ workThroughDate: '2020-01-31' }));
+         const tile = screen.getByRole('group', { name: 'Current balance' });
+         expect(tile).toHaveTextContent('$555.50');
+         expect(within(tile).getByText('Balance as of Jan 31, 2020')).toBeVisible();
+      });
+
+      it.each([
+         ['another business', { entityId: 3 }],
+         ['another client', { customerId: 1 }],
+         ['a balance from Account audit', { now: { kind: 'now', balanceSource: 'audit', balance: 555.5 } }]
+      ])('ignores a balance for %s', (_, changes) => {
+         renderHeld(explainedFor(changes));
+         expect(screen.getByRole('group', { name: 'Current balance' })).not.toHaveTextContent('$');
+      });
    });
 });
 
@@ -226,6 +270,26 @@ describe('without an outstanding invoice', () => {
       await act(async () => rejectFirst(new Error('Network Error')));
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expectBilling('Sep 30, 2026', 'Oct 15, 2026', '$125.00');
+   });
+});
+
+describe('the summary tiles while the invoice preview is pending', () => {
+   it('shows the figures already on the profile and skeletons only for those waiting on the preview', async () => {
+      let finish;
+      postInvoiceCreation.mockReturnValueOnce(new Promise(done => { finish = done; }));
+      renderProfile(2, client, { customerInvoices: [statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 2, total_retainers: -50 })] });
+      const tile = title => within(screen.getByRole('group', { name: title }));
+      // The retainer tile's starting figure comes from the profile's statements, which may lack a newer one.
+      expect(tile('Current retainer').getByText('Starting cycle: $50.00 (latest loaded statement)')).toBeVisible();
+      for (const title of ['Current balance', 'Outstanding total', 'Charges this cycle', 'Payments since last bill', 'Current retainer']) {
+         expect(screen.getByRole('group', { name: title }).querySelector('.MuiSkeleton-root')).not.toBeNull();
+      }
+      expect(screen.queryByText('$290.00')).not.toBeInTheDocument();
+
+      await act(async () => finish(preview()));
+      expect(await screen.findByText('$290.00')).toBeVisible();
+      expect(document.querySelector('.MuiSkeleton-root')).toBeNull();
+      expect(tile('Current retainer').getByText('Starting cycle: $50.00')).toBeVisible();
    });
 });
 
@@ -417,6 +481,17 @@ describe('the starting retainer', () => {
       postInvoiceCreation.mockResolvedValue(held([statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 2 })]));
       renderProfile(2, client, { customerInvoices: [statement(1, '2026-08-31', '2026-09-15', 80, { billing_entity_id: 2, total_retainers: '-30.00' })] });
       await expectRetainers('—', none);
+   });
+
+   it('labels the interim figure as the latest loaded statement until a newer preview statement replaces it', async () => {
+      let finish;
+      postInvoiceCreation.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+      renderProfile(2, client, { customerInvoices: [statement(1, '2026-08-31', '2026-09-15', 80, { billing_entity_id: 2, total_retainers: '-30.00' })] });
+      expect(retainerTile()).toHaveTextContent('Starting cycle: $30.00 (latest loaded statement)');
+      // The newer statement records no starting amount.
+      await act(async () => finish(held([statement(2, '2026-09-30', '2026-10-15', 125, { billing_entity_id: 2 })])));
+      await expectRetainers('—', none);
+      expect(retainerTile()).not.toHaveTextContent('latest loaded statement');
    });
 
    const untagged = statement(2, '2026-09-30', '2026-10-15', 125, { total_retainers: '-75.00' });

@@ -66,6 +66,117 @@ beforeEach(() => {
    entitiesCall.mockResolvedValue({ entities });
 });
 
+describe('a slow integrity flags read', () => {
+   test('the explanation and issue cards render without waiting for the flags; only the flags part shows a skeleton', async () => {
+      let resolveFlags;
+      fetchIntegrityFlags.mockReturnValue(new Promise(resolve => { resolveFlags = resolve; }));
+      fetchAccountExplanation.mockResolvedValue(explained([issue('open_draft', 'info', 'A statement draft is waiting', 0, {}, [])]));
+      renderExplain();
+      expect(await screen.findByRole('article', { name: 'A statement draft is waiting' })).toBeVisible();
+      expect(screen.getByText('How the balance came about')).toBeVisible();
+      expect(screen.queryByLabelText('Explaining this account')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Checking integrity flags')).toBeInTheDocument();
+      resolveFlags({ status: 200, flags: [] });
+      await waitFor(() => expect(screen.queryByLabelText('Checking integrity flags')).not.toBeInTheDocument());
+      expect(screen.getByRole('article', { name: 'A statement draft is waiting' })).toBeVisible();
+   });
+});
+
+describe('flags known from one response before the other arrives', () => {
+   const flagIssue = issue('integrity_flag', 'money', 'Integrity flag', 0, {}, [], { flag: { flagId: 70, code: 'three_view_drift' } });
+   const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
+   const blocked = 'Billing is blocked by an open integrity flag';
+
+   test('Explain first: its flag shows with Acknowledge while the flags read is pending, and nothing is called all-clear', async () => {
+      const flags = deferred();
+      fetchIntegrityFlags.mockReturnValue(flags.promise);
+      fetchAccountExplanation.mockResolvedValue(explained([flagIssue]));
+      renderExplain();
+      expect(await screen.findByText(blocked)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Acknowledge' })).toBeVisible();
+      expect(screen.getByLabelText('Checking integrity flags')).toBeInTheDocument();
+      flags.resolve({ status: 200, flags: [] });
+      await waitFor(() => expect(screen.queryByLabelText('Checking integrity flags')).not.toBeInTheDocument());
+      expect(screen.getByText(blocked)).toBeVisible();
+   });
+
+   test('Explain first with no flag: the all-clear waits for the flags read', async () => {
+      const flags = deferred();
+      fetchIntegrityFlags.mockReturnValue(flags.promise);
+      fetchAccountExplanation.mockResolvedValue(explained([]));
+      renderExplain();
+      await screen.findByText('How the balance came about');
+      expect(screen.queryByText(/Nothing to fix/)).not.toBeInTheDocument();
+      flags.resolve({ status: 200, flags: [] });
+      expect(await screen.findByText(/Nothing to fix/)).toBeVisible();
+   });
+
+   test('flags first: the listed flag shows with Acknowledge while Explain is still loading, and stays when Explain finds no issue', async () => {
+      const explanation = deferred();
+      fetchAccountExplanation.mockReturnValue(explanation.promise);
+      fetchIntegrityFlags.mockResolvedValue({ status: 200, flags: [{ flagId: 71, customerId: 7, entityId: 1, code: 'three_view_drift', detail: {}, detectedAt: '2026-11-28T08:00:00Z' }] });
+      renderExplain();
+      expect(await screen.findByText(blocked)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Acknowledge' })).toBeVisible();
+      expect(screen.getByLabelText('Explaining this account')).toBeInTheDocument();
+      explanation.resolve(explained([]));
+      await screen.findByText('How the balance came about');
+      expect(screen.getByText(blocked)).toBeVisible();
+      expect(screen.queryByText(/Nothing to fix/)).not.toBeInTheDocument();
+   });
+
+   test('a just-acknowledged flag leaves the blocking panel at once, while both refresh reads are still pending', async () => {
+      const explanation = deferred();
+      const flags = deferred();
+      fetchAccountExplanation.mockResolvedValueOnce(explained([flagIssue])).mockReturnValueOnce(explanation.promise);
+      fetchIntegrityFlags.mockResolvedValueOnce({ status: 200, flags: [] }).mockReturnValueOnce(flags.promise);
+      renderExplain();
+      expect(await screen.findByText(blocked)).toBeVisible();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Acknowledge' }));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Checked the three screens for the client' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Acknowledge' }));
+      await waitFor(() => expect(acknowledgeIntegrityFlag).toHaveBeenCalledWith(9001, 90013, 70, 'Checked the three screens for the client', 'local'));
+
+      expect(await screen.findByText(/Flag acknowledged/)).toBeVisible();
+      expect(fetchAccountExplanation).toHaveBeenCalledTimes(2);
+      expect(fetchIntegrityFlags).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText(blocked)).not.toBeInTheDocument();
+      // Not a screen-wide button query: the closing confirmation dialog has an Acknowledge button of its own.
+      expect(screen.queryByLabelText('Open integrity flags')).not.toBeInTheDocument();
+
+      explanation.resolve(explained([]));
+      flags.resolve({ status: 200, flags: [] });
+      expect(await screen.findByText(/Nothing to fix/)).toBeVisible();
+      expect(screen.queryByText(blocked)).not.toBeInTheDocument();
+   });
+
+   test('a refresh with fresh flags first never says "Nothing to fix" before the pending explanation, which then reports an issue', async () => {
+      const explanation = deferred();
+      fetchAccountExplanation.mockResolvedValueOnce(explained([])).mockReturnValueOnce(explanation.promise);
+      fetchIntegrityFlags
+         .mockResolvedValueOnce({ status: 200, flags: [{ flagId: 72, customerId: 7, entityId: 1, code: 'three_view_drift', detail: {}, detectedAt: '2026-11-28T08:00:00Z' }] })
+         .mockResolvedValueOnce({ status: 200, flags: [] });
+      renderExplain();
+      expect(await screen.findByText(blocked)).toBeVisible();
+      await screen.findByText('How the balance came about');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Acknowledge' }));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Checked the three screens for the client' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Acknowledge' }));
+      expect(await screen.findByText(/Flag acknowledged/)).toBeVisible();
+      // The fresh flags read has returned empty; the cached, issue-free explanation must not stand in for the fresh one.
+      await waitFor(() => expect(screen.queryByLabelText('Checking integrity flags')).not.toBeInTheDocument());
+      expect(screen.queryByText(/Nothing to fix/)).not.toBeInTheDocument();
+
+      explanation.resolve(explained([issue('open_draft', 'info', 'A statement draft is waiting', 0, {}, [])]));
+      expect(await screen.findByRole('article', { name: 'A statement draft is waiting' })).toBeVisible();
+      expect(screen.queryByText(/Nothing to fix/)).not.toBeInTheDocument();
+   });
+});
+
 describe('a waiting draft in another business', () => {
    const draftIssue = issue('open_draft', 'info', 'A statement draft is waiting', 0,
       { action: 'send_or_discard_draft', label: 'Send or discard the statement waiting for approval', route: '/invoices/drafts?customerId=7&entityId=2' },
