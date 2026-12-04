@@ -58,6 +58,7 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
    const [flagged, setFlagged] = useState({ status: 'loading' });
    const [reload, setReload] = useState(0);
    const [ackFlag, setAckFlag] = useState(null);
+   const [ackedIds, setAckedIds] = useState([]);
    const [notice, setNotice] = useState('');
    const revision = useRef(0);
    const scope = JSON.stringify([accountID, userID, customerId, entityId, workThroughDate]);
@@ -66,18 +67,22 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
       if (!allowed || !customerId) return undefined;
       const current = ++revision.current;
       setExplained(previous => ({ status: 'loading', scope, refreshing: previous.scope === scope && !!previous.data, data: previous.scope === scope ? previous.data : undefined }));
-      setFlagged({ status: 'loading' });
+      setFlagged(previous => ({ status: 'loading', scope, flags: previous.scope === scope ? previous.flags : undefined }));
+      let pending = 2;
+      const settle = () => { if (--pending === 0) setAckedIds([]); };
       fetchAccountExplanation(accountID, userID, customerId, token, { entityId, workThroughDate }).then(result => {
          if (current !== revision.current) return;
          if (!result || result.status !== 200 || !Array.isArray(result.timeline)) {
             setExplained({ status: 'error', message: result?.message || 'Unable to explain this account. Please retry.' });
          } else setExplained(previous => ({ status: 'ready', scope, data: result, refreshing: previous.refreshing }));
+         settle();
       });
       fetchIntegrityFlags(accountID, userID, customerId, token, { entityId }).then(result => {
          if (current !== revision.current) return;
          if (!result || result.status !== 200 || !Array.isArray(result.flags)) {
             setFlagged({ status: 'error', message: result?.message || 'Unable to list integrity flags. Please retry.' });
-         } else setFlagged({ status: 'ready', flags: result.flags });
+         } else setFlagged({ status: 'ready', scope, flags: result.flags });
+         settle();
       });
       return () => { revision.current += 1; };
    }, [allowed, customerId, entityId, workThroughDate, accountID, userID, token, reload, scope]);
@@ -101,6 +106,9 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
       if (!reasonValid(text, SETTINGS_REASON_MIN)) throw new Error(`Enter a reason of ${SETTINGS_REASON_MIN} to 500 characters.`);
       const result = await acknowledgeIntegrityFlag(accountID, userID, ackFlag.flagId, text, token);
       if (!result || result.status !== 200) throw new Error(result?.message || 'Unable to acknowledge the flag. Please retry.');
+      // Reads from the previous cycle must not settle (and clear the acknowledged ids) before the reload effect runs.
+      revision.current += 1;
+      setAckedIds(ids => [...ids, String(ackFlag.flagId)]);
       setAckFlag(null);
       setNotice('Flag acknowledged. Billing for this client is no longer blocked by it.');
       setReload(n => n + 1);
@@ -119,8 +127,11 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
    const showBusiness = new Set(statements.map(s => s.entityName).filter(Boolean)).size > 1;
    const groups = groupIssues(data.issues);
    // Each response contributes its flags as it arrives. The all-clear below still waits for both reads.
-   // Issues kept from before a refresh are not used: a flag just acknowledged would still show as blocking.
-   const flags = openFlags(explainLoading ? [] : data.issues, flagsReady ? flagged.flags : []);
+   // Each source keeps its same-scope flags until its replacement arrives; flags acknowledged in this refresh cycle
+   // are filtered out of the merged list at once, and that suppression ends when both fresh reads complete.
+   const flagsKnown = flagged.status === 'ready' || (flagsLoading && flagged.scope === scope);
+   const flags = openFlags(data.issues, flagsKnown ? flagged.flags : [])
+      .filter(flag => !ackedIds.includes(String(flag.flagId)));
    // Business names Explain knows (empty when Explain failed: flagBusiness then shows the flags route's entityId).
    const businessNames = Object.fromEntries([
       ...(Array.isArray(now?.byEntity) ? now.byEntity : []).map(part => [String(part.entityId), part.entityName]),
@@ -219,7 +230,7 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
                      <Box>
                         <Typography variant='h6'>What looks wrong</Typography>
                         {/* Issues kept from before a refresh say nothing about now: the all-clear needs both fresh reads. */}
-                        {!groups.length && explainReady && flagsReady && !flags.length && (
+                        {!groups.length && explainReady && flagsReady && !flags.length && !ackedIds.length && (
                            <EmptyState title={`Nothing to fix: no problems were found for this client${inBusiness}.`} />
                         )}
                         {!groups.length && explainReady && flags.length > 0 && (
