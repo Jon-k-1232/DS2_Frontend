@@ -2,15 +2,41 @@ import {gridLocaleText, presentationColumns} from './presentationColumns';
 import { canonicalPath } from '../../Routes/routePaths';
 import { withSentLockColumn } from './sentLockColumn';
 import React, { useEffect, useMemo, useRef } from 'react';
-import { Box } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { DataGrid } from '@mui/x-data-grid';
+import {
+   DataGrid, GridFooter, GridPagination, gridFilterActiveItemsSelector, gridQuickFilterValuesSelector,
+   useGridApiContext, useGridSelector
+} from '@mui/x-data-grid';
 import CustomToolbar from './CustomToolbar';
 import getDynamicColumnWidths, { withHeaderMinWidths } from './DynamicColumnSizing';
 import useColumnVisibility from './useColumnVisibility';
 import gridHeight from './gridHeight';
 import isRowOpenKey from './rowOpenKey';
 import { DEFAULT_PAGE_SIZE, pageSizeOptionsWith } from './pageSizes';
+
+function ServerPageFooter({ showPageSearch, showPageSort }) {
+   const filters = showPageSearch ? 'Search and filters' : 'Column filters';
+   const filtersAndSort = showPageSearch ? 'Search, filter and sort' : 'Column filters and sort';
+   return (
+      <>
+         <Typography variant='caption' sx={{ px: 2 }}>
+            {showPageSort ? filtersAndSort : filters} apply to the rows on this page only.
+         </Typography>
+         <GridFooter />
+      </>
+   );
+}
+
+const labelBeforePageFilters = ({ from, to, count }) => `${from}–${to} of ${count} before page filters`;
+
+function ServerPagePagination(props) {
+   const apiRef = useGridApiContext();
+   const filters = useGridSelector(apiRef, gridFilterActiveItemsSelector);
+   const searchTerms = useGridSelector(apiRef, gridQuickFilterValuesSelector);
+   const hasPageFilter = filters.length > 0 || searchTerms?.some(Boolean);
+   return <GridPagination {...props} {...(hasPageFilter && { labelDisplayedRows: labelBeforePageFilters })} />;
+}
 
 const DataGridTable = ({
    tableData,
@@ -29,6 +55,7 @@ const DataGridTable = ({
    hideTitle = false,
    dialogSize,
    hideGridTools = false,
+   hidePageScopeNote = false,
    paginationModel,
    onPaginationModelChange,
    pageSize,
@@ -77,8 +104,19 @@ const DataGridTable = ({
    };
 
    const isServerFiltering = !useClientPagination && typeof onFilterModelChange === 'function';
+   const filtersCurrentPage = !useClientPagination && !isServerFiltering;
 
    const { columnVisibility, defaultExportIds } = useColumnVisibility(columns, initiallyHiddenColumns);
+
+   // Width measurement walks every row x column with canvas text metrics —
+   // recompute only when the data actually changes, not on every render.
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+   const dynamicColumns = useMemo(() => (rows.length && columns.length ? getDynamicColumnWidths(rows, presentationColumns(columns, rows)) : presentationColumns(columns, rows)), [rows, columns]);
+
+   const shownColumns = withSentLockColumn(dynamicColumns, rows, { fitSentLockLabels, alwaysShowSentLock });
+   const sizedColumns = fitHeaders ? withHeaderMinWidths(shownColumns) : shownColumns;
+   const finalColumns = sortableFields ? sizedColumns.map(c => ({ ...c, sortable: sortableFields.includes(c.field) })) : sizedColumns;
+   const showPageScopeNote = filtersCurrentPage && rows.length > 0 && !hidePageScopeNote;
 
    const gridProps = {
       density: 'compact',
@@ -95,9 +133,15 @@ const DataGridTable = ({
       // instead of inline props — so this is a prop-value change on a stable
       // component, which React updates in place instead of remounting.
       components: {
-         Toolbar: CustomToolbar
+         Toolbar: CustomToolbar,
+         ...(showPageScopeNote && { Footer: ServerPageFooter }),
+         ...(filtersCurrentPage && { Pagination: ServerPagePagination })
       },
       componentsProps: {
+         ...(showPageScopeNote && { footer: {
+            showPageSearch: showQuickFilter && !hideGridTools,
+            showPageSort: !onSortModelChange && finalColumns.some(column => column.sortable !== false)
+         } }),
          toolbar: {
             defaultExportIds,
             hideGridTools,
@@ -160,15 +204,6 @@ const DataGridTable = ({
       pageSizeOptions: pageSizeOptionsWith(pageSize || (useClientPagination ? DEFAULT_PAGE_SIZE : undefined), paginationModel?.pageSize),
       loading
    };
-
-   // Width measurement walks every row x column with canvas text metrics —
-   // recompute only when the data actually changes, not on every render.
-   // eslint-disable-next-line react-hooks/exhaustive-deps
-   const dynamicColumns = useMemo(() => (rows.length && columns.length ? getDynamicColumnWidths(rows, presentationColumns(columns, rows)) : presentationColumns(columns, rows)), [rows, columns]);
-
-   const shownColumns = withSentLockColumn(dynamicColumns, rows, { fitSentLockLabels, alwaysShowSentLock });
-   const sizedColumns = fitHeaders ? withHeaderMinWidths(shownColumns) : shownColumns;
-   const finalColumns = sortableFields ? sizedColumns.map(c => ({ ...c, sortable: sortableFields.includes(c.field) })) : sizedColumns;
 
    const { autoHeight, sx } = gridHeight(passedHeight);
 

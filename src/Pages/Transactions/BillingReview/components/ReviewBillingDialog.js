@@ -302,7 +302,16 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
             tracker: trackerCustomerLabel || NA,
             applied: matchedCustomer?.display_name,
             source: clientMatch.source,
-            unmatchedNote: clientMatch.source === 'none' && trackerCustomerLabel ? `"${trackerCustomerLabel}" is not in your active client list — add it or pick another.` : null
+            unmatchedNote:
+               clientMatch.source !== 'none'
+                  ? null
+                  : clientMatch.candidates?.length > 1
+                  ? `Several clients share this name. Choose one. ${clientMatch.candidates
+                       .map(c => `${c.display_name} (ID ${c.customer_id})`)
+                       .join('; ')}`
+                  : trackerCustomerLabel
+                  ? `"${trackerCustomerLabel}" is not in your active client list — add it or pick another.`
+                  : null
          },
          {
             field: 'Work description',

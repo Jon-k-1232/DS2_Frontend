@@ -45,6 +45,62 @@ function Harness() {
 const manyRows = Array.from({ length: 60 }, (_, i) => ({ id: i + 1, name: `Row ${i + 1}` }));
 const manyData = { rows: manyRows, columns: [{ field: 'name', headerName: 'Name' }], totalCount: 60 };
 
+describe('PaginationGrid — page filter scope', () => {
+   const caption = 'Search, filter and sort apply to the rows on this page only.';
+
+   it('qualifies the server total while the grid quick search is active', async () => {
+      render(<MemoryRouter><PaginationGrid tableData={{ ...manyData, rows: manyRows.slice(0, 20) }}
+         paginationModel={{ page: 0, pageSize: 20 }} /></MemoryRouter>);
+      expect(screen.getByText(caption)).toBeVisible();
+      expect(screen.getByText('1–20 of 60')).toBeVisible();
+
+      const search = screen.getByPlaceholderText('Search…');
+      fireEvent.change(search, { target: { value: 'Row 12' } });
+      expect(await screen.findByText('1–20 of 60 before page filters')).toBeVisible();
+      fireEvent.change(search, { target: { value: '' } });
+      expect(await screen.findByText('1–20 of 60')).toBeVisible();
+   });
+
+   it('keeps the standard footer when a grid handles filters on the server', () => {
+      render(<MemoryRouter><PaginationGrid tableData={{ ...manyData, rows: manyRows.slice(0, 20) }}
+         paginationModel={{ page: 0, pageSize: 20 }} onFilterModelChange={jest.fn()} /></MemoryRouter>);
+      expect(screen.queryByText(caption)).not.toBeInTheDocument();
+      expect(screen.getByText('1–20 of 60')).toBeVisible();
+   });
+
+   it.each([
+      ['server sorting', { onSortModelChange: jest.fn(), sortableFields: ['name'] }],
+      ['no sortable fields', { sortableFields: [] }]
+   ])('describes only the local column filters on a register with %s', (_, sortProps) => {
+      render(<MemoryRouter><PaginationGrid tableData={tableData}
+         paginationModel={{ page: 0, pageSize: 20 }} showQuickFilter={false} {...sortProps} /></MemoryRouter>);
+      expect(screen.getByText('Column filters apply to the rows on this page only.')).toBeVisible();
+   });
+
+   it('lets a caller provide the only caption while still qualifying the total during filtering', async () => {
+      render(<MemoryRouter>
+         <span>{caption}</span>
+         <PaginationGrid tableData={{ ...manyData, rows: manyRows.slice(0, 20) }}
+            paginationModel={{ page: 0, pageSize: 20 }} hidePageScopeNote />
+      </MemoryRouter>);
+      expect(screen.getByText(caption)).toBeVisible();
+      fireEvent.change(screen.getByPlaceholderText('Search…'), { target: { value: 'Row 12' } });
+      expect(await screen.findByText('1–20 of 60 before page filters')).toBeVisible();
+   });
+
+   it('omits the caption when the server page has no rows', () => {
+      render(<MemoryRouter><PaginationGrid tableData={{ ...tableData, rows: [], totalCount: 0 }}
+         paginationModel={{ page: 0, pageSize: 20 }} /></MemoryRouter>);
+      expect(screen.queryByText(/rows on this page only/)).not.toBeInTheDocument();
+   });
+
+   it('keeps client-paged grids free of the page-only caption', () => {
+      render(<MemoryRouter><PaginationGrid tableData={manyData} useClientPagination pageSize={20} /></MemoryRouter>);
+      expect(screen.queryByText(caption)).not.toBeInTheDocument();
+      expect(screen.getByText('1–20 of 60')).toBeVisible();
+   });
+});
+
 describe('PaginationGrid — page size', () => {
    it('a client grid starts at its intended page size, not 100, and keeps all rows-per-page choices', () => {
       render(<MemoryRouter><PaginationGrid tableData={manyData} useClientPagination pageSize={20} passedHeight={2000} /></MemoryRouter>);

@@ -20,7 +20,10 @@ export function resolveReviewClient(entry, customers) {
          if (!matches.has(String(id))) matches.set(String(id), customer);
       }
       if (matches.size === 1) return { customer: matches.values().next().value, source };
-      if (matches.size > 1) return { customer: null, source: 'none', candidateIds: Array.from(matches.values(), c => c.customer_id) };
+      if (matches.size > 1) {
+         const candidates = Array.from(matches.values());
+         return { customer: null, source: 'none', candidateIds: candidates.map(c => c.customer_id), candidates };
+      }
    }
    return { customer: null, source: 'none' };
 }

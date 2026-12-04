@@ -16,12 +16,12 @@ jest.mock('@mui/x-data-grid', () => {
 });
 
 const row = { writeoff_id: 13, customer_id: 3, customer_name: 'Sample client', writeoff_amount: '-1234.56', writeoff_date: '2026-09-15', created_at: '2026-09-16T12:00:00.000Z' };
-const block = rows => ({ grid: gridFor(rows), pagination: { page: 1, limit: 20, totalItems: rows.length }, searchTerm: '' });
-const mount = async (accessLevel, rows = [row]) => {
+const block = (rows, totalItems, page = 1) => ({ grid: gridFor(rows), pagination: { page, limit: 20, totalItems }, searchTerm: '' });
+const mount = async (accessLevel, rows = [row], totalItems = rows.length) => {
    render(
       <MemoryRouter>
          <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local', accessLevel } }}>
-            <WriteOffsGrid customerData={{ writeOffsList: { activeWriteOffsData: block(rows) } }} setCustomerData={() => {}} />
+            <WriteOffsGrid customerData={{ writeOffsList: { activeWriteOffsData: block(rows, totalItems) } }} setCustomerData={() => {}} />
          </context.Provider>
       </MemoryRouter>
    );
@@ -65,16 +65,25 @@ test('Statement status is on the register, and says "Not on a statement yet", wh
 });
 
 test.each([
-   ['contains', '1234', ['13']],
-   ['>', '1000', ['13']]
-])('the amount column filter "%s %s" uses the displayed magnitude', async (operator, value, expected) => {
-   await mount('admin', [row, { ...row, writeoff_id: 14, writeoff_amount: '-99.00' }]);
-   expect(rowIds()).toEqual(['13', '14']);
+   ['contains', '1234'],
+   ['>', '1000']
+])('the amount filter "%s %s" uses the displayed magnitude on each server page', async (operator, value) => {
+   const pageRows = (firstId, matches) => Array.from({ length: 20 }, (_, i) => ({
+      ...row, writeoff_id: firstId + i, writeoff_amount: i < matches ? '-1234.56' : '-99.00'
+   }));
+   await mount('admin', pageRows(1, 4), 714);
+   expect(screen.getByText('Column filters and sort apply to the rows on this page only.')).toBeVisible();
+   expect(screen.getByText('1–20 of 714')).toBeVisible();
    fireEvent.click(screen.getByRole('button', { name: 'Show filters' }));
    fireEvent.change(await screen.findByRole('combobox', { name: /^Columns?$/ }), { target: { value: 'writeoff_amount' } });
    fireEvent.change(screen.getByRole('combobox', { name: /^Operators?$/ }), { target: { value: operator } });
    fireEvent.change(screen.getByPlaceholderText('Filter value'), { target: { value } });
-   await waitFor(() => expect(rowIds()).toEqual(expected));
+   await waitFor(() => expect(rowIds()).toEqual(['1', '2', '3', '4']));
+   expect(screen.getByText('1–20 of 714 before page filters')).toBeVisible();
+   fetchWriteOffs.mockResolvedValueOnce({ writeOffsList: { activeWriteOffsData: block(pageRows(21, 3), 714, 2) } });
+   fireEvent.click(screen.getByRole('button', { name: /next page/i }));
+   await waitFor(() => expect(rowIds()).toEqual(['21', '22', '23']));
+   expect(screen.getByText('21–40 of 714 before page filters')).toBeVisible();
 });
 
 test('the amount is right-aligned dollars and the dates are short', async () => {
