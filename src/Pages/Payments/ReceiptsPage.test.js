@@ -80,6 +80,17 @@ test('the grid offers sorting, filters, columns and export of the loaded rows',a
  await waitFor(()=>expect(shown()).toEqual(['Receipt #2','Receipt #1']));
 });
 
+test('over server pages, column filters and sort say they cover only the page shown, beside the search note; a search drops it',async()=>{
+ const caption='Column filters and sort apply to the rows on this page only.';
+ receiptCall.mockResolvedValue(two);mount();
+ await screen.findByRole('link',{name:'Receipt #1'});
+ expect(screen.getByText(caption)).toBeVisible();
+ expect(screen.getByText(/Search covers every receipt for the selected business and client\./)).toBeVisible();
+ fireEvent.change(screen.getByRole('searchbox'),{target:{value:'alpha'}});
+ await waitFor(()=>expect(screen.queryByText(caption)).not.toBeInTheDocument(),{timeout:5000});
+ expect(screen.getByText(/Search covers every receipt/)).toBeVisible();
+},15000);
+
 test('each server page is shown on its own; a later page that fails leaves the earlier one reachable',async()=>{
  receiptCall.mockImplementation(async path=>{
   if(path.includes('page=2'))throw new Error('Page two is offline');

@@ -71,6 +71,45 @@ test('register read failure offers retry and a succeeding read restores rows',as
 function ReviewReferences(){const data=useReviewReferences(local,{company_name:'One'});return <div>{data.referencesLoading?'Loading suggestions':data.accountJobsList.activeJobData.activeJobs.map(j=>j.job_description).join(',')}</div>;}
 test('billing review waits for asynchronous suggested jobs before mounting its prefilled form',async()=>{let finish;axios.get.mockImplementation(()=>new Promise(resolve=>finish=resolve));render(<ReviewReferences/>,{wrapper});expect(screen.getByText('Loading suggestions')).toBeVisible();await waitFor(()=>expect(axios.get).toHaveBeenCalled());await act(async()=>finish({data:{status:200,activeCustomerJobData:{activeCustomerJobs:[{customer_job_id:7,job_description:'Suggested job'}]}}}));expect(await screen.findByText('Suggested job')).toBeVisible();expect(screen.queryByText('Loading suggestions')).not.toBeInTheDocument();});
 
+test('a remote directory looks up each candidate name of a held ambiguous row and merges every exact match by client ID',async()=>{
+ const rows={'Twin Co':[{customer_id:3,display_name:'Twin Co'}],'Twin Client':[{customer_id:7,display_name:'Twin Client'},{customer_id:9,display_name:'twin client'},{customer_id:8,display_name:'Twin Client Jr'}],'Other Client':[{customer_id:7,display_name:'Twin Client'}]};
+ axios.get.mockImplementation((url,o)=>Promise.resolve({data:{customers:rows[o.params.search]||[]}}));
+ function Held(){const data=useReviewReferences(remote,{company_name:'Twin Co',hold_reason:'ambiguous_customer_match',candidate_names:['Twin Client','twin client ']});return <div>{data.referencesLoading?'Loading':data.customersList.activeCustomerData.activeCustomers.map(c=>`${c.customer_id}:${c.display_name}`).join(',')}</div>;}
+ render(<Held/>,{wrapper});
+ expect(await screen.findByText('3:Twin Co,7:Twin Client,9:twin client')).toBeVisible();
+ expect(axios.get.mock.calls.filter(([,o])=>o.params.search==='Twin Client')).toHaveLength(1);
+});
+
+function Held({entry}){const data=useReviewReferences(remote,entry);return <div>{data.referencesLoading?'Loading':<><span>{data.referencesError}</span><span>{data.customersList.activeCustomerData.activeCustomers.map(c=>`${c.customer_id}:${c.display_name}`).join(',')}</span></>}</div>;}
+
+test('a client found by the tracker search and by a candidate name under different names keeps both pairings',async()=>{
+ const rows={'Twin Co':[{customer_id:7,display_name:'Twin Co'}],'Twin Client':[{customer_id:7,display_name:'Twin Client'}]};
+ axios.get.mockImplementation((url,o)=>Promise.resolve({data:{customers:rows[o.params.search]||[]}}));
+ render(<Held entry={{company_name:'Twin Co',hold_reason:'ambiguous_customer_match',candidate_names:['Twin Client']}}/>,{wrapper});
+ expect(await screen.findByText('7:Twin Co,7:Twin Client')).toBeVisible();
+});
+
+test('an exact-name match beyond the first 50 search results is still found',async()=>{
+ const filler=Array.from({length:50},(_,i)=>({customer_id:100+i,display_name:`Twin Client ${i}`}));
+ axios.get.mockImplementation((url,o)=>Promise.resolve({data:{customers:o.params.search!=='Twin Client'?[]:o.params.page===2?[{customer_id:900,display_name:'Twin Client'}]:filler}}));
+ render(<Held entry={{company_name:'Nobody',hold_reason:'ambiguous_customer_match',candidate_names:['Twin Client']}}/>,{wrapper});
+ expect(await screen.findByText('900:Twin Client')).toBeVisible();
+ expect(axios.get.mock.calls.filter(([,o])=>o.params.search==='Twin Client').map(([,o])=>o.params.page)).toEqual([undefined,2]);
+});
+
+test('a name search that cannot be read to its end is reported, not treated as complete',async()=>{
+ const filler=Array.from({length:50},(_,i)=>({customer_id:100+i,display_name:`Twin Client ${i}`}));
+ axios.get.mockImplementation((url,o)=>Promise.resolve({data:{customers:o.params.search==='Twin Client'?filler:[],pagination:{totalPages:o.params.search==='Twin Client'?2:0}}}));
+ render(<Held entry={{company_name:'Nobody',hold_reason:'ambiguous_customer_match',candidate_names:['Twin Client']}}/>,{wrapper});
+ expect(await screen.findByText(/Incomplete client lookup for "Twin Client"/)).toBeVisible();
+});
+
+test('a candidate ID with no name is read by client ID so its name can be shown',async()=>{
+ axios.get.mockImplementation((url,o)=>Promise.resolve({data:{customers:o.params.customerId===42?[{customer_id:42,display_name:'Remote Client'}]:[]}}));
+ render(<Held entry={{company_name:'Nobody',hold_reason:'ambiguous_customer_match',ai_payload:{customer:{candidates:[{id:42,score:1}]}}}}/>,{wrapper});
+ expect(await screen.findByText('42:Remote Client')).toBeVisible();
+});
+
 test('client controls stay disabled until the directory decides local or remote mode',()=>{render(<CustomerPicker customerData={{}} native value='' onChange={()=>{}}/>,{wrapper});expect(screen.getByLabelText('Client')).toBeDisabled();expect(screen.getByText('Loading clients…')).toBeVisible();expect(axios.get).not.toHaveBeenCalled();});
 
 test('work review offers each client ID once and distinguishes clients sharing a name', async () => {
@@ -88,4 +127,36 @@ test('work review offers each client ID once and distinguishes clients sharing a
  expect(screen.getByRole('option',{name:'Casey'})).toBeVisible();
  fireEvent.click(screen.getByRole('option',{name:'Alex (Books · #2)'}));
  expect(Number(change.mock.calls[0][0])).toBe(2);
+});
+
+test.each([
+ ['totalPages', {totalPages: 20}, 20],
+ ['totalItems', {totalItems: 1000}, 20],
+ ['short page', {}, 21]
+])('exactly 1,000 results complete using %s and retain the last match', async (_, pagination, expectedPages) => {
+ axios.get.mockImplementation((url, {params: {page = 1}}) => {
+  const customers = page > 20 ? [] : Array.from({length: 50}, (_, index) => {
+   const id = (page - 1) * 50 + index + 1;
+   return {customer_id: id, display_name: id === 1000 ? 'Twin' : `Twin ${id}`};
+  });
+  return Promise.resolve({data: {customers, pagination}});
+ });
+ render(<Held entry={{company_name: 'Twin', hold_reason: 'ambiguous_customer_match'}}/>, {wrapper});
+ expect(await screen.findByText('1000:Twin')).toBeVisible();
+ expect(axios.get).toHaveBeenCalledTimes(expectedPages);
+});
+
+test('a failed page keeps matches from earlier pages and successful sibling lookups', async () => {
+ const twin = {customer_id: 7, display_name: 'Twin'};
+ const other = {customer_id: 9, display_name: 'Other'};
+ axios.get.mockImplementation((url, {params}) => {
+  if (params.search === 'Other') return Promise.resolve({data: {customers: [other]}});
+  if (params.page === 2) return Promise.reject(new Error('Page unavailable'));
+  return Promise.resolve({data: {customers: [twin, ...Array.from({length: 49}, (_, i) => ({
+   customer_id: 100 + i, display_name: `Twin ${i}`
+  }))]}});
+ });
+ render(<Held entry={{company_name: 'Twin', candidate_names: ['Other']}}/>, {wrapper});
+ expect(await screen.findByText(/Incomplete client lookup for "Twin". Page unavailable/)).toBeVisible();
+ expect(screen.getByText('7:Twin,9:Other')).toBeVisible();
 });

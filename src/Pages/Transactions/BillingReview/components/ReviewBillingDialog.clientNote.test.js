@@ -65,6 +65,48 @@ test('candidate names come from the matching rows, not an earlier row with the s
    }
 });
 
+test('a held ambiguous row with candidate names only resolves them to IDs and never says the client is missing', async () => {
+   open({ ...base, company_name: 'Twin Co', hold_reason: 'ambiguous_customer_match', candidate_names: ['Twin Client', 'Fixture Client', 'Gone Client'] });
+   expect(await screen.findByText(/Several clients share this name\. Choose one\./)).toBeVisible();
+   const note = clientRow().cells[2];
+   expect(note).toHaveTextContent('Twin Client (ID 7); Twin Client (ID 9); Fixture Client (ID 5); Gone Client');
+   expect(note).not.toHaveTextContent('is not in your active client list');
+   expect(screen.queryByText(/is not in your active client list/)).not.toBeInTheDocument();
+});
+
+test('a held ambiguous row whose tracker text exactly matches one candidate still leaves the client unselected', async () => {
+   open({ ...base, company_name: 'Fixture Client', hold_reason: 'ambiguous_customer_match', candidate_names: ['Fixture Client', 'Twin Client'] });
+   expect(await screen.findByText(/Several clients share this name\. Choose one\./)).toBeVisible();
+   const note = clientRow().cells[2];
+   expect(note).toHaveTextContent('Fixture Client (ID 5); Twin Client (ID 7); Twin Client (ID 9)');
+   // Nothing applied: the cell shows the placeholder, not the exactly matching client.
+   expect(within(note).getByText('—', { exact: true })).toBeVisible();
+   expect(within(note).getByText(/Several clients share this name\. Choose one\./)).toBeVisible();
+});
+
+test('a held ambiguous row with no backend candidates lists the directory clients sharing the tracker name', async () => {
+   open({ ...base, company_name: 'Twin Client', hold_reason: 'ambiguous_customer_match' });
+   expect(await screen.findByText(/Several clients share this name\. Choose one\./)).toBeVisible();
+   const note = clientRow().cells[2];
+   expect(note).toHaveTextContent('Twin Client (ID 7); Twin Client (ID 9)');
+   expect(within(note).getByText('—', { exact: true })).toBeVisible();
+   expect(note).not.toHaveTextContent('is not in your active client list');
+});
+
+test('an unflagged row whose tracker name is shared asks for a choice even with a valid suggested client', async () => {
+   open({ ...base, company_name: 'Twin Client', suggested_customer_id: 5 });
+   expect(await screen.findByText(/Several clients share this name\. Choose one\./)).toBeVisible();
+   const note = clientRow().cells[2];
+   expect(note).toHaveTextContent('Twin Client (ID 7); Twin Client (ID 9)');
+   expect(within(note).queryByText('Fixture Client')).not.toBeInTheDocument();
+});
+
+test('a held ambiguous row with no candidates at all still asks for a choice', async () => {
+   open({ ...base, company_name: 'Twin Co', hold_reason: 'ambiguous_customer_match' });
+   expect(await screen.findByText(/Several clients share this name\. Choose one\./)).toBeVisible();
+   expect(screen.queryByText(/is not in your active client list/)).not.toBeInTheDocument();
+});
+
 test('a name with no client keeps the not-in-active-list message', async () => {
    open({ ...base, company_name: 'Nobody Inc' });
    expect(await screen.findByText(/"Nobody Inc" is not in your active client list/)).toBeVisible();

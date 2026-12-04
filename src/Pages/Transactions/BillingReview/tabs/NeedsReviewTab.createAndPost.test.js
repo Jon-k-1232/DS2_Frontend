@@ -12,7 +12,8 @@ jest.mock('../../../../Services/ApiCalls/BillingRulesCalls', () => ({ createJobA
 jest.mock('../../../../Components/Lookups/CustomerPicker', () => ({
    __esModule: true,
    default: () => null,
-   useCustomerChoices: workspace => ({ rows: workspace.customersList?.activeCustomerData?.activeCustomers || [] })
+   useCustomerChoices: workspace => ({ rows: workspace.customersList?.activeCustomerData?.activeCustomers || [] }),
+   useCustomerNameMatches: () => ({ rows: [], error: '', loading: false })
 }));
 jest.mock('../../../../Components/Lookups/useJobChoices', () => () => ({
    rows: [{ customer_id: 5, customer_job_id: 10, job_description: 'Payroll' }]

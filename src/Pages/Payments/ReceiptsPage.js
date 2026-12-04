@@ -137,6 +137,8 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
   {error && <LoadError message={error+(searching?' The search is incomplete.':'')} onRetry={()=>searching?setSearchRetry(n=>n+1):setRetry(n=>n+1)} />}
   {busy && (rows.length || (!searching && result.scope===scope && !result.error) ? <LinearProgress aria-label='Refreshing receipts' /> : <SectionSkeleton label={searching?'Searching all receipts':'Loading receipts'} />)}
   <Typography variant='caption'>Search covers every receipt for the selected business and client. Sorting, filters and export cover {searching?'all loaded matches':'the receipts on the page shown'}.</Typography>
+  {/* The grid's own filters and sort are client-side, so over server pages they see only the loaded page. A search loads every match instead. */}
+  {!searching && <Typography variant='caption'>Column filters and sort apply to the rows on this page only.</Typography>}
   {(!busy || rows.length>0) && <Box sx={{...sx,width:'100%'}}>
    <DataGrid rows={rows} columns={gridColumns} autoHeight={autoHeight} density='compact' disableRowSelectionOnClick
     slots={{toolbar:CustomToolbar}} slotProps={{toolbar:{showQuickFilter:false}}}

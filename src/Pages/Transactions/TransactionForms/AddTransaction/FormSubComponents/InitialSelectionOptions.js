@@ -1,8 +1,9 @@
 import useJobSearch from '../../../../../Components/Lookups/useJobSearch';
 import useJobChoices from '../../../../../Components/Lookups/useJobChoices';
 import {useCustomerChoices} from '../../../../../Components/Lookups/CustomerPicker';
+import clientMenuOptions from '../../../../../Components/Lookups/clientMenuOptions';
 import EntityPicker from '../../../../../Components/BillingEntities/EntityPicker';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Grid, Box, Stack, Tooltip, IconButton, TextField, Autocomplete } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { DatePicker, LocalizationProvider } from '@mui/x-date-pickers';
@@ -45,6 +46,11 @@ export default function InitialSelectionOptions({
    const manualEntityId = useRef(null);
    const [customerSearch,setCustomerSearch]=useState('');
    const clients=useCustomerChoices(customerData,customerSearch,selectedCustomer?.customer_id);
+   const reviewRows = customerData?.reviewClientRows;
+   const reviewOptions = useMemo(() => {
+      if (!reviewRows) return null;
+      return clientMenuOptions(clients.remote ? [...reviewRows, ...clients.rows] : clients.rows);
+   }, [reviewRows, clients.remote, clients.rows]);
    const [customerDialogOpen, setCustomerDialogOpen] = useState(false);
    const [jobDialogOpen, setJobDialogOpen] = useState(false);
 
@@ -152,7 +158,8 @@ export default function InitialSelectionOptions({
       variant: 'outlined',
       invalidText: fieldErrors.customer,
       inputRef: customerInputRef,
-      autoCompleteOptionsList: clients.rows,
+      autoCompleteOptionsList: reviewOptions ? Array.from(reviewOptions.values(), option => option.client) : clients.rows,
+      getOptionLabel: reviewOptions && (client => reviewOptions.get(String(client.customer_id))?.label || client.display_name),
       onSearch:setCustomerSearch,loading:clients.loading,error:clients.error,remote:clients.remote,
       onChangeKey: 'selectedCustomer',
       optionLabelProperty: 'display_name',

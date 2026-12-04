@@ -8,8 +8,9 @@ export default function AutoCompleteWithDialog({ dialogTitle, children, dialogOp
    const variant = variantProp ?? autoCompleteProps.variant ?? 'outlined';
    const size = sizeProp ?? autoCompleteProps.size ?? 'small';
 
+   const optionLabel = autoCompleteProps.getOptionLabel || (option => option?.[optionLabelProperty] || '');
    const titleId = useId();
-   const [inputValue, setInputValue] = useState(selectedOption?.[optionLabelProperty] || '');
+   const [inputValue, setInputValue] = useState(selectedOption ? optionLabel(selectedOption) : '');
    const { hasFormActions, registerFormActions, footerNode, footerRef } = useFormActionsRegistry();
 
    const listWithAddOptions = () => {
@@ -32,7 +33,7 @@ export default function AutoCompleteWithDialog({ dialogTitle, children, dialogOp
 
    const handleChange = (_, value) => {
       if (value?.[valueTestProperty] === 0) {
-         setInputValue(selectedOption?.[optionLabelProperty] || '');
+         setInputValue(selectedOption ? optionLabel(selectedOption) : '');
          onSearch?.('');
          setDialogOpen(true);
          return;
@@ -67,7 +68,7 @@ export default function AutoCompleteWithDialog({ dialogTitle, children, dialogOp
             sx={{ width: 350 }}
             value={selectedOption || null}
             onChange={handleChange}
-            getOptionLabel={option => (option ? option[optionLabelProperty] : '') || ''}
+            getOptionLabel={optionLabel}
             isOptionEqualToValue={(option, value) => (option && value ? option[valueTestProperty] === value[valueTestProperty] : false)}
             options={listWithAddOptions() || []}
             renderOption={(props, option) => {
@@ -79,7 +80,7 @@ export default function AutoCompleteWithDialog({ dialogTitle, children, dialogOp
                   );
                }
 
-               return <li {...props}>{option[optionLabelProperty]}</li>;
+               return <li {...props}>{optionLabel(option)}</li>;
             }}
             renderInput={params => <TextField {...params} label={autoCompleteLabel} variant={variant} size={size} required={required} inputRef={inputRef}error={!!error || !!invalidText} helperText={helperText || error || invalidText}/>}
          />

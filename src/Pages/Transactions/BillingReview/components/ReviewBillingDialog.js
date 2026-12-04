@@ -5,7 +5,7 @@ import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogT
 import { context } from '../../../../App';
 import { formatDate, formatQuantity } from '../../../../Components/Design/gridFormatters';
 import resolveEmployee, { normalizeName } from '../resolveEmployee';
-import { resolveReviewClient, suggestedClientName } from '../resolveReviewClient';
+import { ambiguousClientCandidates, isAmbiguousHold, resolveReviewClient, suggestedClientName } from '../resolveReviewClient';
 import HoldReasonBadge from './HoldReasonBadge';
 import AiSuggestionChip, { hasAiSuggestion } from './AiSuggestionChip';
 import Time from '../../TransactionForms/AddTransaction/Time';
@@ -136,7 +136,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
    const employee = useMemo(() => resolveEmployee(entry, activeUsers ?? []), [entry, activeUsers]);
 
    const customers = customerData?.customersList?.activeCustomerData?.activeCustomers;
-   const clientMatch = useMemo(() => resolveReviewClient(entry, customers || []), [entry, customers]);
+   const clientMatch = useMemo(() => resolveReviewClient(entry, customers || [], customerData.clientLookupIncomplete), [entry, customers, customerData.clientLookupIncomplete]);
 
    const passedTransactionData = useMemo(() => {
       if (!entry) return {};
@@ -256,6 +256,9 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
       };
 
       const matchedCustomer = clientMatch.customer;
+      // Flagged by the hold, or the name resolves to 2+ clients; never "not in your active client list".
+      const ambiguousCandidates = ambiguousClientCandidates(entry, customers || [], clientMatch);
+      const ambiguousClient = isAmbiguousHold(entry) || clientMatch.candidates?.length > 1;
       const workDescR = resolveWorkDesc();
       const minutes = Number(entry.duration || 0);
       const hours = minutes ? formatQuantity(minutes / 60) : null;
@@ -305,10 +308,10 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
             unmatchedNote:
                clientMatch.source !== 'none'
                   ? null
-                  : clientMatch.candidates?.length > 1
-                  ? `Several clients share this name. Choose one. ${clientMatch.candidates
-                       .map(c => `${c.display_name} (ID ${c.customer_id})`)
-                       .join('; ')}`
+                  : ambiguousClient
+                  ? `Several clients share this name. Choose one.${ambiguousCandidates.length ? ` ${ambiguousCandidates
+                       .map(c => (c.id == null ? c.name : `${c.name || 'Client'} (ID ${c.id})`))
+                       .join('; ')}` : ''}`
                   : trackerCustomerLabel && workspaceData?.customersList?.activeCustomerData && !customerData.referencesLoading && !customerData.referencesError
                   ? `"${trackerCustomerLabel}" is not in your active client list — add it or pick another.`
                   : null
@@ -374,7 +377,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
 
       const unmatchedRequired = rows.filter(r => r.required && r.source === 'none').map(r => r.field);
       return { rows, unmatchedRequired };
-   }, [entry, customerData, employee, clientMatch]);
+   }, [entry, customerData, customers, workspaceData?.customersList?.activeCustomerData, employee, clientMatch]);
 
    const passedPostCall = async (dataToPost, accountID, userID) => {
       const edits = buildEditsPayload(dataToPost);
