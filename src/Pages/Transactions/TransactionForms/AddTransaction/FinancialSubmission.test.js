@@ -39,7 +39,7 @@ test('a payment that rounds to zero shows the amount error without posting', asy
   fireEvent.change(screen.getByLabelText('Payment amount'), { target: { value: '0.004' } });
   expect(screen.getByText('Total: $0.00')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('Enter a payment amount.');
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter a positive amount with at most two decimal places.');
   expect(postNewPayment).not.toHaveBeenCalled();
 });
 test('a write-off dated after today is refused before any request', async () => {

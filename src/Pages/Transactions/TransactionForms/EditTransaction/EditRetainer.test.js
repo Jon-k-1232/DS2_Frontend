@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { context } from '../../../../App';
 import { postEditRetainer } from '../../../../Services/ApiCalls/PutCalls';
@@ -32,7 +32,10 @@ const mount = () =>
       </MemoryRouter>
    );
 
-const submit = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save retainer' })));
+const submit = async () => {
+   fireEvent.click(screen.getByRole('button', { name: 'Save retainer' }));
+   await screen.findByRole('alert');
+};
 
 beforeEach(() => {
    postEditRetainer.mockReset();
@@ -49,23 +52,23 @@ test('saved negative credits load as positive amounts and post as magnitudes', a
 });
 
 test.each([
-   ['Starting amount', 'Enter a starting amount greater than $0.00.'],
-   ['Remaining amount', 'Enter a remaining amount.']
+   ['Starting amount', 'Enter a positive amount with at most two decimal places.'],
+   ['Remaining amount', 'Enter zero or a positive amount with at most two decimal places.']
 ])('a cleared %s shows an alert and sends nothing to the billing API', async (label, message) => {
    mount();
    fireEvent.change(screen.getByLabelText(label), { target: { value: '' } });
 
    await submit();
-   expect(screen.getByText(message)).toBeInTheDocument();
+   expect(screen.getByRole('alert')).toHaveTextContent(message);
    expect(postEditRetainer).not.toHaveBeenCalled();
 });
 
-test.each(['0', '0.00', '0.004'])('a starting amount of %s shows an alert and sends nothing to the billing API', async zero => {
+test.each(['0', '0.00', '0.004', '-25.00', '12.345'])('a starting amount of %s shows an alert and sends nothing to the billing API', async zero => {
    mount();
    fireEvent.change(screen.getByLabelText('Starting amount'), { target: { value: zero } });
 
    await submit();
-   expect(screen.getByText('Enter a starting amount greater than $0.00.')).toBeInTheDocument();
+   expect(screen.getByRole('alert')).toHaveTextContent('Enter a positive amount with at most two decimal places.');
    expect(postEditRetainer).not.toHaveBeenCalled();
 });
 

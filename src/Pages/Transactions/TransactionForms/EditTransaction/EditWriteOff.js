@@ -1,3 +1,4 @@
+import { shownAmount, isPositiveAmount, positiveAmountMessage } from '../../../../utils/moneyInput';
 import AdminAdjustment from '../../../../Components/AdminAdjustment';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import WriteOffDetails from '../DeleteTransaction/WriteOffDetails';
@@ -58,7 +59,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
             writeoffReason: String(writeoff_reason),
             writeoffID: writeoff_id,
             selectedDate: savedDay(writeoff_date),
-            unitCost: writeoff_amount,
+            unitCost: shownAmount(writeoff_amount),
             transactionType: transaction_type,
             selectedCustomer: activeCustomers.find(customer => customer.customer_id === customer_id),
             selectedInvoice: activeInvoices.find(invoice => invoice.customer_invoice_id === customer_invoice_id)
@@ -82,7 +83,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
          setCustomerData({ ...customerData, writeOffsList: postedItem.writeOffsList, invoicesList: postedItem.invoicesList });
          navigate('/receivables/write-offs');
       }
-   }, writeOffDateError(selectedItems));
+   }, writeOffDateError(selectedItems) || (!isPositiveAmount(unitCost) && positiveAmountMessage));
 
    // A sent write-off cannot be edited, but its record stays readable below the notice.
    if (writeOffData?.sent_locked) {

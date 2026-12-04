@@ -20,7 +20,7 @@ const initialState = {
    selectedJob: null,
    writeoffReason: '',
    selectedDate: dayjs(),
-   unitCost: 0,
+   unitCost: '',
    quantity: 1
 };
 
