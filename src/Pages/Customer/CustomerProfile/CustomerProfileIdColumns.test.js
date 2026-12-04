@@ -67,3 +67,17 @@ test.each([
    expect(screen.getByRole('status', { name: label })).toBeVisible();
    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
 });
+
+test.each([
+   [CustomerProfileTransactions, 'customerTransactionData', 'customerTransactions', 'Work entries'],
+   [CustomerProfilePayments, 'customerPaymentData', 'customerPayments', 'Payment applications']
+])('%s renders list-only records and distinguishes a missing ledger from an empty list', async (Tab, block, list, label) => {
+   const page = data => <MemoryRouter><Tab profileData={{ [block]: data }} /></MemoryRouter>;
+   const { rerender } = render(page({ [list]: [{ ...shared }] }));
+   expect(await screen.findByText('Named client')).toBeVisible();
+   rerender(page({}));
+   expect(screen.getByRole('alert')).toHaveTextContent(label + ' could not be loaded.');
+   rerender(page({ [list]: [] }));
+   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+   expect(screen.getByRole('grid')).toBeVisible();
+});

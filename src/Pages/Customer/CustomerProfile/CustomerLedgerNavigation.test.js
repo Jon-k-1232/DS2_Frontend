@@ -8,7 +8,7 @@ import { DEFAULT_PAGE_SIZE } from '../../../Components/DataGrids/pageSizes';
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/ReceiptCalls', () => ({ receiptCall: jest.fn() }));
 jest.mock('../../../Components/DataGrids/DataGrid', () => () => <div role='grid' />);
-jest.mock('./RetainerEvents', () => () => <div>Retainer events</div>);
+jest.mock('./RetainerEvents', () => ({ rows }) => <div>Retainer events<span>{rows.map(row => row.retainer_id).join(',')}</span></div>);
 // jsdom has no layout; render every row and column of the real grids.
 jest.mock('@mui/x-data-grid', () => {
    const actual = jest.requireActual('@mui/x-data-grid');
@@ -78,6 +78,7 @@ test('the retainer ledger expands before the credit notice and events', () => {
       expect(credit).toHaveAttribute('href', '/payments/credits?customerId=7&entityId=3');
       expect(grid.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(credit.compareDocumentPosition(screen.getByText('Retainer events')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getByText('Retainer events')).toHaveTextContent('1,2');
       fireEvent.click(within(grid).getByRole('button', { name: 'Expand row' }));
       expect(within(grid).getByText('Applied deposit')).toBeVisible();
    } finally {
@@ -92,4 +93,13 @@ test('empty retainers identify the client scope and selected business', async ()
    rerender(page(null));
    expect(screen.getByText('No retainers or prepayments recorded for this client.')).toBeVisible();
    expect(screen.queryByText(/No records to show/)).not.toBeInTheDocument();
+});
+
+test('a missing retainer block has a retry without the empty ledger message', () => {
+   const retry = jest.fn();
+   render(<MemoryRouter><CustomerRetainers profileData={{}} onChanged={retry} /></MemoryRouter>);
+   expect(screen.getByText('Retainers could not be loaded.')).toBeVisible();
+   expect(screen.queryByText(/No retainers or prepayments/)).not.toBeInTheDocument();
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+   expect(retry).toHaveBeenCalledTimes(1);
 });

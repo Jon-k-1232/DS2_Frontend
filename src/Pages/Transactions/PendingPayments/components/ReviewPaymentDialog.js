@@ -1,3 +1,4 @@
+import profileRows from '../../../../Services/profileRows';
 import { amountFieldProps, isPositiveAmount } from '../../../../utils/moneyInput';
 import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import CustomerPicker,{useCustomerChoices} from '../../../../Components/Lookups/CustomerPicker';
@@ -103,7 +104,8 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
             if(!live)return;
             // A failed lookup resolves with an error status; it is not a client with no invoices.
             if (profileData?.status && profileData.status !== 200) throw new Error(profileData.message);
-            const invoices = profileData?.customerInvoiceData?.customerInvoices || [];
+            const invoices = profileRows(profileData?.customerInvoiceData, 'customerInvoices');
+            if (!invoices) throw new Error('Missing invoice data.');
             // Current chain(s) only — listing every row with a remaining balance
             // offered absorbed chains and intermediate snapshots with stale
             // amounts, and payments tagged to those never reached a bill.

@@ -2,14 +2,14 @@ import ReceiptApplicationNotice from '../../../../Components/ReceiptApplicationN
 import DeletePayment from '../DeleteTransaction/DeletePayment';
 import React, { useState, useContext } from 'react';
 import { Box, Stack, Typography, TextField, Button, Alert, Paper } from '@mui/material';
-import { formatDate } from '../../../../Components/Design/gridFormatters';
+import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
 import { useNavigate } from 'react-router-dom';
 import { context } from '../../../../App';
 import { postReversePayment } from '../../../../Services/ApiCalls/PostCalls';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import AccessDeniedNotice from '../../../../Components/Design/AccessDeniedNotice';
 
-const fmtMoney = v => `$${Math.abs(Number(v || 0)).toFixed(2)}`;
+const fmtMoney = v => formatMoney(Math.abs(Number(v || 0)));
 
 /**
  * NSF / bounced-check reversal. Billed payments are immutable, so this posts a

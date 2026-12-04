@@ -28,7 +28,10 @@ export default function InitialSelectionOptions({
    children,
    preferredEntityId,
    awaitingPreferredEntity = false,
-   showTeamMember = true
+   showTeamMember = true,
+   // Optional, from forms that validate on submit: messages for the failing fields (entity, date, customer, job, teamMember) and a ref to the client input.
+   fieldErrors = {},
+   customerInputRef
 }) {
    // Combine data from various sources
    const combinedData = { ...customerData, ...selectedItems, ...customerProfileData };
@@ -133,6 +136,7 @@ export default function InitialSelectionOptions({
       variant: 'outlined',
       disabled: !selectedCustomer,
       helperText: !selectedCustomer ? 'Choose a client first' : undefined,
+      invalidText: fieldErrors.job,
       autoCompleteOptionsList: customerJobs,
       onSearch:setJobSearch,loading:jobChoices.loading,error:jobChoices.error,remote:true,
       onChangeKey: 'selectedJob',
@@ -146,6 +150,8 @@ export default function InitialSelectionOptions({
    const customerAutoCompleteProps = {
       autoCompleteLabel: 'Select client',
       variant: 'outlined',
+      invalidText: fieldErrors.customer,
+      inputRef: customerInputRef,
       autoCompleteOptionsList: clients.rows,
       onSearch:setCustomerSearch,loading:clients.loading,error:clients.error,remote:clients.remote,
       onChangeKey: 'selectedCustomer',
@@ -172,7 +178,7 @@ export default function InitialSelectionOptions({
       <LocalizationProvider dateAdapter={AdapterDayjs}>
          <Grid container spacing={2}>
             <Grid item xs={12} sm={6}>
-               <EntityPicker disabled={selectedItems.entityLocked} value={selectedItems.entityId} preferredId={preferredEntityId || selectedItems.selectedJob?.billing_entity_id} awaitingPreference={awaitingPreferredEntity} ignoreSaved={page==='Payment'} customerId={selectedItems.selectedCustomer?.customer_id} onChange={handleEntityChange} />
+               <EntityPicker disabled={selectedItems.entityLocked} value={selectedItems.entityId} preferredId={preferredEntityId || selectedItems.selectedJob?.billing_entity_id} awaitingPreference={awaitingPreferredEntity} ignoreSaved={page==='Payment'} errorText={selectedItems.entityLocked ? undefined : fieldErrors.entity} customerId={selectedItems.selectedCustomer?.customer_id} onChange={handleEntityChange} />
             </Grid>
             <Grid item xs={12} sm={6}>
                <DatePicker
@@ -181,7 +187,7 @@ export default function InitialSelectionOptions({
                   maxDate={page === 'WriteOff' ? dayjs() : undefined}
                   value={dateValue}
                   onChange={handleDateChange}
-                  slotProps={{ textField: { variant: 'outlined', size: 'small', fullWidth: true } }}
+                  slotProps={{ textField: { variant: 'outlined', size: 'small', fullWidth: true, ...(fieldErrors.date ? { error: true, helperText: fieldErrors.date } : {}) } }}
                />
             </Grid>
             <Grid item xs={12} sm={6} sx={{ '& > .MuiAutocomplete-root': { width: '100%' } }}>
@@ -292,7 +298,7 @@ export default function InitialSelectionOptions({
                      onChange={(event, value) => handleAutocompleteChange('selectedTeamMember', value)}
                      getOptionLabel={option => option.user_name || option.display_name || ''}
                      options={activeUsers || []}
-                     renderInput={params => <TextField {...params} fullWidth size='small' label='Select team member' variant='outlined' />}
+                     renderInput={params => <TextField {...params} fullWidth size='small' label='Select team member' variant='outlined' error={Boolean(fieldErrors.teamMember)} helperText={fieldErrors.teamMember} />}
                   />
                </Grid>
             )}

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import UpdateAccountAddress from '../AccountForms/EditAccount/UpdateAccountAddress';
 import AccountSettings from './AccountSettings';
 import { fetchAccountInformation } from '../../../Services/ApiCalls/FetchCalls';
 import { putUpdateAccountAddress } from '../../../Services/ApiCalls/PutCalls';
@@ -171,4 +172,24 @@ test('a failed address save shows the error and re-enables Save', async () => {
    expect(await address.findByText('Network Error')).toBeInTheDocument();
    expect(address.getByRole('button', { name: 'Save address' })).toBeEnabled();
    expect(address.getByLabelText('Street address')).toHaveValue('1 Test Street');
+});
+
+test('address editing waits for a successful load, including after retry', async () => {
+   let finish;
+   fetchAccountInformation.mockRejectedValueOnce(new Error('Address unavailable'))
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+   render(<UpdateAccountAddress />);
+   const street = screen.getByLabelText('Street address');
+   const save = screen.getByRole('button', { name: 'Save address' });
+   expect(street).toBeDisabled();
+   expect(save).toBeDisabled();
+   expect(await screen.findByRole('alert')).toHaveTextContent('Address unavailable');
+   expect(screen.getByLabelText('Billing address')).toBeDisabled();
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+   expect(screen.getByRole('status')).toHaveTextContent('Loading account address');
+   expect(street).toBeDisabled();
+   await act(async () => finish(addressAccount));
+   expect(street).toBeEnabled();
+   expect(street).toHaveValue('1 Test Street');
+   expect(save).toBeEnabled();
 });

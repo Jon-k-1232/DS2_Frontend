@@ -1,7 +1,7 @@
 // TimeOptions.jsx
 
 import { useEffect, useState } from 'react';
-import { Grid, TextField, Checkbox, FormControlLabel, Radio, RadioGroup, FormControl, Typography, Autocomplete, MenuItem } from '@mui/material';
+import { Grid, TextField, Checkbox, FormControlLabel, Radio, RadioGroup, FormControl, FormLabel, Autocomplete, MenuItem } from '@mui/material';
 import dayjs from 'dayjs';
 import { handleTimeCalculation, useRecurringBillability } from './SharedTransactionsFunctions';
 import { billingHoursStep, billingIncrement, billingMinuteChoices, hoursToMinutes, incrementHours, minutesToHoursText } from './TimeTrackingIncrements';
@@ -22,7 +22,7 @@ const hoursText = (current, minutes) => {
 // `billing` is the parent form's useBillingIncrement result, so the preview and
 // the submit check read the same business record. Without it, it is read here.
 // `savedActualMinutes` is a saved line's actual duration, when it has one.
-export default function TimeOptions({ customerData, selectedItems, setSelectedItems, billing, savedActualMinutes }) {
+export default function TimeOptions({ customerData, selectedItems, setSelectedItems, billing, savedActualMinutes, fieldErrors = {} }) {
    const [, setMinutes] = useState('');
    // Reported by handleTimeCalculation; shown inline as the time inputs' helper text.
    const [timeError, setTimeError] = useState('');
@@ -114,7 +114,7 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
                onChange={(e, value) => updateSelectedItems('selectedGeneralWorkDescription', value)}
                getOptionLabel={option => (option ? option.general_work_description : '') || ''}
                options={workDescriptions}
-               renderInput={params => <TextField {...params} fullWidth size='small' label='General work description' variant='outlined' />}
+               renderInput={params => <TextField {...params} fullWidth size='small' label='General work description' variant='outlined' required error={Boolean(fieldErrors.description)} helperText={fieldErrors.description} />}
             />
          </Grid>
          <Grid item xs={12}>
@@ -139,6 +139,7 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
                size='small'
                type='number'
                label='Time (hours)'
+               error={Boolean(selectedTeamMember && timeError) || Boolean(fieldErrors.time)}
                helperText={teamMemberHint || `Decimal hours from your tracker (e.g. 0.25 = 15 min, 1.05 = 1h 3m). ${incrementPending ? "Loading this business's billing increment…" : `Rounded up to the next ${incrementHours(previewIncrement, previewIncrement)} hour (${previewIncrement}-minute increments).`}`}
                inputProps={{ step: String(billingHoursStep(previewIncrement)), min: '0' }}
                value={hoursInput}
@@ -159,6 +160,7 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
                variant='outlined'
                size='small'
                label='Minutes (quick choice)'
+               error={Boolean(selectedTeamMember && timeError)}
                helperText={teamMemberHint || undefined}
                value={chosenMinutes}
                disabled={!selectedTeamMember || incrementPending}
@@ -178,9 +180,10 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
          {covered && (
             <Grid item xs={12} sm={6}>
                <FormControl component='fieldset'>
-                  <Typography variant='body1'>Is this in addition to the client's recurring base fee?</Typography>
+                  <FormLabel id='in-addition-to-monthly-label' sx={{ color: 'text.primary' }}>Is this in addition to the client's recurring base fee?</FormLabel>
                   <RadioGroup
                      row
+                     aria-labelledby='in-addition-to-monthly-label'
                      name='isInAdditionToMonthlyCharge'
                      value={isInAdditionToMonthlyCharge ? 'true' : 'false'}
                      onChange={e => updateSelectedItems('isInAdditionToMonthlyCharge', e.target.value === 'true')}

@@ -1,11 +1,17 @@
-import { SectionSkeleton } from '../../../Components/Design/AsyncState';
+import { gridFor } from '../../../Services/listViews';
+import { LoadError, SectionSkeleton } from '../../../Components/Design/AsyncState';
 import { Stack } from '@mui/material';
 import DataGridTable from '../../../Components/DataGrids/DataGrid';
 import { filterGridByColumnName } from '../../../Services/SharedFunctions';
 
-export default function CustomerProfileTransactions({ profileData }) {
-   if (!profileData?.customerTransactionData) return <SectionSkeleton label='Loading work entries' />;
-   const customerTransactions = profileData?.customerTransactionData?.grid ?? {};
+export default function CustomerProfileTransactions({ onRetry, profileData }) {
+   if (!profileData) return <SectionSkeleton label='Loading work entries' />;
+   const block = profileData?.customerTransactionData;
+   const grid = block?.grid;
+   const customerTransactions = Array.isArray(grid?.rows) ? grid
+      : Array.isArray(block?.customerTransactions) ? gridFor(block.customerTransactions) : null;
+
+   if (!customerTransactions) return <LoadError message='Work entries could not be loaded.' onRetry={onRetry} />;
 
    const arrayOfColumnNames = [
       'transaction_id',

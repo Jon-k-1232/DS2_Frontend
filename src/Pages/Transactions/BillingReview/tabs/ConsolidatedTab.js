@@ -36,6 +36,7 @@ import useBillingIncrement, { billingIncrementError } from '../../TransactionFor
 import { StatTile, StatTileGroup } from '../../../../Components/Design/SummaryCard';
 import FilterToolbar from '../../../../Components/Design/FilterToolbar';
 import { formatDate, formatMoney, formatQuantity } from '../../../../Components/Design/gridFormatters';
+import { PAGE_SIZE_OPTIONS } from '../../../../Components/DataGrids/pageSizes';
 
 const _todayISO = (offsetDays = 0) => {
    const d = new Date();
@@ -951,7 +952,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
             onPageChange={(_e, newPage) => setPage(newPage)}
             rowsPerPage={pageSize}
             onRowsPerPageChange={e => { setPageSize(Number(e.target.value)); setPage(0); }}
-            rowsPerPageOptions={[25, 50, 100, 200]}
+            rowsPerPageOptions={PAGE_SIZE_OPTIONS}
             showFirstButton
             showLastButton
          />

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { context } from '../../App';
 import { entitiesCall } from '../../Services/ApiCalls/BillingEntitiesCalls';
@@ -171,4 +171,25 @@ test.each([
    fireEvent.change(destination, { target: { value: '2' } });
    expect(screen.queryByText('Choose two different businesses')).not.toBeInTheDocument();
    expect(destination).toHaveAccessibleDescription('Business that receives the credit');
+});
+
+test('retainer credit distinguishes missing and empty data and uses the latest tree snapshot', async () => {
+   entitiesCall.mockImplementation(async path => path === '/transfers' ? { transfers: [] } : { entities: [{ billing_entity_id: 1, name: 'Tax', active: true }] });
+   const root = { retainer_id: 5, display_name: 'Deposit', billing_entity_id: 1, current_amount: -80, is_retainer_active: true, created_at: '2026-01-01' };
+   const child = { ...root, parent_retainer_id: 5, retainer_id: 6, current_amount: -30, created_at: '2026-02-01' };
+   fetchCustomerProfileInformation.mockResolvedValueOnce({ status: 200 })
+      .mockResolvedValueOnce({ customerRetainerData: { treeGrid: { rows: [{ ...root, children: [child] }] } } })
+      .mockResolvedValueOnce({ customerRetainerData: { customerRetainers: [] } });
+   const customerData = { customersList: { activeCustomerData: { activeCustomers: [{ customer_id: 7, display_name: 'Client One' }, { customer_id: 8, display_name: 'Client Two' }] } } };
+   mount(<CreditTransferPage customerData={customerData} />, 'admin');
+   await screen.findAllByRole('option', { name: 'Tax' });
+   fireEvent.change(screen.getByLabelText(/^From business/), { target: { value: '1' } });
+   fireEvent.change(screen.getByLabelText(/^Client/), { target: { value: '7' } });
+   expect(await screen.findByText('Unable to load available credit.')).toBeVisible();
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+   expect(await screen.findByRole('option', { name: 'Deposit — $30.00 available' })).toHaveValue('6');
+   fireEvent.change(screen.getByLabelText(/^Client/), { target: { value: '8' } });
+   await waitFor(() => expect(fetchCustomerProfileInformation).toHaveBeenCalledTimes(3));
+   expect(screen.queryByText('Unable to load available credit.')).not.toBeInTheDocument();
+   expect(screen.queryByText(/Deposit —/)).not.toBeInTheDocument();
 });

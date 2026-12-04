@@ -16,7 +16,16 @@ export default function EntityReviewPage(){
  const [rows,setRows]=useState([]),[total,setTotal]=useState(0),[offset,setOffset]=useState(0),[drafts,setDrafts]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[loading,setLoading]=useState(true);
  // Counts, results and the empty message are shown only after a successful read.
  const [loaded,setLoaded]=useState(false),[loadError,setLoadError]=useState('');
- const load=useCallback(async()=>{setLoading(true);setLoaded(false);setError('');setLoadError('');setRows([]);try{const data=await entitiesCall(`/review?limit=25&offset=${offset}`);setRows(data.reviews);setTotal(data.totalCount);setLoaded(true);}catch(e){setLoadError(entityError(e));}finally{setLoading(false);}},[offset]);
+ const load=useCallback(async()=>{
+  setLoading(true);setLoaded(false);setError('');setLoadError('');setRows([]);
+  try {
+   const data=await entitiesCall(`/review?limit=25&offset=${offset}`);
+   const lastOffset=Math.max(0,Math.ceil(data.totalCount/25)-1)*25;
+   if(offset>lastOffset){setOffset(lastOffset);return;}
+   setRows(data.reviews);setTotal(data.totalCount);setLoaded(true);
+  } catch(e){setLoadError(entityError(e));}
+  finally{setLoading(false);}
+ },[offset]);
  useEffect(()=>{if(admin)load();},[admin,load]);
  if(!admin)return <AccessDeniedNotice accessLevel={loggedInUser?.accessLevel}>Only admins and super admins can resolve a business assignment.</AccessDeniedNotice>;
  const choose=(row,key,value)=>setDrafts(d=>({...d,[row.review_id]:{...d[row.review_id],[key]:value}}));
@@ -35,7 +44,7 @@ export default function EntityReviewPage(){
   </StatTileGroup>}
   {error && <Alert severity='error'>{error}</Alert>}
   {loadError && <LoadError message={`Business assignments could not be loaded. ${loadError}`} onRetry={load}/>}
-  {loaded && !error && !rows.length && <Alert severity='success'>No business assignments need review.</Alert>}
+  {loaded && !error && total===0 && <Alert severity='success'>No business assignments need review.</Alert>}
   {!loadError && <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={2}>
    <Button variant='outlined' disabled={loading || busy || offset===0} onClick={()=>setOffset(v=>Math.max(0,v-25))}>Previous</Button>
    <Button variant='outlined' disabled={loading || busy || offset+25>=total} onClick={()=>setOffset(v=>v+25)}>Next</Button>

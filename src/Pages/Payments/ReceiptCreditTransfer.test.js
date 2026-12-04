@@ -19,3 +19,32 @@ test('credit from a check flagged as bounced is not offered for transfer',async(
  await screen.findByRole('option',{name:'Receipt #9 · $350.00 available'});
  expect(screen.queryByRole('option',{name:/Receipt #10/})).not.toBeInTheDocument();
 });
+
+test('each successful transfer refreshes funds even when its message repeats', async () => {
+   const reads = [];
+   const funds = cents => ({ ledgerFingerprint: String(cents), credits: [{ credit_id: 3, origin_receipt_id: 9, kind: 'held_receipt', availableCents: cents }] });
+   creditCall.mockImplementation(async (path, method) => {
+      if (method === 'post') return { message: 'Transferred.' };
+      if (path === '/transfers') return { transfers: [] };
+      return new Promise(resolve => reads.push(resolve));
+   });
+   const change = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+   mount('admin');
+   change('Receipt credit client', '7');
+   change('Receipt credit from business', '1');
+   change('Receipt credit to business', '2');
+   const submit = screen.getByRole('button', { name: 'Transfer receipt credit' });
+   for (const [index, cents] of [35000, 25000].entries()) {
+      reads[index](funds(cents));
+      await screen.findByRole('option', { name: /Receipt #9/ });
+      change('Unused receipt credit', '3');
+      change('Receipt credit transfer amount', '100');
+      change('Receipt credit transfer reason', 'Apply funds');
+      fireEvent.click(submit);
+      await waitFor(() => expect(reads).toHaveLength(index + 2));
+      expect(screen.getByLabelText('Unused receipt credit')).toBeDisabled();
+      expect(submit).toBeDisabled();
+   }
+   reads[2](funds(15000));
+   expect(await screen.findByRole('option', { name: 'Receipt #9 · $150.00 available' })).toBeInTheDocument();
+});

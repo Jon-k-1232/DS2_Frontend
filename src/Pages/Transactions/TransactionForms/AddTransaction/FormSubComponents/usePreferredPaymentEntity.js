@@ -1,3 +1,4 @@
+import profileRows from '../../../../../Services/profileRows';
 import { useContext, useEffect, useState } from 'react';
 import { context } from '../../../../../App';
 import { fetchCustomerProfileInformation } from '../../../../../Services/ApiCalls/FetchCalls';
@@ -47,7 +48,7 @@ export default function usePreferredPaymentEntity(customerId, invoiceReference) 
          let answer;
          try {
             const profile = await fetchCustomerProfileInformation(accountID, userID, customerId, token, null, 'invoices');
-            const rows = profile?.customerInvoiceData?.customerInvoices;
+            const rows = profileRows(profile?.customerInvoiceData, 'customerInvoices');
             // A failed lookup resolves with an error status; it is not a client with no invoices.
             if (profile?.status >= 400 || !Array.isArray(rows)) throw new Error(profile?.message || 'Missing invoice data.');
             answer = { key, rows };

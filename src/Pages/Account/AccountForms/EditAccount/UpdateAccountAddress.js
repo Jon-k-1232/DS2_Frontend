@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Grid, Stack, Alert, TextField } from '@mui/material';
+import LoadError from '../../../../Components/LoadError';
 import FormActions from '../../../../Components/Design/FormActions';
 import { putUpdateAccountAddress } from '../../../../Services/ApiCalls/PutCalls';
 import { fetchAccountInformation } from '../../../../Services/ApiCalls/FetchCalls';
@@ -31,6 +32,9 @@ export default function UpdateAccountAddress() {
    const [postStatus, setPostStatus] = useState(null);
    const [selectedItems, setSelectedItems] = useState(initialState);
    const [submitting, setSubmitting] = useState(false);
+   const [loadStatus, setLoadStatus] = useState('loading');
+   const [loadError, setLoadError] = useState('');
+   const [attempt, setAttempt] = useState(0);
    const savedAddress = useRef(initialState);
    const statusTimer = useRef(null);
 
@@ -41,12 +45,16 @@ export default function UpdateAccountAddress() {
    // existing row's id the update matches nothing and silently no-ops, so the
    // current address is loaded (and prefilled) before the form can submit.
    useEffect(() => {
+      setLoadStatus('loading');
       if (!accountID || !userID) return;
       let cancelled = false;
       const loadCurrentAddress = async () => {
          const response = await fetchAccountInformation(accountID, userID, token);
          const accountData = response?.account?.accountData;
-         if (cancelled || !accountData) return;
+         if (cancelled) return;
+         if (response?.status >= 400 || !accountData?.account_info_id) {
+            throw new Error(response?.message || 'Current account address could not be loaded.');
+         }
          const saved = {
             ...initialState,
             accountInfoID: accountData.account_info_id,
@@ -63,20 +71,20 @@ export default function UpdateAccountAddress() {
          };
          savedAddress.current = saved;
          setSelectedItems(saved);
+         setLoadStatus('ready');
       };
-      loadCurrentAddress();
+      loadCurrentAddress().catch(error => {
+         if (cancelled) return;
+         setLoadError(error?.message || 'Current account address could not be loaded.');
+         setLoadStatus('failed');
+      });
       return () => {
          cancelled = true;
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [accountID, userID, token]);
+   }, [accountID, userID, token, attempt]);
 
    const handleSubmit = async () => {
-      if (submitting) return;
-      if (!selectedItems.accountInfoID) {
-         setPostStatus({ status: 400, message: 'Current account address is still loading — please try again in a moment.' });
-         return;
-      }
+      if (submitting || loadStatus !== 'ready') return;
       setSubmitting(true);
       // A new save owns the status line: the previous confirmation's timer must
       // not clear whatever this save reports.
@@ -114,7 +122,9 @@ export default function UpdateAccountAddress() {
 
    return (
       <>
-         <Stack useFlexGap spacing={3}>
+         {loadStatus === 'loading' && <div role='status'>Loading account address…</div>}
+         {loadStatus === 'failed' && <LoadError message={loadError} onRetry={() => setAttempt(n => n + 1)} />}
+         <Stack component='fieldset' disabled={loadStatus !== 'ready'} useFlexGap spacing={3} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>
             <Grid container spacing={2}>
                <Grid item xs={12} sm={6}>
                   {addressField('customerStreet', 'Street address')}
@@ -146,7 +156,7 @@ export default function UpdateAccountAddress() {
             </Stack>
             {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
          </Stack>
-         <FormActions onCancel={() => { setSelectedItems(savedAddress.current); setPostStatus(null); }} primaryLabel='Save address' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
+         <FormActions onCancel={() => { setSelectedItems(savedAddress.current); setPostStatus(null); }} primaryDisabled={loadStatus !== 'ready'} primaryLabel='Save address' primaryType='button' onPrimary={handleSubmit} busy={submitting} />
       </>
    );
 }
