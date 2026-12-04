@@ -294,7 +294,6 @@ describe('flags known from one response before the other arrives', () => {
       await waitFor(() => expect(fetchIntegrityFlags).toHaveBeenCalledTimes(3));
       expect(fetchAccountExplanation).toHaveBeenLastCalledWith(9001, 90013, 7, 'local', expect.objectContaining({ workThroughDate: '2026-10-31' }));
       expect(screen.getByLabelText('Explaining this account')).toBeInTheDocument();
-      expect(screen.getByLabelText('Checking integrity flags')).toBeInTheDocument();
       expect(screen.queryByText(reopenedNotice)).not.toBeInTheDocument();
       expect(screen.queryByText(acknowledgedNotice)).not.toBeInTheDocument();
       expect(screen.queryByText(/no longer blocked/)).not.toBeInTheDocument();

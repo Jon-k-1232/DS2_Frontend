@@ -1,5 +1,6 @@
 import { shownAmount } from '../../utils/moneyInput';
 import { DATE_ONLY_FIELDS, booleanColumn, dateColumn, formatBoolean, formatMoney, hoursColumn, moneyColumn, recordDate } from '../Design/gridFormatters';
+import { filterDisplayedValues } from './formattedFilterOperators';
 
 // The empty-grid messages every grid shares. `emptyLabel` replaces both when rows are missing for a reason.
 export const gridLocaleText=emptyLabel=>({noRowsLabel:emptyLabel || 'No records to show for this selection.',noResultsOverlayLabel:emptyLabel || 'No records match these filters.'});
@@ -58,7 +59,19 @@ export function formatColumn(column,rows){
  if(column.renderCell || column.valueFormatter)return column;
  if(DATE_ONLY_FIELDS.has(field))return dated(column);
  if(['writeoff_amount','total_write_offs','starting_amount','current_amount','total_retainers'].includes(field)){
-  return moneyColumn({...column,renderCell:({value})=>formatMoney(shownAmount(value))});
+  const money = moneyColumn(column);
+  // Keep the signed cell value for CSV. Compare the magnitude and preserve missing values for filters.
+  const magnitude = value => value == null ? value : shownAmount(value);
+  return {
+   ...money,
+   renderCell: ({ value }) => formatMoney(magnitude(value)),
+   filterOperators: filterDisplayedValues(money.filterOperators, magnitude),
+   getApplyQuickFilterFn: (...args) => {
+    const matches = money.getApplyQuickFilterFn(...args);
+    return matches && (params => matches({ ...params, value: magnitude(params.value) }));
+   },
+   sortComparator: (a, b, ...rest) => money.sortComparator(magnitude(a), magnitude(b), ...rest)
+  };
  }
  if(moneyField.test(field))return moneyColumn(column);
  if(field==='quantity')return hoursColumn(column);

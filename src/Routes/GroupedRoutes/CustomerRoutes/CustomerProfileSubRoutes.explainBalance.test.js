@@ -72,11 +72,11 @@ it('labels Explain’s figure with its date when that is not the preview’s, un
 
    const balance = await screen.findByRole('group', { name: 'Current balance' });
    await within(balance).findByText('$412.25');
-   expect(within(balance).getByText('Balance as of Jan 31, 2020')).toBeVisible();
+   expect(within(balance).getByText('Estimated balance for work through Jan 31, 2020')).toBeVisible();
 
    await act(async () => finishPreview({ status: 200, invoicesWithDetail: [{ invoiceTotal: 420, outstandingInvoices: { outstandingInvoiceRecords: [], outstandingInvoiceTotal: 0 } }] }));
    expect(within(screen.getByRole('group', { name: 'Current balance' })).getByText('$420.00')).toBeVisible();
-   expect(screen.queryByText(/Balance as of/)).not.toBeInTheDocument();
+   expect(screen.queryByText(/Estimated balance for work through/)).not.toBeInTheDocument();
 });
 
 it('keeps the dated balance visible while a same-scope refresh is pending, until a fresh figure replaces it', async () => {
@@ -89,7 +89,7 @@ it('keeps the dated balance visible while a same-scope refresh is pending, until
 
    const balance = () => screen.getByRole('group', { name: 'Current balance' });
    await within(await screen.findByRole('group', { name: 'Current balance' })).findByText('$412.25');
-   expect(within(balance()).getByText(/^Balance as of /)).toBeVisible();
+   expect(within(balance()).getByText(/^Estimated balance for work through /)).toBeVisible();
 
    fireEvent.click(await screen.findByRole('button', { name: 'Acknowledge' }));
    const dialog = await screen.findByRole('dialog');
@@ -101,7 +101,7 @@ it('keeps the dated balance visible while a same-scope refresh is pending, until
 
    // The refresh is pending and the preview has not arrived: the dated figure is still there, not a skeleton.
    expect(within(balance()).getByText('$412.25')).toBeVisible();
-   expect(within(balance()).getByText(/^Balance as of /)).toBeVisible();
+   expect(within(balance()).getByText(/^Estimated balance for work through /)).toBeVisible();
    expect(balance().querySelector('.MuiSkeleton-root')).toBeNull();
    expect(screen.queryByText('Billing is blocked by an open integrity flag')).not.toBeInTheDocument();
 
@@ -118,7 +118,7 @@ it('shows the engine balance, labeled with the default date, when the link suppl
 
    const balance = await screen.findByRole('group', { name: 'Current balance' });
    await within(balance).findByText('$412.25');
-   expect(within(balance).getByText(/^Balance as of /)).toBeVisible();
+   expect(within(balance).getByText(/^Estimated balance for work through /)).toBeVisible();
    expect(fetchAccountExplanation).toHaveBeenCalledWith(9001, 90013, 7, 'local', expect.objectContaining({ workThroughDate: defaultWorkThrough() }));
    expect(screen.getByRole('group', { name: 'Outstanding total' })).not.toHaveTextContent('$');
 
@@ -127,12 +127,12 @@ it('shows the engine balance, labeled with the default date, when the link suppl
    await waitFor(() => expect(screen.queryByText('Explain this account', { selector: 'h5' })).not.toBeInTheDocument());
    const afterSwitch = screen.getByRole('group', { name: 'Current balance' });
    expect(within(afterSwitch).getByText('$412.25')).toBeVisible();
-   expect(within(afterSwitch).getByText(/^Balance as of /)).toBeVisible();
+   expect(within(afterSwitch).getByText(/^Estimated balance for work through /)).toBeVisible();
    expect(afterSwitch.querySelector('.MuiSkeleton-root')).toBeNull();
 
    await act(async () => finishPreview({ status: 200, invoicesWithDetail: [{ invoiceTotal: 420, outstandingInvoices: { outstandingInvoiceRecords: [], outstandingInvoiceTotal: 0 } }] }));
    expect(within(screen.getByRole('group', { name: 'Current balance' })).getByText('$420.00')).toBeVisible();
-   expect(screen.queryByText(/Balance as of/)).not.toBeInTheDocument();
+   expect(screen.queryByText(/Estimated balance for work through/)).not.toBeInTheDocument();
 });
 
 it('shows Pending, not $0.00, for the payment breakdown and the balance parts until the preview arrives', async () => {
@@ -153,7 +153,7 @@ it('shows Pending, not $0.00, for the payment breakdown and the balance parts un
    fireEvent.mouseOver(screen.getByRole('group', { name: 'Current balance' }));
    const balanceTip = await screen.findByRole('tooltip');
    expect(balanceTip).toHaveTextContent(/Outstanding statementsPending.*Unbilled workPending.*Payments not yet on a statementPending/);
-   expect(balanceTip).toHaveTextContent(/Balance as of .*\$412\.25/);
+   expect(balanceTip).toHaveTextContent(/Estimated balance for work through .*\$412\.25/);
    fireEvent.mouseLeave(screen.getByRole('group', { name: 'Current balance' }));
    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
 

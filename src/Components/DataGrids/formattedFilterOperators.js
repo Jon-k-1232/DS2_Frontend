@@ -1,9 +1,8 @@
 import { getGridStringOperators } from '@mui/x-data-grid';
 
-// The grid's text filter operators, comparing formatted text, so a filter matches what the cell says. With
-// several formats, a row matches when any of its texts does. The raw value is untouched, so it still sorts.
-export default function formattedFilterOperators(...formats) {
-   return getGridStringOperators().map(operator => ({
+// Apply each operator to the displayed value. With several formats, any one can match.
+export function filterDisplayedValues(operators, ...formats) {
+   return operators.map(operator => ({
       ...operator,
       ...(operator.getApplyFilterFn
          ? {
@@ -23,4 +22,8 @@ export default function formattedFilterOperators(...formats) {
            }
          : {})
    }));
+}
+
+export default function formattedFilterOperators(...formats) {
+   return filterDisplayedValues(getGridStringOperators(), ...formats);
 }

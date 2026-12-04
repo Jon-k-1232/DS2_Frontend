@@ -42,15 +42,33 @@ test('quantity shows as hours, keeping a billing increment, and is filed as stor
 });
 
 test.each(['writeoff_amount', 'total_write_offs', 'starting_amount', 'current_amount', 'total_retainers'])(
-   '%s displays the magnitude and preserves the signed decimal for export and sorting', field => {
+   '%s displays, sorts and searches by magnitude and exports the signed decimal', field => {
       const [column] = presentationColumns([{ field }]);
       const row = { id: 1, [field]: '-125.00' };
       const value = column.valueGetter ? column.valueGetter({ row, value: row[field] }) : row[field];
       expect(column.renderCell({ value })).toBe('$125.00');
       expect(toCsv([column], [row], r => r.id).split('\r\n')[1]).toBe('-125.00');
-      expect(column.sortComparator(value, '0.00')).toBeLessThan(0);
+      expect(column.sortComparator(value, '-99.00')).toBeGreaterThan(0);
+      expect(column.sortComparator(value, 125)).toBe(0);
+      expect(column.getApplyQuickFilterFn('$125.00')({ value })).toBe(true);
+      expect(column.getApplyQuickFilterFn('-125')({ value })).toBe(false);
    }
 );
+
+test.each([
+   ['>', '1000', true],
+   ['<', '1000', false],
+   ['=', '1250', true],
+   ['=', '-1250', false],
+   ['isAnyOf', ['10', '1250'], true],
+   ['equals', '1250.00', true],
+   ['contains', '-', false]
+])('the signed amount export filter "%s %s" compares the magnitude', (operator, value, expected) => {
+   const field = 'writeoff_amount';
+   const [column] = presentationColumns([{ field }]);
+   const apiRef = { current: { state: { filter: { filterModel: { items: [{ field, operator, value }] } } }, getColumn: () => column } };
+   expect(gridRowFilter(apiRef)({ [field]: '-1250.00' }, 1)).toBe(expected);
+});
 
 // eslint-disable-next-line testing-library/no-node-access -- The formatter returns React elements here.
 const timestampText = (field, value) => cellOf(field, value).props.children.props.children;
