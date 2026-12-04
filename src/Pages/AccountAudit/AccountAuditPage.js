@@ -123,7 +123,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
    // way. The report supplies its own heading.
 
    // Clean up poll interval on unmount
-   useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
+   useEffect(() => () => { clearInterval(pollRef.current); pollRef.current = null; }, []);
 
    const load = useCallback(async () => {
       const revision = ++loadRevision.current;
@@ -239,39 +239,56 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
       }
    };
 
-   const startPolling = useCallback((jobId, total) => {
+   const startPolling = useCallback((jobId, total, done = 0) => {
       stopPolling();
-      setJobProgress({ jobId, total, done: 0 });
-
-      pollRef.current = setInterval(async () => {
+      setJobProgress({ jobId, total, done });
+      let checking = false;
+      let failures = 0;
+      const interval = setInterval(async () => {
+         if (checking) return;
+         checking = true;
          try {
             const data = await pollAuditJob(jobId, accountID, userID, token);
-            setJobProgress({ jobId, total: data.total, done: data.done });
-
+            if (pollRef.current !== interval) return;
+            failures = 0;
             if (data.processing_status === 'complete' || data.processing_status === 'failed') {
                stopPolling();
                setRunning(false);
                setJobProgress(null);
                setSelected(new Set());
-               setRunResults(data.results || []);
-               // Use ref so we always call the current load (correct page/filter)
-               if (loadRef.current) loadRef.current();
+               loadRef.current?.();
+               if (data.processing_status === 'failed') {
+                  setError(data.message || 'Audit job failed.');
+                  if (data.results?.length) setRunResults(data.results);
+               } else {
+                  setRunResults(data.results || []);
+               }
+            } else {
+               setJobProgress({ jobId, total: data.total, done: data.done });
             }
          } catch (e) {
+            if (pollRef.current !== interval) return;
             if (e.response?.status === 404) {
                stopPolling();
                setRunning(false);
                setJobProgress(null);
                setError('Audit job not found — it may have expired. Please try again.');
+            } else if (++failures >= 3) {
+               stopPolling();
+               setJobProgress(progress => ({ ...progress, error: e.response?.data?.message || e.message || 'Request failed.' }));
             }
+         } finally {
+            checking = false;
          }
       }, 2000);
+      pollRef.current = interval;
    }, [accountID, userID, token]);
 
    const runSelected = async (ids = null) => {
       if (loading || error || loadError || running || rows.length === 0) return;
       const customerIds = ids || Array.from(selected);
       if (customerIds.length === 0) return;
+      setRunResults(null);
       setRunning(true);
       setError(null);
       try {
@@ -387,7 +404,12 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
             </FilterToolbar>
 
             {/* Progress indicator while audit job runs */}
-            {running && jobProgress && (
+            {jobProgress?.error && (
+               <Alert severity='error' action={<Button color='inherit' onClick={() => startPolling(jobProgress.jobId, jobProgress.total, jobProgress.done)}>Resume checking</Button>}>
+                  Could not check audit progress. {jobProgress.error}
+               </Alert>
+            )}
+            {running && jobProgress && !jobProgress.error && (
                <Stack role='status' spacing={0.5}>
                      <Typography variant='body2'>
                         Running audits — {jobProgress.done} of {jobProgress.total} complete…

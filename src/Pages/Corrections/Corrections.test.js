@@ -157,3 +157,18 @@ test('credit summary separates available and blocked balances for the selection'
  }
  expect(screen.queryByRole('button',{name:'Refund credit #10'})).not.toBeInTheDocument();
 });
+
+test('the credit register prompts for a business, then shows loading and an empty result', async () => {
+   let finish;
+   correctionCall.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+   mount(<CreditsPage customerData={clients} />);
+   change('Credit client', '7');
+   expect(screen.getByText('Choose a business to view client credits.')).toBeVisible();
+   expect(correctionCall).not.toHaveBeenCalled();
+   change('Credit business', '1');
+   expect(screen.getByRole('status')).toHaveTextContent('Loading client credits');
+   expect(screen.queryByText('No credits for this client and business.')).not.toBeInTheDocument();
+   finish({ credits: [] });
+   expect(await screen.findByText('No credits for this client and business.')).toBeVisible();
+   expect(screen.queryByText('Loading client credits…')).not.toBeInTheDocument();
+});

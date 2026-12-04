@@ -1,4 +1,6 @@
-import { EmptyState, SectionSkeleton } from '../../../Components/Design/AsyncState';
+import profileRows from '../../../Services/profileRows';
+import { gridFor } from '../../../Services/listViews';
+import { EmptyState, LoadError, SectionSkeleton } from '../../../Components/Design/AsyncState';
 import { useEffect, useState } from 'react';
 import { entitiesCall } from '../../../Services/ApiCalls/BillingEntitiesCalls';
 import RetainerEvents from './RetainerEvents';
@@ -23,10 +25,11 @@ function EmptyLedger({ entityId }) {
 export default function CustomerRetainers({ profileData, onChanged, entityId }) {
    const { customerRetainerData = {} } = profileData || {};
 
-   if (!profileData || !profileData.customerRetainerData) {
+   if (!profileData) {
       return <SectionSkeleton label='Loading retainers' />;
    }
 
+   const rows = profileRows(customerRetainerData, 'customerRetainers');
    const displayColumnNames = [
       'retainer_id',
       'parent_retainer_id',
@@ -45,11 +48,11 @@ export default function CustomerRetainers({ profileData, onChanged, entityId }) 
 
    return (
       <Stack spacing={3}>
-         {customerRetainerData.treeGrid?.rows?.length ? (
+         {!rows ? <LoadError message='Retainers could not be loaded.' onRetry={onChanged} /> : rows.length ? (
             <ExpandableGrid
                idField='retainer_id'
                parentColumnName='parent_retainer_id'
-               tableData={customerRetainerData}
+               tableData={{ treeGrid: customerRetainerData.treeGrid ?? customerRetainerData.grid ?? gridFor(rows) }}
                displayColumnNames={displayColumnNames}
                oneBusiness
             />
@@ -58,7 +61,7 @@ export default function CustomerRetainers({ profileData, onChanged, entityId }) 
             Receipt credits are separate from retainers.
             <Button component={Link} to={`/payments/credits?customerId=${profileData.customerData?.customerData?.customer_id}${entityId?'&entityId='+entityId:''}`}>View client credits</Button>
          </Alert>
-         <RetainerEvents rows={customerRetainerData.customerRetainers || customerRetainerData.grid?.rows || []} onChanged={onChanged} />
+         {rows && <RetainerEvents rows={rows} onChanged={onChanged} />}
       </Stack>
    );
 }

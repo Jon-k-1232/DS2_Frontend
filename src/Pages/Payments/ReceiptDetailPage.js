@@ -41,7 +41,12 @@ function HistoricalReceiptNotice({ receipt }) {
 }
 
 export default function ReceiptDetailPage({customerData}){
- const {receiptId}=useParams(),{loggedInUser}=useContext(context),admin=['admin','super admin'].includes((loggedInUser.accessLevel || '').toLowerCase());
+ const {receiptId}=useParams();
+ return <ReceiptDetail key={receiptId} receiptId={receiptId} customerData={customerData}/>;
+}
+
+function ReceiptDetail({receiptId,customerData}){
+ const {loggedInUser}=useContext(context),admin=['admin','super admin'].includes((loggedInUser.accessLevel || '').toLowerCase());
  const [data,setData]=useState(null),[error,setError]=useState(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[applicationId,setApplicationId]=useState(''),[obligationId,setObligationId]=useState(''),[open,setOpen]=useState([]);const flight=useRef(false),key=useRef(null),revision=useRef(0);
  const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState(''),[pending,setPending]=useState(null),[entities,setEntities]=useState([]),[entitiesError,setEntitiesError]=useState(''),[entitiesAttempt,setEntitiesAttempt]=useState(0);
  useEffect(()=>{let live=true;setEntitiesError('');entitiesCall().then(d=>{if(live)setEntities(d.entities || []);}).catch(e=>{if(live)setEntitiesError(entityError(e));});return()=>{live=false;};},[entitiesAttempt]);

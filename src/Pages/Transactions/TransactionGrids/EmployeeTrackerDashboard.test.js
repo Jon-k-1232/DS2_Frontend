@@ -151,3 +151,16 @@ test("a failed load of one employee's trackers is an error, not an empty list, a
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
    expect(fetchAllEmployeeTimesheetsByID).toHaveBeenCalledTimes(2);
 });
+
+test('tracker history includes records beyond the first 200', async () => {
+   fetchOutstandingTimesheetCounts.mockResolvedValue(employees);
+   const row = n => ({ timesheet_name: 'Tracker ' + n, time_tracker_start_date: '2020-05-01' });
+   fetchAllEmployeeTimesheetsByID.mockResolvedValueOnce({ allEmployeeTimesheets: Array.from({ length: 200 }, (_, i) => row(i)), pagination: { totalItems: 201 } })
+      .mockResolvedValueOnce({ allEmployeeTimesheets: [{ ...row(200), time_tracker_start_date: '2019-02-01' }], pagination: { totalItems: 201 } });
+   mount();
+   fireEvent.click(await screen.findByText('Pat Lee'));
+   expect(await screen.findByText('200 trackers')).toBeVisible();
+   fireEvent.click(screen.getByText('February 2019'));
+   expect(screen.getByText('Tracker 200')).toBeVisible();
+   expect(fetchAllEmployeeTimesheetsByID.mock.calls.map(call => call.slice(4))).toEqual([[1, 200], [2, 200]]);
+});

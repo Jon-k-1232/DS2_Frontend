@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import axios from 'axios';
 import ReceiptDetailPage from './ReceiptDetailPage';
 import { context } from '../../App';
@@ -21,9 +21,10 @@ const serve = ({ detail = {}, obligations = [] } = {}) => receiptCall.mockImplem
    if (method === 'post') return { message: 'Correction saved.' };
    return url.includes('open-obligations') ? { obligations } : { receipt, applications: [], credits: [], events: [], ledgerFingerprint: 'v', ...detail };
 });
-const mount = props => render(
+const mount = (props, navigation) => render(
    <MemoryRouter initialEntries={['/payments/receipts/9']}>
       <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, accessLevel: 'admin' } }}>
+         {navigation}
          <Routes>
             <Route path='/payments/receipts/:receiptId' element={<ReceiptDetailPage {...props} />} />
          </Routes>
@@ -191,4 +192,23 @@ test.each([
    fireEvent.click(screen.getByRole('button', { name: button }));
    expect(screen.getByRole('dialog', { name: title })).toHaveTextContent(description);
    expect(posts()).toHaveLength(0);
+});
+
+test('a correction finishing after navigation cannot replace the next receipt', async () => {
+   let finish;
+   receiptCall.mockImplementation(async (url, method) => {
+      if (method === 'post') return new Promise(resolve => { finish = resolve; });
+      if (url.includes('open-obligations')) return { obligations: [] };
+      return { receipt: { ...receipt, display_name: url === '/receipts/9' ? 'First client' : 'Second client', billing_entity_name: 'Tax' }, applications: [], credits: [], events: [] };
+   });
+   mount({}, <Link to='/payments/receipts/10'>Next receipt</Link>);
+   await screen.findByText('Receipt history');
+   fireEvent.change(screen.getByLabelText('Reason for correction'), { target: { value: 'Returned' } });
+   fireEvent.click(screen.getByRole('button', { name: 'Flag complete receipt as bounced' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Flag receipt', exact: true }));
+   fireEvent.click(screen.getByRole('link', { name: 'Next receipt' }));
+   await screen.findByText('Second client · Tax');
+   await act(async () => finish({ message: 'First correction saved.' }));
+   expect(screen.getByText('Second client · Tax')).toBeVisible();
+   expect(screen.queryByText('First correction saved.')).not.toBeInTheDocument();
 });

@@ -213,9 +213,9 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
                <Box sx={{ p: { xs: 1, sm: 2 } }}>
                   <Routes>
                      <Route path='statements' element={<CustomerProfileInvoices profileData={businessProfile} entityId={entityId} />} />
-                     <Route path='work' element={<CustomerProfileTransactions profileData={businessProfile} />} />
+                     <Route path='work' element={<CustomerProfileTransactions onRetry={() => setCallProfileData(new Date())} profileData={businessProfile} />} />
                      <Route path='jobs' element={<CustomerProfileJobs profileData={businessProfile} setCustomerData={setCustomerData} />} />
-                     <Route path='receipts' element={<CustomerProfilePayments entityId={entityId} defaultEntityId={defaultId} profileData={businessProfile} />} />
+                     <Route path='receipts' element={<CustomerProfilePayments onRetry={() => setCallProfileData(new Date())} entityId={entityId} defaultEntityId={defaultId} profileData={businessProfile} />} />
                      <Route path='credits' element={<CustomerRetainers entityId={entityId} profileData={businessProfile} onChanged={() => setCallProfileData(new Date())} />} />
                      {/* CustomerProfileExplain gates itself with canExplainAccount (Manager, Admin, Super Admin) before any request. */}
                      <Route path='explain' element={<CustomerProfileExplain profileData={businessProfile} entityId={entityId} />} />

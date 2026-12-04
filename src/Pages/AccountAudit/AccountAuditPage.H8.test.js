@@ -1,7 +1,7 @@
 import {render,screen,fireEvent,act,waitFor} from '@testing-library/react';
 import AccountAuditPage from './AccountAuditPage';
 import {context} from '../../App';
-import {fetchAuditableCustomers,runAccountAudits} from '../../Services/ApiCalls/AccountAuditCalls';
+import {fetchAuditableCustomers,runAccountAudits,pollAuditJob} from '../../Services/ApiCalls/AccountAuditCalls';
 jest.mock('../../App',()=>({context:require('react').createContext({})}));
 jest.mock('../../Services/ApiCalls/AccountAuditCalls',()=>({fetchAuditableCustomers:jest.fn(),runAccountAudits:jest.fn(),pollAuditJob:jest.fn()}));
 jest.mock('./AuditDetailDialog',()=>()=>null);
@@ -90,4 +90,29 @@ it('formats the filtered client count and explains the audit date and balance di
  await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
  fireEvent.mouseOver(screen.getByText('$5.00'));
  expect(await screen.findByRole('tooltip')).toHaveTextContent('Audit balance − app balance');
+});
+
+it('pauses after repeated status failures, resumes the same job and reports terminal failure', async () => {
+ fetchAuditableCustomers.mockResolvedValue(response('First client'));
+ runAccountAudits.mockResolvedValue({job_id:7,total:1});
+ pollAuditJob.mockRejectedValue(new Error('Status unavailable'));
+ open();
+ await screen.findByText('First client');
+ jest.useFakeTimers();
+ try {
+  fireEvent.click(screen.getByRole('button',{name:'Audit',exact:true}));
+  await screen.findByText(/Running audits — 0 of 1 complete/);
+  const tick=()=>act(async()=>{jest.advanceTimersByTime(2000);});
+  for(let i=0;i<3;i++)await tick();
+  expect(screen.getByRole('alert')).toHaveTextContent('Status unavailable');
+  await tick();
+  expect(pollAuditJob).toHaveBeenCalledTimes(3);
+  pollAuditJob.mockResolvedValue({processing_status:'failed',results:[]});
+  fireEvent.click(screen.getByRole('button',{name:'Resume checking'}));
+  await tick();
+  expect(pollAuditJob).toHaveBeenLastCalledWith(7,9001,90013,undefined);
+  expect(runAccountAudits).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('alert')).toHaveTextContent('Audit job failed.');
+  expect(screen.queryByText('0 of 0 audit(s) completed.')).not.toBeInTheDocument();
+ } finally {jest.useRealTimers();}
 });

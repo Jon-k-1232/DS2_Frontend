@@ -42,3 +42,18 @@ it('counts an invoice-linked retainer draw in receipts but not among the draws n
    // A draw for unbilled work follows the work date, not its posting date.
    expect(tip).toHaveTextContent('A retainer draw linked to unbilled work is instead counted when that work enters the billing period, whether the draw was posted before or after the last statement.');
 });
+
+it('retries an empty preview, identifies credit balances and labels a missing received total', async () => {
+   postInvoiceCreation.mockResolvedValueOnce({ status: 200, invoicesWithDetail: [] })
+      .mockResolvedValue({ status: 200, invoicesWithDetail: [{ invoiceTotal: '-250', outstandingInvoices: { outstandingInvoiceTotal: -250 }, payments: {} }] });
+   render(<context.Provider value={{ loggedInUser: {} }}>
+      <CustomerProfile entityId={1} profileData={{ customerData: { customerData: { customer_id: 5, customer_name: 'Fixture' } } }} />
+   </context.Provider>);
+   expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load the invoice preview.');
+   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+   expect(await screen.findByText('unavailable')).toBeVisible();
+   for (const title of ['Current balance', 'Outstanding total']) {
+      expect(screen.getByRole('group', { name: title })).toHaveTextContent('$250.00 credit');
+   }
+   expect(postInvoiceCreation).toHaveBeenCalledTimes(2);
+});

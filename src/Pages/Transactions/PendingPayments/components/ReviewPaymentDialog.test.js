@@ -299,3 +299,9 @@ test('after a successful approval Submit is disabled and another click sends no 
    expect(axios.post).toHaveBeenCalledTimes(1);
    expect(axios.put).not.toHaveBeenCalled();
 });
+
+test('an invoice provided only in a grid is matched in the review dialog', async () => {
+   fetchCustomerProfileInformation.mockResolvedValue({ customerInvoiceData: { grid: { rows: [openInvoice(88, 900101)] } } });
+   render(element({ customerData: directory([20, 'Acme']), pendingPayment: pending }));
+   await waitFor(() => expect(invoiceBox()).toHaveValue('INV-88 — $100.00 remaining'));
+});

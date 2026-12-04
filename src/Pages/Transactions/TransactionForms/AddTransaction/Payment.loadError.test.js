@@ -89,3 +89,11 @@ test('a late empty response from the previous business cannot clear the current 
    expect(picker()).toBeDisabled();
    expect(fetchCustomerProfileInformation).toHaveBeenLastCalledWith(1, 2, 4, undefined, 9, 'invoices');
 });
+
+test('a tree-only profile supplies the business and the invoice picker', async () => {
+   fetchCustomerProfileInformation.mockResolvedValue({ customerInvoiceData: { treeGrid: { rows: [invoice] } } });
+   await selectClient();
+   await screen.findByRole('checkbox', { name: /hold this payment/i });
+   fireEvent.mouseDown(picker());
+   expect(await screen.findByRole('option', { name: /INV-105.*Remaining: \$78.00/ })).toBeVisible();
+});

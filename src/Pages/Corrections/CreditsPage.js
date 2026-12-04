@@ -15,7 +15,7 @@ export default function CreditsPage({customerData}){
  const [client,setClient]=useState(searchParams.get('customerId') || ''),[entity,setEntity]=useState(searchParams.get('entityId') || null),[data,setData]=useState(null),[credit,setCredit]=useState(null),[form,setForm]=useState(initialForm),[review,setReview]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[refresh,setRefresh]=useState(0);
  const key=useRef(null),flight=useRef(false),summary=useRef(null);
  useEffect(()=>{if(review)summary.current?.focus();},[review]);
- useEffect(()=>{let live=true;setData(null);setCredit(null);setReview(false);key.current=null;if(client && entity)correctionCall(`/credits?customerId=${client}&entityId=${entity}`).then(r=>{if(live)setData(r);}).catch(e=>{if(live)setError(correctionError(e));});return()=>{live=false;};},[client,entity,refresh]);
+ useEffect(()=>{let live=true;setError('');setData(null);setCredit(null);setReview(false);key.current=null;if(client && entity)correctionCall(`/credits?customerId=${client}&entityId=${entity}`).then(r=>{if(live)setData(r);}).catch(e=>{if(live)setError(correctionError(e));});return()=>{live=false;};},[client,entity,refresh]);
  const change=(k,value)=>{setForm(f=>({...f,[k]:value}));setReview(false);key.current=null;};
  const cancel = () => {
   setCredit(null);
@@ -43,6 +43,9 @@ export default function CreditsPage({customerData}){
   <BusinessScopePicker label='Credit business' disabled={busy} all value={entity} onChange={v=>{if(!busy)setEntity(v);}}/>
  </FilterToolbar>
  {!credit && feedback}{!admin && <Alert severity='info'>Only admins may refund client credit. Records remain available.</Alert>}
+ {!entity && <Alert severity='info'>Choose a business to view client credits.</Alert>}
+ {client && entity && !data && !error && <Typography role='status'>Loading client credits…</Typography>}
+ {credits?.length===0 && <Typography>No credits for this client and business.</Typography>}
  <TableContainer><Table size='small' aria-label='Client credits'>
   <TableHead><TableRow><TableCell>Credit</TableCell><TableCell>Source</TableCell><TableCell align='right'>Remaining credit</TableCell><TableCell>Action</TableCell></TableRow></TableHead>
   <TableBody>{data?.credits.map(c=><TableRow key={c.credit_id}>

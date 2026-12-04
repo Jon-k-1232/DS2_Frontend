@@ -11,6 +11,7 @@ import { formatDate, formatMoney } from '../../../Components/Design/gridFormatte
 import useRecurringPlans from './useRecurringPlans';
 
 const money = (value, sign = 1) => formatMoney(String(value ?? '').trim() ? Number(value) * sign : null);
+const balanceMoney = value => Number(value) < 0 ? `${money(value, -1)} credit` : money(value);
 // Statement and plan dates are DATE columns: their calendar day, or a dash for a day that does not exist.
 const date = value => formatDate(value, { calendarDate: true });
 // An original statement has no parent or is its own. A later snapshot keeps the issue date and names the original.
@@ -75,7 +76,9 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
          try {
             const result = await postInvoiceCreation(configuration, accountID, userID, token);
             if (result.status !== 200) throw new Error(result.message);
-            if (live) setPreview({ customerData, entityId, balance: result.invoicesWithDetail?.[0] || {} });
+            const balance = result.invoicesWithDetail?.[0];
+            if (!balance) throw new Error('Unable to load the invoice preview.');
+            if (live) setPreview({ customerData, entityId, balance });
          } catch (error) {
             if (live) setPreview({ customerData, entityId, error: error.response?.data?.message || error.message || 'Unable to load the invoice preview.' });
          }
@@ -116,7 +119,8 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
    // The plans are their own read: they neither wait for the invoice preview nor show before they arrive.
    const loadingRecurring = !profileData || (!plans && !recurringFailure);
    // Ledger payments reduce the balance. Reverse that sign for the amount received.
-   const received = -(payments?.paymentsReceivedTotal ?? 0) || 0;
+   const receivedTotal = payments?.paymentsReceivedTotal;
+   const received = recorded(receivedTotal) ? money(Number(receivedTotal) === 0 ? 0 : -receivedTotal) : 'unavailable';
    // The retainer on file when the last statement was issued, stored negative. Show it as funds held.
    // It is history, so a failed preview still shows it from the profile's statements.
    const startingRetainer = money(current && startingRetainers, -1);
@@ -134,19 +138,19 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
       <Stack spacing={1}>
          <Typography variant='caption'>Current balance is the outstanding statement balance plus unbilled billable work through today (net of job write-offs), plus payments not yet on a statement (which already include retainer draws) and separately counted write-offs, minus held receipt credit applied.</Typography>
          <DetailRows rows={[
-            ['Outstanding statements', money(outstandingInvoices?.outstandingInvoiceTotal)],
+            ['Outstanding statements', balanceMoney(outstandingInvoices?.outstandingInvoiceTotal)],
             ['Unbilled work', money(transactions?.transactionsTotal)],
             [`Payments not yet on a statement${retainerDraws}`, money(payments?.paymentTotal)],
             ...(Number(separateWriteOffs) ? [['Separately counted write-offs', money(separateWriteOffs)]] : []),
             ...(heldCreditApplied != null ? [['Held receipt credit applied', money(heldCreditApplied, -1)]] : []),
-            ['Current balance', money(invoiceTotal)]
+            ['Current balance', balanceMoney(invoiceTotal)]
          ]} />
       </Stack>
    );
    const paymentsTooltip = (
       <Stack spacing={1}>
          <Typography variant='caption'>Net payments posted since the last statement, including invoice-applied payments, applied receipt credit, retainer draws and reversals, but not unapplied receipt money or new retainer deposits. A retainer draw linked to unbilled work is instead counted when that work enters the billing period, whether the draw was posted before or after the last statement. The receipts total includes the retainer draws shown below, which count only draws not linked to an invoice.</Typography>
-         <DetailRows rows={[['Receipts total', money(received)], ['Retainer draws not linked to an invoice', money(Math.abs(retainerAppliedToInvoice || 0))]]} />
+         <DetailRows rows={[['Receipts total', received], ['Retainer draws not linked to an invoice', money(Math.abs(retainerAppliedToInvoice || 0))]]} />
       </Stack>
    );
 
@@ -165,7 +169,7 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
       ['Last billed / due', `${date(lastBill?.invoice_date)} / ${date(lastBill?.due_date)}`],
       ['Last statement balance', money(lastBill?.total_amount_due)],
       ['Multiple outstanding', multipleOpen],
-      ['Outstanding total', money(outstandingInvoices?.outstandingInvoiceTotal)],
+      ['Outstanding total', balanceMoney(outstandingInvoices?.outstandingInvoiceTotal)],
       ['Starting retainers', startingRetainer, startingExplanation]
    ];
 
@@ -195,12 +199,12 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
       <SummaryCard label='Client summary' sx={cardSx} header={header}>
          {loadingBalances ? <BalanceSkeletons /> : (
             <StatTileGroup>
-               <StatTile hero title='Current balance' value={money(invoiceTotal)} note={outstanding[0]?.due_date && `Due ${date(outstanding[0].due_date)}`} explanation={balanceTooltip} />
-               <StatTile title='Outstanding total' value={money(outstandingInvoices?.outstandingInvoiceTotal)} note={`Multiple open: ${multipleOpen}`}
+               <StatTile hero title='Current balance' value={balanceMoney(invoiceTotal)} note={outstanding[0]?.due_date && `Due ${date(outstanding[0].due_date)}`} explanation={balanceTooltip} />
+               <StatTile title='Outstanding total' value={balanceMoney(outstandingInvoices?.outstandingInvoiceTotal)} note={`Multiple open: ${multipleOpen}`}
                   explanation="The net balance on the client's latest statement(s) for this business, including carried-forward debt; credit balances reduce it and can make it negative." />
                <StatTile title='Charges this cycle' value={money(transactions?.transactionsTotal)} note={`Last billed ${date(lastBill?.invoice_date)}`}
                   explanation='Billable work and charges not yet on a statement and dated through today, net of pending job write-offs; non-billable and future-dated entries are excluded.' />
-               <StatTile title='Payments since last bill' value={balance ? money(received) : '—'}
+               <StatTile title='Payments since last bill' value={balance ? received : '—'}
                   note={Number(retainerAppliedToInvoice) ? `Received · Includes ${money(Math.abs(retainerAppliedToInvoice))} retainer draws not linked to an invoice` : 'Received'}
                   explanation={paymentsTooltip} />
                <StatTile title='Current retainer' value={money(remainingRetainer, -1)} note={`Starting cycle: ${startingRetainer}`}

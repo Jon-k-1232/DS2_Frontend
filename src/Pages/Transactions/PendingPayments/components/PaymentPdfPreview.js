@@ -1,4 +1,4 @@
-import { SectionSkeleton, LoadError } from '../../../../Components/Design/AsyncState';
+import { EmptyState, SectionSkeleton, LoadError } from '../../../../Components/Design/AsyncState';
 import React, { useState, useEffect, useContext, useRef } from 'react';
 import { Box, Button, Stack } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
@@ -53,6 +53,7 @@ export default function PaymentPdfPreview({ fileName }) {
       };
    }, [fileName, accountID, userID, token, attempt]);
 
+   if (!fileName) return <EmptyState title='No source document attached' />;
    if (loading) return <SectionSkeleton label='Loading PDF preview' />;
    if (error) return <LoadError message={error} onRetry={() => setAttempt(n => n + 1)} />;
 

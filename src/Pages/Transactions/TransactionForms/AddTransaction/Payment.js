@@ -1,3 +1,4 @@
+import profileRows from '../../../../Services/profileRows';
 import { apiErrorMessage } from '../../../../Services/apiErrorMessage';
 import React, { useState, useEffect, useContext } from 'react';
 import { Grid, Box, Typography, Alert, Stack, TextField, Checkbox, FormControlLabel } from '@mui/material';
@@ -67,10 +68,11 @@ export default function Payment({ customerData, setCustomerData }) {
       const loadInvoices = async () => {
          try {
             const profile = await fetchCustomerProfileInformation(accountID, userID, customerId, token, entityId, 'invoices');
-            if (profile?.status >= 400 || !Array.isArray(profile?.customerInvoiceData?.customerInvoices)) {
+            const invoices = profileRows(profile?.customerInvoiceData, 'customerInvoices');
+            if (profile?.status >= 400 || !invoices) {
                throw new Error(profile?.message || 'Missing invoice data.');
             }
-            if (active) setInvoiceLookup({ key: lookupKey, profile });
+            if (active) setInvoiceLookup({ key: lookupKey, profile: { ...profile, customerInvoiceData: { ...profile.customerInvoiceData, customerInvoices: invoices } } });
          } catch (error) {
             if (active) setInvoiceLookup({ key: lookupKey, error: error.message || 'Request failed.' });
          }

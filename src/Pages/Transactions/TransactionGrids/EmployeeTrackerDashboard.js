@@ -122,12 +122,22 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
          setLoadingTimesheets(prev => ({ ...prev, [employeeUserId]: true }));
          setFailedTimesheets(prev => ({ ...prev, [employeeUserId]: false }));
          try {
-            const response = await fetchAllEmployeeTimesheetsByID(accountID, userID, employeeUserId, token, 1, 200);
-            if (response?.status >= 400) throw new Error(response.message);
-            if (!isLatest()) return;
+            const timesheets = [];
+            const limit = 200;
+            for (let page = 1; ; page++) {
+               const response = await fetchAllEmployeeTimesheetsByID(accountID, userID, employeeUserId, token, page, limit);
+               if (!isLatest()) return;
+               if (response?.status >= 400 || !Array.isArray(response?.allEmployeeTimesheets)) throw new Error(response?.message);
+               const rows = response.allEmployeeTimesheets;
+               timesheets.push(...rows);
+               const { totalPages, totalItems } = response.pagination || {};
+               const hasMore = totalPages != null ? page < totalPages
+                  : totalItems != null ? timesheets.length < totalItems : rows.length === limit;
+               if (!hasMore || !rows.length) break;
+            }
             setTimesheetsByEmployee(prev => ({
                ...prev,
-               [employeeUserId]: response?.allEmployeeTimesheets || []
+               [employeeUserId]: timesheets
             }));
          } catch {
             if (isLatest()) setFailedTimesheets(prev => ({ ...prev, [employeeUserId]: true }));
