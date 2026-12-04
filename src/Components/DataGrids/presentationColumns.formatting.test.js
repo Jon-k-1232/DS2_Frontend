@@ -41,6 +41,17 @@ test('quantity shows as hours, keeping a billing increment, and is filed as stor
    expect(shown('quantity', '0.1667')).toBe('0.1667');
 });
 
+test.each(['writeoff_amount', 'total_write_offs', 'starting_amount', 'current_amount', 'total_retainers'])(
+   '%s displays the magnitude and preserves the signed decimal for export and sorting', field => {
+      const [column] = presentationColumns([{ field }]);
+      const row = { id: 1, [field]: '-125.00' };
+      const value = column.valueGetter ? column.valueGetter({ row, value: row[field] }) : row[field];
+      expect(column.renderCell({ value })).toBe('$125.00');
+      expect(toCsv([column], [row], r => r.id).split('\r\n')[1]).toBe('-125.00');
+      expect(column.sortComparator(value, '0.00')).toBeLessThan(0);
+   }
+);
+
 // eslint-disable-next-line testing-library/no-node-access -- The formatter returns React elements here.
 const timestampText = (field, value) => cellOf(field, value).props.children.props.children;
 

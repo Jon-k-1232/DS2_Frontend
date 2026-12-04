@@ -3,6 +3,7 @@ import {MemoryRouter,Routes,Route,Link,useLocation} from 'react-router-dom';
 import axios from 'axios';
 import {context} from '../App';
 import RecordPage from './RecordPage';
+import { getPostLoginRoute } from '../utils/navigation';
 jest.mock('axios',()=>({get:jest.fn()}));
 jest.mock('../App',()=>({context:require('react').createContext({})}));
 jest.mock('../Pages/Transactions/TransactionForms/EditTransaction/EditTransaction',()=>props=><div data-testid='editor'>EditTransaction:{JSON.stringify(props)}</div>);
@@ -177,4 +178,13 @@ test('a manager opening the reversal URL cannot load the payment or reversal con
  expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/clients');
  expect(axios.get).not.toHaveBeenCalled();
  expect(screen.queryByTestId('editor')).not.toBeInTheDocument();
+});
+
+test('post-login return to a record action follows its permission and preserves allowed deep links', () => {
+ const reverse = '/payments/receipts/legacy/7/reverse?entityId=3#details';
+ const view = '/payments/receipts/legacy/7/view';
+ expect(getPostLoginRoute('Manager', reverse)).toBe('/clients');
+ expect(getPostLoginRoute('Admin', reverse)).toBe(reverse);
+ expect(getPostLoginRoute('User', reverse)).toBe('/time-tracking/upload');
+ expect(getPostLoginRoute('Manager', view)).toBe(view);
 });

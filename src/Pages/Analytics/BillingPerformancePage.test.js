@@ -314,6 +314,30 @@ it('labels search and sort on the detail grids as current-page only',async()=>{
  expect(screen.getAllByText('Search, filter and sort apply to the rows on this page only.')).toHaveLength(4);
 });
 
+it('shows the current-page caption only for sections the server pages, not for legacy sections in the same response',async()=>{
+ const r=pagedData();
+ delete r.pagination.attribution;
+ delete r.pagination.events;
+ fetchBillingPerformance.mockResolvedValue({billingPerformance:r});
+ mount();
+ await screen.findByText('Cost basis: estimated');
+ const note='Search, filter and sort apply to the rows on this page only.';
+ expect(screen.getAllByText(note)).toHaveLength(2);
+ const noteAfter=name=>screen.getByRole('heading',{name}).nextElementSibling?.textContent;
+ expect(noteAfter('Work and cost details')).toBe(note);
+ expect(noteAfter('Worked for and billed by')).not.toBe(note);
+ expect(noteAfter('Events')).not.toBe(note);
+ expect(lastGrid('Events').useClientPagination).toBe(true);
+ expect(lastGrid('Issued cohorts').useClientPagination).toBeUndefined();
+});
+
+it('shows no current-page caption when the response has no pagination metadata',async()=>{
+ fetchBillingPerformance.mockResolvedValue({billingPerformance:data()});
+ mount();
+ await screen.findByText('Cost basis: estimated');
+ expect(screen.queryByText('Search, filter and sort apply to the rows on this page only.')).not.toBeInTheDocument();
+});
+
 it('exports the full period without page or limit',async()=>{
  fetchBillingPerformance.mockResolvedValue({billingPerformance:pagedData()});
  mount();

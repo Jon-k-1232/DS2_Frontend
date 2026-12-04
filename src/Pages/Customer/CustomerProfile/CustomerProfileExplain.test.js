@@ -285,7 +285,9 @@ test('an admin acknowledges an open flag only with a 3-500 character reason, the
    await waitFor(() => expect(acknowledgeIntegrityFlag).toHaveBeenCalledWith(9001, 90013, 55, 'Checked against the tracker', 'local'));
    await waitFor(() => expect(fetchAccountExplanation).toHaveBeenCalledTimes(2));
    expect(fetchIntegrityFlags).toHaveBeenCalledTimes(2);
-   expect(await screen.findByText(/Flag acknowledged/)).toBeVisible();
+   // Both mocked reads return flag 55 open again, so the final notice is the reopened warning, not the transient success text.
+   expect(await screen.findByText('Flag #55 was acknowledged, but the latest check reports it open again, so it still blocks billing for this client.')).toBeVisible();
+   expect(screen.queryByText(/no longer blocked/)).not.toBeInTheDocument();
 });
 
 test('a manager sees open flags but cannot acknowledge them, and the flag is not an all-clear', async () => {

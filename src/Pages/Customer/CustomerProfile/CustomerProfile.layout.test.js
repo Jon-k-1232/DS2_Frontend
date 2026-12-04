@@ -126,7 +126,7 @@ describe('the summary card', () => {
          renderHeld(explainedFor({ workThroughDate: '2020-01-31' }));
          const tile = screen.getByRole('group', { name: 'Current balance' });
          expect(tile).toHaveTextContent('$555.50');
-         expect(within(tile).getByText('Balance as of Jan 31, 2020')).toBeVisible();
+         expect(within(tile).getByText('Estimated balance for work through Jan 31, 2020')).toBeVisible();
       });
 
       it.each([

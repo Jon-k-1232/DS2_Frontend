@@ -140,10 +140,11 @@ export default function CustomerProfile({ profileData, explained, heldContact, e
    const explainedBalance = explained?.now?.balanceSource === 'engine' && recorded(explained.now.balance)
       && String(explained.customerId) === String(customerData?.customer_id) && Number(explained.entityId) === Number(entityId)
       ? explained.now.balance : null;
-   // The preview's figure wins once it arrives; until then Explain's matching one stands in.
+   // The preview's figure wins once it arrives; until then Explain's matching one stands in. Work through a date can
+   // still include a recurring charge dated after it, so the early figure is an estimate for that work, not a balance as of the day.
    const currentBalance = balance ? invoiceTotal : explainedBalance;
    const balanceAsOf = !balance && explainedBalance != null && explained.workThroughDate !== phoenixToday()
-      ? `Balance as of ${date(explained.workThroughDate)}` : null;
+      ? `Estimated balance for work through ${date(explained.workThroughDate)}` : null;
    // The breakdown comes from the preview, so its parts are pending until it arrives.
    const part = value => !balance && loadingBalances ? 'Pending' : value;
    const balanceTooltip = (

@@ -53,36 +53,35 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
    const [localEntityId, setLocalEntityId] = useState(() => (validId(searchParams.get('entityId')) ? Number(searchParams.get('entityId')) : null));
    const entityId = controlled ? parentEntityId : localEntityId;
 
-   // The two reads are tracked apart: either can fail while the other's result is still shown.
+   // The two reads are tracked apart: either can fail while the other's result is still shown. Each state also holds
+   // `acked`, the acknowledged flag ids to hide from that read's retained pre-acknowledgement data; a response that
+   // replaces the data drops its `acked` in the same update, so it never ends one read's suppression for the other.
    const [explained, setExplained] = useState({ status: 'loading' });
    const [flagged, setFlagged] = useState({ status: 'loading' });
    const [reload, setReload] = useState(0);
    const [ackFlag, setAckFlag] = useState(null);
-   const [ackedIds, setAckedIds] = useState([]);
-   const [notice, setNotice] = useState('');
+   const [notice, setNotice] = useState(null);
    const revision = useRef(0);
    const scope = JSON.stringify([accountID, userID, customerId, entityId, workThroughDate]);
 
    useEffect(() => {
       if (!allowed || !customerId) return undefined;
       const current = ++revision.current;
-      setExplained(previous => ({ status: 'loading', scope, refreshing: previous.scope === scope && !!previous.data, data: previous.scope === scope ? previous.data : undefined }));
-      setFlagged(previous => ({ status: 'loading', scope, flags: previous.scope === scope ? previous.flags : undefined }));
-      let pending = 2;
-      const settle = () => { if (--pending === 0) setAckedIds([]); };
+      setExplained(previous => ({ status: 'loading', scope, refreshing: previous.scope === scope && !!previous.data, data: previous.scope === scope ? previous.data : undefined, acked: previous.scope === scope ? previous.acked : undefined }));
+      setFlagged(previous => ({ status: 'loading', scope, flags: previous.scope === scope ? previous.flags : undefined, acked: previous.scope === scope ? previous.acked : undefined }));
+      // An acknowledgement notice describes the client, business and work-through date it was made for.
+      setNotice(previous => (previous && previous.scope !== scope ? null : previous));
       fetchAccountExplanation(accountID, userID, customerId, token, { entityId, workThroughDate }).then(result => {
          if (current !== revision.current) return;
          if (!result || result.status !== 200 || !Array.isArray(result.timeline)) {
             setExplained({ status: 'error', message: result?.message || 'Unable to explain this account. Please retry.' });
          } else setExplained(previous => ({ status: 'ready', scope, data: result, refreshing: previous.refreshing }));
-         settle();
       });
       fetchIntegrityFlags(accountID, userID, customerId, token, { entityId }).then(result => {
          if (current !== revision.current) return;
          if (!result || result.status !== 200 || !Array.isArray(result.flags)) {
             setFlagged({ status: 'error', message: result?.message || 'Unable to list integrity flags. Please retry.' });
          } else setFlagged({ status: 'ready', scope, flags: result.flags });
-         settle();
       });
       return () => { revision.current += 1; };
    }, [allowed, customerId, entityId, workThroughDate, accountID, userID, token, reload, scope]);
@@ -94,12 +93,17 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
    useEffect(() => {
       if (onExplained && explainedNow) onExplained({ customerId, entityId, workThroughDate, now: explainedNow });
    }, [onExplained, explainedNow, customerId, entityId, workThroughDate]);
+   // A failed refresh leaves nothing current to publish, and the parent must not keep showing the earlier amount as current.
+   const explainFailed = explained.status === 'error';
+   useEffect(() => {
+      if (onExplained && explainFailed) onExplained(null);
+   }, [onExplained, explainFailed]);
 
    if (!allowed) {
       return <AccessDeniedNotice accessLevel={loggedInUser?.accessLevel}>{explainAccessNotice}</AccessDeniedNotice>;
    }
 
-   const retry = () => { setNotice(''); setReload(n => n + 1); };
+   const retry = () => { setNotice(null); setReload(n => n + 1); };
 
    const acknowledge = async reason => {
       const text = trimmedReason(reason);
@@ -108,9 +112,13 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
       if (!result || result.status !== 200) throw new Error(result?.message || 'Unable to acknowledge the flag. Please retry.');
       // Reads from the previous cycle must not settle (and clear the acknowledged ids) before the reload effect runs.
       revision.current += 1;
-      setAckedIds(ids => [...ids, String(ackFlag.flagId)]);
+      // What is on screen predates the acknowledgement: hide the id in each retained response. A response the reload
+      // returns replaces its own retained data and ends only its own suppression.
+      const ackedId = String(ackFlag.flagId);
+      setExplained(previous => ({ ...previous, acked: [...(previous.acked || []), ackedId] }));
+      setFlagged(previous => ({ ...previous, acked: [...(previous.acked || []), ackedId] }));
       setAckFlag(null);
-      setNotice('Flag acknowledged. Billing for this client is no longer blocked by it.');
+      setNotice({ scope, flagId: String(ackFlag.flagId), text: 'Flag acknowledged. Billing for this client is no longer blocked by it.' });
       setReload(n => n + 1);
    };
 
@@ -127,15 +135,23 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
    const showBusiness = new Set(statements.map(s => s.entityName).filter(Boolean)).size > 1;
    const groups = groupIssues(data.issues);
    // Each response contributes its flags as it arrives. The all-clear below still waits for both reads.
-   // Each source keeps its same-scope flags until its replacement arrives; flags acknowledged in this refresh cycle
-   // are filtered out of the merged list at once, and that suppression ends when both fresh reads complete.
+   // Each source keeps its same-scope flags until its replacement arrives. A flag acknowledged in this refresh cycle is
+   // dropped only from a source's retained pre-acknowledgement data (that source's own suppression list); a fresh
+   // response that reports it open shows it at once, and clears just that source's suppression.
    const flagsKnown = flagged.status === 'ready' || (flagsLoading && flagged.scope === scope);
-   const flags = openFlags(data.issues, flagsKnown ? flagged.flags : [])
-      .filter(flag => !ackedIds.includes(String(flag.flagId)));
+   const withoutAcked = (list, acked = [], idOf) => (Array.isArray(list) ? list.filter(item => !acked.includes(String(idOf(item)))) : list);
+   const shownIssues = withoutAcked(data.issues, explained.acked, i => (i?.code === 'integrity_flag' ? i.flag?.flagId : null));
+   const shownRouteFlags = !flagsKnown ? [] : withoutAcked(flagged.flags, flagged.acked, f => f?.flagId);
+   const flags = openFlags(shownIssues, shownRouteFlags);
+   // The notice is shown only for the scope it was made in; after a work-through date, business or client change the
+   // new reads say nothing about it, and their pending state must not turn the warning back into "no longer blocked".
+   const activeNotice = notice?.scope === scope ? notice : null;
+   // The acknowledged flag came back: the notice says so instead of claiming billing is no longer blocked.
+   const reopened = activeNotice?.flagId != null && flags.some(flag => String(flag.flagId) === activeNotice.flagId);
    // Business names Explain knows (empty when Explain failed: flagBusiness then shows the flags route's entityId).
    const businessNames = Object.fromEntries([
       ...(Array.isArray(now?.byEntity) ? now.byEntity : []).map(part => [String(part.entityId), part.entityName]),
-      ...(Array.isArray(data.issues) ? data.issues : []).filter(i => i.entityId != null && i.entityName).map(i => [String(i.entityId), i.entityName])
+      ...(Array.isArray(data.issues) ? data.issues : []).filter(i => i?.entityId != null && i.entityName).map(i => [String(i.entityId), i.entityName])
    ].filter(([, name]) => name));
    const ackBusiness = ackFlag ? flagBusiness(ackFlag, businessNames) : '';
    const inBusiness = entityId ? ' in this business' : '';
@@ -161,7 +177,11 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
             </Box>
          )}
 
-         {notice && <Alert severity='success' onClose={() => setNotice('')}>{notice}</Alert>}
+         {activeNotice && (
+            <Alert severity={reopened ? 'warning' : 'success'} onClose={() => setNotice(null)}>
+               {reopened ? `Flag #${activeNotice.flagId} was acknowledged, but the latest check reports it open again, so it still blocks billing for this client.` : activeNotice.text}
+            </Alert>
+         )}
 
          {explainLoading && (refreshing ? <LinearProgress aria-label='Refreshing explanation' /> : <SectionSkeleton label='Explaining this account' />)}
 
@@ -230,7 +250,7 @@ export default function CustomerProfileExplain({ profileData, entityId: parentEn
                      <Box>
                         <Typography variant='h6'>What looks wrong</Typography>
                         {/* Issues kept from before a refresh say nothing about now: the all-clear needs both fresh reads. */}
-                        {!groups.length && explainReady && flagsReady && !flags.length && !ackedIds.length && (
+                        {!groups.length && explainReady && flagsReady && !flags.length && !explained.acked?.length && !flagged.acked?.length && (
                            <EmptyState title={`Nothing to fix: no problems were found for this client${inBusiness}.`} />
                         )}
                         {!groups.length && explainReady && flags.length > 0 && (

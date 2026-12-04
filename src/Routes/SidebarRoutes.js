@@ -1,3 +1,4 @@
+import { matchRoutes } from 'react-router-dom';
 import navigation from './navigation.json';
 
 export const canOpenPage = (user, permission = 'staff') => {
@@ -11,6 +12,13 @@ export const canOpenPage = (user, permission = 'staff') => {
 };
 
 export const sidebarRoutes = navigation;
+
+export function canOpenRecordAction(user, kind, action) {
+   if (kind === 'user') return canOpenPage(user, 'super');
+   if (kind === 'writeoff' || (kind === 'payment' && action === 'reverse')) return canOpenPage(user, 'admin');
+   return canOpenPage(user, 'manager');
+}
+
 export const buildSidebarRoutes = user => navigation.map(group => ({
    ...group,
    children: group.children.filter(page => canOpenPage(user, page.permission))
@@ -27,18 +35,24 @@ export function pageForPath(pathname) {
 // Routes guarded more strictly than the sidebar page they sit under (WorkspaceRoutes, CustomerProfileSubRoutes).
 const stricterRoutes = [
    { pattern: /^\/settings\/entities\/cutover(\/|$)/i, permission: 'admin' },
-   // The register is for managers; a record's page under it (edit, delete, selection recovery) is for admins.
-   { pattern: /^\/receivables\/write-offs\/./i, permission: 'admin' },
    // Client tabs under /clients (a manager page), each with the guard of its own tab.
    { pattern: /^\/clients\/[^/]+\/explain(\/|$)/i, permission: 'explain' },
    { pattern: /^\/clients\/[^/]+\/auditrecord(\/|$)/i, permission: 'admin' },
    { pattern: /^\/clients\/[^/]+\/aiaudit(\/|$)/i, permission: 'super' }
 ];
 
+// These record pages can require more access than their register.
+const recordRoutes = [
+   { path: '/payments/receipts/legacy/:recordId/:action', kind: 'payment' },
+   { path: '/receivables/write-offs/:recordId/*', kind: 'writeoff' }
+];
+
 // Whether the user passes the guard of the route at this canonical path, child routes included.
 export function canOpenPath(user, pathname) {
    const page = pageForPath(pathname);
+   const record = matchRoutes(recordRoutes, pathname)?.[0];
    return (!page || canOpenPage(user, page.permission))
+      && (!record || canOpenRecordAction(user, record.route.kind, record.params.action))
       && stricterRoutes.every(route => !route.pattern.test(pathname) || canOpenPage(user, route.permission));
 }
 export default sidebarRoutes;

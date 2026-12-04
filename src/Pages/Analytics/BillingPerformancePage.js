@@ -47,6 +47,8 @@ export default function BillingPerformancePage(){
  const active=useRef(null);
  const generation=useRef(0);
  const sectionState=section=>({page:0,pageSize:DEFAULT_LIMIT,totalItems:undefined,loading:false,...sections[section]});
+ // Only a section with server pagination metadata searches one page; a legacy section's grid holds every row.
+ const serverPaged=section=>sectionState(section).totalItems!=null;
  useEffect(()=>{let live=true;setLoadError('');setError('');setPagingErrors({});
   const gen=++generation.current;
   active.current=null;
@@ -132,16 +134,16 @@ export default function BillingPerformancePage(){
    <Typography>Unattributed legacy work: {formatMoney(data.unattributed_legacy_work.value)} / {formatQuantity(data.unattributed_legacy_work.hours)} hours.</Typography>
    <Typography variant='h6'>Issued cohorts</Typography>
    <Typography variant='body2'>{data.definitions.cohort}</Typography>
-   <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>
+   {serverPaged('cohorts') && <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>}
    <Box sx={{height:320}}><PagedReportGrid {...pagedProps('cohorts','Issued cohorts')} getRowId={r=>r.invoice_id} columns={[{field:'invoice_number',headerName:'Statement',width:180},{field:'billed_by',headerName:'Billed by',width:230},amountColumn('net_billed','Cohort net billed'),amountColumn('collected','Applied receipts'),amountColumn('standard_value','Standard value'),amountColumn('labor_cost','Labor cost'),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
    <Typography variant='h6'>Worked for and billed by</Typography>
-   <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>
+   {serverPaged('attribution') && <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>}
    <Box sx={{height:300}}><PagedReportGrid {...pagedProps('attribution','Worked for and billed by')} getRowId={r=>`${r.invoice_id}/${r.work_id || 'unattributed'}`} columns={[{field:'invoice_number',headerName:'Statement',width:170},{field:'worked_for',headerName:'Worked for',width:230},{field:'billed_by',headerName:'Billed by',width:230},{field:'attribution_basis',headerName:'Attribution basis',width:250},amountColumn('net_billed','Allocated net billed'),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
    <Typography variant='h6'>Work and cost details</Typography>
-   <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>
+   {serverPaged('work') && <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>}
    <Box sx={{height:320}}><PagedReportGrid {...pagedProps('work','Work and cost details')} rows={pagedProps('work','Work and cost details').rows.map(workDetailRow)} getRowId={r=>r.work_id} columns={[{field:'customer',headerName:'Client',width:180},{field:'employee',headerName:'Staff (includes inactive)',width:210},{field:'service_date',headerName:'Service date',width:120},{field:'status',headerName:'Work state',width:100},amountColumn('standard_value','Work value'),amountColumn('cost_rate','Captured cost rate'),amountColumn('labor_cost','Labor cost'),{field:'cost_status',headerName:'Cost basis',width:120},{field:'duration_source',headerName:'Hours basis',width:190}]}/></Box>
    <Typography variant='h6'>Events</Typography>
-   <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>
+   {serverPaged('events') && <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>}
    <Box sx={{height:320}}><PagedReportGrid {...pagedProps('events','Events')} getRowId={r=>r.event_id ?? r.id ?? JSON.stringify(r)} columns={[{field:'event_date',headerName:'Date',width:130},{field:'event_type',headerName:'Event',width:180},{field:'customer',headerName:'Client',width:200},{field:'invoice_number',headerName:'Statement',width:160},amountColumn('amount','Amount'),{field:'description',headerName:'Details',minWidth:250,flex:1}]}/></Box>  </>}
  </Stack>;
 }

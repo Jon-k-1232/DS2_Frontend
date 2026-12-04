@@ -6,7 +6,7 @@ import axios from 'axios';
 import config from '../config';
 import { context } from '../App';
 import { validId } from './routePaths';
-import { canOpenPage } from './SidebarRoutes';
+import { canOpenRecordAction } from './SidebarRoutes';
 import SelectionRecovery from '../Components/Workspace/SelectionRecovery';
 import PageNavigationHeader from '../Components/PageNavigationHeader/PageNavigationHeader';
 import PageHeader from '../Components/Design/PageHeader';
@@ -82,7 +82,7 @@ export default function RecordPage({ kind, customerData, setCustomerData }) {
  const [result,setResult] = useState(null), [retry,setRetry] = useState(0);
  // The job form stays open after saving, so each job tab re-reads the record.
  const requestKey = `${kind}:${accountID}:${userID}:${customerId}:${recordId}${kind==='job'?`:${action}`:''}`;
- const permitted = canOpenPage(loggedInUser, kind==='user'?'super':kind==='writeoff' || (kind==='payment' && action==='reverse')?'admin':'manager');
+ const permitted = canOpenRecordAction(loggedInUser, kind, action);
  const validAction = Object.keys(actionLabels).includes(action) && Boolean(spec[action]);
  const valid = validAction && validId(recordId) && (kind!=='transaction' || validId(customerId));
  useEffect(()=>{
@@ -127,7 +127,7 @@ export default function RecordPage({ kind, customerData, setCustomerData }) {
  const base=`${spec.base}/${kind==='transaction'?customerId+'/':''}${recordId}`;
  const locked = kind==='transaction' && (result.row.sent_locked || result.row.recurring_plan_id);
  // A sent record keeps only its View tab; the tabs that would change it are hidden.
- const menuOptions=Object.keys(actionLabels).filter(a=>spec[a] && (a!=='reverse' || canOpenPage(loggedInUser,'admin')) && (a==='view' || !result.row.sent_locked)).map(a=>({value:a,display:a==='reverse'?'Reverse payment (NSF)':`${actionLabels[a]} ${spec.label}`,route:`${base}/${a}`}));
+ const menuOptions=Object.keys(actionLabels).filter(a=>spec[a] && canOpenRecordAction(loggedInUser,kind,a) && (a==='view' || !result.row.sent_locked)).map(a=>({value:a,display:a==='reverse'?'Reverse payment (NSF)':`${actionLabels[a]} ${spec.label}`,route:`${base}/${a}`}));
  const Form=locked ? DeleteTimeOrCharge : spec[action];
  const references=result.references||{};
  const recordData=deriveViews({...customerData,
@@ -140,6 +140,6 @@ export default function RecordPage({ kind, customerData, setCustomerData }) {
   {historicalView && result.row.receipt_id
     ? <Link to={`/payments/receipts/${result.row.receipt_id}`}>Back to receipt #{result.row.receipt_id}</Link>
     : !locked && <PageNavigationHeader menuOptions={menuOptions}/>}
-  {kind === 'payment' && !canOpenPage(loggedInUser, 'admin') && <Typography>{reversalNotice}</Typography>}
+  {kind === 'payment' && !canOpenRecordAction(loggedInUser, kind, 'reverse') && <Typography>{reversalNotice}</Typography>}
   <Suspense fallback={<RouteLoading/>}><Form readOnly={action === 'view'} key={`${requestKey}:${action}`} {...{customerData:recordData,setCustomerData,[spec.prop]:result.row,customerProfileData:result.profile}}/></Suspense></Stack>;
 }

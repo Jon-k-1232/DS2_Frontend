@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation, useSearchParams } from 'react-router-dom';
 import { context } from '../../../App';
 import CustomerProfileExplain from './CustomerProfileExplain';
 import { defaultWorkThrough, longDate } from '../../Invoices/CreateNewInvoice/billingPeriod';
@@ -167,12 +167,25 @@ describe('flags known from one response before the other arrives', () => {
    });
 
    const listed = (...ids) => ({ status: 200, flags: ids.map(flagId => ({ flagId, customerId: 7, entityId: 1, code: 'three_view_drift', detail: {}, detectedAt: '2026-11-28T08:00:00Z' })) });
+   // Waits only for the acknowledgement request: the notice depends on the reads that follow (it turns into the reopened warning), so each test asserts its own.
    const acknowledgeFirst = async () => {
       fireEvent.click(screen.getAllByRole('button', { name: 'Acknowledge' })[0]);
       const dialog = await screen.findByRole('dialog');
       fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Checked the three screens for the client' } });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Acknowledge' }));
-      expect(await screen.findByText(/Flag acknowledged/)).toBeVisible();
+      await waitFor(() => expect(acknowledgeIntegrityFlag).toHaveBeenCalled());
+   };
+   const reopenedNotice = /Flag #70 was acknowledged, but the latest check reports it open again, so it still blocks billing/;
+   const acknowledgedNotice = /Flag acknowledged\. Billing for this client is no longer blocked by it\./;
+   // Acknowledges the listed flag with this id; the previous dialog must have finished closing so it cannot be picked up again.
+   const acknowledgeFlag = async flagId => {
+      await waitFor(() => expect(screen.queryByText('Acknowledge integrity flag')).not.toBeInTheDocument());
+      const row = within(screen.getByLabelText('Open integrity flags')).getByText(`flag #${flagId}`, { exact: false }).closest('li');
+      fireEvent.click(await within(row).findByRole('button', { name: 'Acknowledge' }));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Checked the three screens for the client' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Acknowledge' }));
+      await waitFor(() => expect(acknowledgeIntegrityFlag).toHaveBeenCalledWith(9001, 90013, flagId, 'Checked the three screens for the client', 'local'));
    };
 
    // The panel holds exactly the surviving flag; its button is awaited because the closing dialog can still hide the page from role queries.
@@ -193,6 +206,7 @@ describe('flags known from one response before the other arrives', () => {
       expect(await screen.findByText('Billing is blocked by 2 open integrity flags')).toBeVisible();
       await acknowledgeFirst();
       expect(acknowledgeIntegrityFlag).toHaveBeenCalledWith(9001, 90013, 70, expect.any(String), 'local');
+      expect(await screen.findByText(acknowledgedNotice)).toBeVisible();
       await expectOnlySurvivor('flag #71', 'flag #70');
    });
 
@@ -228,8 +242,62 @@ describe('flags known from one response before the other arrives', () => {
       expect(await screen.findByText(blocked)).toBeVisible();
       await acknowledgeFirst();
       await waitFor(() => expect(fetchIntegrityFlags).toHaveBeenCalledTimes(2));
-      expect(await screen.findByText(blocked)).toBeVisible();
+      expect(await screen.findByText(reopenedNotice)).toBeVisible();
+      expect(screen.getByText(blocked)).toBeVisible();
       expect(screen.queryByText(/Nothing to fix/)).not.toBeInTheDocument();
+   });
+
+   test('a fresh flags response that reports the acknowledged flag open shows it at once, while Explain is still pending', async () => {
+      fetchAccountExplanation.mockResolvedValueOnce(explained([flagIssue])).mockReturnValueOnce(new Promise(() => {}));
+      fetchIntegrityFlags.mockResolvedValueOnce(listed(70)).mockResolvedValueOnce(listed(70));
+      renderExplain();
+      expect(await screen.findByText(blocked)).toBeVisible();
+      await acknowledgeFirst();
+      expect(await screen.findByText(blocked)).toBeVisible();
+      expect(screen.getByLabelText('Refreshing explanation')).toBeInTheDocument();
+      expect(screen.getByLabelText('Open integrity flags')).toHaveTextContent('flag #70');
+      expect(screen.getByText(reopenedNotice)).toBeVisible();
+      expect(screen.queryByText(/no longer blocked/)).not.toBeInTheDocument();
+   });
+
+   test('a fresh Explain response that reports the acknowledged flag open shows it at once, while the flags read is still pending', async () => {
+      fetchAccountExplanation.mockResolvedValue(explained([flagIssue]));
+      fetchIntegrityFlags.mockResolvedValueOnce(listed(70)).mockReturnValueOnce(new Promise(() => {}));
+      renderExplain();
+      expect(await screen.findByText(blocked)).toBeVisible();
+      await acknowledgeFirst();
+      await waitFor(() => expect(fetchAccountExplanation).toHaveBeenCalledTimes(2));
+      expect(await screen.findByText(reopenedNotice)).toBeVisible();
+      expect(screen.getByText(blocked)).toBeVisible();
+      expect(screen.getByLabelText('Checking integrity flags')).toBeInTheDocument();
+   });
+
+   test('changing the work-through date after the flag reopened drops the notice instead of turning it back into "no longer blocked" while both new reads are pending', async () => {
+      function DateSwitch() {
+         const [, setSearchParams] = useSearchParams();
+         return (
+            <>
+               <button onClick={() => setSearchParams({ workThroughDate: '2026-10-31' })}>Change work-through date</button>
+               <CustomerProfileExplain profileData={profileData} entityId={null} />
+            </>
+         );
+      }
+      fetchAccountExplanation.mockResolvedValueOnce(explained([])).mockReturnValue(new Promise(() => {}));
+      fetchIntegrityFlags.mockResolvedValueOnce(listed(70)).mockResolvedValueOnce(listed(70)).mockReturnValue(new Promise(() => {}));
+      renderExplain({ explain: <DateSwitch /> });
+      expect(await screen.findByText(blocked)).toBeVisible();
+      await acknowledgeFirst();
+      expect(await screen.findByText(reopenedNotice)).toBeVisible();
+
+      // By text: the closing acknowledge dialog can still hide the page from role queries.
+      fireEvent.click(screen.getByText('Change work-through date'));
+      await waitFor(() => expect(fetchIntegrityFlags).toHaveBeenCalledTimes(3));
+      expect(fetchAccountExplanation).toHaveBeenLastCalledWith(9001, 90013, 7, 'local', expect.objectContaining({ workThroughDate: '2026-10-31' }));
+      expect(screen.getByLabelText('Explaining this account')).toBeInTheDocument();
+      expect(screen.getByLabelText('Checking integrity flags')).toBeInTheDocument();
+      expect(screen.queryByText(reopenedNotice)).not.toBeInTheDocument();
+      expect(screen.queryByText(acknowledgedNotice)).not.toBeInTheDocument();
+      expect(screen.queryByText(/no longer blocked/)).not.toBeInTheDocument();
    });
 
    test('acknowledging a large string id does not hide the distinct id next to it', async () => {
@@ -238,7 +306,37 @@ describe('flags known from one response before the other arrives', () => {
       renderExplain();
       expect(await screen.findByText('Billing is blocked by 2 open integrity flags')).toBeVisible();
       await acknowledgeFirst();
+      expect(await screen.findByText(acknowledgedNotice)).toBeVisible();
       await expectOnlySurvivor('flag #9007199254740993', 'flag #9007199254740992');
+   });
+
+   test('acknowledging a second flag keeps the first one visible when a fresh flags response reopened it', async () => {
+      fetchAccountExplanation.mockResolvedValueOnce(explained([])).mockReturnValue(new Promise(() => {}));
+      fetchIntegrityFlags.mockResolvedValueOnce(listed(70, 71)).mockResolvedValueOnce(listed(70, 71)).mockReturnValue(new Promise(() => {}));
+      renderExplain();
+      expect(await screen.findByText('Billing is blocked by 2 open integrity flags')).toBeVisible();
+
+      await acknowledgeFlag(70);
+      // The fresh flags response lists 70 open again while Explain is still pending.
+      expect(await screen.findByText(reopenedNotice)).toBeVisible();
+      expect(screen.getByLabelText('Open integrity flags')).toHaveTextContent('flag #70');
+      expect(screen.getByLabelText('Open integrity flags')).toHaveTextContent('flag #71');
+
+      await acknowledgeFlag(71);
+      expect(await screen.findByText(acknowledgedNotice)).toBeVisible();
+      expect(acknowledgeIntegrityFlag).toHaveBeenCalledTimes(2);
+      expect(fetchIntegrityFlags).toHaveBeenCalledTimes(3);
+      await expectOnlySurvivor('flag #70', 'flag #71');
+   });
+
+   test('a null entry in a retained flags list does not break the refresh after an acknowledgement', async () => {
+      fetchAccountExplanation.mockResolvedValueOnce(explained([])).mockReturnValueOnce(new Promise(() => {}));
+      fetchIntegrityFlags.mockResolvedValueOnce({ status: 200, flags: [null, ...listed(70, 71).flags] }).mockReturnValueOnce(new Promise(() => {}));
+      renderExplain();
+      expect(await screen.findByText('Billing is blocked by 2 open integrity flags')).toBeVisible();
+      await acknowledgeFirst();
+      expect(await screen.findByText(acknowledgedNotice)).toBeVisible();
+      await expectOnlySurvivor('flag #71', 'flag #70');
    });
 
    test('a refresh with fresh flags first never says "Nothing to fix" before the pending explanation, which then reports an issue', async () => {
@@ -264,6 +362,23 @@ describe('flags known from one response before the other arrives', () => {
       expect(await screen.findByRole('article', { name: 'A statement draft is waiting' })).toBeVisible();
       expect(screen.queryByText(/Nothing to fix/)).not.toBeInTheDocument();
    });
+});
+
+test('a failed refresh withdraws the figure the parent was given, so it is not kept as the current balance', async () => {
+   const onExplained = jest.fn();
+   fetchAccountExplanation.mockResolvedValueOnce(explained([])).mockResolvedValueOnce({ status: 500, message: 'Unable to explain this account. Please retry.' });
+   fetchIntegrityFlags.mockResolvedValueOnce({ status: 200, flags: [{ flagId: 70, customerId: 7, entityId: 1, code: 'three_view_drift', detail: {}, detectedAt: '2026-11-28T08:00:00Z' }] })
+      .mockResolvedValue({ status: 200, flags: [] });
+   renderExplain({ explain: <CustomerProfileExplain profileData={profileData} entityId={null} onExplained={onExplained} /> });
+   await screen.findByText('Billing is blocked by an open integrity flag');
+   expect(onExplained).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: 7, now: expect.objectContaining({ balance: 400 }) }));
+
+   fireEvent.click(screen.getByRole('button', { name: 'Acknowledge' }));
+   const dialog = await screen.findByRole('dialog');
+   fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Checked the three screens for the client' } });
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Acknowledge' }));
+   expect(await screen.findByText('Unable to explain this account. Please retry.')).toBeVisible();
+   expect(onExplained).toHaveBeenLastCalledWith(null);
 });
 
 describe('a waiting draft in another business', () => {

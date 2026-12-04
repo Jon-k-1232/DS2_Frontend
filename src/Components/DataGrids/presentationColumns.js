@@ -1,5 +1,5 @@
 import { shownAmount } from '../../utils/moneyInput';
-import { DATE_ONLY_FIELDS, booleanColumn, dateColumn, formatBoolean, hoursColumn, moneyColumn, recordDate } from '../Design/gridFormatters';
+import { DATE_ONLY_FIELDS, booleanColumn, dateColumn, formatBoolean, formatMoney, hoursColumn, moneyColumn, recordDate } from '../Design/gridFormatters';
 
 // The empty-grid messages every grid shares. `emptyLabel` replaces both when rows are missing for a reason.
 export const gridLocaleText=emptyLabel=>({noRowsLabel:emptyLabel || 'No records to show for this selection.',noResultsOverlayLabel:emptyLabel || 'No records match these filters.'});
@@ -58,7 +58,7 @@ export function formatColumn(column,rows){
  if(column.renderCell || column.valueFormatter)return column;
  if(DATE_ONLY_FIELDS.has(field))return dated(column);
  if(['writeoff_amount','total_write_offs','starting_amount','current_amount','total_retainers'].includes(field)){
-  return moneyColumn({...column,valueGetter:params=>shownAmount(column.valueGetter ? column.valueGetter(params) : params.value)});
+  return moneyColumn({...column,renderCell:({value})=>formatMoney(shownAmount(value))});
  }
  if(moneyField.test(field))return moneyColumn(column);
  if(field==='quantity')return hoursColumn(column);
