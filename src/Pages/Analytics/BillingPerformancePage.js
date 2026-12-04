@@ -1,7 +1,7 @@
 import { shownAmount } from '../../utils/moneyInput';
 import { EmptyState, LoadError, SectionSkeleton } from '../../Components/Design/AsyncState';
 import ReportHistoryFilter from '../../Components/Workspace/ReportHistoryFilter';
-import React, {useContext, useEffect, useState} from 'react';
+import React, {useContext, useEffect, useRef, useState} from 'react';
 import {Alert, LinearProgress, Box, Button, Chip, Stack, TextField, Typography} from '@mui/material';
 import DataGridTable from '../../Components/DataGrids/PaginationGrid';
 import {context} from '../../App';
@@ -17,6 +17,15 @@ function workDetailRow(row) {
  return noStaff && isCharge && !row.employee_id && !row.logged_for_user_id ? {...row,employee:'Not applicable'} : row;
 }
 const ReportGrid=({rows,columns,getRowId})=><DataGridTable tableData={{rows,columns,totalCount:rows.length}} getRowId={getRowId} passedHeight='100%' useClientPagination renderExport={()=>null}/>;
+const DEFAULT_LIMIT=50;
+// A detail section the server pages: the total comes from pagination[section], and the page controls refetch.
+const SECTIONS=['cohorts','attribution','work','events'];
+// Search, filter and sort run in the grid, so they only see the rows of the page on screen.
+const PAGE_SCOPE_NOTE='Search, filter and sort apply to the rows on this page only.';
+// A legacy response without pagination[section] carries every row, so the grid pages those rows locally.
+const PagedReportGrid=({rows,columns,getRowId,title,state,onPagingChange})=>state.totalItems==null
+ ?<DataGridTable title={title} hideTitle tableData={{rows,columns,totalCount:rows.length}} getRowId={getRowId} passedHeight='100%' pageSize={DEFAULT_LIMIT} loading={state.loading} useClientPagination renderExport={()=>null}/>
+ :<DataGridTable title={title} hideTitle tableData={{rows,columns,totalCount:state.totalItems}} getRowId={getRowId} passedHeight='100%' paginationModel={{page:state.page,pageSize:state.pageSize}} onPaginationModelChange={onPagingChange} pageSize={state.pageSize} loading={state.loading} renderExport={()=>null}/>;
 // The grid search matches the raw value and the exact text the cell shows, including '—' for an unknown amount.
 const amountQuickFilter=term=>{const needle=String(term ?? '').toLowerCase();return needle?({value})=>[value,formatMoney(value)].some(text=>text!=null && String(text).toLowerCase().includes(needle)):null;};
 const amountColumn=(field,headerName,width=140)=>moneyColumn({field,headerName,width,measureValue:undefined,renderCell:({value})=>formatMoney(value),getApplyQuickFilterFn:amountQuickFilter});
@@ -27,14 +36,52 @@ export default function BillingPerformancePage(){
  const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[reload,setReload]=useState(0),[exporting,setExporting]=useState(false);
  const {ready,excludedIds,filter,exclusionsError}=useExcludedCustomers();
  const [loadError,setLoadError]=useState('');
- useEffect(()=>{let live=true;setLoadError('');setError('');
+ // Everything but the page defines one report. Loading a report requests page 1 with the history-filter cutoff;
+ // each detail grid then pages on its own, reusing the cutoff the server returned for that report.
+ const queryKey=JSON.stringify([accountID,userID,start,end,asOf,recordedThrough,entityId,excludedIds,reload]);
+ const [sections,setSections]=useState({});
+ const [pagingErrors,setPagingErrors]=useState({});
+ const requests=useRef({});
+ // The loaded report: its own filters, cutoff and a unique generation. Grid paging is bound to it, and is
+ // refused while a newer report is loading (active is null until that report's first response lands).
+ const active=useRef(null);
+ const generation=useRef(0);
+ const sectionState=section=>({page:0,pageSize:DEFAULT_LIMIT,totalItems:undefined,loading:false,...sections[section]});
+ useEffect(()=>{let live=true;setLoadError('');setError('');setPagingErrors({});
+  const gen=++generation.current;
+  active.current=null;
   if(!ready)return undefined;
   if(!start || !end || !asOf || start>end){setData(null);setLoading(false);setError('Choose valid dates with start on or before end.');return undefined;}
   setLoading(true);
-  fetchBillingPerformance(accountID,userID,{start,end,asOf,recordedThrough:recordedThrough || undefined,entityId,exclude:excludedIds}).then(res=>{if(live){if(!res.billingPerformance)throw Error(res.message || 'Unable to load billing performance.');setData(res.billingPerformance);}}).catch(e=>{if(live){setData(null);setLoadError(e.response?.data?.message || e.message);}}).finally(()=>{if(live)setLoading(false);});
+  const params={start,end,asOf,entityId,exclude:excludedIds};
+  fetchBillingPerformance(accountID,userID,{...params,recordedThrough:recordedThrough || undefined,page:1,limit:DEFAULT_LIMIT}).then(res=>{if(live){if(!res.billingPerformance)throw Error(res.message || 'Unable to load billing performance.');const report=res.billingPerformance;requests.current={};active.current={generation:gen,params,recordedThrough:report.period.recordedThrough};setSections(Object.fromEntries(SECTIONS.map(s=>[s,{page:0,pageSize:DEFAULT_LIMIT,loaded:{page:0,pageSize:DEFAULT_LIMIT},rows:report[s],totalItems:report.pagination?.[s]?.totalItems,loading:false}])));setData(report);}}).catch(e=>{if(live){setData(null);setLoadError(e.response?.data?.message || e.message);}}).finally(()=>{if(live)setLoading(false);});
   return()=>{live=false;};
- },[accountID,userID,start,end,asOf,recordedThrough,entityId,ready,excludedIds,reload]);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[queryKey,ready]);
+ // A grid action refetches that grid's page and size at the report's cutoff and applies only that section's rows.
+ const changeSection=(section,model)=>{
+  const ctx=active.current;
+  if(!ctx || loading)return;
+  const current=sectionState(section),token=(requests.current[section]||0)+1;
+  const next={page:model.pageSize===current.pageSize?model.page:0,pageSize:model.pageSize};
+  const stale=()=>active.current?.generation!==ctx.generation || requests.current[section]!==token;
+  requests.current[section]=token;
+  setSections(prev=>({...prev,[section]:{...prev[section],...next,loading:true}}));
+  fetchBillingPerformance(accountID,userID,{...ctx.params,recordedThrough:ctx.recordedThrough,page:next.page+1,limit:next.pageSize}).then(res=>{
+   if(stale())return;
+   if(!res.billingPerformance)throw Error(res.message || 'Unable to load billing performance.');
+   const report=res.billingPerformance;
+   setSections(prev=>({...prev,[section]:{...prev[section],...next,loaded:next,rows:report[section],totalItems:report.pagination?.[section]?.totalItems,loading:false}}));
+   setPagingErrors(prev=>({...prev,[section]:''}));
+  }).catch(e=>{
+   if(stale())return;
+   // Restore the page and size whose rows are on screen, which may not be the last one requested.
+   setSections(prev=>({...prev,[section]:{...prev[section],...prev[section].loaded,loading:false}}));
+   setPagingErrors(prev=>({...prev,[section]:e.response?.data?.message || e.message || 'Unable to load that page.'}));
+  });
+ };
  const download=async format=>{setExporting(true);setError('');try{await downloadBillingPerformance(accountID,userID,{...data.period,exclude:excludedIds,format});}catch(e){setError(e.response?.data?.message || e.message || 'Export failed. Please retry.');}finally{setExporting(false);}};
+ const pagedProps=(section,title)=>({title,state:{...sectionState(section),loading:sectionState(section).loading || loading},rows:sectionState(section).rows ?? data?.[section] ?? [],onPagingChange:model=>changeSection(section,model)});
  const t=data?.totals;
  const cards=t?[
   ['Work entered',formatMoney(t.work_entered_value),'work_entered'],['Unbilled WIP',formatMoney(t.wip),'wip'],['Net billed',formatMoney(t.net_billed),'billed'],['Applied receipts',formatMoney(t.collected),'collected'],['Held receipt credit',formatMoney(t.held_receipt_credit),'collected','Unused receipt money still held as client credit as of the As of date, regardless of the start date.'],['Cohort margin',formatMoney(t.margin),'margin'],['Billing realization',pct(t.billing_realization_pct),'cohort'],['Collection realization',pct(t.collection_realization_pct),'cohort']
@@ -56,6 +103,7 @@ export default function BillingPerformancePage(){
    <Button variant='outlined' disabled={!data || loading || exporting} onClick={()=>download('pdf')}>PDF</Button>
   </FilterToolbar>
   {error && <Alert severity='error'>{error}</Alert>}
+  {SECTIONS.filter(s=>pagingErrors[s]).map(s=><Alert key={s} severity='error'>{pagingErrors[s]}</Alert>)}
   {loadError && <LoadError message={loadError} onRetry={()=>setReload(n=>n+1)} />}
   {exclusionsError}
   {loading && !(exclusionsError && !ready) && (data ? <LinearProgress aria-label='Refreshing billing performance' /> : <SectionSkeleton label='Loading billing performance' />)}
@@ -64,7 +112,7 @@ export default function BillingPerformancePage(){
    <Typography variant='caption'>Through {formatDate(data.period.asOf,{calendarDate:true})}; known at <TimestampText value={data.period.recordedThrough} />. Amounts in USD.</Typography>
    <Stack direction='row' spacing={1} alignItems='center'><Chip label={`Cost basis: ${t.cost_status}`}/><Typography>{t.estimated_cost_count} estimated cost records; {t.unknown_cost_count} unknown cost records.</Typography></Stack>
    {t.unknown_cost_count>0 && <Alert severity='warning'>Some supporting work has unknown labor cost. Margin is unavailable until reliable cost evidence exists.</Alert>}
-   {!t.entries && !t.issued_statements && !t.held_work_hours && !t.held_work_value && !(data.events || []).length && !t.gross_cash_received && !t.collected && !t.net_billed && !t.cash_returned && !t.writeoffs && <EmptyState title='No activity in this period.' />}
+   {!t.entries && !t.issued_statements && !t.held_work_hours && !t.held_work_value && !SECTIONS.some(s=>(data.pagination?.[s]?.totalItems ?? data[s]?.length ?? 0)>0) &&!t.gross_cash_received && !t.collected && !t.net_billed && !t.cash_returned && !t.writeoffs && <EmptyState title='No activity in this period.' />}
    <SummaryCard label='Reconciliation' header={<Typography component='h2' variant='h6'>Reconciliation</Typography>}>
     <DetailRows rows={[
      ['Gross issued', formatMoney(t.gross_billed)],
@@ -84,11 +132,16 @@ export default function BillingPerformancePage(){
    <Typography>Unattributed legacy work: {formatMoney(data.unattributed_legacy_work.value)} / {formatQuantity(data.unattributed_legacy_work.hours)} hours.</Typography>
    <Typography variant='h6'>Issued cohorts</Typography>
    <Typography variant='body2'>{data.definitions.cohort}</Typography>
-   <Box sx={{height:320}}><ReportGrid rows={data.cohorts} getRowId={r=>r.invoice_id} columns={[{field:'invoice_number',headerName:'Statement',width:180},{field:'billed_by',headerName:'Billed by',width:230},amountColumn('net_billed','Cohort net billed'),amountColumn('collected','Applied receipts'),amountColumn('standard_value','Standard value'),amountColumn('labor_cost','Labor cost'),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
+   <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>
+   <Box sx={{height:320}}><PagedReportGrid {...pagedProps('cohorts','Issued cohorts')} getRowId={r=>r.invoice_id} columns={[{field:'invoice_number',headerName:'Statement',width:180},{field:'billed_by',headerName:'Billed by',width:230},amountColumn('net_billed','Cohort net billed'),amountColumn('collected','Applied receipts'),amountColumn('standard_value','Standard value'),amountColumn('labor_cost','Labor cost'),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
    <Typography variant='h6'>Worked for and billed by</Typography>
-   <Box sx={{height:300}}><ReportGrid rows={data.attribution} getRowId={r=>`${r.invoice_id}/${r.work_id || 'unattributed'}`} columns={[{field:'invoice_number',headerName:'Statement',width:170},{field:'worked_for',headerName:'Worked for',width:230},{field:'billed_by',headerName:'Billed by',width:230},{field:'attribution_basis',headerName:'Attribution basis',width:250},amountColumn('net_billed','Allocated net billed'),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
+   <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>
+   <Box sx={{height:300}}><PagedReportGrid {...pagedProps('attribution','Worked for and billed by')} getRowId={r=>`${r.invoice_id}/${r.work_id || 'unattributed'}`} columns={[{field:'invoice_number',headerName:'Statement',width:170},{field:'worked_for',headerName:'Worked for',width:230},{field:'billed_by',headerName:'Billed by',width:230},{field:'attribution_basis',headerName:'Attribution basis',width:250},amountColumn('net_billed','Allocated net billed'),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
    <Typography variant='h6'>Work and cost details</Typography>
-   <Box sx={{height:320}}><ReportGrid rows={data.work.map(workDetailRow)} getRowId={r=>r.work_id} columns={[{field:'customer',headerName:'Client',width:180},{field:'employee',headerName:'Staff (includes inactive)',width:210},{field:'service_date',headerName:'Service date',width:120},{field:'status',headerName:'Work state',width:100},amountColumn('standard_value','Work value'),amountColumn('cost_rate','Captured cost rate'),amountColumn('labor_cost','Labor cost'),{field:'cost_status',headerName:'Cost basis',width:120},{field:'duration_source',headerName:'Hours basis',width:190}]}/></Box>
-  </>}
+   <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>
+   <Box sx={{height:320}}><PagedReportGrid {...pagedProps('work','Work and cost details')} rows={pagedProps('work','Work and cost details').rows.map(workDetailRow)} getRowId={r=>r.work_id} columns={[{field:'customer',headerName:'Client',width:180},{field:'employee',headerName:'Staff (includes inactive)',width:210},{field:'service_date',headerName:'Service date',width:120},{field:'status',headerName:'Work state',width:100},amountColumn('standard_value','Work value'),amountColumn('cost_rate','Captured cost rate'),amountColumn('labor_cost','Labor cost'),{field:'cost_status',headerName:'Cost basis',width:120},{field:'duration_source',headerName:'Hours basis',width:190}]}/></Box>
+   <Typography variant='h6'>Events</Typography>
+   <Typography variant='caption'>{PAGE_SCOPE_NOTE}</Typography>
+   <Box sx={{height:320}}><PagedReportGrid {...pagedProps('events','Events')} getRowId={r=>r.event_id ?? r.id ?? JSON.stringify(r)} columns={[{field:'event_date',headerName:'Date',width:130},{field:'event_type',headerName:'Event',width:180},{field:'customer',headerName:'Client',width:200},{field:'invoice_number',headerName:'Statement',width:160},amountColumn('amount','Amount'),{field:'description',headerName:'Details',minWidth:250,flex:1}]}/></Box>  </>}
  </Stack>;
 }
