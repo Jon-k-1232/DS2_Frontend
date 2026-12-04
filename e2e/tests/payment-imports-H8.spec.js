@@ -1,4 +1,5 @@
-const {DEFAULT_PAGE_SIZE}=require('../../src/Components/DataGrids/pageSizes');
+// Keep in sync with DEFAULT_PAGE_SIZE in src/Components/DataGrids/pageSizes.js (an ES module, so not required here).
+const DEFAULT_PAGE_SIZE=25;
 const {test,expect}=require('../lib/fixtures');
 const {rows}=require('../lib/db');
 const audit=()=>rows('SELECT count(*)::int AS events,max(event_id)::text AS last FROM audit_events WHERE account_id=9001');

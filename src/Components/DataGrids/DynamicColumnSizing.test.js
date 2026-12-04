@@ -1,4 +1,4 @@
-import getDynamicColumnWidths from './DynamicColumnSizing';
+import getDynamicColumnWidths, { withHeaderMinWidths } from './DynamicColumnSizing';
 
 // react-scripts sets resetMocks, which strips a jest.fn implementation before
 // every test, so the stub is installed in beforeEach.
@@ -43,4 +43,36 @@ test('the widest value still decides the width when a longer one comes after rep
 test('values the canvas draws as the same text share one measurement', () => {
    getDynamicColumnWidths([{ display_name: 'a', status: 5, amount: '5' }], columns);
    expect(measureText.mock.calls.filter(([text]) => String(text) === '5')).toHaveLength(1);
+});
+
+test('header sizing keeps a declared minWidth and only raises it for a longer header', () => {
+   const [kept, raised] = withHeaderMinWidths([
+      { field: 'a', headerName: 'Biz', width: 100, minWidth: 210 },
+      { field: 'b', headerName: 'A very long header name indeed', width: 50, minWidth: 40 }
+   ]);
+   expect(kept.minWidth).toBe(210);
+   expect(kept.width).toBe(210);
+   expect(raised.minWidth).toBeGreaterThan(40);
+   expect(raised.width).toBe(raised.minWidth);
+});
+
+test('sizes empty and populated grids when the canvas has no 2D context', () => {
+   const getContext = jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+   try {
+      // Start with a fresh module so a context cached by another test cannot mask the fallback.
+      jest.isolateModules(() => {
+         const { default: sizeColumns, withHeaderMinWidths: fitHeaders } = require('./DynamicColumnSizing');
+         expect(fitHeaders([])).toEqual([]);
+         const column = { field: 'name', headerName: 'Name' };
+         const [empty] = fitHeaders([column]);
+         expect(empty.width).toBe('Name'.length * 8 + 80);
+
+         const name = 'A much longer name';
+         const [populated] = fitHeaders(sizeColumns([{ name }], [column]));
+         expect(populated.minWidth).toBe(empty.width);
+         expect(populated.width).toBe(name.length * 8 + 80);
+      });
+   } finally {
+      getContext.mockRestore();
+   }
 });

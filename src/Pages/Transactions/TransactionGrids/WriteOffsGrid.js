@@ -196,6 +196,8 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
                loading={loading}
                getRowId={getRowId}
                showQuickFilter={false}
+               fitHeaders
+               fitSentLockLabels
             />
          </Stack>
       </Box>

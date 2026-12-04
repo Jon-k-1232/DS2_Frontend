@@ -6,7 +6,7 @@ import { Box } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { DataGrid } from '@mui/x-data-grid';
 import CustomToolbar from './CustomToolbar';
-import getDynamicColumnWidths from './DynamicColumnSizing';
+import getDynamicColumnWidths, { withHeaderMinWidths } from './DynamicColumnSizing';
 import useColumnVisibility from './useColumnVisibility';
 import gridHeight from './gridHeight';
 import isRowOpenKey from './rowOpenKey';
@@ -45,7 +45,10 @@ const DataGridTable = ({
    initiallyHiddenColumns = [],
    emptyLabel,
    // When given, only these fields are sortable, injected status columns included.
-   sortableFields
+   sortableFields,
+   // Gives every column the width its full header needs; the grid scrolls sideways when they exceed the window.
+   fitHeaders = false,
+   fitSentLockLabels = false
 }) => {
    const navigate = useNavigate();
    const { rows = [], columns = [], totalCount = 0 } = tableData;
@@ -162,13 +165,15 @@ const DataGridTable = ({
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const dynamicColumns = useMemo(() => (rows.length && columns.length ? getDynamicColumnWidths(rows, presentationColumns(columns, rows)) : presentationColumns(columns, rows)), [rows, columns]);
 
-   const shownColumns = withSentLockColumn(dynamicColumns, rows);
-   const finalColumns = sortableFields ? shownColumns.map(c => ({ ...c, sortable: sortableFields.includes(c.field) })) : shownColumns;
+   const shownColumns = withSentLockColumn(dynamicColumns, rows, { fitSentLockLabels });
+   const sizedColumns = fitHeaders ? withHeaderMinWidths(shownColumns) : shownColumns;
+   const finalColumns = sortableFields ? sizedColumns.map(c => ({ ...c, sortable: sortableFields.includes(c.field) })) : sizedColumns;
 
    const { autoHeight, sx } = gridHeight(passedHeight);
 
    return (
-      <Box ref={scrollRef} sx={{ ...sx, width: '100%' }}>
+      // minWidth: 0 lets the grid scroll sideways inside a flex parent instead of stretching it.
+      <Box ref={scrollRef} sx={{ ...sx, width: '100%', minWidth: 0 }}>
          <DataGrid rows={rows} columns={finalColumns} autoHeight={autoHeight} {...columnVisibility} {...gridProps} />
       </Box>
    );

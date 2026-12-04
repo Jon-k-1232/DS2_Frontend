@@ -86,6 +86,7 @@ test('used retainer cannot be deleted: root dependency guidance and draw refusal
  await page.getByRole('button',{name:'Delete retainer',exact:true}).click();
  const response=page.waitForResponse(r=>r.request().method()==='DELETE' && r.url().includes('/retainers/deleteRetainer/'));
  await page.getByRole('dialog').getByRole('button',{name:'Delete retainer',exact:true}).click();
- const refusal=await(await response).json();expect(refusal.status).toBe(500);expect(refusal.message).toMatch(/draw-down entry.*Delete the payment or time\/charge entry/);
+ const refused=await response;expect(refused.status()).toBe(422);
+ const refusal=await refused.json();expect(refusal.message).toMatch(/draw-down entry.*Delete the payment or time\/charge entry/);
  await expect(page.getByRole('alert')).toContainText(refusal.message);expect(financial(c)).toEqual(before);
 });
