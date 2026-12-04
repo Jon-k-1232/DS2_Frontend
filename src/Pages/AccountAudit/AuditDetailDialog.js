@@ -20,7 +20,7 @@ import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import { context } from '../../App';
 import { fetchAccountAuditDetail, openAuditPdf } from '../../Services/ApiCalls/AccountAuditCalls';
 import AuditPrintView from './AuditPrintView';
-import { formatCurrency, severityColor } from './auditFormatters';
+import { codeLabel, formatCurrency, severityColor, severityLabel } from './auditFormatters';
 
 export default function AuditDetailDialog({ auditId, open, onClose }) {
    const { loggedInUser } = useContext(context);
@@ -164,9 +164,9 @@ export default function AuditDetailDialog({ auditId, open, onClose }) {
                         <Stack spacing={1}>
                            {audit.discrepancies.map((d, i) => (
                               <Stack key={i} direction='row' spacing={1} alignItems='flex-start'>
-                                 <Chip size='small' label={(d.severity || 'low').toUpperCase()} color={severityColor(d.severity)} />
+                                 <Chip size='small' label={severityLabel(d.severity)} color={severityColor(d.severity)} />
                                  <Typography variant='body2'>
-                                    <strong>{d.kind.replace(/_/g, ' ')}{d.invoice_number ? ` (${d.invoice_number})` : ''}:</strong>{' '}
+                                    <strong>{codeLabel(d.kind)}{d.invoice_number ? ` (${d.invoice_number})` : ''}:</strong>{' '}
                                     {d.detail}
                                  </Typography>
                               </Stack>

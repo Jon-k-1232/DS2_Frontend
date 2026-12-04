@@ -10,6 +10,7 @@ import getDynamicColumnWidths from './DynamicColumnSizing';
 import useColumnVisibility from './useColumnVisibility';
 import gridHeight from './gridHeight';
 import isRowOpenKey from './rowOpenKey';
+import { DEFAULT_PAGE_SIZE, pageSizeOptionsWith } from './pageSizes';
 
 const DataGridTable = ({
    tableData,
@@ -26,7 +27,7 @@ const DataGridTable = ({
    dialogSize,
    hideGridTools,
    enableColumnsOnClick = [],
-   pageSize = 5,
+   pageSize = DEFAULT_PAGE_SIZE,
    onAnyCellClick,
    initiallyHiddenColumns = []
 }) => {
@@ -92,7 +93,7 @@ const DataGridTable = ({
       },
       // v6 reads the page size from the pagination model; a top-level `pageSize` is ignored.
       initialState: { ...columnVisibility.initialState, pagination: { paginationModel: { pageSize, page: 0 } } },
-      pageSizeOptions: [...new Set([pageSize, 25, 50, 100])].sort((a, b) => a - b),
+      pageSizeOptions: pageSizeOptionsWith(pageSize),
       getRowId: row => row.id,
       getCellClassName: params => (matchingField(enableColumnsOnClick, params.field) || enableSingleRowClick ? 'clickable-column' : '')
    };

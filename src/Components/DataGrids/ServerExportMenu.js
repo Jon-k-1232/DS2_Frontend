@@ -3,15 +3,16 @@ import { MenuItem } from '@mui/material';
 import { GridToolbarExportContainer, gridFilteredSortedRowIdsSelector, useGridApiContext } from '@mui/x-data-grid';
 
 /**
- * The selected rows among those shown, or every shown row when none of them is
- * selected. For grids that keep a selection across server pages: the grid's own
- * default would export nothing from a page without a selected row.
+ * A selection on this server page restricts the export even if a column filter
+ * hides every selected row. Selections on other pages do not restrict this page.
  */
 export const pageRowsToExport = ({ apiRef }) => {
    const shown = gridFilteredSortedRowIdsSelector(apiRef);
    const selected = apiRef.current.getSelectedRows();
-   const chosen = shown.filter(id => selected.has(id));
-   return chosen.length ? chosen : shown;
+   if (selected.size && apiRef.current.getAllRowIds().some(id => selected.has(id))) {
+      return shown.filter(id => selected.has(id));
+   }
+   return shown;
 };
 
 /**

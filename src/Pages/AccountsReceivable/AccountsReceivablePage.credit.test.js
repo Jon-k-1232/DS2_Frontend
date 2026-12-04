@@ -9,7 +9,7 @@ it('uses clear business columns, collapses report history and attaches estimates
  fetchARAging.mockResolvedValue({arAging:{customers:[{customer_id:2,billing_entity_name:'Tax',display_name:'Estimated client',total_outstanding:20,bucket_0_30:20,bucket_unknown:0,reconstructed:true}],pagination:{totalPages:1,totalItems:1}}});
  render(<context.Provider value={{loggedInUser:{accountID:1,userID:1,token:'test'}}}><AccountsReceivablePage/></context.Provider>);
  await screen.findByText('Estimated client');
- expect(screen.getByRole('columnheader',{name:'Our business'})).toBeVisible();
+ expect(screen.getByRole('columnheader',{name:'Billing business'})).toBeVisible();
  expect(screen.getByRole('columnheader',{name:'Client'})).toBeVisible();
  expect(screen.queryByLabelText('Include records saved through')).not.toBeVisible();
  fireEvent.click(screen.getByRole('button',{name:'Advanced: reproduce an earlier report'}));
@@ -23,6 +23,19 @@ it('uses clear business columns, collapses report history and attaches estimates
  const over90Total=totals.querySelector(`td[headers="${over90Header.id}"]`);
  expect(over90Total).toBeVisible();
  expect(over90Total).not.toHaveStyle({color:'rgb(211, 47, 47)'});
+});
+it('page totals also add up unknown age, issued credit and held receipt credit',async()=>{
+ fetchARAging.mockResolvedValue({arAging:{customers:[
+  {customer_id:1,display_name:'First',total_outstanding:10,bucket_0_30:10,bucket_unknown:4,statement_credit:3,unapplied_credit:2},
+  {customer_id:2,display_name:'Second',total_outstanding:20,bucket_0_30:20,bucket_unknown:1.5,statement_credit:7,unapplied_credit:8}
+ ],pagination:{totalPages:1,totalItems:2}}});
+ render(<context.Provider value={{loggedInUser:{accountID:1,userID:1,token:'test'}}}><AccountsReceivablePage/></context.Provider>);
+ await screen.findByText('First');
+ const totals=screen.getByRole('row',{name:/Page totals/});
+ const total=name=>totals.querySelector(`td[headers="${screen.getByRole('columnheader',{name}).id}"]`);
+ expect(total('Unknown age')).toHaveTextContent('$5.50');
+ expect(total('Issued credit')).toHaveTextContent('$10.00');
+ expect(total('Held receipt credit')).toHaveTextContent('$10.00');
 });
 it('shows a signed credit and no payment due, separately from positive obligation buckets',async()=>{
  fetchARAging.mockResolvedValue({status:200,arAging:{customers:[{customer_id:2,display_name:'Credit client',total_outstanding:-25,bucket_0_30:0,statement_credit:25,bucket_31_60:0,bucket_61_90:0,bucket_over_90:0,oldest_days:0}],pagination:{totalPages:1,totalItems:1}}});

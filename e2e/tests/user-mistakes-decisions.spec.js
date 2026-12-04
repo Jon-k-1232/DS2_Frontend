@@ -32,7 +32,7 @@ async function issue(page,c,{sameDay=false,credit=false,double=false}={}) {
   await page.route('**/invoices/createInvoice/9001/90013',async route=>{requests++;await new Promise(r=>setTimeout(r,400));await route.fallback();});
   const response=page.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('/invoices/createInvoice/'));
   const download=page.waitForEvent('download');
-  const confirm=page.getByRole('dialog').getByRole('button',{name:'Finalize',exact:true});
+  const confirm=page.getByRole('dialog').getByRole('button',{name:'Finalize 1 invoice',exact:true});
   if(double) await confirm.dblclick(); else await confirm.click();
   const r=await response,body=await r.json(); expect(r.ok(),JSON.stringify(body)).toBeTruthy();expect(body.status,JSON.stringify(body)).toBe(200);
   rememberObject(c.prefix,body.fileLocation);await saveDownload(await download);

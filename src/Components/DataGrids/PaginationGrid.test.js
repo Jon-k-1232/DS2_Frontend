@@ -50,7 +50,14 @@ describe('PaginationGrid — page size', () => {
       render(<MemoryRouter><PaginationGrid tableData={manyData} useClientPagination pageSize={20} passedHeight={2000} /></MemoryRouter>);
       expect(screen.getByText(/1–20 of 60/)).toBeInTheDocument();
       fireEvent.mouseDown(screen.getByLabelText(/rows per page/i));
-      expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['5', '10', '20', '25', '50', '100']);
+      expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['20', '25', '50', '100']);
+   });
+
+   it('a client grid without a page size starts at the shared default of 25', () => {
+      render(<MemoryRouter><PaginationGrid tableData={manyData} useClientPagination passedHeight={2000} /></MemoryRouter>);
+      expect(screen.getByText(/1–25 of 60/)).toBeInTheDocument();
+      fireEvent.mouseDown(screen.getByLabelText(/rows per page/i));
+      expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['25', '50', '100']);
    });
 
    it('a client grid can advance a page at its page size', () => {

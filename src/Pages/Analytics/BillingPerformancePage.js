@@ -73,7 +73,7 @@ export default function BillingPerformancePage(){
     ]} />
    </SummaryCard>
    <Typography variant='h6'>Business totals</Typography>
-   <Box sx={{height:260}}><ReportGrid rows={data.byEntity} getRowId={r=>r.entity_id} columns={[{field:'name',headerName:'Business',minWidth:250,flex:1},amountColumn('work_entered_value','Work entered'),amountColumn('net_billed','Net billed'),amountColumn('collected','Applied receipts'),amountColumn('margin','Cohort margin'),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
+   <Box sx={{height:260}}><ReportGrid rows={data.byEntity} getRowId={r=>r.entity_id} columns={[{field:'name',headerName:'Billing business',minWidth:250,flex:1},amountColumn('work_entered_value','Work entered'),amountColumn('net_billed','Net billed'),amountColumn('collected','Applied receipts'),amountColumn('margin','Cohort margin'),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
    <Typography>Unattributed legacy work: {formatMoney(data.unattributed_legacy_work.value)} / {formatQuantity(data.unattributed_legacy_work.hours)} hours.</Typography>
    <Typography variant='h6'>Issued cohorts</Typography>
    <Typography variant='body2'>{data.definitions.cohort}</Typography>

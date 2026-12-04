@@ -2,7 +2,7 @@ import { FilterToolbar, PageHeader, StatTile, StatTileGroup, SummaryCard, format
 import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
 import RecurringCharges from '../../RecurringCustomer/RecurringCharges';
 import { recurringCall, recurringError } from '../../../Services/ApiCalls/RecurringCalls';
-import React, { useState, useEffect, useContext, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useContext, useRef, useMemo, useCallback } from 'react';
 import { Divider, Paper, Stack, Typography, TextField, Box, Button, Alert, FormControl, FormHelperText, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import LinearProgress from '@mui/material/LinearProgress';
 import CreateInvoiceGrid from '../InvoiceGrids/CreateInvoiceGrid';
@@ -50,6 +50,9 @@ export default function CreateNewInvoices({ setCustomerData }) {
    // An inactive business takes no new billing; its open drafts can still be
    // reviewed and discarded.
    const [inactive,setInactive]=useState(false);
+   // The selected business's name, so the finalize confirmation says which business it bills for.
+   const [entityName,setEntityName]=useState('');
+   const handleSelectedEntity=useCallback(entity=>setEntityName(entity?.name || ''),[]);
    const [recurring,setRecurring]=useState(null),[preparing,setPreparing]=useState(false),[reloadRevision,setReloadRevision]=useState(0);
    const inFlight=useRef(false);
    const prepareCount=useRef(0);
@@ -70,6 +73,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
    const [submitError, setSubmitError] = useState(null);
    const [isLoading, setIsLoading] = useState(false);
    const [openDialog, setOpenDialog] = useState(false);
+   const [finalizeInvoiceCount, setFinalizeInvoiceCount] = useState(0);
    // Bumped every time a batch actually commits (status 200) — used as the
    // grid's `key` below so it remounts with a clean internal selection
    // instead of the parent's cleared invoicesToCreate silently drifting out
@@ -182,14 +186,14 @@ export default function CreateNewInvoices({ setCustomerData }) {
       setBatchRevision(n => n + 1);
    };
 
-   // The billing day changed under the grid on screen: close any open
+   // The billing day changed under the grid on screen: close any unsubmitted
    // confirmation, drop the selection (typed notes stay) and load the whole
    // grid again. If a billing date already refused in this chain of reloads is
    // refused again, stop retrying and clear the grid; Refresh billing starts
    // over.
    const rejectGrid = job => {
       checksJob.current = null;
-      setOpenDialog(false);
+      if (!inFlight.current) setOpenDialog(false);
       setChecksDialog(false);
       clearGridSelection();
       rejectedKeys.current.add(job.key);
@@ -391,6 +395,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
       }
 
       if (isFinalized) {
+         setFinalizeInvoiceCount(invoicesToCreate.length);
          setOpenDialog(true);
          return;
       }
@@ -477,7 +482,6 @@ export default function CreateNewInvoices({ setCustomerData }) {
       inFlight.current=true;
       setIsLoading(true);
       setSubmitError(null);
-      setOpenDialog(false);
       setChecksDialog(false);
       const forEntity = entityId, through = workThroughDate;
 
@@ -486,7 +490,12 @@ export default function CreateNewInvoices({ setCustomerData }) {
       // because setIsLoading(false) only ran at the very end of the success
       // path. try/finally guarantees it always clears.
       try {
-         const postedItem = await postInvoiceCreation({...selectedRowsToInvoice,invoiceCreationSettings:{...selectedRowsToInvoice.invoiceCreationSettings,entityId:forEntity,workThroughDate:through}}, accountID, userID);
+         let postedItem;
+         try {
+            postedItem = await postInvoiceCreation({...selectedRowsToInvoice,invoiceCreationSettings:{...selectedRowsToInvoice.invoiceCreationSettings,entityId:forEntity,workThroughDate:through}}, accountID, userID);
+         } finally {
+            setOpenDialog(false);
+         }
 
          setPostStatus(postedItem);
 
@@ -577,6 +586,8 @@ export default function CreateNewInvoices({ setCustomerData }) {
    };
 
    const handleCloseDialog = () => setOpenDialog(false);
+   // '2 invoices' / '1 invoice': the confirmation names how many statements it locks.
+   const finalizeCount = `${finalizeInvoiceCount} invoice${finalizeInvoiceCount === 1 ? '' : 's'}`;
 
    // Summary tiles: read-only figures from state already on this page. A figure
    // that is not known shows as a dash, never as zero.
@@ -607,7 +618,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
          <Stack spacing={3}>
             <PageHeader
                title='Create invoices'
-               businessPicker={<EntityPicker allowInactive value={entityId} disabled={isLoading || preparingDrafts || draftsBusy} onChange={(value,entity)=>{entityRef.current=value;setEntityId(value);setInactive(entity?.active===false);setSelectedRowsToInvoice(initialState);setDraftNotice(null);setSubmitError(null);setBatchRevision(n=>n+1);}} />}
+               businessPicker={<EntityPicker allowInactive value={entityId} onSelectedEntity={handleSelectedEntity}disabled={isLoading || preparingDrafts || draftsBusy} onChange={(value,entity)=>{entityRef.current=value;setEntityId(value);setInactive(entity?.active===false);setSelectedRowsToInvoice(initialState);setDraftNotice(null);setSubmitError(null);setBatchRevision(n=>n+1);}} />}
             />
 
             <StatTileGroup>
@@ -775,9 +786,11 @@ export default function CreateNewInvoices({ setCustomerData }) {
                : <CreateInvoiceGrid batchRevision={batchRevision} completedCustomerIds={completedCustomerIds} outstandingBalanceData={outstandingBalanceData || []} gridData={enrichedGrid} entityId={scopedEntity} waitingCustomerIds={waitingCustomerIds} setSelectedRowsToInvoice={handleSelectedRowsChange} />)}
          </Stack>
 
-         <Dialog open={openDialog} onClose={handleCloseDialog} aria-labelledby='confirm-finalize-title'>
+         {/* While the batch is being created, Escape and the backdrop do not close the confirmation. */}
+         <Dialog open={openDialog} onClose={isLoading ? undefined : handleCloseDialog} aria-labelledby='confirm-finalize-title'>
             <DialogTitle id='confirm-finalize-title'>Confirm finalization</DialogTitle>
             <DialogContent>
+               <DialogContentText sx={{ fontWeight: 600 }}>{`You are finalizing ${finalizeCount} for ${entityName || 'the selected business'}.`}</DialogContentText>
                <DialogContentText>
                   {allowSameDayRebill
                      ? "You are finalizing these invoices. Finalize means sent and locked. This carries forward one or more clients' statements already issued today — their earlier statement will be absorbed into this new one instead of staying outstanding on its own. Please confirm."
@@ -797,7 +810,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
                   Cancel
                </Button>
                <Button variant='contained' onClick={submitInvoice} disabled={isLoading}>
-                  Finalize
+                  {`Finalize ${finalizeCount}`}
                </Button>
             </DialogActions>
          </Dialog>

@@ -31,8 +31,8 @@ import { fetchARAging, downloadARAgingCsv } from '../../Services/ApiCalls/Accoun
 import LoadError from '../../Components/LoadError';
 import { BusinessScopePicker, DetailRows, FilterToolbar, PageHeader, SectionSkeleton, StatTile, StatTileGroup, formatMoney } from '../../Components/Design';
 import { formatDate } from '../../Components/Design/gridFormatters';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../Components/DataGrids/pageSizes';
 
-const PAGE_SIZE_OPTIONS = [25, 50, 100, 200];
 const SEARCH_DEBOUNCE_MS = 300;
 
 // Age bucket quick filters — one per column header so the chips and the
@@ -54,7 +54,7 @@ const CLIENT_SORTS = [
 // (field key on the server, header label, alignment).  Every column except
 // the Total-Owed/Last-Payment composite is sortable on the server.
 const COLUMNS = [
-   { field: 'billing_entity_name', label: 'Our business', align: 'left' },
+   { field: 'billing_entity_name', label: 'Billing business', align: 'left' },
    { field: 'display_name', label: 'Client', align: 'left' },
    { field: 'bucket_0_30', label: '0–30 days', align: 'right' },
    { field: 'bucket_31_60', label: '31–60 days', align: 'right' },
@@ -113,7 +113,7 @@ export default function AccountsReceivablePage() {
    const [search, setSearch] = useState('');
    const [searchInput, setSearchInput] = useState('');
    const [page, setPage] = useState(1);
-   const [limit, setLimit] = useState(50);
+   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
    const [filter, setFilter] = useState(null);
    const [sort, setSort] = useState(null);
    const [direction, setDirection] = useState('desc');
@@ -233,14 +233,19 @@ export default function AccountsReceivablePage() {
          bucket_31_60: acc.bucket_31_60 + Number(r.bucket_31_60 || 0),
          bucket_61_90: acc.bucket_61_90 + Number(r.bucket_61_90 || 0),
          bucket_over_90: acc.bucket_over_90 + Number(r.bucket_over_90 || 0),
+         bucket_unknown: acc.bucket_unknown + Number(r.bucket_unknown || 0),
+         statement_credit: acc.statement_credit + Number(r.statement_credit || 0),
+         unapplied_credit: acc.unapplied_credit + Number(r.unapplied_credit || 0),
          total: acc.total + Number(r.total_outstanding || 0)
       }),
-      { bucket_0_30: 0, bucket_31_60: 0, bucket_61_90: 0, bucket_over_90: 0, total: 0 }
+      { bucket_0_30: 0, bucket_31_60: 0, bucket_61_90: 0, bucket_over_90: 0, bucket_unknown: 0, statement_credit: 0, unapplied_credit: 0, total: 0 }
    );
 
    // The tiles add up the loaded rows, so with more pages they cover only the page shown.
    const pageOnly = pagination.totalPages > 1 || pagination.totalItems > rows.length;
    const totalsNote = pageOnly ? 'This page only' : 'All matching balances';
+   // With more pages the titles say so, so a page total is not read as the whole receivable.
+   const tileTitle = (title, pageTitle) => (pageOnly ? pageTitle : title);
    const explainTotal = what =>
       `${what} ${pageOnly ? 'Totals are for the page shown; other pages are not included.' : 'Covers every balance matching the current filters.'}`;
 
@@ -263,15 +268,15 @@ export default function AccountsReceivablePage() {
 
             {!loadError && (loading ? <SectionSkeleton tiles={6} rows={0} label='Loading totals' /> : (
                <StatTileGroup>
-                  <StatTile hero title='Total outstanding' value={formatMoney(pageTotals.total)} note={totalsNote}
+                  <StatTile hero title={tileTitle('Total outstanding', 'Total on this page')} value={formatMoney(pageTotals.total)} note={totalsNote}
                      explanation={explainTotal('Balance / credit amounts added together; credits reduce the total.')} />
-                  <StatTile title='0–30 days' value={formatMoney(pageTotals.bucket_0_30)} note={totalsNote}
+                  <StatTile title={tileTitle('0–30 days', '0–30 days on this page')} value={formatMoney(pageTotals.bucket_0_30)} note={totalsNote}
                      explanation={explainTotal('Amounts aged 0 to 30 days.')} />
-                  <StatTile title='31–60 days' value={formatMoney(pageTotals.bucket_31_60)} note={totalsNote}
+                  <StatTile title={tileTitle('31–60 days', '31–60 days on this page')} value={formatMoney(pageTotals.bucket_31_60)} note={totalsNote}
                      explanation={explainTotal('Amounts aged 31 to 60 days.')} />
-                  <StatTile title='61–90 days' value={formatMoney(pageTotals.bucket_61_90)} note={totalsNote}
+                  <StatTile title={tileTitle('61–90 days', '61–90 days on this page')} value={formatMoney(pageTotals.bucket_61_90)} note={totalsNote}
                      explanation={explainTotal('Amounts aged 61 to 90 days.')} />
-                  <StatTile title='> 90 days' note={totalsNote} explanation={explainTotal('Amounts aged more than 90 days.')}
+                  <StatTile title={tileTitle('> 90 days', '> 90 days on this page')} note={totalsNote} explanation={explainTotal('Amounts aged more than 90 days.')}
                      value={
                         <Box component='span' sx={{ color: pageTotals.bucket_over_90 > 0 ? 'error.main' : 'text.primary' }}>
                            {formatMoney(pageTotals.bucket_over_90)}
@@ -509,9 +514,15 @@ export default function AccountsReceivablePage() {
                            <TableCell headers='ar-col-bucket_over_90' align='right' sx={{ fontVariantNumeric: 'tabular-nums', color: pageTotals.bucket_over_90 > 0 ? 'error.main' : 'text.primary' }}>
                               {formatMoney(pageTotals.bucket_over_90)}
                            </TableCell>
-                           <TableCell />
-                           <TableCell />
-                           <TableCell />
+                           <TableCell headers='ar-col-bucket_unknown' align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                              {formatMoney(pageTotals.bucket_unknown)}
+                           </TableCell>
+                           <TableCell headers='ar-col-statement_credit' align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                              {formatMoney(pageTotals.statement_credit)}
+                           </TableCell>
+                           <TableCell headers='ar-col-unapplied_credit' align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                              {formatMoney(pageTotals.unapplied_credit)}
+                           </TableCell>
                            <TableCell />
                            <TableCell align='right' sx={{ fontVariantNumeric: 'tabular-nums' }}>
                               {formatMoney(pageTotals.total)}

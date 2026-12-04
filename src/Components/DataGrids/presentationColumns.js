@@ -64,7 +64,7 @@ export function formatColumn(column,rows){
 }
 // Grids show business names first and ID columns last. No column is removed:
 // every ID stays available in the Columns menu.
-const labels={display_name:'Display name',customer_name:'Client name',business_name:'Client company',billing_entity_name:'Our business',created_by_user_name:'Created by',user_display_name:'Staff member',actor_name:'Recorded by',
+const labels={display_name:'Display name',customer_name:'Client name',business_name:'Client company',billing_entity_name:'Billing business',created_by_user_name:'Created by',user_display_name:'Staff member',actor_name:'Recorded by',
  // Time and charge rows are work entries on screen; the field keys stay as the API names them.
  transaction_id:'Work entry ID',transaction_date:'Work entry date',transaction_type:'Work entry type',total_transaction:'Work entry total',is_transaction_billable:'Billable',
  // Register status flags: the register already names the record.

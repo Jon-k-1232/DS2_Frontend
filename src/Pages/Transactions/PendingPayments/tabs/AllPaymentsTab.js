@@ -7,6 +7,7 @@ import { DataGrid } from '@mui/x-data-grid';
 import usePendingPaymentList from '../usePendingPaymentList';
 import { getAllPaymentColumns } from '../components/PendingPaymentColumns';
 import PaymentPdfPreview from '../components/PaymentPdfPreview';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../Components/DataGrids/pageSizes';
 
 // The grid's page controls are secondary actions, so show them as outlined Previous/Next buttons.
 export function OutlinedPaginationActions({ count, page, rowsPerPage, onPageChange, getItemAriaLabel, disabled, backIconButtonProps, nextIconButtonProps, className }) {
@@ -20,7 +21,7 @@ export function OutlinedPaginationActions({ count, page, rowsPerPage, onPageChan
 }
 
 export default function AllPaymentsTab() {
-   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 20 });
+   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: DEFAULT_PAGE_SIZE });
    const [viewFileName, setViewFileName] = useState(null);
 
    const {rows,totalCount,loading,error,loadData}=usePendingPaymentList({status: 'all', paginationModel});
@@ -44,7 +45,7 @@ export default function AllPaymentsTab() {
             getRowId={row => row.payment_id}
             paginationModel={paginationModel}
             onPaginationModelChange={setPaginationModel}
-            pageSizeOptions={[10, 20, 50]}
+            pageSizeOptions={PAGE_SIZE_OPTIONS}
             rowCount={totalCount}
             paginationMode='server'
             slotProps={{ pagination: { ActionsComponent: OutlinedPaginationActions } }}

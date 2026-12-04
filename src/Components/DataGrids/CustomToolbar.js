@@ -1,5 +1,5 @@
 import React, { useCallback, useId, useMemo, useState } from 'react';
-import { GridToolbarContainer, GridToolbarExport, GridToolbarFilterButton, GridToolbarColumnsButton, GridToolbarQuickFilter, gridColumnDefinitionsSelector, gridColumnVisibilityModelSelector, useGridApiContext, useGridSelector } from '@mui/x-data-grid';
+import { GridToolbarContainer, GridToolbarExport, GridToolbarFilterButton, GridToolbarColumnsButton, GridToolbarQuickFilter, gridColumnDefinitionsSelector, gridColumnVisibilityModelSelector, gridFilteredSortedRowIdsSelector, gridSortedRowIdsSelector, selectedGridRowsSelector, useGridApiContext, useGridSelector } from '@mui/x-data-grid';
 import { DialogActions, DialogContent, DialogTitle, Dialog, Box, Button } from '@mui/material';
 import DialogFormContext, { useFormActionsRegistry } from '../Dialogs/DialogFormContext';
 
@@ -28,13 +28,29 @@ function ToolbarDialog({ titleId, dialogTitle, dialogSize, open, onClose, childr
    );
 }
 
+// Print temporarily replaces the grid's rows. Keep all loaded selected IDs in sort order
+// so MUI can apply its current filter without dropping selections hidden by that filter.
+const selectedRowsToPrint = ({ apiRef }) => {
+   const selected = apiRef.current.getSelectedRows();
+   return gridSortedRowIdsSelector(apiRef).filter(id => selected.has(id));
+};
+
 function ExportButton({ renderExport, defaultExportIds = [] }) {
    const apiRef = useGridApiContext();
    const columns = useGridSelector(apiRef, gridColumnDefinitionsSelector);
    const visibility = useGridSelector(apiRef, gridColumnVisibilityModelSelector);
+   const selected = useGridSelector(apiRef, selectedGridRowsSelector);
+   const filtered = useGridSelector(apiRef, gridFilteredSortedRowIdsSelector);
    const fields = columns.filter(column => !column.disableExport &&
       (visibility[column.field] !== false || defaultExportIds.includes(column.field))).map(column => column.field);
-   return renderExport ? renderExport(fields) : <GridToolbarExport csvOptions={{ fields }} printOptions={{ fields }} />;
+   // Custom menus choose rows per action, including current-page and all-matching server exports.
+   if (renderExport) return renderExport(fields);
+   const hasSelection = selected.size > 0;
+   return <GridToolbarExport
+      disabled={hasSelection && !filtered.some(id => selected.has(id))}
+      csvOptions={{ fields }}
+      printOptions={{ fields, getRowsToExport: hasSelection ? selectedRowsToPrint : undefined }}
+   />;
 }
 
 // Adds Custom tool bar to Grid. Allows for a plus Icon to be added to the top of the grid. along with the tools, and generalize search.

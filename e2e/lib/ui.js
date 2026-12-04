@@ -180,7 +180,7 @@ async function finalize(page, customer, { duplicate=false, testInfo,entityId,exp
   await page.getByRole('button',{name:'Finalize invoices',exact:true}).click();
   const responsePromise = page.waitForResponse(r => r.url().includes('/invoices/create') && r.request().method() === 'POST');
   const downloadPromise = duplicate ? null : page.waitForEvent('download');
-  await page.getByRole('dialog').getByRole('button',{name:'Finalize',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:/^Finalize \d+ invoices?$/}).click();
   const response = await responsePromise;
   const body = await response.json();
   if (body.fileLocation) rememberObject(customer.prefix,body.fileLocation);

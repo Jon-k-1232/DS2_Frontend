@@ -9,6 +9,7 @@ import { uploadPaymentFile, fetchPaymentFiles, deletePaymentFile } from '../../.
 import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import LoadError from '../../../../Components/LoadError';
 import { dateColumn } from '../../../../Components/Design/gridFormatters';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../Components/DataGrids/pageSizes';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -184,8 +185,8 @@ export default function UploadTab({ onCountsChanged }) {
                   columns={fileColumns}
                   getRowId={row => row.source_file}
                   localeText={{noRowsLabel: 'No uploaded files.', noResultsOverlayLabel: 'No files match these filters.'}}
-                  pageSizeOptions={[10, 20]}
-                  initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
+                  pageSizeOptions={PAGE_SIZE_OPTIONS}
+                  initialState={{ pagination: { paginationModel: { pageSize: DEFAULT_PAGE_SIZE } } }}
                   autoHeight
                   disableRowSelectionOnClick
                />

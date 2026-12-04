@@ -9,6 +9,7 @@ import { getNewPaymentColumns } from '../components/PendingPaymentColumns';
 import ReviewPaymentDialog from '../components/ReviewPaymentDialog';
 import ConfirmDialog from '../../../../Components/Dialogs/ConfirmDialog';
 import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../Components/DataGrids/pageSizes';
 
 const describeImport = payment => {
    const from = payment.customer_name ? ` from ${payment.customer_name}` : '';
@@ -25,7 +26,7 @@ export default function NewPaymentsTab({ customerData, setCustomerData, onCounts
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser;
 
-   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 20 });
+   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: DEFAULT_PAGE_SIZE });
    const [feedback, setFeedback] = useState(null);
    const [selectedPayment, setSelectedPayment] = useState(null);
    const [dialogOpen, setDialogOpen] = useState(false);
@@ -84,7 +85,7 @@ export default function NewPaymentsTab({ customerData, setCustomerData, onCounts
             getRowId={row => row.payment_id}
             paginationModel={paginationModel}
             onPaginationModelChange={setPaginationModel}
-            pageSizeOptions={[10, 20, 50]}
+            pageSizeOptions={PAGE_SIZE_OPTIONS}
             rowCount={totalCount}
             paginationMode='server'
             onRowClick={handleRowClick}

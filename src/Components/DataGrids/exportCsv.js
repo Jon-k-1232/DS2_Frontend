@@ -2,7 +2,7 @@
 // headers and formatted values match "Export this page".
 const cellValue = (column, row, id) => {
    const { field } = column;
-   const raw = column.valueGetter ? column.valueGetter({ row, field, id, value: row[field] }) : row[field];
+   const raw = column.valueGetter ? column.valueGetter({ row, field, id, value: row[field], colDef: column }) : row[field];
    return column.valueFormatter ? column.valueFormatter({ value: raw, field, id }) : raw;
 };
 

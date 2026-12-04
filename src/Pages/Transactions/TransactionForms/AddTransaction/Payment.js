@@ -33,6 +33,8 @@ const initialState = {
    holdAsPrepayment: false,
    captureOverpayment: false
 };
+// A blank form dated today: initialState's date is when this module loaded, which goes stale in a long session.
+const emptyForm = () => ({ ...initialState, selectedDate: dayjs() });
 
 export default function Payment({ customerData, setCustomerData }) {
    const { loggedInUser } = useContext(context);
@@ -40,7 +42,7 @@ export default function Payment({ customerData, setCustomerData }) {
 
    const [postStatus, setPostStatus] = useState(null);
    const [submitting, setSubmitting] = useState(false);
-   const [selectedItems, setSelectedItems] = useState(initialState);
+   const [selectedItems, setSelectedItems] = useState(emptyForm);
    const [invoiceLookup, setInvoiceLookup] = useState(null);
    const [invoiceAttempt, setInvoiceAttempt] = useState(0);
 
@@ -109,7 +111,7 @@ export default function Payment({ customerData, setCustomerData }) {
 
          if (postedItem.status === 200) {
             setTimeout(() => setPostStatus(current => current === postedItem ? null : current), 6000);
-            setSelectedItems(initialState);
+            setSelectedItems(emptyForm());
             setCustomerData({ ...customerData, paymentsList: postedItem.paymentsList, invoicesList: postedItem.invoicesList, accountRetainersList: postedItem.accountRetainersList });
             try {
                window.dispatchEvent(new CustomEvent('payments:updated'));
@@ -178,9 +180,9 @@ export default function Payment({ customerData, setCustomerData }) {
             {overpays && (
                <Stack spacing={1}>
                   <Alert severity={selectedItems.captureOverpayment ? 'info' : 'warning'}>
-                     Amount exceeds the invoice remaining (${selectedRemaining.toFixed(2)}).
+                     {`Amount exceeds the invoice remaining (${formatMoney(selectedRemaining)}).`}
                      {selectedItems.captureOverpayment
-                        ? ` $${(amountEntered - selectedRemaining).toFixed(2)} will be held as a prepayment retainer.`
+                        ? ` ${formatMoney(amountEntered - selectedRemaining)} will be held as a prepayment retainer.`
                         : ' Check the box below to bank the excess, or lower the amount.'}
                   </Alert>
                   <FormControlLabel
@@ -218,6 +220,6 @@ const helpText = [
    `Select the client, then the invoice the payment applies to. The dropdown shows only the client's CURRENT statement — the newest invoice carries the full balance owed (older invoices were rolled into it), so there is normally exactly one to pick.`,
    `If the check references an older invoice number, still select the current invoice — the system applies the money to the current balance and records the referenced invoice number on the payment automatically.`,
    `The invoice number fills in automatically from your selection. Re-type it in the confirmation field to confirm you are applying the payment to the right statement.`,
-   `A payment cannot exceed the remaining balance on the current invoice. If the client paid more than they owe, or has no open invoice, record the funds as a Retainer/Prepayment from the Retainers page and apply it to a future bill.`,
+   `If the client paid more than the current invoice's remaining balance, check "Apply the remaining balance and hold the excess as a prepayment": the invoice is paid in full and the excess is held as a prepayment retainer for a future bill. If the client has no open invoice, check "Hold this payment as a prepayment retainer" instead.`,
    `Optionally select a job to make a job-specific payment — this eases payment tracking per job and improves analytics.`
 ];

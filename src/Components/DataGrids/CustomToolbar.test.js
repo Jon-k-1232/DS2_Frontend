@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { DataGrid } from '@mui/x-data-grid';
 import CustomToolbar from './CustomToolbar';
 import FormActions from '../Design/FormActions';
+import { moneyColumn } from '../Design/gridFormatters';
 
 const renderGrid = component =>
    render(
@@ -98,4 +99,58 @@ it('renders a registered FormActions in DialogActions, outside the scrolling con
 
    fireEvent.click(saveButton);
    expect(save).toHaveBeenCalledTimes(1);
+});
+
+it('exports only visible selected rows, printing currency and downloading the raw amount', async () => {
+   const rows = [
+      { id: 1, name: 'Hidden', amount: 50 },
+      { id: 2, name: 'Match one', amount: '1234.50' },
+      { id: 3, name: 'Match two', amount: 90 }
+   ];
+   const columns = [{ field: 'name', headerName: 'Name' }, moneyColumn({ field: 'amount', headerName: 'Amount' })];
+   const grid = (selection, term) => (
+      <DataGrid autoHeight disableVirtualization checkboxSelection rows={rows} columns={columns}
+         rowSelectionModel={selection} filterModel={{ items: [{ field: 'name', operator: 'contains', value: term }] }}
+         slots={{ toolbar: CustomToolbar }} />
+   );
+   const view = render(grid([1, 2], 'two'));
+   const exportButton = () => screen.getByRole('button', { name: 'Export' });
+   expect(screen.getByText('Match two')).toBeVisible();
+   expect(exportButton()).toBeDisabled();
+   view.rerender(grid([], 'two'));
+   expect(exportButton()).toBeEnabled();
+   view.rerender(grid([1, 2], 'Match'));
+
+   const createUrl = window.URL.createObjectURL;
+   const revokeUrl = window.URL.revokeObjectURL;
+   window.URL.createObjectURL = jest.fn(() => 'blob:export');
+   window.URL.revokeObjectURL = jest.fn();
+   const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+   const remove = document.body.removeChild.bind(document.body);
+   const printed = [];
+   const removeSpy = jest.spyOn(document.body, 'removeChild').mockImplementation(node => {
+      if (node.tagName === 'IFRAME') {
+         printed.push(within(node.contentDocument.body).queryAllByRole('cell').map(cell => cell.textContent));
+      }
+      return remove(node);
+   });
+   try {
+      fireEvent.click(exportButton());
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Download as CSV' }));
+      const csv = await new Promise(resolve => {
+         const reader = new FileReader();
+         reader.onload = () => resolve(reader.result);
+         reader.readAsText(window.URL.createObjectURL.mock.calls[0][0]);
+      });
+      expect(csv.split('\r\n')).toEqual(['Name,Amount', 'Match one,1234.50']);
+
+      fireEvent.click(exportButton());
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Print' }));
+      await waitFor(() => expect(printed).toEqual([['Match one', '$1,234.50']]));
+   } finally {
+      removeSpy.mockRestore();
+      click.mockRestore();
+      window.URL.createObjectURL = createUrl;
+      window.URL.revokeObjectURL = revokeUrl;
+   }
 });

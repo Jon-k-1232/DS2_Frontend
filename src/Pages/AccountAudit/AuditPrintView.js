@@ -1,5 +1,5 @@
 import { Box, Typography, Stack, Divider } from '@mui/material';
-import { formatCurrency, fmtDateTime } from './auditFormatters';
+import { codeLabel, formatCurrency, fmtDateTime, severityLabel } from './auditFormatters';
 import { formatDate, recordDate } from '../../Components/Design/gridFormatters';
 
 const SectionHeader = ({ children }) => (
@@ -183,7 +183,7 @@ export default function AuditPrintView({ audit }) {
             discrepancies.map((d, i) => (
                <Box key={i} sx={{ borderLeft: `4px solid ${severityColor(d.severity)}`, pl: 1.5, mb: 1.5 }}>
                   <Typography variant='body2' sx={{ fontWeight: 700, color: severityColor(d.severity) }}>
-                     [{(d.severity || 'low').toUpperCase()}] {d.kind.replace(/_/g, ' ')}
+                     [{severityLabel(d.severity)}] {codeLabel(d.kind)}
                      {d.invoice_number ? ` — ${d.invoice_number}` : ''}
                      {typeof d.diff_amount === 'number' ? ` (${formatCurrency(d.diff_amount)})` : ''}
                   </Typography>
@@ -208,7 +208,7 @@ export default function AuditPrintView({ audit }) {
                {ledger.map((e, i) => (
                   <tr key={`${e.type}-${e.reference_id}-${i}`}>
                      <td>{formatDate(e.date, { field: 'date' })}</td>
-                     <td>{e.type.replace(/_/g, ' ')}</td>
+                     <td>{codeLabel(e.type)}</td>
                      <td>{e.description}</td>
                      <td align='right'>{e.charge ? formatCurrency(e.charge) : ''}</td>
                      <td align='right'>{e.credit ? formatCurrency(e.credit) : ''}</td>

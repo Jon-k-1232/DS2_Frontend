@@ -11,6 +11,7 @@ import ProcessedPaymentsTab from './tabs/ProcessedPaymentsTab';
 import AllPaymentsTab from './tabs/AllPaymentsTab';
 import {getNewPaymentColumns, getProcessedPaymentColumns, getAllPaymentColumns} from './components/PendingPaymentColumns';
 import {fetchPendingPayments, fetchPendingPaymentCounts} from '../../../Services/ApiCalls/PendingPaymentsCalls';
+import {DEFAULT_PAGE_SIZE} from '../../../Components/DataGrids/pageSizes';
 
 jest.mock('../../../App',()=>({context:require('react').createContext({})}));
 jest.mock('../../../Services/ApiCalls/PendingPaymentsCalls',()=>({fetchPendingPayments:jest.fn(),fetchPendingPaymentCounts:jest.fn(),softDeletePendingPayment:jest.fn()}));
@@ -59,7 +60,8 @@ test('an older processed-month response cannot replace the newly selected month'
  expect(screen.getByText('Latest payer')).toBeVisible();
 });
 test('loading page two preserves the selected page instead of resetting to page one',async()=>{
- const first={payments:Array.from({length:20},(_,i)=>({payment_id:i+1,customer_name:'First payer '+i})),pagination:{totalItems:21}};
+ // A full first page at the shared default size, and one more payment on page two.
+ const first={payments:Array.from({length:DEFAULT_PAGE_SIZE},(_,i)=>({payment_id:i+1,customer_name:'First payer '+i})),pagination:{totalItems:DEFAULT_PAGE_SIZE+1}};
  let finishSecond;
  fetchPendingPayments.mockResolvedValue(first).mockResolvedValueOnce(first).mockImplementationOnce(()=>new Promise(resolve=>{finishSecond=resolve;}));
  mount(AllPaymentsTab);expect(await screen.findByText('First payer 0')).toBeVisible();
@@ -67,7 +69,7 @@ test('loading page two preserves the selected page instead of resetting to page 
  await waitFor(()=>expect(fetchPendingPayments).toHaveBeenCalledTimes(2));
  expect(screen.getByRole('progressbar',{name:'Refreshing payments'})).toBeVisible();
  expect(screen.getByText('First payer 0')).toBeVisible();
- await act(async()=>finishSecond({payments:[{payment_id:21,customer_name:'Second page payer'}],pagination:{totalItems:21}}));
+ await act(async()=>finishSecond({payments:[{payment_id:DEFAULT_PAGE_SIZE+1,customer_name:'Second page payer'}],pagination:{totalItems:DEFAULT_PAGE_SIZE+1}}));
  expect(await screen.findByText('Second page payer')).toBeVisible();
  expect(screen.queryByText('First payer 0')).not.toBeInTheDocument();
  expect(fetchPendingPayments).toHaveBeenLastCalledWith(9001,90013,'local',expect.objectContaining({page:2}));

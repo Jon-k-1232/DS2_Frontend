@@ -332,7 +332,7 @@ export default function AiMonitoringPage() {
                      <Table size='small' aria-label='AI accuracy by business'>
                         <TableHead>
                            <TableRow>
-                              {['Business', 'Processed', 'Auto-post rate', 'Correction rate', 'Judge disagreement', ...PROVIDER_FIGURES.map(([label]) => label)].map(h => <TableCell key={h}>{h}</TableCell>)}
+                              {['Billing business', 'Processed', 'Auto-post rate', 'Correction rate', 'Judge disagreement', ...PROVIDER_FIGURES.map(([label]) => label)].map(h => <TableCell key={h}>{h}</TableCell>)}
                            </TableRow>
                         </TableHead>
                         <TableBody>

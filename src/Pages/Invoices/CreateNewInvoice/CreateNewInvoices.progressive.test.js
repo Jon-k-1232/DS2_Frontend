@@ -369,8 +369,31 @@ test('the billing date code on any other status only marks the batch unavailable
    expect(gridCalls()).toHaveLength(1);
 });
 
+test('a billing date change keeps an already submitted finalization open until its request settles', async () => {
+   const check = deferred();
+   const submission = deferred();
+   grids.push(gridResponse(), gridResponse([]));
+   checks.push(() => check.promise);
+   postInvoiceCreation.mockReturnValueOnce(submission.promise);
+   await mount();
+   selectRow(/Fresh/);
+   fireEvent.click(screen.getByLabelText('Create CSV only'));
+   fireEvent.click(screen.getByLabelText('Lock and finalize selected invoices'));
+   fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Finalize 1 invoice' }));
+
+   jest.useFakeTimers();
+   await act(async () => check.reject(httpError(409, 'BILLING_DATE_CHANGED')));
+   act(() => { jest.advanceTimersByTime(1000); });
+   expect(screen.getByRole('button', { name: 'Finalize 1 invoice' })).toBeDisabled();
+   await act(async () => submission.resolve({ status: 409, message: 'Review the updated balances.' }));
+   act(() => { jest.advanceTimersByTime(1000); });
+   expect(screen.queryByRole('dialog')).toBeNull();
+   expect(screen.getByText('Review the updated balances.')).toBeVisible();
+});
+
 test.each([
-   ['finalization', 'Finalize invoices', 'Finalize', () => {
+   ['finalization', 'Finalize invoices', 'Finalize 1 invoice', () => {
       selectRow(/Fresh/);
       fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
       fireEvent.click(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' }));

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { DataGrid, useGridApiContext } from '@mui/x-data-grid';
-import ServerExportMenu from './ServerExportMenu';
+import ServerExportMenu, { pageRowsToExport } from './ServerExportMenu';
 
 // The real grid API, so spying fails if the grid has no such method.
 let apiRef;
@@ -10,6 +10,19 @@ function Toolbar({ getRowsToExport, fields }) {
 }
 
 const chooseRows = () => [1];
+
+test.each([
+   ['no selection', [], [2, 3]],
+   ['only another page selected', [4], [2, 3]],
+   ['all local selections filtered out', [1, 4], []],
+   ['some local selections visible', [1, 3, 4], [3]]
+])('chooses rows for page export and print with %s', (_, selection, expected) => {
+   render(<DataGrid autoHeight rows={[{ id: 1, name: 'Hidden' }, { id: 2, name: 'Shown' }, { id: 3, name: 'Shown' }]}
+      columns={[{ field: 'name' }]} checkboxSelection keepNonExistentRowsSelected rowSelectionModel={selection}
+      filterModel={{ items: [{ field: 'name', operator: 'equals', value: 'Shown' }] }}
+      slots={{ toolbar: Toolbar }} />);
+   expect(pageRowsToExport({ apiRef })).toEqual(expected);
+});
 
 test.each([
    ['without a row chooser', undefined],

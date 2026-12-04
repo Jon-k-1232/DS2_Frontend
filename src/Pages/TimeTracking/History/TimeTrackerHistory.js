@@ -6,6 +6,7 @@ import { context } from '../../../App';
 import { downloadTimeTrackerHistoryFile, fetchTimeTrackerHistory } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import LoadError from '../../../Components/LoadError';
 import { PageHeader, dateColumn } from '../../../Components/Design';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../Components/DataGrids/pageSizes';
 
 const formatFileSize = size => {
    if (!size || Number.isNaN(size)) return '—';
@@ -142,9 +143,9 @@ const TimeTrackerHistory = ({ setPageTitle }) => {
                   columns={columns}
                   disableRowSelectionOnClick
                   loading={loading}
-                  pageSizeOptions={[5, 10, 25]}
+                  pageSizeOptions={PAGE_SIZE_OPTIONS}
                   initialState={{
-                     pagination: { paginationModel: { pageSize: 10, page: 0 } }
+                     pagination: { paginationModel: { pageSize: DEFAULT_PAGE_SIZE, page: 0 } }
                   }}
                />
             )}

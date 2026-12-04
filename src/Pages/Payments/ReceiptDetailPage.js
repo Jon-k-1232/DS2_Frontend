@@ -116,7 +116,7 @@ export default function ReceiptDetailPage({customerData}){
  </>}
    <Typography component='h2' variant='h6'>Remaining receipt credit</Typography>
    {data.credits?.length?<TableContainer><Table size='small' aria-label='Remaining receipt credit'>
-    <TableHead><TableRow><TableCell>Business</TableCell><TableCell align='right'>Remaining credit</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
+    <TableHead><TableRow><TableCell>Billing business</TableCell><TableCell align='right'>Remaining credit</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
     <TableBody>{data.credits.map(c=><TableRow key={c.credit_id}>
      <TableCell>{c.business || 'Business name unavailable'}</TableCell><TableCell align='right'>{formatMoney(Number(c.availableCents || 0)/100)}</TableCell>
      <TableCell>{c.receiptBlocked?'Blocked by receipt exception':'Available'}</TableCell>

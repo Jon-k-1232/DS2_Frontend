@@ -35,6 +35,8 @@ const initialState = {
    costChangeReason: '',
    timesheetEntryID: null
 };
+// A blank form dated today: initialState's date is when this module loaded, which goes stale in a long session.
+const emptyForm = () => ({ ...initialState, selectedDate: dayjs() });
 
 export default function Time({
    customerData,
@@ -53,7 +55,7 @@ export default function Time({
 
    const [postStatus, setPostStatus] = useState(null);
    const { submitting, submit } = useFinancialSubmit(setPostStatus);
-   const [selectedItems, setSelectedItems] = useState(initialState);
+   const [selectedItems, setSelectedItems] = useState(emptyForm);
    // The last saved line that a billing rule kept unbilled (Bill anyway acts on it).
    const [blocked, setBlocked] = useState(null);
    // The transaction_id the notice currently shows, updated synchronously so a
@@ -89,7 +91,7 @@ export default function Time({
 
    useEffect(() => {
       // Only run once on mount
-      const newState = populateState(passedTransactionData, customerData, initialState);
+      const newState = populateState(passedTransactionData, customerData, emptyForm());
       setSelectedItems(newState);
       // eslint-disable-next-line
    }, []);
@@ -114,7 +116,7 @@ export default function Time({
 
          if (postedItem.status === 200) {
             showBlocked(blockedFromResponse(postedItem, dataToPost));
-            setSelectedItems(initialState);
+            setSelectedItems(emptyForm());
             // Only the lists the response returned, applied to the CURRENT
             // workspace: an update that landed while the POST was pending survives.
             setCustomerData(responseListsUpdate(postedItem));

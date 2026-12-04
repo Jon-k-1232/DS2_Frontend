@@ -128,7 +128,7 @@ test('finalizing after a rough draft still clears the selection, notes and optio
    fireEvent.click(option('Create rough draft PDFs'));
    fireEvent.click(option('Lock and finalize selected invoices'));
    fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalize' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Finalize \d+ invoices?$/ })));
    await waitFor(() => expect(screen.queryByText('Confirm finalization')).toBeNull(), { timeout: 5000 });
 
    expect(postInvoiceCreation.mock.calls[1][0].invoiceCreationSettings.isFinalized).toBe(true);

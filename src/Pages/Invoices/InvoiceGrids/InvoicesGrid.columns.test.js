@@ -64,7 +64,7 @@ test('the default CSV keeps invoice IDs and the column picker can add another ID
    fireEvent.click(await screen.findByRole('menuitem', { name: 'Download as CSV' }));
    await waitFor(() => expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1));
    expect((await readBlob(window.URL.createObjectURL.mock.calls[0][0])).trim()).toBe(
-      'Invoice number,Client name,Our business,Client invoice ID,Parent invoice ID\r\nINV-7001,Named client,Named business,7001,'
+      'Invoice number,Client name,Billing business,Client invoice ID,Parent invoice ID\r\nINV-7001,Named client,Named business,7001,'
    );
    window.URL.createObjectURL.mockClear();
    expect(screen.queryByRole('columnheader', { name: 'Billing business ID' })).not.toBeInTheDocument();

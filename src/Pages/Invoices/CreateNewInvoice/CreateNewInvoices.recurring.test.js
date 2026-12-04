@@ -64,7 +64,7 @@ test('a fee generated during finalize requires a fresh review, preserving the re
    submitFinalize();
    const dialog=await screen.findByRole('dialog',{name:'Confirm finalization'});
    expect(postInvoiceCreation).not.toHaveBeenCalled();
-   await act(async()=>fireEvent.click(within(dialog).getByRole('button',{name:'Finalize'})));
+   await act(async()=>fireEvent.click(within(dialog).getByRole('button',{name:/^Finalize \d+ invoices?$/})));
    expect(await screen.findByText('Due recurring fees were prepared. Refresh Create Invoice and review the amounts.')).toBeVisible();
    expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
    expect(postInvoiceCreation.mock.calls[0][0].invoicesToCreate).toEqual([expect.objectContaining({customer_id:7})]);

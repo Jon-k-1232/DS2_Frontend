@@ -3,6 +3,7 @@ import axios from 'axios';
 import AccountsReceivablePage from './AccountsReceivablePage';
 import { context } from '../../App';
 import { fetchARAging, downloadARAgingCsv } from '../../Services/ApiCalls/AccountsReceivableCalls';
+import { DEFAULT_PAGE_SIZE } from '../../Components/DataGrids/pageSizes';
 
 jest.mock('axios');
 jest.mock('../../App', () => ({ context: require('react').createContext({}) }));
@@ -42,12 +43,13 @@ test('titles the page and shows the page totals and client count as tiles', asyn
 
    expect(screen.getByRole('heading', { level: 1, name: 'Accounts receivable' })).toBeVisible();
    for (const [name, value] of [
-      ['Total outstanding', '$1,814.85'], ['0–30 days', '$1,234.75'], ['31–60 days', '$200.00'],
-      ['61–90 days', '$300.00'], ['> 90 days', '$75.10'], ['Clients with balance', '120']
+      ['Total on this page', '$1,814.85'], ['0–30 days on this page', '$1,234.75'], ['31–60 days on this page', '$200.00'],
+      ['61–90 days on this page', '$300.00'], ['> 90 days on this page', '$75.10'], ['Clients with balance', '120']
    ]) expect(within(tile(name)).getByText(value)).toBeVisible();
-   expect(within(tile('> 90 days')).getByText('$75.10')).toHaveStyle({ color: 'rgb(211, 47, 47)' });
-   expect(tile('Total outstanding')).toHaveTextContent('This page only');
-   fireEvent.mouseOver(tile('Total outstanding'));
+   expect(within(tile('> 90 days on this page')).getByText('$75.10')).toHaveStyle({ color: 'rgb(211, 47, 47)' });
+   expect(tile('Total on this page')).toHaveTextContent('This page only');
+   expect(screen.queryByRole('group', { name: 'Total outstanding' })).not.toBeInTheDocument();
+   fireEvent.mouseOver(tile('Total on this page'));
    expect(await screen.findByRole('tooltip')).toHaveTextContent('Totals are for the page shown; other pages are not included.');
 });
 
@@ -55,7 +57,14 @@ test('does not call the totals page totals when every balance is on one page', a
    await mount({ totalPages: 1, totalItems: 2 });
 
    expect(tile('Total outstanding')).toHaveTextContent('All matching balances');
+   expect(tile('0–30 days')).toHaveTextContent('All matching balances');
    expect(screen.queryByText('This page only')).not.toBeInTheDocument();
+   expect(screen.queryByRole('group', { name: 'Total on this page' })).not.toBeInTheDocument();
+});
+
+test('asks for the shared default page size first', async () => {
+   await mount();
+   expect(lastFilters()).toEqual(expect.objectContaining({ page: 1, limit: DEFAULT_PAGE_SIZE }));
 });
 
 test('shows no totals while loading or after a failed read', async () => {
@@ -125,7 +134,7 @@ test('explains a balance with the sum of its age buckets', async () => {
 
 test('hides the business column only while a single business is selected', async () => {
    await mount();
-   expect(screen.getByRole('columnheader', { name: 'Our business' })).toBeVisible();
+   expect(screen.getByRole('columnheader', { name: 'Billing business' })).toBeVisible();
    expect(screen.getByText('Page totals')).toHaveAttribute('colspan', '2');
 
    await screen.findByRole('option', { name: 'Fixture Tax' });
@@ -133,7 +142,7 @@ test('hides the business column only while a single business is selected', async
    await waitFor(() => expect(lastFilters().entityId).toBe(900101));
    await screen.findByText('Row one');
 
-   expect(screen.queryByRole('columnheader', { name: 'Our business' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('columnheader', { name: 'Billing business' })).not.toBeInTheDocument();
    expect(within(row()).queryByText('Fixture Tax')).not.toBeInTheDocument();
    expect(row().cells).toHaveLength(12);
    expect(cell('0–30 days')).toHaveTextContent('$1,000.50');
@@ -141,7 +150,7 @@ test('hides the business column only while a single business is selected', async
 
    fireEvent.change(screen.getByLabelText('Billing business'), { target: { value: '' } });
    await screen.findByText('Row one');
-   expect(screen.getByRole('columnheader', { name: 'Our business' })).toBeVisible();
+   expect(screen.getByRole('columnheader', { name: 'Billing business' })).toBeVisible();
 });
 
 test('searches once after typing pauses, from the first page, and leaves later page changes alone', async () => {

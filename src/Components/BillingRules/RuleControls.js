@@ -201,7 +201,7 @@ export const billableColumn = ({ rules, kind, idField, labelField, onRequest }) 
 
 export const categoryBusinessColumn = ({ rules, idField, labelField, onRequest }) => ({
    field: 'category_business',
-   headerName: 'Business',
+   headerName: 'Billing business',
    minWidth: 240,
    sortable: false,
    filterable: false,

@@ -6,7 +6,9 @@ import RecurringCharges from './RecurringCharges';
 import { recurringCall } from '../../Services/ApiCalls/RecurringCalls';
 import { hasRecurringCoverage } from '../Transactions/TransactionForms/AddTransaction/FormSubComponents/SharedTransactionsFunctions';
 jest.mock('../../App',()=>({context:require('react').createContext({})}));
-jest.mock('../../Components/DataGrids/PaginationGrid',()=>props=><div role='grid'>{props.tableData.rows.map(r=><div key={r.recurring_customer_id}>{props.tableData.columns.filter(c => c.renderCell || c.valueFormatter).map(c => <span key={c.field}>{c.renderCell ? c.renderCell({ row: r, value: r[c.field], tabIndex: 0 }) : c.valueFormatter({ value: r[c.field] })}</span>)}</div>)}</div>);
+// The columns the plan list hands its grid, for checking the headers the real grid would show.
+let mockGridColumns=[];
+jest.mock('../../Components/DataGrids/PaginationGrid',()=>props=>(mockGridColumns=props.tableData.columns)&&<div role='grid'>{props.tableData.rows.map(r=><div key={r.recurring_customer_id}>{props.tableData.columns.filter(c => c.renderCell || c.valueFormatter).map(c => <span key={c.field}>{c.renderCell ? c.renderCell({ row: r, value: r[c.field], tabIndex: 0 }) : c.valueFormatter({ value: r[c.field] })}</span>)}</div>)}</div>);
 const clients={customersList:{activeCustomerData:{activeCustomers:[{customer_id:7,display_name:'Test Client'},{customer_id:8,display_name:'Second Client'}]}}};
 const row={occurrence_id:9,plan_id:1,period_start:'2026-01-01',period_end:'2026-01-31',due_date:'2026-01-01',state:'generated',snapshot_amount:'125.00',snapshot_description:'Monthly service',amount:'125.00',version:1,billing_entity_id:900101};
 const plan={recurring_customer_id:1,customer_id:7,billing_entity_id:900101,description:'Monthly service',business:'Fixture Tax',display_name:'Test Client',subscription_frequency:'monthly',bill_on_date:1,recurring_bill_amount:'125.00',start_date:'2026-01-01',end_date:null,is_recurring_customer_active:true,version:1,review_status:'ready',occurrences:[row],pending:[],excludedPeriods:[],remaining:0};
@@ -49,6 +51,16 @@ test('plan status and frequency choices read in words while their stored values 
  const frequency=within(screen.getByLabelText('Frequency'));
  expect(frequency.getAllByRole('option').map(o=>o.textContent)).toEqual(['Monthly','Quarterly','Semiannual','Annual']);
  expect(frequency.getAllByRole('option').map(o=>o.value)).toEqual(['monthly','quarterly','semiannual','annual']);
+});
+test('the issuing business column is headed Billing business, apart from the client', async () => {
+ mount();
+ await screen.findByRole('link', { name: 'Test Client' });
+ const header = field => mockGridColumns.find(c => c.field === field)?.headerName;
+ // billing_entity_id 900101 is Fixture Tax, our business that bills the plan; Test Client is the client billed.
+ expect(header('business')).toBe('Billing business');
+ expect(plan.business).toBe('Fixture Tax');
+ expect(header('display_name')).toBe('Client');
+ expect(mockGridColumns.map(c => c.headerName)).not.toContain('Business');
 });
 test('the client opens statements and Open still opens the plan', async () => {
  mount();

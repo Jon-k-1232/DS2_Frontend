@@ -35,6 +35,7 @@ import { fetchAuditableCustomers, runAccountAudits, pollAuditJob } from '../../S
 import AuditDetailDialog from './AuditDetailDialog';
 import { fmtDateTime, formatCurrency } from './auditFormatters';
 import LoadError from '../../Components/LoadError';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../Components/DataGrids/pageSizes';
 
 const FILTER_OPTIONS = [
    { value: null, label: 'All' },
@@ -53,8 +54,6 @@ const SORTABLE_COLUMNS = {
    last_app_invoice_total: 'App balance',
    last_balance_difference: 'Difference'
 };
-
-const PAGE_SIZE_OPTIONS = [25, 50, 100, 200];
 
 // The client's "Explain this account" tab, in the business chosen here (none = all businesses).
 export const explainPath = (customerId, entityId) => `/clients/${customerId}/explain${entityId ? `?entityId=${entityId}` : ''}`;
@@ -93,7 +92,7 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
    const [search, setSearch] = useState(initial.search);
    const [searchInput, setSearchInput] = useState(initial.search);
    const [page, setPage] = useState(1);
-   const [limit, setLimit] = useState(25);
+   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
    const [filter, setFilter] = useState(null);
    const [sort, setSort] = useState(null);
    const [direction, setDirection] = useState('asc');
@@ -405,7 +404,13 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
             {loadError && <LoadError message={loadError} onRetry={load} />}
 
             {loading && (hasLoaded ? <LinearProgress aria-label='Refreshing clients' /> : <SectionSkeleton label='Loading clients' />)}
-            {!loadError && !loading && !rows.length && <EmptyState title='No clients match.' />}
+            {!loadError && !loading && !rows.length && (hideZeroAppBalance ? (
+               // The toggle may be what hides every client, so the empty state says so and offers to turn it off.
+               <Stack alignItems='center'>
+                  <EmptyState title='No clients match.' hint='Clients with a $0 app balance are hidden.' />
+                  <Button size='small' variant='outlined' disabled={running} onClick={toggleHideZero}>Show $0 balances</Button>
+               </Stack>
+            ) : <EmptyState title='No clients match.' />)}
             {!loadError && rows.length > 0 && (<>
             <Paper variant='outlined' sx={{ maxHeight: '70vh', overflow: 'auto' }}>
                <Table size='small' stickyHeader>
@@ -579,8 +584,12 @@ function AccountAuditView({ setPageTitle, initial = { search: '', entityId: null
 
          <Snackbar
             open={!!runResults}
-            autoHideDuration={8000}
-            onClose={() => setRunResults(null)}
+            // A result that did not complete needs reading, so the message then stays until it is closed.
+            autoHideDuration={runResults?.some(r => r.status !== 'completed') ? null : 8000}
+            onClose={(_event, reason) => {
+               if (reason === 'clickaway' && runResults?.some(r => r.status !== 'completed')) return;
+               setRunResults(null);
+            }}
             anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
          >
             <Alert

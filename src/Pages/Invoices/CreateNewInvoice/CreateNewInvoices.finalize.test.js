@@ -69,7 +69,7 @@ const mountFinalizeAndConfirm = async setCustomerData => {
    fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
    fireEvent.click(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' }));
    fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalize' })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalize 1 invoice' })));
 };
 
 describe('CreateNewInvoices — finalize confirmation path against the real grid, FetchCalls, and balance envelope', () => {
@@ -234,7 +234,7 @@ test('a partial skip clears the selection but retains the skipped customer\'s no
    fireEvent.click(screen.getByLabelText('Create CSV only'));
    fireEvent.click(screen.getByLabelText('Lock and finalize selected invoices'));
    fireEvent.click(button('Finalize invoices'));
-   await act(async () => fireEvent.click(button('Finalize')));
+   await act(async () => fireEvent.click(button('Finalize 2 invoices')));
 
    // Both customers were submitted, Acme with its note and write-off flag.
    const sent = postInvoiceCreation.mock.calls[0][0].invoicesToCreate.find(r => r.customer_id === 20);

@@ -47,13 +47,13 @@ test.each([['processed',ProcessedPaymentsTab],['all',AllPaymentsTab]])('%s payme
  expect(next).toBeEnabled();
 
  fireEvent.click(next);
- await waitFor(()=>expect(fetchPendingPayments).toHaveBeenLastCalledWith(9001,90013,'local',expect.objectContaining({page:2,limit:20,status})));
+ await waitFor(()=>expect(fetchPendingPayments).toHaveBeenLastCalledWith(9001,90013,'local',expect.objectContaining({page:2,limit:25,status})));
  expect(await screen.findByText('Sample payer')).toBeVisible();
  await waitFor(()=>expect(screen.getByRole('button',{name:'Go to next page'})).toBeDisabled());
  expect(screen.getByRole('button',{name:'Go to previous page'})).toBeEnabled();
 
  fireEvent.click(screen.getByRole('button',{name:'Go to previous page'}));
- await waitFor(()=>expect(fetchPendingPayments).toHaveBeenLastCalledWith(9001,90013,'local',expect.objectContaining({page:1,limit:20,status})));
+ await waitFor(()=>expect(fetchPendingPayments).toHaveBeenLastCalledWith(9001,90013,'local',expect.objectContaining({page:1,limit:25,status})));
  await waitFor(()=>expect(screen.getByRole('button',{name:'Go to previous page'})).toBeDisabled());
  expect(screen.getByRole('button',{name:'Go to next page'})).toBeEnabled();
 });

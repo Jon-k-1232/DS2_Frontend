@@ -13,7 +13,7 @@ const headers=()=>screen.getAllByRole('columnheader').map(h=>h.textContent);
 test('presentation keeps every column, puts names before IDs and keeps the header labels',()=>{
  const shown=presentationColumns(columns);
  expect(shown.map(c=>c.field)).toEqual(['invoice_number','display_name','billing_entity_name','created_by_user_name','id','customer_id','billing_entity_id','created_by_user_id']);
- expect(shown.map(c=>c.headerName)).toEqual(['Invoice number','Display name','Our business','Created by','ID','Client ID','Billing business ID','Created by user ID']);
+ expect(shown.map(c=>c.headerName)).toEqual(['Invoice number','Display name','Billing business','Created by','ID','Client ID','Billing business ID','Created by user ID']);
  expect(columns[0].field).toBe('id');
 });
 test('bare and suffixed ID fields are internal, document numbers are visible',()=>{
@@ -35,7 +35,7 @@ for(const [name,Grid] of [['simple',DataGrid],['paginated',PaginationGrid]]){
  test(`${name} grid shows names and the invoice number after loading, with all IDs hidden`,async()=>{
   mount();
   expect(await screen.findByText('INV-9')).toBeVisible();
-  expect(headers()).toEqual(['Invoice number','Display name','Our business','Created by']);
+  expect(headers()).toEqual(['Invoice number','Display name','Billing business','Created by']);
   expect(screen.getByText('Named client')).toBeVisible();
   expect(screen.getByText('Named staff')).toBeVisible();
   expect(screen.queryByText('33')).not.toBeInTheDocument();
@@ -98,7 +98,7 @@ test.each([
    fireEvent.click(screen.getByRole('button',{name:'Export'}));
    fireEvent.click(await screen.findByRole('menuitem',{name:'Print'}));
    await waitFor(()=>expect(printed[i]).toEqual([
-    'Invoice number','Display name','Our business','Created by','Client ID',
+    'Invoice number','Display name','Billing business','Created by','Client ID',
     'INV-9','Named client','Named business','Named staff','33'
    ]));
    await waitFor(()=>expect(headers()).not.toContain('Client ID'));

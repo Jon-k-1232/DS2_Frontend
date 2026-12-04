@@ -10,6 +10,7 @@ import { downloadCustomerStatement } from '../../../Services/ApiCalls/AnalyticsC
 import { putEditCustomer } from '../../../Services/ApiCalls/PutCalls';
 import { receiptCall } from '../../../Services/ApiCalls/ReceiptCalls';
 import { recurringCall } from '../../../Services/ApiCalls/RecurringCalls';
+import { DEFAULT_PAGE_SIZE } from '../../../Components/DataGrids/pageSizes';
 
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({ fetchCustomerProfileInformation: jest.fn() }));
@@ -291,12 +292,12 @@ test('retainer events and the credits link follow the selected business', async 
 test('the receipt list requests the selected business, and offers no Receive payment', async () => {
    renderProfile('/clients/7/receipts?entityId=2');
    await screen.findByText('$200.00');
-   await waitFor(() => expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=2&customerId=7'));
+   await waitFor(() => expect(receiptCall).toHaveBeenLastCalledWith(`/receipts?page=1&limit=${DEFAULT_PAGE_SIZE}&entityId=2&customerId=7`));
 
    await choose(3);
 
    await screen.findByText('$300.00');
-   await waitFor(() => expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=3&customerId=7'));
+   await waitFor(() => expect(receiptCall).toHaveBeenLastCalledWith(`/receipts?page=1&limit=${DEFAULT_PAGE_SIZE}&entityId=3&customerId=7`));
    expect(await screen.findByText('No receipts match this business.')).toBeInTheDocument();
    expect(screen.queryByRole('link', { name: 'Receive payment' })).not.toBeInTheDocument();
 });

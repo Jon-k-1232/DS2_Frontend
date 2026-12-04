@@ -10,6 +10,7 @@ import getDynamicColumnWidths from './DynamicColumnSizing';
 import useColumnVisibility from './useColumnVisibility';
 import gridHeight from './gridHeight';
 import isRowOpenKey from './rowOpenKey';
+import { DEFAULT_PAGE_SIZE, pageSizeOptionsWith } from './pageSizes';
 
 const DataGridTable = ({
    tableData,
@@ -150,8 +151,9 @@ const DataGridTable = ({
       getRowId: deriveRowId,
       // v6 reads the page size from the pagination model, not a top-level `pageSize`. A server grid's model is
       // controlled by its caller; a client grid starts with the page size this wrapper intends.
-      ...(useClientPagination ? { initialState: { ...columnVisibility.initialState, pagination: { paginationModel: { pageSize: pageSize || 10, page: 0 } } } } : {}),
-      pageSizeOptions: [...new Set([pageSize || 10, 5, 10, 20, 25, 50, 100])].sort((a, b) => a - b),
+      ...(useClientPagination ? { initialState: { ...columnVisibility.initialState, pagination: { paginationModel: { pageSize: pageSize || DEFAULT_PAGE_SIZE, page: 0 } } } } : {}),
+      // The shared choices, plus the size the caller or its server model is using so the current page size stays listed.
+      pageSizeOptions: pageSizeOptionsWith(pageSize || (useClientPagination ? DEFAULT_PAGE_SIZE : undefined), paginationModel?.pageSize),
       loading
    };
 

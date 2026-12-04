@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import CustomerProfilePayments from './CustomerProfilePayments';
 import CustomerRetainers from './CustomerRetainers';
 import { receiptCall } from '../../../Services/ApiCalls/ReceiptCalls';
+import { DEFAULT_PAGE_SIZE } from '../../../Components/DataGrids/pageSizes';
 
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/ReceiptCalls', () => ({ receiptCall: jest.fn() }));
@@ -49,19 +50,19 @@ test('jump links identify both client grids and the receipt list follows the sel
    expect(receiptRows().queryByRole('link', { name: 'Receipt #42' })).not.toBeInTheDocument();
    expect(within(receipts).queryByText('No receipts match this business.')).not.toBeInTheDocument();
    expectNoReceivePayment();
-   expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=3&customerId=7');
+   expect(receiptCall).toHaveBeenLastCalledWith(`/receipts?page=1&limit=${DEFAULT_PAGE_SIZE}&entityId=3&customerId=7`);
 
    rerender(page(4));
    expect(await within(receipts).findByRole('link', { name: 'Receipt #42' })).toBeVisible();
    expect(receiptRows().queryByRole('link', { name: 'Receipt #31' })).not.toBeInTheDocument();
    expectNoReceivePayment();
-   expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=4&customerId=7');
+   expect(receiptCall).toHaveBeenLastCalledWith(`/receipts?page=1&limit=${DEFAULT_PAGE_SIZE}&entityId=4&customerId=7`);
 
    rerender(page(5));
    expect(await within(receipts).findByText('No receipts match this business.')).toBeVisible();
    expect(receiptRows().queryByRole('link', { name: /^Receipt #/ })).not.toBeInTheDocument();
    expectNoReceivePayment();
-   expect(receiptCall).toHaveBeenLastCalledWith('/receipts?page=1&limit=100&entityId=5&customerId=7');
+   expect(receiptCall).toHaveBeenLastCalledWith(`/receipts?page=1&limit=${DEFAULT_PAGE_SIZE}&entityId=5&customerId=7`);
 });
 
 test('the retainer ledger expands before the credit notice and events', () => {

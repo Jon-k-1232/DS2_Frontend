@@ -2,16 +2,18 @@ import { LoadError, SectionSkeleton } from '../../Components/Design/AsyncState';
 import React,{useEffect,useMemo,useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
 import {LinearProgress,Box,Button,Stack,TextField,Typography} from '@mui/material';
-import {DataGrid} from '@mui/x-data-grid';
+import { DataGrid } from '@mui/x-data-grid';
 import {BusinessScopePicker,FilterToolbar,PageHeader,dateColumn,moneyColumn} from '../../Components/Design';
 import CustomToolbar from '../../Components/DataGrids/CustomToolbar';
 import getDynamicColumnWidths from '../../Components/DataGrids/DynamicColumnSizing';
 import isRowOpenKey from '../../Components/DataGrids/rowOpenKey';
 import gridHeight from '../../Components/DataGrids/gridHeight';
+import {DEFAULT_PAGE_SIZE,pageSizeOptionsWith} from '../../Components/DataGrids/pageSizes';
 import {receiptCall,receiptError} from '../../Services/ApiCalls/ReceiptCalls';
 import {methodLabel} from './paymentMethods';
 
-const PAGE_SIZE=100;
+// A search reads every receipt in batches of this size; it is not the page size shown.
+const SEARCH_BATCH_SIZE=100;
 const SEARCH_DELAY_MS=300;
 const NO_ROWS=[];
 const NOT_READ={key:null,rows:NO_ROWS,done:false,error:''};
@@ -23,7 +25,7 @@ const receiptColumns=defaultId=>[
   const business=row.billing_entity_id ?? defaultId;
   return business ? <Link to={`/clients/${row.customer_id}/receipts?entityId=${business}`} onClick={stop}>{row.client}</Link> : row.client;
  }},
- {field:'business',headerName:'Business',minWidth:180},
+ {field:'business',headerName:'Billing business',minWidth:180},
  dateColumn({field:'receipt_date',headerName:'Date',minWidth:130,calendarDate:true}),
  {field:'reference',headerName:'Reference',minWidth:150},
  {field:'method',headerName:'Method',minWidth:130},
@@ -45,7 +47,7 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
  const scope=`${scopeEntity?`&entityId=${scopeEntity}`:''}${customerId?`&customerId=${customerId}`:''}`;
 
  // Browsing. The page and the total belong to one business and client; another one starts at its first page.
- const [paging,setPaging]=useState({scope,page:0,pageSize:PAGE_SIZE});
+ const [paging,setPaging]=useState({scope,page:0,pageSize:DEFAULT_PAGE_SIZE});
  const browsePage=paging.scope===scope?paging.page:0;
  const [total,setTotal]=useState({scope,count:0});
  const requestKey=`${scope}|${browsePage}|${paging.pageSize}|${retry}`;
@@ -81,7 +83,7 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
    let read=0;
    try{
     for(let next=1;;next+=1){
-     const data=await receiptCall(receiptsPath(next,PAGE_SIZE,scope));
+     const data=await receiptCall(receiptsPath(next,SEARCH_BATCH_SIZE,scope));
      if(!live)return;
      const batch=data.receipts || [];
      for(const receipt of batch)byId.set(receipt.receipt_id,toRow(receipt));
@@ -101,7 +103,7 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
  const current=found.key===searchKey?found:NOT_READ;
  const matched=useMemo(()=>searching?current.rows.filter(row=>matches(row,term)):NO_ROWS,[searching,current.rows,term]);
  const searchView=`${scope}|${term}`;
- const [searchPaging,setSearchPaging]=useState({view:searchView,page:0,pageSize:PAGE_SIZE});
+ const [searchPaging,setSearchPaging]=useState({view:searchView,page:0,pageSize:DEFAULT_PAGE_SIZE});
  const searchPage=searchPaging.view===searchView?searchPaging.page:0;
 
  const page=searching?searchPage:browsePage;
@@ -139,7 +141,7 @@ export default function ReceiptsPage({customerId=null,billingEntityId=null,defau
    <DataGrid rows={rows} columns={gridColumns} autoHeight={autoHeight} density='compact' disableRowSelectionOnClick
     slots={{toolbar:CustomToolbar}} slotProps={{toolbar:{showQuickFilter:false}}}
     paginationMode={searching?'client':'server'} rowCount={searching?undefined:totalCount}
-    paginationModel={paginationModel} onPaginationModelChange={changePage} pageSizeOptions={[5,10,20,25,50,100]}
+    paginationModel={paginationModel} onPaginationModelChange={changePage} pageSizeOptions={pageSizeOptionsWith(pageSize)}
     localeText={{noRowsLabel:error?'Receipts could not be loaded.':searching?'No receipts match this search.':customerId?'No receipts match this business.':'No receipts match this business. Receive a payment to record one.',noResultsOverlayLabel:'No records match these filters.'}}
     onRowClick={openReceipt} onCellKeyDown={(params,event)=>{
      if(isRowOpenKey(event)){event.preventDefault();openReceipt(params);}

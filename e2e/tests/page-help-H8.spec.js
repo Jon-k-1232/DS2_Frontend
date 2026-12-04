@@ -16,7 +16,7 @@ test('AR uses plain labels and keeps report history collapsed at 1280px',async({
  await page.route('**/accountsReceivable/aging/**',r=>r.fulfill({json:{status:200,arAging:{customers:[{customer_id:900101,billing_entity_name:'Our tax business',business_name:'Example client company',customer_name:'Synthetic client',display_name:'Example client',total_outstanding:20,bucket_0_30:20,bucket_unknown:0,reconstructed:true}],pagination:{totalItems:1,totalPages:1}}}}));
  await page.goto('/receivables/aging');await expect(page.getByRole('cell').filter({hasText:/^Example client/}).last()).toBeVisible();
  await capture(page,info,'ar-1280');
- await expect(page.getByRole('columnheader',{name:'Our business',exact:true})).toBeVisible();
+ await expect(page.getByRole('columnheader',{name:'Billing business',exact:true})).toBeVisible();
  await expect(page.getByRole('columnheader',{name:'Client',exact:true})).toBeVisible();
  await expect(page.getByLabel('Include records saved through')).toBeHidden();
  await page.getByRole('button',{name:'Advanced: reproduce an earlier report'}).click();

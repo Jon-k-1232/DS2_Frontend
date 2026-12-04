@@ -38,6 +38,42 @@ it('keeps the newest search when an older response finishes last',async()=>{
  await act(async()=>late(response('Older client')));expect(screen.getByText('Newest client')).toBeVisible();expect(screen.queryByText('Older client')).not.toBeInTheDocument();
 });
 
+it('with Hide $0 on, the empty state says $0 balances are hidden and can show them',async()=>{
+ fetchAuditableCustomers.mockResolvedValueOnce({customers:[],pagination:{totalCount:0,totalPages:1}}).mockResolvedValue(response('Zero client'));open();
+ expect(await screen.findByText('No clients match.')).toBeVisible();
+ expect(screen.getByText('Clients with a $0 app balance are hidden.')).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Show $0 balances'}));
+ expect(await screen.findByText('Zero client')).toBeVisible();
+ expect(fetchAuditableCustomers).toHaveBeenLastCalledWith(9001,90013,expect.objectContaining({hideZeroAppBalance:false,page:1}),undefined);
+ expect(screen.getByLabelText('Hide $0 app balance')).not.toBeChecked();
+});
+it('once $0 balances are shown, the empty state no longer offers to show them',async()=>{
+ fetchAuditableCustomers.mockResolvedValue({customers:[],pagination:{totalCount:0,totalPages:1}});open();
+ await screen.findByText('No clients match.');
+ fireEvent.click(screen.getByRole('button',{name:'Show $0 balances'}));
+ await waitFor(()=>expect(fetchAuditableCustomers).toHaveBeenLastCalledWith(9001,90013,expect.objectContaining({hideZeroAppBalance:false}),undefined));
+ await screen.findByText('No clients match.');
+ expect(screen.queryByRole('button',{name:'Show $0 balances'})).not.toBeInTheDocument();
+ expect(screen.queryByText('Clients with a $0 app balance are hidden.')).not.toBeInTheDocument();
+});
+it.each([
+ ['stays open when an audit did not complete',[{customer_id:10,status:'failed'}],'0 of 1 audit(s) completed.',true],
+ ['closes itself when every audit completed',[{customer_id:10,status:'completed'}],'1 of 1 audit(s) completed.',false]
+])('the results message %s',async(_,results,text,stays)=>{
+ fetchAuditableCustomers.mockResolvedValue(response('First client'));runAccountAudits.mockResolvedValue({results});open();
+ await screen.findByText('First client');
+ jest.useFakeTimers();
+ try{
+  fireEvent.click(screen.getByRole('button',{name:'Audit',exact:true}));
+  await act(async()=>{});
+  expect(screen.getByText(text)).toBeVisible();
+  await act(async()=>{jest.advanceTimersByTime(9000);});
+  await act(async()=>{jest.runOnlyPendingTimers();});
+ }finally{jest.useRealTimers();}
+ if(stays)expect(screen.getByText(text)).toBeVisible();
+ else await waitFor(()=>expect(screen.queryByText(text)).not.toBeInTheDocument());
+});
+
 it('formats the filtered client count and explains the audit date and balance difference', async () => {
  const lastAudit = '2025-01-03T10:25:00';
  fetchAuditableCustomers.mockResolvedValue({

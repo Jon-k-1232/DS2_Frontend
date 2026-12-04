@@ -154,8 +154,9 @@ describe('work-through date', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
       const dialog = await screen.findByRole('dialog', { name: 'Confirm finalization' });
       expect(dialog).toHaveTextContent(`Work through ${longDate(through)}`);
+      expect(dialog).toHaveTextContent('You are finalizing 1 invoice for Fixture Tax.');
       expect(postInvoiceCreation).not.toHaveBeenCalled();
-      await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Finalize' })));
+      await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Finalize 1 invoice' })));
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
       expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings).toMatchObject({ entityId: 900101, workThroughDate: through, isFinalized: true, isCsvOnly: false });
    });
@@ -253,6 +254,51 @@ describe('pre-bill checks confirm', () => {
       expect(dialog).toHaveTextContent('Acme: Work dated before the last statement');
    });
 
+   test('finalize confirmation counts the invoices, names the business, Escape cancels before confirming, and nothing closes it while the request runs', async () => {
+      let finish;
+      postInvoiceCreation.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+      await mount();
+      selectRow(/Acme/);
+      selectRow(/Fresh/);
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Confirm finalization' });
+      expect(dialog).toHaveTextContent('You are finalizing 2 invoices for Fixture Tax.');
+      // Escape before confirming still closes it.
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Confirm finalization' })).toBeNull());
+      fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
+      const again = await screen.findByRole('dialog', { name: 'Confirm finalization' });
+      await act(async () => fireEvent.click(within(again).getByRole('button', { name: 'Finalize 2 invoices' })));
+      expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
+
+      // While the request is pending, the confirmation stays open with its actions disabled.
+      const pending = screen.getByRole('dialog', { name: 'Confirm finalization' });
+      expect(pending).toHaveTextContent('You are finalizing 2 invoices for Fixture Tax.');
+      expect(within(pending).getByRole('button', { name: 'Finalize 2 invoices' })).toBeDisabled();
+      expect(within(pending).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+      // Escape does not close it.
+      await act(async () => fireEvent.keyDown(pending, { key: 'Escape' }));
+      expect(screen.getByRole('dialog', { name: 'Confirm finalization' })).toBeVisible();
+      // Nor does a click on the backdrop around it.
+      // eslint-disable-next-line testing-library/no-node-access
+      const backdrop = document.querySelector('.MuiDialog-container');
+      await act(async () => { fireEvent.mouseDown(backdrop); fireEvent.click(backdrop); });
+      expect(screen.getByRole('dialog', { name: 'Confirm finalization' })).toBeVisible();
+      // A second click on the disabled button sends nothing more.
+      await act(async () => fireEvent.click(within(pending).getByRole('button', { name: 'Finalize 2 invoices' })));
+      expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
+
+      await act(async () => finish({ status: 200, message: 'Finalized 2 invoice(s).', fileLocation: '', skippedCustomers: [], invoicesList: {} }));
+      // The selection clears on success while the confirmation fades out.
+      expect(pending).toHaveTextContent('You are finalizing 2 invoices for Fixture Tax.');
+      expect(await screen.findByText('Finalized 2 invoice(s).')).toBeVisible();
+      // Once the request settles, the confirmation closes.
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Confirm finalization' })).toBeNull());
+      expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
+   });
+
    test('the server\'s open-draft refusal on finalize is shown plainly', async () => {
       postInvoiceCreation.mockResolvedValue({ status: 409, message: 'This client has a statement waiting for approval. Send or discard it first.' });
       await mount();
@@ -262,7 +308,7 @@ describe('pre-bill checks confirm', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
       const dialog = await screen.findByRole('dialog', { name: 'Confirm finalization' });
       expect(postInvoiceCreation).not.toHaveBeenCalled();
-      await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Finalize' })));
+      await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Finalize 1 invoice' })));
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
       expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings).toMatchObject({ entityId: 900101, isFinalized: true, isCsvOnly: false });
       expect(postInvoiceCreation.mock.calls[0][0].invoicesToCreate).toEqual([expect.objectContaining({ customer_id: 21 })]);
