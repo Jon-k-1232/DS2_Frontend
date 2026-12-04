@@ -31,7 +31,7 @@ test('typed amounts keep their exact text in both fields (Trello #13)', () => {
    expect(state()).toEqual({ unitCost: '100.0', currentAmount: '100.0' });
 });
 
-test.each(['-5.00', '-.50', '1.001'])('invalid input %s stays visible for correction in both fields', typed => {
+test.each(['-1.001', '1.001'])('invalid input %s stays visible for correction in both fields', typed => {
    render(<Harness />);
    for (const label of ['Starting amount', 'Remaining amount']) {
       const input = screen.getByLabelText(label);

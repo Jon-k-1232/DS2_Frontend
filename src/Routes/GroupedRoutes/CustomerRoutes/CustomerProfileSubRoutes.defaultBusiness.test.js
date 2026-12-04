@@ -50,7 +50,7 @@ function Where() {
 }
 const renderProfile = url =>
    render(
-      <MemoryRouter initialEntries={['/clients', url]} initialIndex={1}>
+      <MemoryRouter future={{v7_startTransition:true}} initialEntries={['/clients', url]} initialIndex={1}>
          <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local', accessLevel: 'Admin' } }}>
             <Where />
             <Routes>
@@ -312,6 +312,23 @@ it('loads no profile until the balances decide, and keeps a tab opened in the me
    await screen.findByText('$200.00');
    expect(url()).toBe('/clients/7/work?workThroughDate=2026-10-15&entityId=2');
    expect(profileLoads()).toEqual([[7, 2]]);
+});
+
+it('keeps Edit client when the business resolves during the tab navigation', async () => {
+   let finish;
+   entitiesCall.mockImplementation(path => path ? new Promise(resolve => { finish = resolve; }) : Promise.resolve({ entities }));
+   renderProfile('/clients/7/statements');
+   await waitFor(() => expect(finish).toBeDefined());
+
+   const editTab = screen.getByRole('tab', { name: 'Edit client' });
+   // Resolve the lookup before React commits the tab click.
+   await act(async () => {
+      editTab.click();
+      finish({ balances: [balanceRow(2, { billed: 100 })] });
+   });
+
+   await screen.findByText('$200.00');
+   expect(url()).toBe('/clients/7/edit?entityId=2');
 });
 
 it('ignores the balances of a client the user has already left', async () => {

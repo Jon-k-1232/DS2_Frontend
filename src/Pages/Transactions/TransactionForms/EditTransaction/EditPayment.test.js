@@ -53,7 +53,7 @@ test('a cleared payment amount shows an alert and sends nothing to the billing A
    expect(amount.value).toBe('');
 
    fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
-   expect(await screen.findByRole('alert')).toHaveTextContent('Enter a positive amount with at most two decimal places.');
+   expect(await screen.findByRole('alert')).toHaveTextContent('Enter a non-zero amount with at most two decimal places.');
    expect(putEditPayment).not.toHaveBeenCalled();
 });
 
@@ -62,7 +62,7 @@ test.each(['0', '0.00', '0.004'])('a payment amount of %s shows an alert and sen
    fireEvent.change(screen.getByLabelText('Payment amount'), { target: { value: zero } });
 
    fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
-   expect(await screen.findByRole('alert')).toHaveTextContent('Enter a positive amount with at most two decimal places.');
+   expect(await screen.findByRole('alert')).toHaveTextContent('Enter a non-zero amount with at most two decimal places.');
    expect(putEditPayment).not.toHaveBeenCalled();
 });
 

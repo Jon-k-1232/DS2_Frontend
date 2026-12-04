@@ -1,5 +1,5 @@
 import { entitiesCall, entityError } from '../../../Services/ApiCalls/BillingEntitiesCalls';
-import React, { useEffect, useState, useContext, useMemo, useRef } from 'react';
+import React, { startTransition, useEffect, useState, useContext, useMemo, useRef } from 'react';
 import { Alert, Box, Paper, Tab, Tabs } from '@mui/material';
 import { useLocation, useNavigate, useParams, useSearchParams, Routes, Route, Link, Navigate } from 'react-router-dom';
 import LoadError from '../../../Components/LoadError';
@@ -80,34 +80,36 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
    const entityId = validId(requested) && findBusiness(entities, requested) ? Number(requested) : null;
    const defaultBusiness = entities && (entities.find(entity => entity.is_default) || entities.find(entity => entity.active) || entities[0]);
    const defaultId = defaultBusiness ? Number(defaultBusiness.billing_entity_id) : null;
-   const setEntityId = value => {
+   const locationForEntity = value => {
       const next = new URLSearchParams(searchParams);
       next.set('entityId', String(value));
       // Only the search changes: a bookmarked section (the URL fragment) is kept.
-      navigate({ pathname: location.pathname, search: `?${next}`, hash: location.hash }, { replace: true, state: location.state });
+      return { pathname: location.pathname, search: `?${next}`, hash: location.hash };
    };
-   // The balances call can finish after a tab change, so it writes through the setter of the latest render.
-   const setEntityIdRef = useRef(setEntityId);
-   setEntityIdRef.current = setEntityId;
+   // Resolve the business alongside any pending tab transition. The committed tab supplies the URL.
+   const [opening, setOpening] = useState(null);
 
    const choosingDefault = Boolean(customerID && entities && !entityId);
    // Set when the activity lookup failed and the default business was opened instead.
    const [lookupFailure, setLookupFailure] = useState(null);
 
    useEffect(() => {
-      if (!choosingDefault) return;
+      if (!choosingDefault) {
+         setOpening(null);
+         return;
+      }
       let cancelled = false;
       setLookupFailure(null);
       openingBusinessFor(customerID, entities, defaultId)
          .then(business => {
-            if (!cancelled) setEntityIdRef.current(business);
+            if (!cancelled) startTransition(() => setOpening({ customerID, entities, business }));
          })
          .catch(e => {
             if (cancelled) return;
             // A client that does not exist (404) gets the profile's own "Client not found." only; a second
             // "could not check which business" alert repeating it would add nothing.
             if (e?.response?.status !== 404) setLookupFailure({ customerID, entityId: defaultId, message: entityError(e) });
-            setEntityIdRef.current(defaultId);
+            startTransition(() => setOpening({ customerID, entities, business: defaultId }));
          });
       return () => {
          cancelled = true;
@@ -182,11 +184,14 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
    const changeBusiness = value => {
       setLookupFailure(null);
       sessionStorage.setItem(`ds2.business.${accountID}.${customerID}`, String(value));
-      setEntityId(value);
+      navigate(locationForEntity(value), { replace: true, state: location.state });
    };
 
    return (
       <>
+         {choosingDefault && opening?.customerID === customerID && opening.entities === entities && (
+            <Navigate replace state={location.state} to={locationForEntity(opening.business)} />
+         )}
          {lookupFailure?.customerID === customerID && lookupFailure.entityId === entityId && (
             <Alert severity='warning' sx={{ mt: 2 }}>
                Could not check which business has activity for this client, so the default business is shown. {lookupFailure.message}

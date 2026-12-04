@@ -84,7 +84,7 @@ function WriteOffForm({ customerData, setCustomerData }) {
 
             <WriteOffOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-            <Typography>Total: {formatMoney(quantity * unitCost)}</Typography>
+            <Typography>Total: {formatMoney(quantity * Math.abs(unitCost))}</Typography>
 
             <Box>
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}

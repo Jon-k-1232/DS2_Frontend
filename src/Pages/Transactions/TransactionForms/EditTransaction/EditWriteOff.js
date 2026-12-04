@@ -1,4 +1,4 @@
-import { shownAmount, isPositiveAmount, positiveAmountMessage } from '../../../../utils/moneyInput';
+import { shownAmount, isCreditAmount, creditAmountMessage } from '../../../../utils/moneyInput';
 import AdminAdjustment from '../../../../Components/AdminAdjustment';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import WriteOffDetails from '../DeleteTransaction/WriteOffDetails';
@@ -83,7 +83,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
          setCustomerData({ ...customerData, writeOffsList: postedItem.writeOffsList, invoicesList: postedItem.invoicesList });
          navigate('/receivables/write-offs');
       }
-   }, writeOffDateError(selectedItems) || (!isPositiveAmount(unitCost) && positiveAmountMessage));
+   }, writeOffDateError(selectedItems) || (!isCreditAmount(unitCost) && creditAmountMessage));
 
    // A sent write-off cannot be edited, but its record stays readable below the notice.
    if (writeOffData?.sent_locked) {
@@ -140,7 +140,7 @@ function EditWriteOffForm({ customerData, setCustomerData, writeOffData }) {
 
                <WriteOffOptions selectedItems={selectedItems} setSelectedItems={data => setSelectedItems(data)} />
 
-               <Typography>Total: {formatMoney(quantity * unitCost)}</Typography>
+               <Typography>Total: {formatMoney(quantity * Math.abs(unitCost))}</Typography>
 
                <Box>
                   {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}

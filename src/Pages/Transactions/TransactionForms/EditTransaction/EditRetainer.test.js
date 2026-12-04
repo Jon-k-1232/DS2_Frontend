@@ -52,8 +52,8 @@ test('saved negative credits load as positive amounts and post as magnitudes', a
 });
 
 test.each([
-   ['Starting amount', 'Enter a positive amount with at most two decimal places.'],
-   ['Remaining amount', 'Enter zero or a positive amount with at most two decimal places.']
+   ['Starting amount', 'Enter a non-zero amount with at most two decimal places.'],
+   ['Remaining amount', 'Enter an amount with at most two decimal places.']
 ])('a cleared %s shows an alert and sends nothing to the billing API', async (label, message) => {
    mount();
    fireEvent.change(screen.getByLabelText(label), { target: { value: '' } });
@@ -63,13 +63,21 @@ test.each([
    expect(postEditRetainer).not.toHaveBeenCalled();
 });
 
-test.each(['0', '0.00', '0.004', '-25.00', '12.345'])('a starting amount of %s shows an alert and sends nothing to the billing API', async zero => {
+test.each(['0', '0.00', '0.004', '-0.00', '12.345'])('a starting amount of %s shows an alert and sends nothing to the billing API', async zero => {
    mount();
    fireEvent.change(screen.getByLabelText('Starting amount'), { target: { value: zero } });
 
    await submit();
-   expect(screen.getByRole('alert')).toHaveTextContent('Enter a positive amount with at most two decimal places.');
+   expect(screen.getByRole('alert')).toHaveTextContent('Enter a non-zero amount with at most two decimal places.');
    expect(postEditRetainer).not.toHaveBeenCalled();
+});
+
+test('signed starting and remaining credits post their magnitudes', async () => {
+   mount();
+   fireEvent.change(screen.getByLabelText('Starting amount'), { target: { value: '-25.00' } });
+   fireEvent.change(screen.getByLabelText('Remaining amount'), { target: { value: '-.50' } });
+   await submit();
+   expect(postEditRetainer.mock.calls[0][0]).toEqual(expect.objectContaining({ unitCost: 25, currentAmount: 0.5 }));
 });
 
 test('an explicit zero remaining balance is accepted and posted as 0', async () => {

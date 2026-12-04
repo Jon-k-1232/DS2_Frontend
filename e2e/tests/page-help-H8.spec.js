@@ -69,9 +69,10 @@ test('every client tab has its own help and Audit Record explains immutable evid
  const c=await createCustomer(page,prefix);
  const tabs=['','statements','work','jobs','receipts','credits','aiAudit','auditRecord','edit'];
  for(const tab of tabs){
-  await page.goto(`/clients/${c.id}${tab?'/'+tab:''}`);await page.getByRole('button',{name:'About this page'}).click();
+  await page.goto(`/clients/${c.id}${tab?'/'+tab:''}`);
   // A client opened without a tab lands on Statements, so it shows that page's help.
   const {helpForPath}=require('../../src/help/pageHelp');const help=helpForPath(`/clients/${c.id}/${tab || 'statements'}`);
+  await page.getByRole('button',{name:'About '+help.title,exact:true}).click();
   const dialog=page.getByRole('dialog');await expect(dialog).toHaveAccessibleName('About '+help.title);
   for(const bullet of help.bullets)await expect(dialog).toContainText(bullet);
   if(tab==='auditRecord')await capture(page,info,'help-audit-record');
