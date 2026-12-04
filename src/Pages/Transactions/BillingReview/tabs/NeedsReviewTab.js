@@ -11,6 +11,7 @@ import { EmptyState, SectionSkeleton } from '../../../../Components/Design/Async
 import FilterToolbar from '../../../../Components/Design/FilterToolbar';
 import { StatTile, StatTileGroup } from '../../../../Components/Design/SummaryCard';
 import { formatDate, formatQuantity } from '../../../../Components/Design/gridFormatters';
+import { PAGE_SIZE_OPTIONS } from '../../../../Components/DataGrids/pageSizes';
 
 const NA = '—';
 
@@ -679,7 +680,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
                   onPageChange={(_e, newPage) => setPage(newPage)}
                   rowsPerPage={pageSize}
                   onRowsPerPageChange={e => { setPageSize(Number(e.target.value)); setPage(0); }}
-                  rowsPerPageOptions={[25, 50, 100, 200]}
+                  rowsPerPageOptions={PAGE_SIZE_OPTIONS}
                   showFirstButton
                   showLastButton
                />

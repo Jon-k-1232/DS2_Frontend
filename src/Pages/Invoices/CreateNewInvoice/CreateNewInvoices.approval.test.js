@@ -216,9 +216,9 @@ describe('work-through date', () => {
 test('late-work chip shows lines, amount and oldest date, in warning color when the alert is on', async () => {
    await mount();
    const acme = screen.getByRole('row', { name: /Acme/ });
-   const late = within(acme).getByText('Late work: 3 lines, $412, oldest Jul 2');
+   const late = within(acme).getByText('Late work: 3 lines, $412.00, oldest Jul 2');
    expect(late.closest('.MuiChip-root')).toHaveClass('MuiChip-colorWarning');
-   const fresh = within(screen.getByRole('row', { name: /Fresh/ })).getByText('Late work: 1 line, $20, oldest Oct 1');
+   const fresh = within(screen.getByRole('row', { name: /Fresh/ })).getByText('Late work: 1 line, $20.00, oldest Oct 1');
    expect(fresh.closest('.MuiChip-root')).not.toHaveClass('MuiChip-colorWarning');
    expect(within(acme).getByText('2 checks')).toBeInTheDocument();
 });

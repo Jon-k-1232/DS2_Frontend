@@ -100,6 +100,38 @@ describe('CreateNewInvoices — finalize confirmation path against the real grid
       expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
    });
 
+   it('moves focus to the final result Alert after the dialog closes, even when an earlier preview result is still open', async () => {
+      axios.get.mockResolvedValue({ data: realBalanceEnvelope() });
+      postInvoiceCreation
+         .mockResolvedValueOnce({ status: 200, message: 'CSV preview ready.', fileLocation: '', skippedCustomers: [], invoicesList: {} })
+         .mockResolvedValueOnce({ status: 200, message: 'Finalized 1 invoice(s).', fileLocation: '', skippedCustomers: [], invoicesList: {} });
+      await act(async () =>
+         render(
+            <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session' } }}>
+               <CreateNewInvoices setCustomerData={jest.fn()} />
+            </context.Provider>
+         )
+      );
+
+      fireEvent.click(within(screen.getByRole('row', { name: /Acme/ })).getByRole('checkbox', { name: 'Select row' }));
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
+      const preview = screen.getByText('CSV preview ready.').closest('[role="alert"]');
+      expect(preview).toHaveFocus();
+
+      // The preview is left open; the finalize result replaces it and takes focus again.
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Finalize invoices' }));
+      // fireEvent does not move focus, so put it elsewhere as a real click on the buttons would.
+      screen.getByRole('button', { name: 'Finalize 1 invoice' }).focus();
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalize 1 invoice' })));
+
+      await waitFor(() => expect(screen.queryByText('Confirm finalization')).toBeNull(), { timeout: 5000 });
+      const result = screen.getByText('Finalized 1 invoice(s).').closest('[role="alert"]');
+      expect(result).toHaveAttribute('tabindex', '-1');
+      expect(result).toHaveFocus();
+   });
+
    it('R2: a real HTTP failure on the post-finalize balance refresh keeps the previous grid data on screen and warns, instead of permanent Loading', async () => {
       const silence = jest.spyOn(console, 'error').mockImplementation(() => {});
       axios.get

@@ -219,8 +219,8 @@ export default function CreateInvoiceGridTable({ gridData, passedHeight, selecte
       if (isToday) {
          return (
             <Stack direction='row' spacing={0.5} alignItems='center'>
-               <CheckCircleIcon sx={{ color: '#02ab55', fontSize: 18 }} />
-               <Typography variant='caption' sx={{ color: '#02ab55', fontWeight: 600 }}>
+               <CheckCircleIcon sx={{ color: 'success.dark', fontSize: 18 }} />
+               <Typography variant='caption' sx={{ color: 'success.dark', fontWeight: 600 }}>
                   Passed audit today
                </Typography>
             </Stack>

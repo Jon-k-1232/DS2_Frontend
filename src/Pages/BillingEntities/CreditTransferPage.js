@@ -8,7 +8,7 @@ import EntityPicker from '../../Components/BillingEntities/EntityPicker';
 import {entitiesCall,entityError} from '../../Services/ApiCalls/BillingEntitiesCalls';
 import {fetchCustomerProfileInformation} from '../../Services/ApiCalls/FetchCalls';
 import LoadError from '../../Components/LoadError';
-import {FormActions,PageHeader,SummaryCard} from '../../Components/Design';
+import {FormActions,PageHeader,SummaryCard,formatMoney} from '../../Components/Design';
 export default function CreditTransferPage({customerData}){
  const {loggedInUser}=useContext(context),{accountID,userID,token}=loggedInUser;const admin=['admin','super admin'].includes((loggedInUser.accessLevel || '').toLowerCase());
  const [form,setForm]=useState({customerId:'',sourceEntityId:null,destinationEntityId:null,retainerId:'',amount:'',reason:''}),[funds,setFunds]=useState([]),[history,setHistory]=useState(null),[historyError,setHistoryError]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[fundsError,setFundsError]=useState(''),[fundsAttempt,setFundsAttempt]=useState(0);const key=useRef(null),flight=useRef(false);
@@ -32,7 +32,7 @@ export default function CreditTransferPage({customerData}){
      <EntityPicker label='To business' value={form.destinationEntityId} autoSelect={false} helperText={form.sourceEntityId && form.sourceEntityId===form.destinationEntityId ? 'Choose two different businesses' : 'Business that receives the credit'} onChange={v=>change('destinationEntityId',v)}/>
     </Stack>
     {fundsError && <LoadError message={fundsError} onRetry={()=>setFundsAttempt(n=>n+1)}/>}
-    <TextField select SelectProps={{native:true}} size='small' disabled={!!fundsError} label='Available credit' value={form.retainerId} InputLabelProps={{shrink:true}} required onChange={e=>change('retainerId',e.target.value)}><option value=''>Choose unused credit</option>{funds.filter(r=>Number(r.billing_entity_id)===Number(form.sourceEntityId)).map(r=><option key={r.retainer_id} value={r.retainer_id}>{r.display_name} — ${(-Number(r.current_amount)).toFixed(2)} available</option>)}</TextField>
+    <TextField select SelectProps={{native:true}} size='small' disabled={!!fundsError} label='Available credit' value={form.retainerId} InputLabelProps={{shrink:true}} required onChange={e=>change('retainerId',e.target.value)}><option value=''>Choose unused credit</option>{funds.filter(r=>Number(r.billing_entity_id)===Number(form.sourceEntityId)).map(r=><option key={r.retainer_id} value={r.retainer_id}>{r.display_name} — {formatMoney(-Number(r.current_amount))} available</option>)}</TextField>
     <TextField label='Amount to transfer' size='small' type='number' inputProps={{min:0.01,step:0.01,max:chosen?-Number(chosen.current_amount):undefined}} value={form.amount} onChange={e=>change('amount',e.target.value)} required/>
     <TextField label='Reason for transfer' size='small' multiline required value={form.reason} onChange={e=>change('reason',e.target.value)} inputProps={{maxLength:2000}}/>
     <FormActions primaryLabel={busy?'Transferring…':'Transfer credit'} busy={busy} primaryDisabled={busy || !chosen || !form.destinationEntityId || form.sourceEntityId===form.destinationEntityId}/>

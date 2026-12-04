@@ -3,7 +3,7 @@ import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
 import RecurringCharges from '../../RecurringCustomer/RecurringCharges';
 import { recurringCall, recurringError } from '../../../Services/ApiCalls/RecurringCalls';
 import React, { useState, useEffect, useContext, useRef, useMemo, useCallback } from 'react';
-import { Divider, Paper, Stack, Typography, TextField, Box, Button, Alert, FormControl, FormHelperText, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
+import { Divider, Paper, Stack, Typography, TextField, Box, Button, Alert, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import LinearProgress from '@mui/material/LinearProgress';
 import CreateInvoiceGrid from '../InvoiceGrids/CreateInvoiceGrid';
 import { checksByClient, isBalanceEnvelope, pendingCheckRows, scopedGrid, withChecks } from '../InvoiceGrids/balanceRows';
@@ -71,6 +71,11 @@ export default function CreateNewInvoices({ setCustomerData }) {
    // Leaving the page makes every pending load and check answer stale.
    useEffect(() => () => { latestLoad.current = {}; }, []);
    const [submitError, setSubmitError] = useState(null);
+   // Focus moves to the result Alert when a submit answers, so keyboard and screen reader users land on it.
+   const resultAlertRef = useRef(null);
+   // Counted once per completed submission, so a new result takes focus even while an earlier one (a preview, an error) is still open.
+   const [completedSubmissions, setCompletedSubmissions] = useState(0);
+   useEffect(() => { if (completedSubmissions) resultAlertRef.current?.focus(); }, [completedSubmissions]);
    const [isLoading, setIsLoading] = useState(false);
    const [openDialog, setOpenDialog] = useState(false);
    const [finalizeInvoiceCount, setFinalizeInvoiceCount] = useState(0);
@@ -567,6 +572,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
       } finally {
          inFlight.current=false;
          setIsLoading(false);
+         setCompletedSubmissions(count => count + 1);
       }
    };
 
@@ -719,11 +725,11 @@ export default function CreateNewInvoices({ setCustomerData }) {
                )}
                {preparingDrafts && <LinearProgress aria-label='Preparing drafts for approval' />}
                <Box display='flex' justifyContent='flex-end'>
-                  {submitError && <FormControl error={submitError !== null}>{submitError && <FormHelperText style={{ color: 'red' }}>{submitError}</FormHelperText>}</FormControl>}
+                  {submitError && <Alert severity='error' role='alert'>{submitError}</Alert>}
 
                   {postStatus && (
                      <Stack spacing={1} sx={{ width: '100%', alignItems: 'flex-end' }}>
-                        <Alert severity={postStatus.status === 200 ? 'success' : 'error'} onClose={() => setPostStatus(null)}>
+                        <Alert ref={resultAlertRef} tabIndex={-1} severity={postStatus.status === 200 ? 'success' : 'error'} onClose={() => setPostStatus(null)}>
                            {postStatus.message}
                         </Alert>
                         {postStatus.status === 200 && postStatus.workThroughDate && (

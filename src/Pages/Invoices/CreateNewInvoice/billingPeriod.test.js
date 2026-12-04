@@ -38,10 +38,13 @@ test('dates format without time zone drift', () => {
 
 describe('late-work chip text', () => {
    test('lines, amount and oldest date', () => {
-      expect(lateWorkLabel({ lateCount: 3, lateAmount: 412, lateOldestDate: '2026-07-02' })).toBe('Late work: 3 lines, $412, oldest Jul 2');
+      expect(lateWorkLabel({ lateCount: 3, lateAmount: 412, lateOldestDate: '2026-07-02' })).toBe('Late work: 3 lines, $412.00, oldest Jul 2');
    });
    test('singular line and cents', () => {
       expect(lateWorkLabel({ lateCount: 1, lateAmount: 87.5, lateOldestDate: '2026-09-30' })).toBe('Late work: 1 line, $87.50, oldest Sep 30');
+   });
+   test('amounts with thousands read as shared money', () => {
+      expect(lateWorkLabel({ lateCount: 2, lateAmount: 1234.5 })).toBe('Late work: 2 lines, $1,234.50');
    });
    test('nothing when there is no late work', () => {
       expect(lateWorkLabel({ lateCount: 0, lateAmount: 0 })).toBe('');

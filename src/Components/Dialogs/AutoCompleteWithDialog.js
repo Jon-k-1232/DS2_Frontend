@@ -3,7 +3,7 @@ import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, A
 import DialogFormContext, { useFormActionsRegistry } from './DialogFormContext';
 
 export default function AutoCompleteWithDialog({ dialogTitle, children, dialogOpen, setDialogOpen, autoCompleteProps, onAdded, variant: variantProp, size: sizeProp }) {
-   const { autoCompleteLabel, autoCompleteOptionsList, onChangeKey, optionLabelProperty, valueTestProperty, addedOptionLabel, selectedOption, handleAutocompleteChange, onSearch, loading, error, remote, disabled, helperText } = autoCompleteProps;
+   const { autoCompleteLabel, autoCompleteOptionsList, onChangeKey, optionLabelProperty, valueTestProperty, addedOptionLabel, selectedOption, handleAutocompleteChange, onSearch, loading, error, remote, disabled, helperText, invalidText, inputRef, required } = autoCompleteProps;
    // Direct props win; the nested autoCompleteProps values stay as fallbacks for existing callers.
    const variant = variantProp ?? autoCompleteProps.variant ?? 'outlined';
    const size = sizeProp ?? autoCompleteProps.size ?? 'small';
@@ -81,7 +81,7 @@ export default function AutoCompleteWithDialog({ dialogTitle, children, dialogOp
 
                return <li {...props}>{option[optionLabelProperty]}</li>;
             }}
-            renderInput={params => <TextField {...params} label={autoCompleteLabel} variant={variant} size={size} error={!!error} helperText={helperText || error}/>}
+            renderInput={params => <TextField {...params} label={autoCompleteLabel} variant={variant} size={size} required={required} inputRef={inputRef}error={!!error || !!invalidText} helperText={helperText || error || invalidText}/>}
          />
 
          <Dialog open={dialogOpen} onClose={handleDialogClose} maxWidth='md' aria-labelledby={titleId}>
