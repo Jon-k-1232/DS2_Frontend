@@ -1,11 +1,13 @@
 import { creditAmountFieldProps } from '../../../../../utils/moneyInput';
 import { Grid, TextField, Autocomplete } from '@mui/material';
+import { PAYMENT_METHODS } from '../../../../Payments/paymentMethods';
 import RetainerSelection from './RetainerSelection';
 
+const receivedMethods = PAYMENT_METHODS.map(method => method.legacyValue || method.label);
+const methodsWithHeldFunds = [...receivedMethods, 'Retainer', 'Prepayment'];
+
 export default function PaymentOptions({ selectedItems, setSelectedItems, page }) {
-   const paymentFormsOne = ['Cash', 'Check', 'Credit Card', 'Debit Card', 'ACH', 'Retainer', 'Prepayment', 'Other'];
-   const paymentFormsTwo = ['Cash', 'Check', 'Credit Card', 'Debit Card', 'ACH', 'Other'];
-   const paymentForms = page !== 'NewRetainer' ? paymentFormsOne : paymentFormsTwo;
+   const paymentForms = page === 'NewRetainer' ? receivedMethods : methodsWithHeldFunds;
 
    const { unitCost, formOfPayment, paymentReferenceNumber, currentAmount } = selectedItems;
 

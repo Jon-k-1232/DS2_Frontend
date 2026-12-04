@@ -1,25 +1,22 @@
 import { useCallback, useState } from 'react';
-import { Button } from '@mui/material';
+import { Alert, Button, Snackbar } from '@mui/material';
 import PagedRegister from '../../../Components/Lookups/PagedRegister';
 import GeneralDialog from '../../../Components/Dialogs/GeneralDialog';
 import Retainer from '../TransactionForms/AddTransaction/Retainer';
 import LibraryAddIcon from '@mui/icons-material/LibraryAdd';
 import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
 
-// Each amount column header explains its figure in a tooltip.
-const heldFunds = description => ({ description: `${description} These are funds held for the client; held money is recorded as a credit, so it shows as a negative amount.` });
 const columnOverrides = {
-   starting_amount: heldFunds('Amount first received.'),
-   // Each row, parent or history, carries the balance at the time of that record.
+   starting_amount: { description: 'The original deposit received from the client.' },
    current_amount: {
       headerName: 'Balance as of this record',
-      description: 'The balance as of this record (negative means funds held); after draws or refunds, the latest history row shows what is still held.'
+      description: 'Funds held for the client as of this record. After draws or refunds, the latest history row shows the remaining balance.'
    }
 };
 
-// The header's add action. The form opens in a dialog host and stays open until it is closed.
-function AddRetainerAction({ children }) {
+function AddRetainerAction({ customerData, setCustomerData }) {
    const [open, setOpen] = useState(false);
+   const [success, setSuccess] = useState('');
    const close = useCallback(() => setOpen(false), []);
    return (
       <>
@@ -27,8 +24,14 @@ function AddRetainerAction({ children }) {
             Add retainer
          </Button>
          <GeneralDialog dialogTitle='Add retainer' openDialogWindow={open} onClose={close}>
-            {children}
+            <Retainer customerData={customerData} setCustomerData={setCustomerData} onSaved={message => {
+               close();
+               setSuccess(message);
+            }} />
          </GeneralDialog>
+         <Snackbar open={Boolean(success)} autoHideDuration={6000} onClose={() => setSuccess('')}>
+            <Alert severity='success' onClose={() => setSuccess('')}>{success}</Alert>
+         </Snackbar>
       </>
    );
 }
@@ -38,11 +41,7 @@ export default function RetainersGrid({customerData,setCustomerData}) {
       <PageHeader
          title='Retainers and deposits'
          businessPicker={<BusinessScopePicker label='Billing business' all value={entityId} onChange={onEntityChange} />}
-         actions={
-            <AddRetainerAction>
-               <Retainer customerData={customerData} setCustomerData={data => setCustomerData(data)} />
-            </AddRetainerAction>
-         }
+         actions={<AddRetainerAction customerData={customerData} setCustomerData={setCustomerData} />}
       />
    );
 

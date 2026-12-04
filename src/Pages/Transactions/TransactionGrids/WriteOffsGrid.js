@@ -198,6 +198,7 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
                showQuickFilter={false}
                fitHeaders
                fitSentLockLabels
+               alwaysShowSentLock
             />
          </Stack>
       </Box>

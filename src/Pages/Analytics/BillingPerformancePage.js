@@ -1,3 +1,4 @@
+import { shownAmount } from '../../utils/moneyInput';
 import { EmptyState, LoadError, SectionSkeleton } from '../../Components/Design/AsyncState';
 import ReportHistoryFilter from '../../Components/Workspace/ReportHistoryFilter';
 import React, {useContext, useEffect, useState} from 'react';
@@ -9,6 +10,12 @@ import {fetchBillingPerformance, downloadBillingPerformance} from '../../Service
 import { TimestampText, formatMoney, formatDate, formatQuantity, moneyColumn } from '../../Components/Design/gridFormatters';
 import useExcludedCustomers from './useExcludedCustomers';
 const pct = n => n == null ? '—' : `${Number(n).toFixed(2)}%`;
+function workDetailRow(row) {
+ const noStaff = !row.employee || /^unknown staff$/i.test(row.employee.trim());
+ const isCharge = /^(?:flat[ _-]?)?charge$/i.test(row.transaction_type || row.work_type || '') ||
+  /^(?:flat[ _-]charge|non[ _-]time[ _-]charge|charge|not[ _-]applicable)$/i.test(row.duration_source || '');
+ return noStaff && isCharge && !row.employee_id && !row.logged_for_user_id ? {...row,employee:'Not applicable'} : row;
+}
 const ReportGrid=({rows,columns,getRowId})=><DataGridTable tableData={{rows,columns,totalCount:rows.length}} getRowId={getRowId} passedHeight='100%' useClientPagination renderExport={()=>null}/>;
 // The grid search matches the raw value and the exact text the cell shows, including '—' for an unknown amount.
 const amountQuickFilter=term=>{const needle=String(term ?? '').toLowerCase();return needle?({value})=>[value,formatMoney(value)].some(text=>text!=null && String(text).toLowerCase().includes(needle)):null;};
@@ -64,7 +71,7 @@ export default function BillingPerformancePage(){
      ['Prebill concessions', formatMoney(t.prebill_concessions)],
      ['Credit memos', formatMoney(t.credit_memos)],
      ['Voided charges', formatMoney(t.voided_charges)],
-     ['Bad-debt write-offs', formatMoney(t.writeoffs)],
+     ['Bad-debt write-offs', formatMoney(shownAmount(t.writeoffs))],
      ['Cash received', formatMoney(t.gross_cash_received)],
      ['Reversed', formatMoney(t.cash_reversed)],
      ['Returned', formatMoney(t.cash_returned)],
@@ -81,7 +88,7 @@ export default function BillingPerformancePage(){
    <Typography variant='h6'>Worked for and billed by</Typography>
    <Box sx={{height:300}}><ReportGrid rows={data.attribution} getRowId={r=>`${r.invoice_id}/${r.work_id || 'unattributed'}`} columns={[{field:'invoice_number',headerName:'Statement',width:170},{field:'worked_for',headerName:'Worked for',width:230},{field:'billed_by',headerName:'Billed by',width:230},{field:'attribution_basis',headerName:'Attribution basis',width:250},amountColumn('net_billed','Allocated net billed'),{field:'cost_status',headerName:'Cost basis',width:120}]}/></Box>
    <Typography variant='h6'>Work and cost details</Typography>
-   <Box sx={{height:320}}><ReportGrid rows={data.work} getRowId={r=>r.work_id} columns={[{field:'customer',headerName:'Client',width:180},{field:'employee',headerName:'Staff (includes inactive)',width:210},{field:'service_date',headerName:'Service date',width:120},{field:'status',headerName:'Work state',width:100},amountColumn('standard_value','Work value'),amountColumn('cost_rate','Captured cost rate'),amountColumn('labor_cost','Labor cost'),{field:'cost_status',headerName:'Cost basis',width:120},{field:'duration_source',headerName:'Hours basis',width:190}]}/></Box>
+   <Box sx={{height:320}}><ReportGrid rows={data.work.map(workDetailRow)} getRowId={r=>r.work_id} columns={[{field:'customer',headerName:'Client',width:180},{field:'employee',headerName:'Staff (includes inactive)',width:210},{field:'service_date',headerName:'Service date',width:120},{field:'status',headerName:'Work state',width:100},amountColumn('standard_value','Work value'),amountColumn('cost_rate','Captured cost rate'),amountColumn('labor_cost','Labor cost'),{field:'cost_status',headerName:'Cost basis',width:120},{field:'duration_source',headerName:'Hours basis',width:190}]}/></Box>
   </>}
  </Stack>;
 }

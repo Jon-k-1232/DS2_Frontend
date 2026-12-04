@@ -5,7 +5,18 @@ it('keeps a visible status after feature column filtering',()=> {
  const row={sent_locked:true,locked_invoice_number:'INV-1'};
  const cols=withSentLockColumn([{field:'name'}],[row]);
  expect(cols[0].headerName).toBe('Statement status'); expect(cols[0].valueGetter({row})).toBe('Sent — locked · INV-1');
- expect(cols[0].valueGetter({row:{}})).toBe('');
+ expect(cols[0].valueGetter({row:{}})).toBe('Not on a statement yet');
+});
+it('says a row that is not on a statement is not on one yet, never an empty cell',()=> {
+ const cols=withSentLockColumn([{field:'name'}],[{sent_locked:true,locked_invoice_number:'INV-1'},{sent_locked:false}]);
+ expect(cols[0].valueGetter({row:{sent_locked:false}})).toBe('Not on a statement yet');
+ expect(cols[0].valueGetter({row:{sent_locked:null}})).toBe('Not on a statement yet');
+});
+it('adds the status column for all-unlocked rows only when the register asks for it',()=> {
+ const rows=[{sent_locked:false},{}];
+ expect(withSentLockColumn([{field:'name'}],rows).map(c=>c.field)).toEqual(['name']);
+ const cols=withSentLockColumn([{field:'name'}],rows,{alwaysShowSentLock:true});
+ expect(cols[0].headerName).toBe('Statement status'); expect(cols[0].valueGetter({row:rows[0]})).toBe('Not on a statement yet');
 });
 it('shows a plain lock status, with no trailing separator, when the invoice number is absent',()=> {
  const cols=withSentLockColumn([{field:'name'}],[{sent_locked:true}]);

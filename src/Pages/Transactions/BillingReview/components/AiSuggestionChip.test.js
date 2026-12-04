@@ -32,3 +32,10 @@ describe('AiSuggestionChip', () => {
       expect(screen.queryByText(/·/)).not.toBeInTheDocument();
    });
 });
+
+it.each([{ suggested_customer_id: 0 }, { ai_confidence: 0.8 }, { ai_reason: 'Needs review' }, { ai_suggested_category: '   ', hold_reason: 'bedrock_error' }])(
+   'requires an actual proposed value', entry => {
+      render(<AiSuggestionChip entry={entry} />);
+      expect(screen.getByText('No AI suggestion')).toBeVisible();
+   }
+);

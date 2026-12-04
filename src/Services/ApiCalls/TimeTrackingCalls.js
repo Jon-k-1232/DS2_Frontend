@@ -18,7 +18,16 @@ const extractFileName = contentDisposition => {
 export const uploadTimeTrackerFile = async (file, accountID, userID, token, ownerUserID) => {
    const url = `${config.API_ENDPOINT}/time-tracking/upload/${accountID}/${userID}`;
    const authHeaders = buildAuthHeaders(token);
-   const arrayBuffer = await file.arrayBuffer();
+   let arrayBuffer;
+   try {
+      arrayBuffer = await file.arrayBuffer();
+   } catch (cause) {
+      // The browser could not read the file; nothing was sent. The page words this as an unreadable spreadsheet.
+      const error = new Error('This file could not be read as a spreadsheet');
+      error.code = 'UNREADABLE_FILE';
+      error.cause = cause;
+      throw error;
+   }
    const ownerValue = ownerUserID ?? '';
    const submitterValue = userID ?? '';
    const isDifferentUser =

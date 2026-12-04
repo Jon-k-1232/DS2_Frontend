@@ -7,8 +7,10 @@ import dayjs from 'dayjs';
 import { context } from '../../../App';
 import { uploadTimeTrackerFile, downloadLatestTimeTrackerTemplate, fetchTimeTrackingUsers } from '../../../Services/ApiCalls/TimeTrackingCalls';
 import FileDropzone from '../../../Components/FileDropzone/FileDropzone';
+import { uploadInstant } from '../uploadInstant';
 import LineFeedback from './LineFeedback';
 import LoadError from '../../../Components/LoadError';
+import { recordDate } from '../../../Components/Design/gridFormatters';
 import { DetailRows, DetailSection, PageHeader, SummaryCard } from '../../../Components/Design';
 
 const acceptedExtensions = ['.csv', '.xls', '.xlsx', '.xlsm'];
@@ -40,18 +42,73 @@ const earlierUploadDetail = data => {
    const [earliest] = (data.duplicate_of ? [data.duplicate_of] : data.duplicates_skipped)
       .map(item => item?.uploaded_at)
       .filter(Boolean)
-      .map(value => dayjs(value))
-      .filter(when => when.isValid())
-      .sort((a, b) => a.valueOf() - b.valueOf());
+      .map(uploadInstant)
+      .filter(value => dayjs(value).isValid())
+      .sort((a, b) => dayjs(a).valueOf() - dayjs(b).valueOf());
    if (!earliest) return null;
-   return `${data.duplicate_of ? 'Uploaded' : 'First uploaded'} on ${earliest.format('MMM D, YYYY h:mm A')}.`;
+   return `${data.duplicate_of ? 'Uploaded' : 'First uploaded'} on ${recordDate(earliest, { pattern: 'MMM D, YYYY h:mm A' })}.`;
 };
 
-// Only entries with something to read belong in the Validation Errors table.
-const validationMessages = errors =>
-   (Array.isArray(errors) ? errors : [])
-      .map(item => (typeof item === 'string' ? item : item?.message))
-      .filter(text => typeof text === 'string' && text.trim());
+const UNREADABLE_FILE_MESSAGE = 'This file could not be read as a spreadsheet';
+// Text that names the whole file (or the parser) as the failure, such as "The workbook is corrupt." or
+// "Unable to parse spreadsheet."
+const UNREADABLE_TEXT = new RegExp(
+   [
+      String.raw`\b(?:file|spreadsheet|workbook)\s+(?:could not|couldn'?t|cannot|can'?t|was unable to|is unable to|failed to)\s+be\s+(?:read|parsed|opened)\b`,
+      String.raw`\b(?:unable to|could not|couldn'?t|cannot|can'?t|failed to)\s+(?:parse|read|open)\s+(?:the\s+|this\s+|your\s+)?(?:file|spreadsheet|workbook)\b`,
+      String.raw`\b(?:unreadable|corrupt(?:ed)?)\s+(?:file|spreadsheet|workbook)\b`,
+      String.raw`\b(?:file|spreadsheet|workbook)\s+(?:(?:is|was|appears(?: to be)?)\s+)?(?:unreadable|corrupt(?:ed)?)\b`,
+      String.raw`not a valid (?:spreadsheet|excel|workbook|xls)`,
+      String.raw`end of central directory`,
+      String.raw`bad (?:zip|compound)`
+   ].join('|'),
+   'i'
+);
+// A message about one row, cell or the B1 owner name is about the content of a readable sheet, never the file itself.
+const CONTENT_LEVEL_TEXT = /^\s*(?:row|line|cell|column)\b|^\s*[A-Z]{1,3}\d+\s*[:\-–]/i;
+const namesUnreadableFile = text => typeof text === 'string' && !CONTENT_LEVEL_TEXT.test(text) && UNREADABLE_TEXT.test(text);
+
+// A file that is not a spreadsheet at all. The server names it with the code UNREADABLE_FILE, which always wins;
+// without the code, the sign is a file- or parser-level failure message. A readable spreadsheet that lacks its header
+// or B1 owner name, or has a row that cannot be read, is an ordinary template problem and keeps its actionable errors.
+const isUnreadableFile = (data, errors) => {
+   const code = String(data?.code ?? data?.errorCode ?? data?.error_code ?? data?.error ?? '').toUpperCase();
+   if (code === 'UNREADABLE_FILE') return true;
+   return namesUnreadableFile(data?.message) || errors.some(namesUnreadableFile);
+};
+
+// The browser could not read the chosen file at all (uploadTimeTrackerFile marks it with the same code).
+const isLocalReadFailure = error => !error?.response && error?.code === 'UNREADABLE_FILE';
+
+// Whether the server's own text already says the same count, so the page does not repeat it.
+const saysSavedCount = (text, count) => new RegExp(`\\b${count}\\s+rows?\\s+(?:were\\s+|was\\s+)?saved\\b|\\bsaved\\s+${count}\\s+rows?\\b`, 'i').test(text);
+// Either word order: "2 rows were already uploaded and skipped" or "Skipped 2 duplicate rows."
+const saysSkippedCount = (text, count) =>
+   new RegExp(
+      `\\bskipped\\s+${count}\\s+(?:duplicates?|(?:duplicate\\s+)?rows?)\\b|\\b${count}\\s+duplicate\\s+rows?\\b|\\b${count}\\s+rows?\\b[^.]*\\b(?:duplicates?|already (?:been )?uploaded|skipped)`,
+      'i'
+   ).test(text);
+
+// The number of rows the server says it saved, or null when the response carries no count.
+const savedRowCount = response => {
+   const count = [response?.inserted_count, response?.insertedCount, response?.rows_saved, response?.rowsSaved, response?.metadata?.insertedCount]
+      .find(value => value != null && value !== '' && Number.isFinite(Number(value)));
+   return count == null ? null : Number(count);
+};
+
+// When the server includes the workbook name in a B1 mismatch, show it alongside
+// the selected employee. Leave other validation messages (including an empty B1) intact.
+function ownerMismatchText(message, employee, cellValue) {
+   if (!employee || typeof message !== 'string') return message;
+   const ownerCell = /\bB1\b|\btracker owner\b/i.test(message);
+   const mismatch = /match/i.test(message) || (/\b(?:owner|employee|name)\b/i.test(message) && /\bexpected\b/i.test(message));
+   if (!ownerCell || !mismatch) return message;
+   const found = message.match(/\b(?:found|got|received|actual(?: name)?)\s*[:=]?\s*(.+)/i)?.[1];
+   const afterCell = message.match(/\bB1\b\s*[:=]?\s*(?:(?:contains|reads|says|is)\s+)?(.+)/i)?.[1];
+   const named = (found || afterCell || '').trim().match(/^(?:["“]([^"”]+)["”]|['‘](.+?)['’](?=\s|[.,;:]|$)|\(([^)]+)\))/);
+   const owner = cellValue || named?.slice(1).find(Boolean) || found?.replace(/[.\s]+$/, '');
+   return `The name in cell B1${owner ? ` (${owner})` : ''} doesn't match the employee you're uploading for (${employee}).`;
+}
 
 const UploadTimeTracker = ({ setPageTitle }) => {
    const { loggedInUser } = useContext(context);
@@ -163,9 +220,9 @@ const UploadTimeTracker = ({ setPageTitle }) => {
       setLineFeedback(null);
    };
 
-   const feedbackFrom = (data, refused) =>
-      (Array.isArray(data?.lineFeedback) && data.lineFeedback.length) || (Array.isArray(data?.warnings) && data.warnings.length)
-         ? { lineFeedback: data.lineFeedback || [], warnings: data.warnings || [], refused }
+   const feedbackFrom = (data, refused, otherProblems = []) =>
+      (Array.isArray(data?.lineFeedback) && data.lineFeedback.length) || (Array.isArray(data?.warnings) && data.warnings.length) || otherProblems.length
+         ? { lineFeedback: data.lineFeedback || [], warnings: data.warnings || [], refused, otherProblems }
          : null;
 
    const handleUpload = async () => {
@@ -209,34 +266,52 @@ const UploadTimeTracker = ({ setPageTitle }) => {
             }
             return base;
          })();
-         setFeedback({ type: 'success', message: successMessage });
+         const savedCount = savedRowCount(response);
+         const savedSentence = savedCount != null && !saysSavedCount(successMessage, savedCount) ? ` ${savedCount} row${savedCount === 1 ? '' : 's'} saved.` : '';
+         setFeedback({ type: 'success', message: `${successMessage}${savedSentence}` });
          setValidationMetadata(responseMetadata);
          setValidationNote(response?.note || policyNote);
          setLineFeedback(feedbackFrom(response, false));
          // 201 can still carry rows that were skipped as duplicates alongside
          // the ones that were actually inserted.
          if (Array.isArray(response?.duplicates_skipped) && response.duplicates_skipped.length > 0) {
-            setDuplicateInfo({
-               insertedCount: response?.inserted_count ?? null,
-               duplicatesSkippedCount: response?.duplicates_skipped_count ?? response.duplicates_skipped.length,
+            // The success message already says so when the server's own text states the skipped-row count.
+            const skippedCount = Number(response?.duplicates_skipped_count ?? response.duplicates_skipped.length);
+            if (!saysSkippedCount(successMessage, skippedCount)) setDuplicateInfo({
+               duplicatesSkippedCount: skippedCount,
                duplicatesSkipped: response.duplicates_skipped
             });
          }
          setSelectedFile(null);
       } catch (error) {
          const responseData = error?.response?.data || {};
+         const employee = submissionUsers.find(user => String(user.userId) === String(submissionUserId))?.displayName;
+         const describeMismatch = (text, owner) =>
+            ownerMismatchText(text, employee, owner || responseData.metadata?.employeeName || responseData.employeeName);
          const message = uploadOutcomeUnknown(error)
             ? unknownOutcomeMessage
-            : responseData.message || 'Unable to upload the time tracker. Please try again.';
+            : describeMismatch(responseData.message) || 'Unable to upload the time tracker. Please try again.';
          const duplicate = isDuplicateRefusal(error);
-         const errors = validationMessages(responseData.errors);
+         const errors = (Array.isArray(responseData.errors) ? responseData.errors : [])
+            .map(item => typeof item === 'string' ? describeMismatch(item) : describeMismatch(item?.message, item?.actual))
+            .filter(text => typeof text === 'string' && text.trim());
          const note = responseData.note || policyNote;
+         if (isLocalReadFailure(error) || (error?.response && !duplicate && isUnreadableFile(responseData, errors))) {
+            // Nothing in a file that cannot be read can be fixed row by row, so no header, B1 or row messages.
+            setValidationErrors([]);
+            setValidationNote(note);
+            setValidationMetadata(null);
+            setFeedback({ type: 'error', message: UNREADABLE_FILE_MESSAGE });
+            setLineFeedback(null);
+            return;
+         }
          // A duplicate gets one message: nothing that repeats it, and no row panel.
          setValidationErrors(duplicate ? errors.filter(text => text !== message) : errors);
          setValidationNote(note);
          setValidationMetadata(null);
          setFeedback({ type: 'error', message, detail: duplicate ? earlierUploadDetail(responseData) : null });
-         setLineFeedback(duplicate ? null : feedbackFrom(responseData, true));
+         // The headline counts the listed validation errors too, not only the row feedback.
+         setLineFeedback(duplicate ? null : feedbackFrom(responseData, true, errors));
       } finally {
          setUploading(false);
       }
@@ -410,7 +485,6 @@ const UploadTimeTracker = ({ setPageTitle }) => {
             {duplicateInfo && (
                <Alert severity='info'>
                   <Typography variant='body2'>
-                     {duplicateInfo.insertedCount != null && `${duplicateInfo.insertedCount} new row${duplicateInfo.insertedCount === 1 ? '' : 's'} saved. `}
                      {duplicateInfo.duplicatesSkippedCount} row{duplicateInfo.duplicatesSkippedCount === 1 ? '' : 's'}{' '}
                      {duplicateInfo.duplicatesSkippedCount === 1 ? 'was' : 'were'} already uploaded earlier and skipped as duplicate
                      {duplicateInfo.duplicatesSkippedCount === 1 ? '' : 's'}.

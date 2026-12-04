@@ -6,7 +6,7 @@ import RetainersGrid from './RetainersGrid';
 
 jest.mock('axios', () => ({ get: jest.fn() }));
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
-jest.mock('../TransactionForms/AddTransaction/Retainer', () => () => null);
+jest.mock('../TransactionForms/AddTransaction/Retainer', () => ({ onSaved }) => <button onClick={() => onSaved('Deposit saved.')}>Finish save</button>);
 // Stands in for the business picker: one button that chooses another business.
 jest.mock('../../../Components/BillingEntities/EntityPicker', () => ({ onChange }) => <button onClick={() => onChange(9)}>Choose business</button>);
 // jsdom has no layout; render every row and column of the real grid.
@@ -46,21 +46,21 @@ test('the page is headed, and both amounts are right-aligned dollars explained a
    serve([{ ...retainer(10), starting_amount: '-2000', current_amount: '-1234.56' }]);
    mount();
    expect(screen.getByRole('heading', { level: 1, name: 'Retainers and deposits' })).toBeInTheDocument();
-   const current = await screen.findByRole('cell', { name: '-$1,234.56' });
-   const starting = screen.getByRole('cell', { name: '-$2,000.00' });
+   const current = await screen.findByRole('cell', { name: '$1,234.56' });
+   const starting = screen.getByRole('cell', { name: '$2,000.00' });
    for (const cell of [current, starting]) expect(cell).toHaveClass('MuiDataGrid-cell--textRight', 'ds2-tabular-nums');
 
    const heading = screen.getByRole('columnheader', { name: /Balance as of this record/ });
    fireEvent.mouseOver(within(heading).getByText('Balance as of this record'));
    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'The balance as of this record (negative means funds held); after draws or refunds, the latest history row shows what is still held.'
+      'Funds held for the client as of this record.'
    );
    fireEvent.mouseLeave(within(heading).getByText('Balance as of this record'));
    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
 
-   const first = screen.getByRole('columnheader', { name: /Starting amount/ });
-   fireEvent.mouseOver(within(first).getByText('Starting amount'));
-   expect(await screen.findByRole('tooltip')).toHaveTextContent('funds held for the client');
+   const first = screen.getByRole('columnheader', { name: /Deposit amount/ });
+   fireEvent.mouseOver(within(first).getByText('Deposit amount'));
+   expect(await screen.findByRole('tooltip')).toHaveTextContent('original deposit received from the client');
 });
 
 test('the one business picker sits in the page header, and choosing a business reads the list for it', async () => {
@@ -119,7 +119,7 @@ test('a negative amount shows as money', async () => {
    serve([retainer(10)]);
    mount();
    await screen.findByText('Note 10');
-   expect(screen.getByRole('cell', { name: '-$25.00' })).toBeInTheDocument();
+   expect(screen.getByRole('cell', { name: '$25.00' })).toBeInTheDocument();
 });
 
 test('a history row of a history row is listed under the top retainer', async () => {
@@ -306,4 +306,16 @@ test('checkboxes select without opening the retainer, and a selection survives c
 
    fireEvent.click(screen.getByText('Note 10'));
    expect(screen.getByTestId('destination')).toHaveTextContent('/payments/retainers/10/view');
+});
+
+test('saving closes Add retainer and shows its success message on the register', async () => {
+   serve([retainer(10)]);
+   mount();
+   fireEvent.click(await screen.findByRole('button', { name: 'Add retainer' }));
+   const dialog = await screen.findByRole('dialog', { name: 'Add retainer' });
+   // eslint-disable-next-line testing-library/no-node-access -- Verify label clearance on the scrolling element.
+   expect(getComputedStyle(dialog.querySelector('.MuiDialogContent-root')).paddingTop).toBe('16px');
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Finish save' }));
+   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+   expect(screen.getByRole('alert')).toHaveTextContent('Deposit saved.');
 });

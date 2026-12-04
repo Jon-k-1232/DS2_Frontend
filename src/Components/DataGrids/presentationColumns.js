@@ -1,3 +1,4 @@
+import { shownAmount } from '../../utils/moneyInput';
 import { DATE_ONLY_FIELDS, booleanColumn, dateColumn, formatBoolean, hoursColumn, moneyColumn, recordDate } from '../Design/gridFormatters';
 
 // The empty-grid messages every grid shares. `emptyLabel` replaces both when rows are missing for a reason.
@@ -56,6 +57,9 @@ export function formatColumn(column,rows){
  }
  if(column.renderCell || column.valueFormatter)return column;
  if(DATE_ONLY_FIELDS.has(field))return dated(column);
+ if(['writeoff_amount','total_write_offs','starting_amount','current_amount','total_retainers'].includes(field)){
+  return moneyColumn({...column,valueGetter:params=>shownAmount(column.valueGetter ? column.valueGetter(params) : params.value)});
+ }
  if(moneyField.test(field))return moneyColumn(column);
  if(field==='quantity')return hoursColumn(column);
  if(field===dayOfMonthField)return column;
@@ -64,7 +68,7 @@ export function formatColumn(column,rows){
 }
 // Grids show business names first and ID columns last. No column is removed:
 // every ID stays available in the Columns menu.
-const labels={display_name:'Display name',customer_name:'Client name',business_name:'Client company',billing_entity_name:'Billing business',created_by_user_name:'Created by',user_display_name:'Staff member',actor_name:'Recorded by',
+const labels={starting_amount:'Deposit amount',display_name:'Display name',customer_name:'Client name',business_name:'Client company',billing_entity_name:'Billing business',created_by_user_name:'Created by',user_display_name:'Staff member',actor_name:'Recorded by',
  // Time and charge rows are work entries on screen; the field keys stay as the API names them.
  transaction_id:'Work entry ID',transaction_date:'Work entry date',transaction_type:'Work entry type',total_transaction:'Work entry total',is_transaction_billable:'Billable',
  // Register status flags: the register already names the record.
@@ -91,7 +95,7 @@ export function presentationColumns(columns=[],rows){
  };
  return [...columns].sort((a,b)=>order(a.field)-order(b.field)).map(c=>{
   // On screen a customer is a client and a billing entity is a business.
-  const text=(c.headerName || c.field.replace(/_/g,' ')).replace(/\bcustomer(?=s?\b)/gi,'client').replace(/\bentities\b/gi,'businesses').replace(/\bentity\b/gi,'business');
+  const text=(c.headerName || c.field.replace(/_/g,' ')).replace(/\bcustomer(?=s?\b)/gi,'client').replace(/\bentities\b/gi,'businesses').replace(/\bentity\b/gi,'business').replace(/\bwrite ?off(s?)\b/gi,'write-off$1');
   // A grid whose rows are not work entries can name a column itself with `exactHeader`; it wins over the shared labels.
   const headerName=c.exactHeader || labels[c.field] || (text.charAt(0).toUpperCase()+text.slice(1).toLowerCase()).replace(/\b(ar|wip|nsf|ach|pdf|csv|ai|id|ein|po|kfa)\b/gi,x=>x.toUpperCase()).replace(/\bquickbooks\b/gi,'QuickBooks');
   return formatColumn({...c,headerName},rows);

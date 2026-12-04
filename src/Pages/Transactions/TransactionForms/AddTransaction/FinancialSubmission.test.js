@@ -102,3 +102,29 @@ test.each([false, true])('payment validation feedback precedes the footer (in di
   expect(alert).toHaveTextContent(/client/i);
   expect(alert.compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
+
+test('Add time leaves space above floating field labels', () => {
+  render(<context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+    <GeneralDialog openDialogWindow dialogTitle='Add time'><Time customerData={{}} setCustomerData={jest.fn()} /></GeneralDialog>
+  </context.Provider>);
+  const dialog = screen.getByRole('dialog', { name: 'Add time' });
+  // eslint-disable-next-line testing-library/no-node-access -- Verify label clearance on the scrolling element.
+  expect(getComputedStyle(dialog.querySelector('.MuiDialogContent-root')).paddingTop).toBe('16px');
+});
+
+test('the retainer form reports success to its host only after a successful save', async () => {
+  const onSaved = jest.fn();
+  postNewRetainer.mockResolvedValueOnce({ status: 409, message: 'Please retry.' })
+    .mockResolvedValueOnce({ status: 200, message: 'Deposit saved.' });
+  render(<context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+    <Retainer customerData={{}} setCustomerData={jest.fn()} onSaved={onSaved} />
+  </context.Provider>);
+  await selectValidFixture();
+  const save = screen.getByRole('button', { name: 'Save retainer' });
+  fireEvent.click(save);
+  expect(await screen.findByText('Please retry.')).toBeVisible();
+  expect(onSaved).not.toHaveBeenCalled();
+  fireEvent.click(save);
+  await screen.findByText('Deposit saved.');
+  expect(onSaved).toHaveBeenCalledWith('Deposit saved.');
+});

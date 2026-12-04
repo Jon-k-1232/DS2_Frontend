@@ -79,8 +79,8 @@ test('used retainer cannot be deleted: root dependency guidance and draw refusal
  // The draw history sits under its root retainer until that row is expanded.
  // Assert both balances before checking the same two deletion safeguards.
  await page.locator(`[role=row][data-id="${root.retainer_id}"]`).getByRole('button',{name:'Expand row',exact:true}).click();
- await expectGridValue(page,page.locator(`[role=row][data-id="${root.retainer_id}"]`),'current_amount','-$25.00');
- await expectGridValue(page,page.locator(`[role=row][data-id="${draw.retainer_id}"]`),'current_amount','-$5.00');
+ await expectGridValue(page,page.locator(`[role=row][data-id="${root.retainer_id}"]`),'current_amount','$25.00');
+ await expectGridValue(page,page.locator(`[role=row][data-id="${draw.retainer_id}"]`),'current_amount','$5.00');
  await page.locator(`[role=row][data-id="${draw.retainer_id}"]`).click();
  await page.getByRole('tab', { name: 'Delete retainer', exact: true }).click();
  await page.getByRole('button',{name:'Delete retainer',exact:true}).click();

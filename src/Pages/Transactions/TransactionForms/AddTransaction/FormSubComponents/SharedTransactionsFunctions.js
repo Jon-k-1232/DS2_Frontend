@@ -96,7 +96,7 @@ export const populateState = (passedTransactionData, customerData, initialState)
    const fullNameSpace = first && last ? `${first} ${last}` : '';
    const fullNameComma = first && last ? `${last}, ${first}` : '';
 
-   const foundCustomer =
+   const foundCustomer = passedTransactionData?.resolvedCustomer !== undefined ? passedTransactionData.resolvedCustomer :
       activeCustomers.find(c => {
          const display = normalize(c?.display_name);
          return (company && display === company) || (fullNameSpace && display === fullNameSpace) || (fullNameComma && display === fullNameComma);

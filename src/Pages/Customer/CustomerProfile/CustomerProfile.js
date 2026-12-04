@@ -136,12 +136,12 @@ export default function CustomerProfile({ profileData, heldContact, entityId, is
    const heldCreditApplied = balance?.heldCreditApplied;
    const balanceTooltip = (
       <Stack spacing={1}>
-         <Typography variant='caption'>Current balance is the outstanding statement balance plus unbilled billable work through today (net of job write-offs), plus payments not yet on a statement (which already include retainer draws) and separately counted write-offs, minus held receipt credit applied.</Typography>
+         <Typography variant='caption'>Current balance is the outstanding statement balance plus unbilled billable work through today (net of job write-offs), plus payments not yet on a statement (which already include retainer draws) less separately counted write-offs and held receipt credit applied.</Typography>
          <DetailRows rows={[
             ['Outstanding statements', balanceMoney(outstandingInvoices?.outstandingInvoiceTotal)],
             ['Unbilled work', money(transactions?.transactionsTotal)],
             [`Payments not yet on a statement${retainerDraws}`, money(payments?.paymentTotal)],
-            ...(Number(separateWriteOffs) ? [['Separately counted write-offs', money(separateWriteOffs)]] : []),
+            ...(Number(separateWriteOffs) ? [[Number(separateWriteOffs) < 0 ? 'Less separately counted write-offs' : 'Reversed write-offs', money(Math.abs(separateWriteOffs))]] : []),
             ...(heldCreditApplied != null ? [['Held receipt credit applied', money(heldCreditApplied, -1)]] : []),
             ['Current balance', balanceMoney(invoiceTotal)]
          ]} />

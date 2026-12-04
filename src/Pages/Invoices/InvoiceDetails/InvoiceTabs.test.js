@@ -11,7 +11,7 @@ jest.mock('../../../Components/DataGrids/ExpandableGrid', () => () => <div data-
 test.each([
    ['Loading work entries', InvoiceTransactions],
    ['Loading payments', InvoicePayments],
-   ['Loading write offs', InvoiceWriteOffs],
+   ['Loading write-offs', InvoiceWriteOffs],
    ['Loading outstanding invoices', InvoiceOutstandingInvoices],
    ['Loading retainers', InvoiceRetainers]
 ])('%s shows a skeleton until its data arrives', (label, Tab) => {

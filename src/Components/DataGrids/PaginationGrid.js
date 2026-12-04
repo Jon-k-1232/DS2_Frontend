@@ -48,7 +48,8 @@ const DataGridTable = ({
    sortableFields,
    // Gives every column the width its full header needs; the grid scrolls sideways when they exceed the window.
    fitHeaders = false,
-   fitSentLockLabels = false
+   fitSentLockLabels = false,
+   alwaysShowSentLock = false
 }) => {
    const navigate = useNavigate();
    const { rows = [], columns = [], totalCount = 0 } = tableData;
@@ -165,7 +166,7 @@ const DataGridTable = ({
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const dynamicColumns = useMemo(() => (rows.length && columns.length ? getDynamicColumnWidths(rows, presentationColumns(columns, rows)) : presentationColumns(columns, rows)), [rows, columns]);
 
-   const shownColumns = withSentLockColumn(dynamicColumns, rows, { fitSentLockLabels });
+   const shownColumns = withSentLockColumn(dynamicColumns, rows, { fitSentLockLabels, alwaysShowSentLock });
    const sizedColumns = fitHeaders ? withHeaderMinWidths(shownColumns) : shownColumns;
    const finalColumns = sortableFields ? sizedColumns.map(c => ({ ...c, sortable: sortableFields.includes(c.field) })) : sizedColumns;
 

@@ -31,7 +31,7 @@ export function statementSentence(entry, { showBusiness = false } = {}) {
       `carried ${formatCurrency(entry.carriedIn)}`,
       `new work ${formatCurrency(charges.amount)} (${count(Number(charges.lines) || 0, 'line')}${Number(late.lines) ? `, ${count(late.lines, 'late line')} worth ${formatCurrency(late.amount)}` : ''})`,
       `paid ${formatCurrency(total(entry.payments))}`,
-      ...(Array.isArray(entry.writeOffs) && entry.writeOffs.length ? [`written off ${formatCurrency(total(entry.writeOffs))}`] : []),
+      ...(Array.isArray(entry.writeOffs) && entry.writeOffs.length ? [`written off ${formatCurrency(Math.abs(total(entry.writeOffs)))}`] : []),
       ...(held.length ? [`held credit applied ${formatCurrency(total(held))}`] : []),
       ...(other.length ? [`credits ${formatCurrency(total(other))}`] : []),
       `balance ${formatCurrency(entry.balanceAfter)}`

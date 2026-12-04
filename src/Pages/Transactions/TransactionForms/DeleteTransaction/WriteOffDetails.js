@@ -1,3 +1,4 @@
+import { shownAmount } from '../../../../utils/moneyInput';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { DetailRows } from '../../../../Components/Design/DetailSection';
 import { formatDate, formatMoney } from '../../../../Components/Design/gridFormatters';
@@ -14,7 +15,7 @@ export default function WriteOffDetails({ writeoffID, writeoffDate, customerName
             ['Work entry ID', transactionID || 'N/A'],
             ['Invoice ID', invoiceID || 'N/A'],
             ['Job ID', jobID || 'N/A'],
-            ['Write-off amount', String(writeoffAmount ?? '').trim() ? formatMoney(writeoffAmount) : 'N/A']
+            ['Write-off amount', String(writeoffAmount ?? '').trim() ? formatMoney(shownAmount(writeoffAmount)) : 'N/A']
          ]} />
       </SummaryCard>
    );

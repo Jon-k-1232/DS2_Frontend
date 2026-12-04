@@ -25,7 +25,7 @@ const initialState = {
    displayName: ''
 };
 
-export default function Retainer({ customerData, setCustomerData }) {
+export default function Retainer({ customerData, setCustomerData, onSaved }) {
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = loggedInUser;
 
@@ -43,6 +43,7 @@ export default function Retainer({ customerData, setCustomerData }) {
       if (postedItem.status === 200) {
          setSelectedItems(initialState);
          setCustomerData({ ...customerData, accountRetainersList: postedItem.accountRetainersList });
+         onSaved?.(postedItem.message || 'Retainer saved.');
       }
    }, validateFinancialForm(selectedItems, 'Retainer'));
 

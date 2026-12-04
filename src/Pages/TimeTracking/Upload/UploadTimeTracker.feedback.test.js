@@ -1,6 +1,7 @@
 import React from 'react';
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import dayjs from 'dayjs';
 import UploadTimeTracker from './UploadTimeTracker';
 import { context } from '../../../App';
 import { fetchTimeTrackingUsers, uploadTimeTrackerFile } from '../../../Services/ApiCalls/TimeTrackingCalls';
@@ -18,15 +19,16 @@ const lineFeedback = [
 ];
 
 const mountAndUpload = async () => {
-   const { container } = render(
+   render(
       <MemoryRouter>
          <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session', accessLevel: 'employee', displayName: 'Pat' } }}>
             <UploadTimeTracker setPageTitle={jest.fn()} />
          </context.Provider>
       </MemoryRouter>
    );
-   fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [new File(['x'], 'tracker.csv', { type: 'text/csv' })] } });
-   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Upload tracker.csv' })));
+   fireEvent.change(screen.getByTestId('file-dropzone-input'), { target: { files: [new File(['x'], 'tracker.csv', { type: 'text/csv' })] } });
+   fireEvent.click(screen.getByRole('button', { name: 'Upload tracker.csv' }));
+   await screen.findAllByRole('alert');
 };
 
 beforeEach(() => jest.clearAllMocks());
@@ -42,7 +44,8 @@ test('a refused upload lists every row at once, grouped by problem', async () =>
 
    expect(screen.getByText('Fix the rows below and upload again.')).toBeInTheDocument();
    const panel = screen.getByRole('alert', { name: 'Rows to fix before uploading again' });
-   expect(within(panel).getByText('Fix 3 rows and upload again')).toBeInTheDocument();
+   expect(within(panel).getByText('Fix 3 problems and upload again')).toBeInTheDocument();
+   expect(within(panel).getAllByRole('listitem')).toHaveLength(3);
 
    const nonWork = within(panel).getByRole('region', { name: 'Personal or non-work time' });
    expect(within(nonWork).getByText('Personal or non-work time (2)')).toBeInTheDocument();
@@ -74,19 +77,22 @@ test('a successful upload with feedback (warn mode) shows a non-blocking notice 
    expect(within(notice).getByText('Row 9 has no job type; it will be held for review.')).toBeInTheDocument();
 });
 
-test('the refusal heading counts distinct rows, and a warnings-only refusal says so', () => {
+test('the refusal heading counts distinct problems, and a warnings-only refusal says so', () => {
    const { unmount } = render(<LineFeedback refused lineFeedback={[
       { row: 4, problem: 'non_work', phrase: 'gym' },
       { row: 4, problem: 'vague_description', reason: 'No detail.' },
+      { row: 9, problem: 'vague_description', reason: 'No detail.' },
       { row: 9, problem: 'vague_description', reason: 'No detail.' }
    ]} />);
-   expect(screen.getByText('Fix 2 rows and upload again')).toBeInTheDocument();
+   // Three distinct problems: the repeated row 9 item is listed once, so the heading and the list agree.
+   expect(screen.getByText('Fix 3 problems and upload again')).toBeInTheDocument();
+   expect(screen.getAllByRole('listitem')).toHaveLength(3);
    unmount();
 
    render(<LineFeedback refused warnings={['The file has no Date column.']} />);
    const panel = screen.getByRole('alert', { name: 'Rows to fix before uploading again' });
-   expect(within(panel).getByText('Review the warnings below and upload again')).toBeInTheDocument();
-   expect(within(panel).queryByText(/Fix 0 rows/)).toBeNull();
+   expect(within(panel).getByText('Fix 1 problem and upload again')).toBeInTheDocument();
+   expect(within(panel).queryByText(/Fix 0 problems/)).toBeNull();
    expect(within(panel).getByText('The file has no Date column.')).toBeInTheDocument();
 });
 
@@ -109,7 +115,7 @@ test.each([
 
 test.each([
    ['HTTP 500', { response: { status: 500, data: {} } }],
-   ['a file that cannot be read', new Error('The file could not be read.')]
+   ['an unexpected local error', new Error('Something broke.')]
 ])('%s keeps the generic upload message', async (_, error) => {
    uploadTimeTrackerFile.mockRejectedValue(error);
    await mountAndUpload();
@@ -215,8 +221,198 @@ test('a tracker submitted for oneself has no "Submitted By" row', async () => {
    expect(screen.queryByRole('definition', { name: 'Submitted by' })).toBeNull();
 });
 
+const DUPLICATE_SENTENCE = '2 rows were already uploaded earlier and skipped as duplicates.';
+
+test('a partial-duplicate upload says the duplicate sentence once, whether the server or the page wrote it', async () => {
+   uploadTimeTrackerFile.mockResolvedValue({
+      message: `tracker.csv uploaded. ${DUPLICATE_SENTENCE}`,
+      inserted_count: 5,
+      duplicates_skipped: [{ row: 2 }, { row: 3 }],
+      duplicates_skipped_count: 2
+   });
+   await mountAndUpload();
+   expect(document.body.textContent.split('already uploaded earlier').length - 1).toBe(1);
+   expect(screen.getByText(/5 rows saved/)).toBeInTheDocument();
+});
+
+test('a partial-duplicate upload whose message is silent about duplicates still gets the sentence once', async () => {
+   uploadTimeTrackerFile.mockResolvedValue({
+      message: 'tracker.csv uploaded.',
+      inserted_count: 5,
+      duplicates_skipped: [{ row: 2 }, { row: 3 }]
+   });
+   await mountAndUpload();
+   expect(document.body.textContent.split('already uploaded earlier').length - 1).toBe(1);
+});
+
+test('a successful upload says how many rows were saved when the API returns a count', async () => {
+   uploadTimeTrackerFile.mockResolvedValue({ message: 'tracker.csv uploaded.', inserted_count: 7 });
+   await mountAndUpload();
+   expect(screen.getByText('tracker.csv uploaded. 7 rows saved.')).toBeInTheDocument();
+});
+
+test('one saved row reads singular, and no count means no invented number', async () => {
+   uploadTimeTrackerFile.mockResolvedValue({ message: 'Uploaded.', inserted_count: 1 });
+   await mountAndUpload();
+   expect(screen.getByText('Uploaded. 1 row saved.')).toBeInTheDocument();
+});
+
+test('a response without a count says nothing about rows saved', async () => {
+   uploadTimeTrackerFile.mockResolvedValue({ message: 'Uploaded.' });
+   await mountAndUpload();
+   expect(screen.getByText('Uploaded.')).toBeInTheDocument();
+   expect(document.body).not.toHaveTextContent(/rows? saved/);
+});
+
+test('an upload time without a zone is read as UTC and shown in local time', async () => {
+   const instant = new Date(Date.UTC(2026, 10, 30, 23, 15));
+   const local = dayjs(instant).format('MMM D, YYYY h:mm A');
+   uploadTimeTrackerFile.mockRejectedValue({
+      response: { status: 409, data: { message: 'Already uploaded. Nothing was saved.', duplicate_of: { uploaded_at: '2026-11-30 23:15:00' } } }
+   });
+   await mountAndUpload();
+   expect(screen.getByText(`Uploaded on ${local}.`)).toBeInTheDocument();
+});
+
+test.each([
+   ['the UNREADABLE_FILE code', { code: 'UNREADABLE_FILE', message: 'Bad file.', errors: ['Missing header "Date"', 'B1: owner name is required.'] }],
+   ['a message that says the file is corrupt', { message: 'The workbook is corrupt.', errors: [] }],
+   ['a parser failure in the errors', { message: 'Fix the file.', errors: ['End of central directory record not found.'] }]
+])('%s shows only that the file could not be read as a spreadsheet', async (_, data) => {
+   uploadTimeTrackerFile.mockRejectedValue({ response: { status: 422, data } });
+   await mountAndUpload();
+   expect(screen.getByRole('alert')).toHaveTextContent('This file could not be read as a spreadsheet');
+   expect(document.body).not.toHaveTextContent(/header|B1/i);
+   expect(screen.queryByText('Validation errors')).toBeNull();
+});
+
+test('a lone B1 error is still an ordinary validation error', async () => {
+   uploadTimeTrackerFile.mockRejectedValue({ response: { status: 422, data: { message: 'Fix the file.', errors: ['B1: owner name is required.'] } } });
+   await mountAndUpload();
+   expect(within(screen.getByRole('grid')).getByText('B1: owner name is required.')).toBeInTheDocument();
+   expect(document.body).not.toHaveTextContent('could not be read as a spreadsheet');
+});
+
+test('the Fix N headline counts the B1 owner-name error with the listed rows', async () => {
+   uploadTimeTrackerFile.mockRejectedValue({
+      response: { status: 422, data: { message: 'Fix the rows below.', errors: ['B1: owner name is required.'], lineFeedback: lineFeedback.slice(0, 2) } }
+   });
+   await mountAndUpload();
+   const panel = screen.getByRole('alert', { name: 'Rows to fix before uploading again' });
+   expect(within(panel).getByText('Fix 3 problems and upload again')).toBeInTheDocument();
+   // The B1 error is one of the three listed problems.
+   expect(within(panel).getAllByRole('listitem').map(li => li.textContent)).toContain('B1: owner name is required.');
+   expect(within(panel).getAllByRole('listitem')).toHaveLength(3);
+});
+
+test('a validation error that only restates a listed row does not count twice', () => {
+   render(<LineFeedback refused lineFeedback={[{ row: 7, problem: 'non_work', phrase: 'gym' }]}
+      otherProblems={['Row 7: "gym" – remove personal time from your tracker.','B1: owner name is required.', 'B1: owner name is required.']} />);
+   expect(screen.getByText('Fix 2 problems and upload again')).toBeInTheDocument();
+   expect(screen.getAllByRole('listitem')).toHaveLength(2);
+});
+
+test('two different problems on one row plus the B1 error count as three', async () => {
+   uploadTimeTrackerFile.mockRejectedValue({
+      response: { status: 422, data: {
+         message: 'Fix the rows below.',
+         errors: ['B1: owner name is required.'],
+         lineFeedback: [
+            { row: 7, problem: 'non_work', phrase: 'gym' },
+            { row: 7, problem: 'vague_description', reason: 'No detail.' }
+         ]
+      } }
+   });
+   await mountAndUpload();
+   const panel = screen.getByRole('alert', { name: 'Rows to fix before uploading again' });
+   expect(within(panel).getByText('Fix 3 problems and upload again')).toBeInTheDocument();
+   expect(within(panel).getAllByRole('listitem')).toHaveLength(3);
+});
+
+test.each([
+   ['an unreadable date', { message: 'Fix the file.', errors: ['The date in row 7 is unreadable.'] }, ['The date in row 7 is unreadable.']],
+   ['a row-level read error', { message: 'Fix the file.', errors: ['Row 7: The date could not be read', 'B1: owner name is required.'] }, ['Row 7: The date could not be read', 'B1: owner name is required.']],
+   ['a row-level corrupt-cell error', { message: 'Fix the file.', errors: ['Row 3: The duration is corrupt.'] }, ['Row 3: The duration is corrupt.']]
+])('%s is not mistaken for an unreadable file and stays listed', async (_, data, listed) => {
+   uploadTimeTrackerFile.mockRejectedValue({ response: { status: 422, data } });
+   await mountAndUpload();
+   listed.forEach(text => expect(within(screen.getByRole('grid')).getByText(text)).toBeInTheDocument());
+   expect(document.body).not.toHaveTextContent('could not be read as a spreadsheet');
+});
+
+test.each([
+   ['Unable to parse spreadsheet.', { message: 'Fix the file.', errors: ['Unable to parse spreadsheet.'] }],
+   ['the code, even beside a row error', { code: 'UNREADABLE_FILE', message: 'Fix the file.', errors: ['Row 7: The date could not be read'] }]
+])('%s shows only that the file could not be read as a spreadsheet', async (_, data) => {
+   uploadTimeTrackerFile.mockRejectedValue({ response: { status: 422, data } });
+   await mountAndUpload();
+   expect(screen.getByRole('alert')).toHaveTextContent('This file could not be read as a spreadsheet');
+   expect(document.body).not.toHaveTextContent(/Row 7|Unable to parse/);
+   expect(screen.queryByText('Validation errors')).toBeNull();
+});
+
+test.each(['Skipped 2 duplicate rows.', 'Skipped 2 duplicates.'])('%s in the server message gets no second skipped-row notice', async notice => {
+   uploadTimeTrackerFile.mockResolvedValue({
+      message: `tracker.csv uploaded. ${notice}`,
+      inserted_count: 5,
+      duplicates_skipped: [{ row: 2 }, { row: 3 }],
+      duplicates_skipped_count: 2
+   });
+   await mountAndUpload();
+   expect(document.body.textContent.match(/duplicate/gi)).toHaveLength(1);
+   expect(document.body).not.toHaveTextContent('already uploaded earlier');
+});
+
+test('a file named duplicate.csv still gets the skipped-row notice', async () => {
+   uploadTimeTrackerFile.mockResolvedValue({ message: 'duplicate.csv uploaded.', inserted_count: 4, duplicates_skipped: [{ row: 2 }, { row: 3 }] });
+   await mountAndUpload();
+   expect(screen.getByText(/2 rows were already uploaded earlier and skipped as duplicates\./)).toBeInTheDocument();
+});
+
+test('a count-free success message still gets the numeric inserted_count', async () => {
+   uploadTimeTrackerFile.mockResolvedValue({ message: 'Rows saved successfully.', inserted_count: 9 });
+   await mountAndUpload();
+   expect(screen.getByText('Rows saved successfully. 9 rows saved.')).toBeInTheDocument();
+});
+
+test('a readable file missing its header and B1 owner keeps both actionable errors', async () => {
+   uploadTimeTrackerFile.mockRejectedValue({ response: { status: 422, data: { message: 'Fix the file.', errors: ['Header row not found.', 'B1: owner name is required.'] } } });
+   await mountAndUpload();
+   expect(within(screen.getByRole('grid')).getByText('Header row not found.')).toBeInTheDocument();
+   expect(within(screen.getByRole('grid')).getByText('B1: owner name is required.')).toBeInTheDocument();
+   expect(document.body).not.toHaveTextContent('could not be read as a spreadsheet');
+});
+
+test('a file the browser cannot read says it could not be read as a spreadsheet', async () => {
+   uploadTimeTrackerFile.mockRejectedValue(Object.assign(new Error('This file could not be read as a spreadsheet'), { code: 'UNREADABLE_FILE' }));
+   await mountAndUpload();
+   expect(screen.getByRole('alert')).toHaveTextContent('This file could not be read as a spreadsheet');
+   expect(screen.queryByText('Unable to upload the time tracker. Please try again.')).toBeNull();
+});
+
 test('no feedback panel when the response has none', async () => {
    uploadTimeTrackerFile.mockResolvedValue({ message: 'Uploaded.', metadata: {} });
    await mountAndUpload();
    expect(screen.queryByRole('status', { name: 'Rows to review' })).toBeNull();
+});
+
+test.each([[[]], [[lineFeedback[0]]]])('the refusal counts B1, distinct actionable warnings and rows', async rows => {
+   const mismatch = "The name in cell B1 (Sam) doesn't match the employee you're uploading for (Pat).";
+   uploadTimeTrackerFile.mockRejectedValue({ response: { status: 422, data: {
+      message: 'Fix the file.', errors: ['Cell B1 contains "Sam" but must match the owner.'],
+      warnings: ['Correct the date column.', { message: 'Correct the date column.' }], lineFeedback: rows
+   } } });
+   await mountAndUpload();
+   const panel = within(screen.getByRole('alert', { name: 'Rows to fix before uploading again' }));
+   expect(panel.getByText(`Fix ${rows.length + 2} problems and upload again`)).toBeVisible();
+   expect(panel.getByText(mismatch)).toBeVisible();
+   expect(panel.getAllByRole('listitem')).toHaveLength(rows.length + 2);
+});
+
+test('an owner mismatch with names after the expected value identifies the actual B1 owner', async () => {
+   uploadTimeTrackerFile.mockRejectedValue({ response: { status: 422, data: {
+      message: 'Fix the file.', errors: ["Cell B1 must match the selected employee. Expected 'Pat', found 'Sam Lee'."]
+   } } });
+   await mountAndUpload();
+   expect(within(screen.getByRole('grid')).getByText("The name in cell B1 (Sam Lee) doesn't match the employee you're uploading for (Pat).")).toBeVisible();
 });

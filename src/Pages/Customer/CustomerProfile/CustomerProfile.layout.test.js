@@ -548,11 +548,11 @@ describe('the current balance breakdown', () => {
       expect(rows).toEqual([
          ['Outstanding statements', '$1,000.45'], ['Unbilled work', '$320.30'],
          ['Payments not yet on a statement (includes $75.05 retainer)', '-$180.10'],
-         ['Separately counted write-offs', '-$25.15'], ['Held receipt credit applied', '-$50.25'],
+         ['Less separately counted write-offs', '$25.15'], ['Held receipt credit applied', '-$50.25'],
          ['Current balance', '$1,065.25']
       ]);
-      expect(rows.slice(0, -1).reduce((sum, [, amount]) => sum + cents(amount), 0)).toBe(cents(rows[rows.length - 1][1]));
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Current balance is the outstanding statement balance plus unbilled billable work through today (net of job write-offs), plus payments not yet on a statement (which already include retainer draws) and separately counted write-offs, minus held receipt credit applied.');
+      expect(rows.slice(0, -1).reduce((sum, [label, amount]) => label.startsWith('Less ') ? sum - cents(amount) : sum + cents(amount), 0)).toBe(cents(rows[rows.length - 1][1]));
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Current balance is the outstanding statement balance plus unbilled billable work through today (net of job write-offs), plus payments not yet on a statement (which already include retainer draws) less separately counted write-offs and held receipt credit applied.');
    });
 
    it('leaves out the write-off, retainer and held credit parts a balance does not have', async () => {
@@ -575,7 +575,7 @@ it('formats each balance tile and explains it on hover', async () => {
    expectBilling('Aug 31, 2026', 'Sep 15, 2026', '$210.00');
    expect(detail('Starting retainers')).toBe('$60.00');
    const tiles = [
-      ['Current balance', '$1,270.00', 'Due Sep 15, 2026', /Payments not yet on a statement \(includes \$20.00 retainer\)-\$50.00Separately counted write-offs-\$20.00/],
+      ['Current balance', '$1,270.00', 'Due Sep 15, 2026', /Payments not yet on a statement \(includes \$20.00 retainer\)-\$50.00Less separately counted write-offs\$20.00/],
       ['Outstanding total', '$1,200.00', 'Multiple open: Yes (2)', "The net balance on the client's latest statement(s) for this business, including carried-forward debt; credit balances reduce it and can make it negative."],
       ['Charges this cycle', '$140.00', 'Last billed Aug 31, 2026', 'Billable work and charges not yet on a statement and dated through today, net of pending job write-offs; non-billable and future-dated entries are excluded.'],
       ['Payments since last bill', '$80.00', 'Includes $20.00 retainer draws not linked to an invoice', /Net payments posted since the last statement, including invoice-applied payments, applied receipt credit, retainer draws and reversals, but not unapplied receipt money or new retainer deposits\..*Receipts total\$80.00Retainer draws not linked to an invoice\$20.00/],

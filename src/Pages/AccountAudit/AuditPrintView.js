@@ -1,3 +1,4 @@
+import { shownAmount } from '../../utils/moneyInput';
 import { Box, Typography, Stack, Divider } from '@mui/material';
 import { codeLabel, formatCurrency, fmtDateTime, severityLabel } from './auditFormatters';
 import { formatDate, recordDate } from '../../Components/Design/gridFormatters';
@@ -78,7 +79,7 @@ export default function AuditPrintView({ audit }) {
          <Row label='Original statement totals (includes balance forward)' value={formatCurrency(totals.total_invoiced)} />
          <Row label='Total payments recorded (lifetime)' value={formatCurrency(totals.total_paid)} />
          <Row label='Total work entries' value={formatCurrency(totals.total_transactions)} />
-         <Row label='Total write-offs (lifetime)' value={formatCurrency(totals.total_writeoffs)} />
+         <Row label='Total write-offs (lifetime)' value={formatCurrency(shownAmount(totals.total_writeoffs))} />
 
          <SectionHeader>Audit balance breakdown</SectionHeader>
          <Row label='Outstanding on invoices (current balance)' value={formatCurrency(totals.outstanding_invoices)} />
@@ -107,7 +108,7 @@ export default function AuditPrintView({ audit }) {
                         <th>Established</th>
                         <th>Name / type</th>
                         <th>Form</th>
-                        <th align='right'>Starting</th>
+                        <th align='right'>Deposit</th>
                         <th align='right'>Drawn</th>
                         <th align='right'>Current</th>
                         <th>Active?</th>
@@ -119,9 +120,9 @@ export default function AuditPrintView({ audit }) {
                            <td>{recordDate(r.created_at)}</td>
                            <td>{r.display_name || r.type_of_hold || 'Retainer'}</td>
                            <td>{r.form_of_payment || ''}</td>
-                           <td align='right'>{formatCurrency(r.starting_amount)}</td>
+                           <td align='right'>{formatCurrency(shownAmount(r.starting_amount))}</td>
                            <td align='right'>{formatCurrency(r.drawn_to_date)}</td>
-                           <td align='right'>{formatCurrency(r.current_amount)}</td>
+                           <td align='right'>{formatCurrency(shownAmount(r.current_amount))}</td>
                            <td>{r.is_active ? 'Yes' : 'No'}</td>
                         </tr>
                      ))}
@@ -147,7 +148,7 @@ export default function AuditPrintView({ audit }) {
                   <th>Date</th>
                   <th align='right'>Total</th>
                   <th align='right'>Paid against</th>
-                  <th align='right'>Writeoffs against</th>
+                  <th align='right'>Write-offs against</th>
                   <th align='right'>Expected rem.</th>
                   <th align='right'>Actual rem.</th>
                   <th align='right'>Drift</th>
@@ -163,7 +164,7 @@ export default function AuditPrintView({ audit }) {
                         <td>{formatDate(b.invoice_date, { field: 'invoice_date' })}</td>
                         <td align='right'>{formatCurrency(b.parent_total_amount_due)}</td>
                         <td align='right'>{formatCurrency(b.paid_against_invoice)}</td>
-                        <td align='right'>{formatCurrency(b.writeoffs_against_invoice)}</td>
+                        <td align='right'>{formatCurrency(shownAmount(b.writeoffs_against_invoice))}</td>
                         <td align='right'>{formatCurrency(b.expected_remaining)}</td>
                         <td align='right'>{formatCurrency(b.actual_remaining_used)}</td>
                         <td align='right' style={{ color: Math.abs(drift) >= 0.01 ? '#c62828' : 'inherit', fontWeight: Math.abs(drift) >= 0.01 ? 700 : 400 }}>

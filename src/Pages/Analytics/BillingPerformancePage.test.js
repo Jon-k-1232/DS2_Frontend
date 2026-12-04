@@ -114,3 +114,16 @@ it('shows the billing definition on the formatted tile and itemizes reconciliati
  expect(await screen.findByRole('tooltip')).toHaveTextContent(report.definitions.billed);
  expect(screen.getByRole('definition', {name: 'Gross issued'})).toHaveTextContent('$180.00');
 });
+
+it('shows Not applicable only for charges without staff in the work detail', async () => {
+ const report = data();
+ report.work = [
+  {work_id:1,transaction_type:'Charge',employee:'Unknown staff'},
+  {work_id:2,transaction_type:'Time',employee:'Unknown staff'},
+  {work_id:3,transaction_type:'Charge',employee:'Pat'}
+ ];
+ fetchBillingPerformance.mockResolvedValue({billingPerformance:report});
+ mount();
+ const rows = JSON.parse((await screen.findByText(/"work_id":1/)).textContent);
+ expect(rows.map(row => row.employee)).toEqual(['Not applicable','Unknown staff','Pat']);
+});

@@ -3,8 +3,8 @@ export const PAYMENT_METHODS=[
  {value:'check',label:'Check'},
  {value:'cash',label:'Cash'},
  {value:'ach',label:'ACH'},
- {value:'credit_card',label:'Credit card'},
- {value:'debit_card',label:'Debit card'},
+ {value:'credit_card',label:'Credit card',legacyValue:'Credit Card'},
+ {value:'debit_card',label:'Debit card',legacyValue:'Debit Card'},
  {value:'other',label:'Other'}
 ];
 // An unknown stored value is shown as it is rather than hidden.

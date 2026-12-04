@@ -79,7 +79,7 @@ test.describe('Customer profile', () => {
     await expect(applications).toHaveCount(0);
     await expect(page.getByText('Receipt credits are separate from retainers.')).toBeVisible();
     row = await onlyDataRow(page);
-    await expectGridValueInRow(page, row, 'current_amount', '-$15.00');
+    await expectGridValueInRow(page, row, 'current_amount', '$15.00');
 
     await page.getByRole('tab', { name: 'Edit client', exact: true }).click();
     await expect(page).toHaveURL(tabUrl('edit'));

@@ -1,3 +1,4 @@
+import { PAYMENT_METHODS } from '../../../../Payments/paymentMethods';
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -39,4 +40,12 @@ test.each(['-1.001', '1.001'])('invalid input %s stays visible for correction in
       expect(input.value).toBe(typed);
       expect(input).toHaveAttribute('aria-invalid', 'true');
    }
+});
+
+test('Add retainer offers the Receive payment methods in the same order', () => {
+   render(<PaymentOptions selectedItems={{ formOfPayment: null, paymentReferenceNumber: '' }} page='NewRetainer' />);
+   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Form of payment' }));
+   expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(
+      PAYMENT_METHODS.map(method => method.label)
+   );
 });

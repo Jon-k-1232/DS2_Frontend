@@ -21,6 +21,8 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import DownloadIcon from '@mui/icons-material/Download';
 import SearchIcon from '@mui/icons-material/Search';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import dayjs from 'dayjs';
+import { uploadInstant } from '../../TimeTracking/uploadInstant';
 import { context } from '../../../App';
 import { fetchOutstandingTimesheetCounts, fetchAllEmployeeTimesheetsByID } from '../../../Services/ApiCalls/FetchCalls';
 import { downloadTimeTrackerByName } from '../../../Services/ApiCalls/TimeTrackingCalls';
@@ -28,42 +30,53 @@ import LoadError from '../../../Components/LoadError';
 import { EmptyState, FilterToolbar, PageHeader, SectionSkeleton, StatTile, StatTileGroup } from '../../../Components/Design';
 import { calendarDay, formatDate, TimestampText } from '../../../Components/Design/gridFormatters';
 
-// A tracker's start or end date is a calendar day, stored as midnight UTC: local midnight of that day.
-const parseTrackerDay = value => calendarDay(value)?.toDate() ?? null;
-// The same day as YYYY-MM-DD, or blank.
+// A tracker's start or end date is a calendar day, stored as midnight UTC. The same day as YYYY-MM-DD, or blank.
 const trackerDayText = value => calendarDay(value)?.format('YYYY-MM-DD') ?? '';
 
-const getMonthLabel = dateStr => {
-   const d = parseTrackerDay(dateStr);
-   if (!d) return 'Unknown';
-   return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+// One rule for the month groups and the "N this month" badge: a tracker belongs to the month it was uploaded, in the
+// business zone (America/Phoenix, the zone the server counts in), whatever zone the browser is in. A tracker with no
+// readable upload time belongs to no month: it is listed apart, never counted.
+const UNKNOWN_UPLOAD_LABEL = 'Unknown upload date';
+const REPORTING_ZONE = 'America/Phoenix';
+const monthKeyFormat = new Intl.DateTimeFormat('en-US', { timeZone: REPORTING_ZONE, year: 'numeric', month: '2-digit' });
+// The instant's month in the reporting zone as { year, month } (month 1-12).
+const reportingMonth = instant => {
+   const parts = Object.fromEntries(monthKeyFormat.formatToParts(instant).map(part => [part.type, part.value]));
+   return { year: Number(parts.year), month: Number(parts.month) };
+};
+const monthKeyOf = ({ year, month }) => year * 12 + month;
+const trackerMonth = ts => {
+   const uploaded = ts.created_at ? dayjs(uploadInstant(ts.created_at)) : null;
+   return uploaded?.isValid() ? reportingMonth(uploaded.toDate()) : null;
 };
 
-const isCurrentMonth = dateStr => {
-   const d = parseTrackerDay(dateStr);
-   if (!d) return false;
-   const now = new Date();
-   return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+// The server's count of trackers uploaded this month (by Phoenix upload month). The older trackers_by_month counted
+// by period overlap, so it is not used: without the new field the count is unknown until the trackers load.
+const serverMonthCount = employee => {
+   const count = employee.trackers_uploaded_this_month;
+   if (String(count ?? '').trim() && Number.isFinite(Number(count))) return Number(count);
+   return String(employee.trackers_to_date).trim() === '0' ? 0 : null;
 };
 
-const getCurrentMonthLabel = () => {
-   const now = new Date();
-   return now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-};
+const getMonthLabel = ({ year, month }) => new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 const groupTimesheetsByMonth = timesheets => {
-   const currentLabel = getCurrentMonthLabel();
+   const current = reportingMonth(new Date());
+   const currentLabel = getMonthLabel(current);
    const currentMonth = [];
    const byMonth = {};
+   const unknown = [];
 
    timesheets.forEach(ts => {
-      const startDate = ts.time_tracker_start_date;
-      if (isCurrentMonth(startDate)) {
+      const month = trackerMonth(ts);
+      if (!month) {
+         unknown.push(ts);
+      } else if (monthKeyOf(month) === monthKeyOf(current)) {
          currentMonth.push(ts);
       } else {
-         const label = getMonthLabel(startDate);
+         const label = getMonthLabel(month);
          if (!byMonth[label]) {
-            byMonth[label] = { trackers: [], sortMs: (parseTrackerDay(startDate) || new Date(0)).getTime() };
+            byMonth[label] = { trackers: [], sortMs: monthKeyOf(month) };
          }
          byMonth[label].trackers.push(ts);
       }
@@ -71,7 +84,7 @@ const groupTimesheetsByMonth = timesheets => {
 
    const sortedPastMonths = Object.entries(byMonth).sort(([, a], [, b]) => b.sortMs - a.sortMs);
 
-   return { currentLabel, currentMonth, sortedPastMonths };
+   return { currentLabel, currentMonth, sortedPastMonths, unknown };
 };
 
 export default function EmployeeTrackerDashboard({ refreshKey }) {
@@ -92,31 +105,13 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
 
    const { accountID, userID, token } = useContext(context).loggedInUser;
 
-   useEffect(() => {
-      const load = async () => {
-         setLoadingEmployees(true);
-         setEmployeesFailed(false);
-         try {
-            const data = await fetchOutstandingTimesheetCounts(accountID, userID, token);
-            if (data?.status >= 400) throw new Error(data.message);
-            setEmployees(data?.timesheetsByEmployees || []);
-         } catch {
-            setEmployees([]);
-            setEmployeesFailed(true);
-         } finally {
-            setLoadingEmployees(false);
-         }
-      };
-      load();
-      // eslint-disable-next-line
-   }, [refreshKey, accountID, userID, employeesAttempt]);
-
    // A failed load is not cached, so Retry (or reopening the employee) asks again.
    // Only an employee's latest request may update that employee's state.
    const timesheetRequests = useRef({});
    const loadTimesheets = useCallback(
       async employeeUserId => {
-         const request = (timesheetRequests.current[employeeUserId] || 0) + 1;
+         if (timesheetRequests.current[employeeUserId]) return;
+         const request = Symbol();
          timesheetRequests.current[employeeUserId] = request;
          const isLatest = () => timesheetRequests.current[employeeUserId] === request;
          setLoadingTimesheets(prev => ({ ...prev, [employeeUserId]: true }));
@@ -139,14 +134,52 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
                ...prev,
                [employeeUserId]: timesheets
             }));
+            setLoadingTimesheets(prev => ({ ...prev, [employeeUserId]: false }));
          } catch {
-            if (isLatest()) setFailedTimesheets(prev => ({ ...prev, [employeeUserId]: true }));
-         } finally {
-            if (isLatest()) setLoadingTimesheets(prev => ({ ...prev, [employeeUserId]: false }));
+            if (!isLatest()) return;
+            delete timesheetRequests.current[employeeUserId];
+            setFailedTimesheets(prev => ({ ...prev, [employeeUserId]: true }));
+            setLoadingTimesheets(prev => ({ ...prev, [employeeUserId]: false }));
          }
       },
       [accountID, userID, token]
    );
+
+   useEffect(() => {
+      let active = true;
+      setLoadingEmployees(true);
+      setEmployeesFailed(false);
+      setTimesheetsByEmployee({});
+      setFailedTimesheets({});
+      setLoadingTimesheets({});
+      const load = async () => {
+         try {
+            const data = await fetchOutstandingTimesheetCounts(accountID, userID, token);
+            if (!active) return;
+            if (data?.status >= 400) throw new Error(data.message);
+            const staff = data?.timesheetsByEmployees || [];
+            setEmployees(staff);
+            setLoadingEmployees(false);
+            const missing = staff.filter(employee => serverMonthCount(employee) === null);
+            // Limit simultaneous history reads on accounts with a legacy summary.
+            const readNext = async () => {
+               while (active && missing.length) await loadTimesheets(missing.shift().user_id);
+            };
+            await Promise.all(Array.from({ length: Math.min(4, missing.length) }, readNext));
+         } catch {
+            if (active) {
+               setEmployees([]);
+               setEmployeesFailed(true);
+               setLoadingEmployees(false);
+            }
+         }
+      };
+      load();
+      return () => {
+         active = false;
+         timesheetRequests.current = {};
+      };
+   }, [accountID, userID, token, refreshKey, employeesAttempt, loadTimesheets]);
 
    const handleAccordionChange = useCallback(
       employeeUserId => {
@@ -229,8 +262,20 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
    }, [employees, search]);
 
    // A missing or unreadable count makes the total unknown: show a dash, never a short total.
-   const totalOf = field => {
-      const counts = employees.map(e => (String(e[field] ?? '').trim() ? Number(e[field]) : NaN));
+   // The upload-month count: the server's, else derived from the employee's loaded trackers, else unknown (null).
+   const currentMonthKey = monthKeyOf(reportingMonth(new Date()));
+   const uploadMonthCount = employee => {
+      const server = serverMonthCount(employee);
+      if (server !== null) return server;
+      const loaded = timesheetsByEmployee[employee.user_id];
+      return loaded ? loaded.filter(ts => {
+         const month = trackerMonth(ts);
+         return month && monthKeyOf(month) === currentMonthKey;
+      }).length : null;
+   };
+
+   const totalOf = read => {
+      const counts = employees.map(read).map(value => String(value ?? '').trim() ? Number(value) : NaN);
       return counts.every(Number.isFinite) ? counts.reduce((sum, count) => sum + count, 0) : '—';
    };
 
@@ -262,10 +307,10 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
                </Typography>
             </Tooltip>
             <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-               {formatDate(ts.time_tracker_start_date, { field: 'time_tracker_start_date' })} – {formatDate(ts.time_tracker_end_date, { field: 'time_tracker_end_date' })}
+               Period {formatDate(ts.time_tracker_start_date, { field: 'time_tracker_start_date' })} – {formatDate(ts.time_tracker_end_date, { field: 'time_tracker_end_date' })}
             </Typography>
             <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap', flexShrink: 0, minWidth: 180, textAlign: 'right' }}>
-               Uploaded <TimestampText value={ts.created_at} />
+               Uploaded <TimestampText value={uploadInstant(ts.created_at)} />
             </Typography>
             <Tooltip title={isDownloading ? 'Downloading…' : 'Download original tracker file'}>
                <span>
@@ -278,15 +323,15 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
       );
    };
 
-   const renderMonthSection = (label, trackers, employeeUserId, isCurrent) => {
+   const renderMonthSection = (label, trackers, employeeUserId, isCurrent, defaultOpen = isCurrent) => {
       if (!trackers || !trackers.length) return null;
-      const open = isMonthExpanded(employeeUserId, label, isCurrent);
+      const open = isMonthExpanded(employeeUserId, label, defaultOpen);
       return (
          <Box key={label}>
             <ButtonBase
                component='div'
                aria-expanded={open}
-               onClick={() => toggleMonth(employeeUserId, label, isCurrent)}
+               onClick={() => toggleMonth(employeeUserId, label, defaultOpen)}
                sx={{
                   width: '100%',
                   px: 2.5,
@@ -341,8 +386,8 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
          {!loadingEmployees && !employeesFailed && (
             <StatTileGroup>
                <StatTile title='Staff' value={employees.length} explanation='Everyone in the employee list. Search and date filters do not change this.' />
-               <StatTile title='Trackers this month' value={totalOf('trackers_by_month')} explanation="Tracker files whose period overlaps this month, from active staff (the developer's own account is not counted)." />
-               <StatTile title='Trackers to date' value={totalOf('trackers_to_date')} explanation="Tracker files to date, from active staff (the developer's own account is not counted)." />
+               <StatTile title='Trackers this month' value={totalOf(uploadMonthCount)} explanation="Tracker files uploaded this month (by upload date, not the dates the tracker covers), from active staff (the developer's own account is not counted)." />
+               <StatTile title='Trackers to date' value={totalOf(e => e.trackers_to_date)} explanation="Tracker files to date, from active staff (the developer's own account is not counted)." />
             </StatTileGroup>
          )}
 
@@ -393,8 +438,11 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
             const timesheets = timesheetsByEmployee[employee.user_id];
             const isLoadingTs = !!loadingTimesheets[employee.user_id];
             const isExpanded = expandedEmployee === employee.user_id;
-            const filteredTimesheets = timesheets ? applyDateFilter(timesheets) : null;
+            const filteredTimesheets = timesheets && (isExpanded || hasActiveFilters) ? applyDateFilter(timesheets) : null;
             const grouped = filteredTimesheets ? groupTimesheetsByMonth(filteredTimesheets) : null;
+            // Once the trackers are loaded the badge is the size of the current-month group as rendered (after the
+            // date filter); until then it is the upload-month count, or a dash while that count is not yet known.
+            const monthCount = grouped ? grouped.currentMonth.length : uploadMonthCount(employee) ?? '—';
 
             return (
                <Accordion
@@ -419,10 +467,10 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
                         </Typography>
                         <Box sx={{ display: 'flex', gap: 1, ml: 1 }}>
                            <Chip
-                              label={`${employee.trackers_by_month} this month`}
+                              label={`${monthCount} this month`}
                               size='small'
-                              color={employee.trackers_by_month > 0 ? 'primary' : 'default'}
-                              variant={employee.trackers_by_month > 0 ? 'outlined' : 'outlined'}
+                              color={typeof monthCount === 'number' && monthCount > 0 ? 'primary' : 'default'}
+                              variant='outlined'
                               sx={{ height: 22, fontSize: '0.72rem' }}
                            />
                            <Chip
@@ -465,6 +513,8 @@ export default function EmployeeTrackerDashboard({ refreshKey }) {
                            {grouped.sortedPastMonths.map(([label, { trackers }]) =>
                               renderMonthSection(label, trackers, employee.user_id, false)
                            )}
+                           {/* No upload date, so no month: shown open, with its period, and not counted in any month. */}
+                           {renderMonthSection(UNKNOWN_UPLOAD_LABEL, grouped.unknown, employee.user_id, false, true)}
                         </Box>
                      )}
                   </AccordionDetails>

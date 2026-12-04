@@ -1,3 +1,4 @@
+import { shownAmount } from '../../../utils/moneyInput';
 import { formatMoney, TimestampText } from '../../../Components/Design/gridFormatters';
 import { EmptyState, LoadError, SectionSkeleton } from '../../../Components/Design/AsyncState';
 import ActorName from '../../../Components/Workspace/ActorName';
@@ -105,7 +106,7 @@ export default function InvoiceHistory({ invoiceID, invoiceNumber, onBalanceChan
          {e.detail.reason ? ` · ${e.detail.reason}` : ''}
          {e.detail.payment_ids ? ` · Payments ${e.detail.payment_ids.join(', ')}` : ''}
          {e.detail.reversal_ids?.length ? ` · Reversals ${e.detail.reversal_ids.join(', ')}` : ''}
-         {e.detail.retainer_cancellations?.length ? ` · Cancelled credits: ${e.detail.retainer_cancellations.map(c => `retainer #${c.retainer_id} ${formatMoney(c.amount)}`).join(', ')}` : ''}
+         {e.detail.retainer_cancellations?.length ? ` · Cancelled credits: ${e.detail.retainer_cancellations.map(c => `retainer #${c.retainer_id} ${formatMoney(shownAmount(c.amount))}`).join(', ')}` : ''}
          {e.detail.after_balance != null ? ` · Balance ${formatMoney(e.detail.after_balance)}` : ''}
       </Typography>)}
    </Paper>;

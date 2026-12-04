@@ -1,3 +1,4 @@
+import { shownAmount } from '../../../../utils/moneyInput';
 import ActorName from '../../../../Components/Workspace/ActorName';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import deleteConfirmation from './deleteConfirmation';
@@ -159,8 +160,8 @@ export default function DeleteRetainer({ customerData, setCustomerData, retainer
             ['Label', retainerData?.display_name || '—'],
             ['Note', note || '—'],
             ['Type of hold', typeOfHold || '—'],
-            ['Starting amount', formatMoney(startingAmount)],
-            ['Current amount', formatMoney(currentAmount)],
+            ['Deposit amount', formatMoney(shownAmount(startingAmount))],
+            ['Current amount', formatMoney(shownAmount(currentAmount))],
             ['Form of payment', formOfPayment || '—'],
             ['Payment reference number', paymentReferenceNumber || '—'],
             ['Retainer active', isRetainerActive == null ? null : Boolean(isRetainerActive)],

@@ -1,3 +1,4 @@
+import { shownAmount } from '../../utils/moneyInput';
 import { gridLocaleText } from '../../Components/DataGrids/presentationColumns';
 import { formatMoney, formatQuantity } from '../../Components/Design/gridFormatters';
 import { EmptyState, SectionSkeleton } from '../../Components/Design/AsyncState';
@@ -317,7 +318,7 @@ export default function ClientRatesPage() {
                                     <TableCell align='right'>{formatMoney(r.time_billed)}</TableCell>
                                     <TableCell align='right'>{formatMoney(r.charges_billed)}</TableCell>
                                     <TableCell align='right'>{formatMoney(r.total_billed)}</TableCell><TableCell align='right'>{formatMoney(r.work_entered_value)}</TableCell><TableCell>{r.cost_status || 'unknown'} ({r.estimated_cost_count || 0} estimated / {r.unknown_cost_count || 0} unknown)</TableCell>
-                                    <TableCell align='right'>{formatMoney(r.writeoffs)}</TableCell>
+                                    <TableCell align='right'>{formatMoney(shownAmount(r.writeoffs))}</TableCell>
                                     <TableCell align='right'>{r.realization_pct == null ? '—' : `${r.realization_pct}%`}</TableCell>
                                     <TableCell align='right'>{formatMoney(r.effective_rate)}</TableCell>
                                     <TableCell align='right'>{formatMoney(r.agreed_rate)}</TableCell>

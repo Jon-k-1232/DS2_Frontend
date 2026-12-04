@@ -5,8 +5,9 @@ import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogT
 import { context } from '../../../../App';
 import { formatDate, formatQuantity } from '../../../../Components/Design/gridFormatters';
 import resolveEmployee, { normalizeName } from '../resolveEmployee';
+import { resolveReviewClient, suggestedClientName } from '../resolveReviewClient';
 import HoldReasonBadge from './HoldReasonBadge';
-import AiSuggestionChip from './AiSuggestionChip';
+import AiSuggestionChip, { hasAiSuggestion } from './AiSuggestionChip';
 import Time from '../../TransactionForms/AddTransaction/Time';
 import { applyHeldEntry, reprocessHeldEntryWithOverrides } from '../../../../Services/ApiCalls/BillingReviewCalls';
 import BillableBlockedNotice, { announceTransactionsUpdated, blockedFromResponse, responseListsUpdate, withResponseLists } from '../../../../Components/BillingRules/BillableBlockedNotice';
@@ -134,22 +135,13 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
    const activeUsers = customerData?.teamMembersList?.activeUserData?.activeUsers;
    const employee = useMemo(() => resolveEmployee(entry, activeUsers ?? []), [entry, activeUsers]);
 
+   const customers = customerData?.customersList?.activeCustomerData?.activeCustomers;
+   const clientMatch = useMemo(() => resolveReviewClient(entry, customers || []), [entry, customers]);
+
    const passedTransactionData = useMemo(() => {
       if (!entry) return {};
-      const customers = customerData?.customersList?.activeCustomerData?.activeCustomers || [];
       const workDescriptions = customerData?.workDescriptionsList?.activeWorkDescriptionsData?.workDescriptions || [];
       const norm = v => (typeof v === 'string' ? v.trim().toLowerCase() : '');
-
-      // Customer must come from company_name (business customer) OR first_name + last_name (individual).
-      // entity is the EMPLOYER (which business of the multi-business owner the employee was working FOR), not a customer.
-      const customerSearchString =
-         entry.company_name ||
-         (entry.first_name && entry.last_name ? `${entry.first_name} ${entry.last_name}` : null);
-      const matchedCustomer = entry.suggested_customer_id
-         ? customers.find(c => c.customer_id === entry.suggested_customer_id)
-         : customerSearchString
-         ? customers.find(c => norm(c.display_name) === norm(customerSearchString))
-         : null;
 
       const wordsOf = s => norm(s).split(/\s+/).filter(w => w.length >= 4);
       const bestWorkDescriptionByWords = source => {
@@ -209,12 +201,9 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
             ai_reason: entry.ai_reason || null,
             source: 'ai'
          },
-         // populateState looks up the customer from these. Don't fall back to entity (= employer, not customer).
-         company_name: matchedCustomer?.display_name || entry.suggested_customer_display || entry.company_name || '',
-         first_name: entry.first_name || '',
-         last_name: entry.last_name || ''
+         resolvedCustomer: clientMatch.customer
       };
-   }, [entry, customerData, employee]);
+   }, [entry, customerData, employee, clientMatch]);
 
    const summary = useMemo(() => {
       if (!entry) return '';
@@ -223,28 +212,8 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
 
    const comparison = useMemo(() => {
       if (!entry) return { rows: [], unmatchedRequired: [] };
-      const customers = customerData?.customersList?.activeCustomerData?.activeCustomers || [];
       const workDescriptions = customerData?.workDescriptionsList?.activeWorkDescriptionsData?.workDescriptions || [];
       const norm = v => (typeof v === 'string' ? v.trim().toLowerCase() : '');
-
-      const resolveCustomer = () => {
-         if (entry.suggested_customer_id) {
-            const hit = customers.find(c => c.customer_id === entry.suggested_customer_id);
-            if (hit) return { value: hit.display_name, source: 'ai' };
-         }
-         // Customer = company_name (business) OR first_name + last_name (individual). NOT entity.
-         const trackerCustomer =
-            entry.company_name ||
-            (entry.first_name && entry.last_name ? `${entry.first_name} ${entry.last_name}` : null) ||
-            entry.first_name ||
-            entry.last_name ||
-            null;
-         if (trackerCustomer) {
-            const hit = customers.find(c => norm(c.display_name) === norm(trackerCustomer));
-            if (hit) return { value: hit.display_name, source: 'tracker' };
-         }
-         return { value: null, source: 'none' };
-      };
 
       const wordsOfWD = s => norm(s).split(/\s+/).filter(w => w.length >= 4);
       const bestWDByWords = source => {
@@ -286,15 +255,13 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
          return { value: null, source: 'none', trackerText: entry.category, aiText: entry.ai_suggested_category };
       };
 
-      const customerR = resolveCustomer();
+      const matchedCustomer = clientMatch.customer;
       const workDescR = resolveWorkDesc();
       const minutes = Number(entry.duration || 0);
       const hours = minutes ? formatQuantity(minutes / 60) : null;
 
       const resolveJob = () => {
-         if (!customerR.value || !entry.category) return { value: null, source: 'none' };
-         const matchedCustomer = customers.find(c => c.display_name === customerR.value);
-         if (!matchedCustomer) return { value: null, source: 'none' };
+         if (!matchedCustomer || !entry.category) return { value: null, source: 'none' };
          const allJobs = customerData?.accountJobsList?.activeJobData?.activeJobs || [];
          const customerOpenJobs = allJobs.filter(
             j => Number(j.customer_id) === Number(matchedCustomer.customer_id) && !j.is_job_complete
@@ -333,9 +300,9 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
             field: 'Client',
             required: true,
             tracker: trackerCustomerLabel || NA,
-            applied: customerR.value,
-            source: customerR.source,
-            unmatchedNote: customerR.source === 'none' && trackerCustomerLabel ? `"${trackerCustomerLabel}" is not in your active client list — add it or pick another.` : null
+            applied: matchedCustomer?.display_name,
+            source: clientMatch.source,
+            unmatchedNote: clientMatch.source === 'none' && trackerCustomerLabel ? `"${trackerCustomerLabel}" is not in your active client list — add it or pick another.` : null
          },
          {
             field: 'Work description',
@@ -359,8 +326,8 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
             applied: jobR.value,
             source: jobR.source,
             unmatchedNote:
-               jobR.source === 'none' && customerR.value
-                  ? `No open job for ${customerR.value} matches the tracker category. Pick one below or choose "Add job" in the job list.`
+               jobR.source === 'none' && matchedCustomer?.display_name
+                  ? `No open job for ${matchedCustomer?.display_name} matches the tracker category. Pick one below or choose "Add job" in the job list.`
                   : null
          },
          {
@@ -382,7 +349,8 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
             required: true,
             tracker: entry.employee_name || NA,
             applied: employee?.displayName,
-            source: employee?.source || 'none',
+            // The AI never picks the employee: a saved match (matched_user_id) or a name match both come from the tracker.
+            source: employee?.source === 'ai' ? 'tracker' : employee?.source || 'none',
             unmatchedNote: !employee || employee.source === 'none'
                ? staleMatchId !== null
                   ? `The matched user (ID ${staleMatchId}) is not available as an active user. Choose the employee below.`
@@ -396,21 +364,9 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
       ];
 
       const unmatchedRequired = rows.filter(r => r.required && r.source === 'none').map(r => r.field);
-      const resolvedCustomerObj = customerR.value ? customers.find(c => c.display_name === customerR.value) : null;
-      const customerOpenJobs = resolvedCustomerObj
-         ? (customerData?.accountJobsList?.activeJobData?.activeJobs || []).filter(
-              j =>
-                 Number(j.customer_id) === Number(resolvedCustomerObj.customer_id) &&
-                 !j.is_job_complete
-           )
-         : [];
-      return { rows, unmatchedRequired, resolvedCustomerObj, customerOpenJobs };
-   }, [entry, customerData, employee]);
+      return { rows, unmatchedRequired };
+   }, [entry, customerData, employee, clientMatch]);
 
-   // Effective customer for the Quick-Add-Job UI: prefer whatever's currently
-   // picked in the Time form below (manualCustomer), fall back to the AI/tracker
-   // pre-fill (comparison.resolvedCustomerObj). This lets the user create a job
-   // even when the entry has no auto-resolved customer.
    const passedPostCall = async (dataToPost, accountID, userID) => {
       const edits = buildEditsPayload(dataToPost);
       const submitted = instanceRef.current;
@@ -570,7 +526,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
       <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth aria-labelledby={titleId}>
          <DialogTitle id={titleId}>Review held entry</DialogTitle>
          <DialogFormContext.Provider value={dialogForm}>
-         <DialogContent>
+         <DialogContent sx={{ '&&': { pt: 2 } }}>
             <Stack spacing={2}>
                {/* Header strip: badges + filename · date · duration */}
                <Stack direction='row' spacing={1} alignItems='center' flexWrap='wrap'>
@@ -583,8 +539,11 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                {(() => {
                   const hasMissing = comparison.unmatchedRequired.length > 0;
                   const explanation = HOLD_EXPLANATIONS[entry.hold_reason] || `Held: ${entry.hold_reason || 'unknown reason'}`;
-                  const bedrockMsg = entry.hold_reason === 'bedrock_error' ? extractBedrockErrorMessage(entry.ai_payload) : null;
-                  const aiCustomerGuess = entry.suggested_customer_display || entry.company_name || [entry.first_name, entry.last_name].filter(Boolean).join(' ') || null;
+                  const bedrockMsg = entry.hold_reason === 'bedrock_error' ? (extractBedrockErrorMessage(entry.ai_payload) || entry.ai_reason) : null;
+                  // The client name is the AI's guess only when the AI left a suggestion; otherwise it is the tracker's own text.
+                  const aiPresent = hasAiSuggestion(entry);
+                  const trackerClientName = entry.company_name || [entry.first_name, entry.last_name].filter(Boolean).join(' ') || null;
+                  const aiClientGuess = aiPresent ? suggestedClientName(entry) : null;
 
                   // ai_payload isn't selected by the current /billing-review/pending
                   // query, so entry.ai_payload is undefined for every entry today —
@@ -610,11 +569,13 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                            </Typography>
                         )}
                         <Stack direction='row' spacing={2} flexWrap='wrap' sx={{ mt: 1 }}>
-                           {entry.ai_confidence != null && (
+                           {aiPresent && entry.ai_confidence != null && (
                               <Typography variant='caption'><strong>AI confidence:</strong> {Number(entry.ai_confidence).toFixed(2)}</Typography>
                            )}
-                           {aiCustomerGuess && (
-                              <Typography variant='caption'><strong>AI client guess:</strong> {aiCustomerGuess}</Typography>
+                           {aiClientGuess ? (
+                              <Typography variant='caption'><strong>AI client guess:</strong> {aiClientGuess}</Typography>
+                           ) : trackerClientName && (
+                              <Typography variant='caption'><strong>Client from tracker:</strong> {trackerClientName}</Typography>
                            )}
                            {entry.entity && (
                               <Typography variant='caption' color='text.secondary'>
@@ -622,9 +583,9 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                               </Typography>
                            )}
                         </Stack>
-                        {entry.ai_reason && (
+                        {!bedrockMsg && entry.ai_reason && (
                            <Typography variant='caption' component='div' sx={{ mt: 0.5 }}>
-                              <strong>AI reasoning:</strong> {entry.ai_reason}
+                              <strong>{aiPresent ? 'AI reasoning:' : 'Processing detail:'}</strong> {entry.ai_reason}
                            </Typography>
                         )}
                         {bedrockMsg && (
@@ -665,8 +626,9 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                         {comparison.rows.map(row => {
                            const unmatched = row.required && row.source === 'none';
                            const sourceChip =
-                              row.source === 'ai' ? <Chip size='small' label='AI' color='success' variant='outlined' sx={{ ml: 1, height: 20 }} /> :
-                              row.source === 'tracker' ? <Chip size='small' label='from tracker' color='primary' variant='outlined' sx={{ ml: 1, height: 20 }} /> :
+                              // Each row's badge follows where that field's value came from; 'ai' only arises from an AI field.
+                              row.source === 'ai' && hasAiSuggestion(entry) ? <Chip size='small' label='AI' color='success' variant='outlined' sx={{ ml: 1, height: 20 }} /> :
+                              row.source === 'tracker' || row.source === 'ai' ?<Chip size='small' label='from tracker' color='primary' variant='outlined' sx={{ ml: 1, height: 20 }} /> :
                               row.source === 'notes' ? <Chip size='small' label='from notes' color='info' variant='outlined' sx={{ ml: 1, height: 20 }} /> :
                               <Chip size='small' label='manual required' color='error' variant='outlined' sx={{ ml: 1, height: 20 }} />;
                            return (

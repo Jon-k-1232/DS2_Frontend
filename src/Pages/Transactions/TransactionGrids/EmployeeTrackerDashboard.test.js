@@ -8,7 +8,7 @@ jest.mock('../../../App', () => ({ context: require('react').createContext({}) }
 jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({ fetchOutstandingTimesheetCounts: jest.fn(), fetchAllEmployeeTimesheetsByID: jest.fn() }));
 jest.mock('../../../Services/ApiCalls/TimeTrackingCalls', () => ({ downloadTimeTrackerByName: jest.fn() }));
 
-const employees = { timesheetsByEmployees: [{ user_id: 4, display_name: 'Pat Lee', trackers_by_month: 0, trackers_to_date: 1 }] };
+const employees = { timesheetsByEmployees: [{ user_id: 4, display_name: 'Pat Lee', trackers_uploaded_this_month: 0, trackers_to_date: 1 }] };
 const mount = () =>
    render(
       <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local' } }}>
@@ -18,11 +18,32 @@ const mount = () =>
 
 const tile = name => screen.getByRole('group', { name });
 
+// A fixed "now" (December 15, 2026 at local noon) and upload instants built from local parts, so the month a
+// tracker falls in does not depend on the machine's time zone or the real date.
+const RealDate = Date;
+const NOW = new RealDate(2026, 11, 15, 12).toISOString();
+const UPLOADED_DEC = new RealDate(2026, 11, 3, 12).toISOString();
+const UPLOADED_NOV = new RealDate(2026, 10, 27, 12).toISOString();
+const freezeNow = iso => {
+   global.Date = class extends RealDate {
+      constructor(...args) {
+         if (args.length) super(...args);
+         else super(iso);
+      }
+      static now() {
+         return new RealDate(iso).getTime();
+      }
+   };
+};
+afterEach(() => {
+   global.Date = RealDate;
+});
+
 test('the page title and the stat tiles total every loaded employee, whatever the search shows', async () => {
    fetchOutstandingTimesheetCounts.mockResolvedValue({
       timesheetsByEmployees: [
-         { user_id: 4, display_name: 'Pat Lee', trackers_by_month: '3', trackers_to_date: '10' },
-         { user_id: 5, display_name: 'Sam Roe', trackers_by_month: 4, trackers_to_date: 7 }
+         { user_id: 4, display_name: 'Pat Lee', trackers_uploaded_this_month: '3', trackers_to_date: '10' },
+         { user_id: 5, display_name: 'Sam Roe', trackers_uploaded_this_month: 4, trackers_to_date: 7 }
       ]
    });
    mount();
@@ -43,7 +64,7 @@ test('the page title and the stat tiles total every loaded employee, whatever th
 
 test('a missing count shows a dash instead of a short total', async () => {
    fetchOutstandingTimesheetCounts.mockResolvedValue({
-      timesheetsByEmployees: [...employees.timesheetsByEmployees, { user_id: 5, display_name: 'Sam Roe', trackers_by_month: 2 }]
+      timesheetsByEmployees: [...employees.timesheetsByEmployees, { user_id: 5, display_name: 'Sam Roe', trackers_uploaded_this_month: 2 }]
    });
    mount();
    expect(await screen.findByText('Sam Roe')).toBeInTheDocument();
@@ -79,11 +100,10 @@ test('Clear resets the search text and the date filters', async () => {
 
 test('the download button names its timesheet and the month header is a keyboard-operable button', async () => {
    fetchOutstandingTimesheetCounts.mockResolvedValue(employees);
-   // The first of the local current month, stored the way trackers are: midnight UTC of a calendar day.
-   const now = new Date();
-   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01T00:00:00.000Z`;
+   // Fixed clock: uploaded mid-month at local noon, so no time zone moves it into another month.
+   freezeNow(NOW);
    fetchAllEmployeeTimesheetsByID.mockResolvedValue({
-      allEmployeeTimesheets: [{ timesheet_name: 'pat-lee-week-1.xlsx', time_tracker_start_date: today, time_tracker_end_date: today, created_at: today }]
+      allEmployeeTimesheets: [{ timesheet_name: 'pat-lee-week-1.xlsx', time_tracker_start_date: '2026-12-01T00:00:00.000Z', time_tracker_end_date: '2026-12-01T00:00:00.000Z', created_at: UPLOADED_DEC }]
    });
    mount();
    fireEvent.click(await screen.findByText('Pat Lee'));
@@ -105,6 +125,87 @@ test('the download button names its timesheet and the month header is a keyboard
    expect(month).toHaveAttribute('aria-expanded', 'false');
 });
 
+const spanning = [
+   { timesheet_name: 'spans.xlsx', time_tracker_start_date: '2026-11-25T00:00:00.000Z', time_tracker_end_date: '2026-12-02T00:00:00.000Z', created_at: UPLOADED_DEC },
+   { timesheet_name: 'older.xlsx', time_tracker_start_date: '2026-11-24T00:00:00.000Z', time_tracker_end_date: '2026-11-26T00:00:00.000Z', created_at: UPLOADED_NOV }
+];
+const overlapEmployee = { user_id: 4, display_name: 'Pat Lee', trackers_by_month: 2, trackers_uploaded_this_month: 1, trackers_to_date: 2 };
+
+test('a tracker spanning two months is grouped by its upload month, shows its period, and the badge counts that group', async () => {
+   freezeNow(NOW);
+   fetchOutstandingTimesheetCounts.mockResolvedValue({ timesheetsByEmployees: [overlapEmployee] });
+   fetchAllEmployeeTimesheetsByID.mockResolvedValue({ allEmployeeTimesheets: spanning });
+   mount();
+   // Before opening: the server's upload-month count, not the period-overlap count (2), on the badge and the tile.
+   expect(await screen.findByText('1 this month')).toBeInTheDocument();
+   expect(within(tile('Trackers this month')).getByText('1')).toBeInTheDocument();
+   fireEvent.click(screen.getByText('Pat Lee'));
+
+   const current = await screen.findByRole('button', { expanded: true, name: /Current month/ });
+   expect(within(current).getByText('1 tracker')).toBeInTheDocument();
+   // Opening the employee does not change the badge.
+   expect(screen.getByText('1 this month')).toBeInTheDocument();
+   expect(screen.getByText('spans.xlsx')).toBeInTheDocument();
+   expect(screen.queryByText('older.xlsx')).not.toBeInTheDocument();
+   expect(screen.getByText(/Period Nov 25, 2026 – Dec 2, 2026/)).toBeInTheDocument();
+});
+
+test('legacy counts load automatically for each missing employee while all accordions remain closed', async () => {
+   freezeNow(NOW);
+   fetchOutstandingTimesheetCounts.mockResolvedValue({ timesheetsByEmployees: [
+      { user_id: 4, display_name: 'Pat Lee', trackers_by_month: 2, trackers_to_date: 2 },
+      { user_id: 5, display_name: 'Sam Roe', trackers_to_date: 1 },
+      { user_id: 6, display_name: 'Alex Green', trackers_uploaded_this_month: 3 }
+   ] });
+   fetchAllEmployeeTimesheetsByID.mockImplementation(async (_, __, id) => ({
+      allEmployeeTimesheets: id === 4 ? spanning : [spanning[1]]
+   }));
+   mount();
+   expect(await screen.findByText('1 this month')).toBeVisible();
+   expect(screen.getByText('0 this month')).toBeVisible();
+   expect(screen.getByText('3 this month')).toBeVisible();
+   expect(within(tile('Trackers this month')).getByText('4')).toBeVisible();
+   expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(3);
+   expect(fetchAllEmployeeTimesheetsByID).toHaveBeenCalledTimes(2);
+});
+
+test('the badge follows the rendered current-month group when a date filter hides its trackers', async () => {
+   freezeNow(NOW);
+   fetchOutstandingTimesheetCounts.mockResolvedValue({ timesheetsByEmployees: [overlapEmployee] });
+   fetchAllEmployeeTimesheetsByID.mockResolvedValue({ allEmployeeTimesheets: spanning });
+   mount();
+   fireEvent.click(await screen.findByText('Pat Lee'));
+   await screen.findByText('spans.xlsx');
+   expect(screen.getByText('1 this month')).toBeInTheDocument();
+
+   // Only older.xlsx's period reaches this range; the December upload is filtered out of the group and the badge.
+   fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-10' } });
+   fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-24' } });
+   expect(screen.queryByText('spans.xlsx')).not.toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: /Current month/ })).not.toBeInTheDocument();
+   expect(screen.getByText('0 this month')).toBeInTheDocument();
+});
+
+test('a tracker with no readable upload date is listed with its period in an unknown group and counted in no month', async () => {
+   freezeNow(NOW);
+   fetchOutstandingTimesheetCounts.mockResolvedValue({ timesheetsByEmployees: [{ ...overlapEmployee, trackers_uploaded_this_month: 0 }] });
+   fetchAllEmployeeTimesheetsByID.mockResolvedValue({
+      allEmployeeTimesheets: [
+         { timesheet_name: 'no-date.xlsx', time_tracker_start_date: '2026-12-01T00:00:00.000Z', time_tracker_end_date: '2026-12-05T00:00:00.000Z' },
+         { timesheet_name: 'bad-date.xlsx', time_tracker_start_date: '2026-12-01T00:00:00.000Z', time_tracker_end_date: '2026-12-05T00:00:00.000Z', created_at: 'not a date' }
+      ]
+   });
+   mount();
+   fireEvent.click(await screen.findByText('Pat Lee'));
+
+   const unknown = await screen.findByRole('button', { name: /Unknown upload date/ });
+   expect(within(unknown).getByText('2 trackers')).toBeInTheDocument();
+   expect(screen.getByText('no-date.xlsx')).toBeInTheDocument();
+   expect(screen.getAllByText(/Period Dec 1, 2026 – Dec 5, 2026/)).toHaveLength(2);
+   expect(screen.queryByRole('button', { name: /Current month/ })).not.toBeInTheDocument();
+   expect(screen.getByText('0 this month')).toBeInTheDocument();
+});
+
 test('a failed employee load is an error, not "No employees found", and Retry refetches', async () => {
    fetchOutstandingTimesheetCounts.mockRejectedValueOnce(new Error('Read failed')).mockResolvedValue(employees);
    mount();
@@ -118,7 +219,7 @@ test('a failed employee load is an error, not "No employees found", and Retry re
    expect(fetchOutstandingTimesheetCounts).toHaveBeenCalledTimes(2);
 });
 
-test('an earlier request that fails after a close and reopen does not overwrite the newer trackers', async () => {
+test('closing and reopening during a history read shares the pending request', async () => {
    fetchOutstandingTimesheetCounts.mockResolvedValue(employees);
    const pending = [];
    fetchAllEmployeeTimesheetsByID.mockImplementation(() => new Promise((resolve, reject) => pending.push({ resolve, reject })));
@@ -127,11 +228,10 @@ test('an earlier request that fails after a close and reopen does not overwrite 
    fireEvent.click(name); // open
    fireEvent.click(name); // close
    fireEvent.click(name); // reopen before the first request answers
-   expect(pending).toHaveLength(2);
+   expect(pending).toHaveLength(1);
 
-   await act(async () => pending[1].resolve({ allEmployeeTimesheets: [] }));
+   await act(async () => pending[0].resolve({ allEmployeeTimesheets: [] }));
    expect(screen.getByText('No time trackers submitted yet.')).toBeInTheDocument();
-   await act(async () => pending[0].reject(new Error('Old request')));
 
    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
    expect(screen.getByText('No time trackers submitted yet.')).toBeInTheDocument();
@@ -154,13 +254,26 @@ test("a failed load of one employee's trackers is an error, not an empty list, a
 
 test('tracker history includes records beyond the first 200', async () => {
    fetchOutstandingTimesheetCounts.mockResolvedValue(employees);
-   const row = n => ({ timesheet_name: 'Tracker ' + n, time_tracker_start_date: '2020-05-01' });
+   const row = n => ({ timesheet_name: 'Tracker ' + n, time_tracker_start_date: '2020-05-01', created_at: new Date(2020, 4, 10, 12).toISOString() });
    fetchAllEmployeeTimesheetsByID.mockResolvedValueOnce({ allEmployeeTimesheets: Array.from({ length: 200 }, (_, i) => row(i)), pagination: { totalItems: 201 } })
-      .mockResolvedValueOnce({ allEmployeeTimesheets: [{ ...row(200), time_tracker_start_date: '2019-02-01' }], pagination: { totalItems: 201 } });
+      .mockResolvedValueOnce({ allEmployeeTimesheets: [{ ...row(200), time_tracker_start_date: '2019-02-01', created_at: new Date(2019, 1, 10, 12).toISOString() }], pagination: { totalItems: 201 } });
    mount();
    fireEvent.click(await screen.findByText('Pat Lee'));
    expect(await screen.findByText('200 trackers')).toBeVisible();
    fireEvent.click(screen.getByText('February 2019'));
    expect(screen.getByText('Tracker 200')).toBeVisible();
    expect(fetchAllEmployeeTimesheetsByID.mock.calls.map(call => call.slice(4))).toEqual([[1, 200], [2, 200]]);
+});
+
+test('a zone-less December 1 upload is grouped in November and displays the UTC instant in local time', async () => {
+   freezeNow(NOW);
+   fetchOutstandingTimesheetCounts.mockResolvedValue(employees);
+   fetchAllEmployeeTimesheetsByID.mockResolvedValue({ allEmployeeTimesheets: [
+      { timesheet_name: 'boundary.xlsx', created_at: '2026-12-01 03:00:00' }
+   ] });
+   mount();
+   fireEvent.click(await screen.findByText('Pat Lee'));
+   fireEvent.click(await screen.findByRole('button', { name: /November 2026/ }));
+   const uploaded = within(screen.getByText('Uploaded')).getByText('Nov 30, 2026');
+   expect(uploaded).toHaveAttribute('data-print', 'Nov 30, 2026 8:00 PM');
 });

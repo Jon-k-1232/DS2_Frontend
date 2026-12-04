@@ -99,9 +99,9 @@ const helpText = [
    'Only admins may create, edit or remove write-offs and adjustments.',
    'For a finalized invoice, use Credit memo or Void and rebill from invoice detail. Unissued work may be edited from the Work entries register.',
    'You can either write off a portion or the entire amount of a job as long as the job has an outstanding amount for the current billing cycle.',
-   'Definition of a Write Off: The inability to collect payment from a client for a job that has been completed.',
+   'Definition of a write-off: The inability to collect payment from a client for a job that has been completed.',
    'When writing off a prior amount (an invoice) you need to include the invoice number in the reason field.',
-   'An invoice write off will always show on the bill and be visible to the client.',
+   'An invoice write-off will always show on the bill and be visible to the client.',
    `'Reasons' will be visible to the client on the bill.`
 ];
 

@@ -31,7 +31,7 @@ test('payment, write-off, positive reversal and original-payment refusal refresh
   await submit(page,d,'/writeOffs/createWriteOffs/');
   await closeForm(page);
   await page.getByPlaceholder('Search write-offs').fill(prefix);
-  await expectGridValue(page,c.name,'writeoff_amount','-$2.00');
+  await expectGridValue(page,c.name,'writeoff_amount','$2.00');
 
   await page.goto(routes.payments);
   await page.getByPlaceholder('Search payments').fill(prefix);
@@ -81,11 +81,12 @@ test('create a negative retainer credit and delete it through the UI', async ({p
   await d.getByLabel('Label of retainer or payment').fill(prefix);
   await choose(page,d,'Type of hold','Retainer');
   await d.getByLabel('Note',{exact:true}).fill(prefix);
-  await submit(page,d,'/retainers/create');
-  await closeForm(page);
+  const saved = await submit(page,d,'/retainers/create');
+  await expect(d).toHaveCount(0);
+  await expect(page.getByRole('alert')).toContainText(saved.message);
   await fillQuickFilter(page, prefix);
   const row = page.getByRole('row').filter({hasText:prefix});
-  await expectGridValue(page,row,'current_amount','-$25.00');
+  await expectGridValue(page,row,'current_amount','$25.00');
   const [retainer] = rows(`SELECT current_amount FROM customer_retainers_and_prepayments WHERE account_id=9001 AND customer_id=${c.id}`);
   expect(Number(retainer.current_amount)).toBe(-25);
   await row.click();

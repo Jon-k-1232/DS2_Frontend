@@ -24,7 +24,7 @@ export default function GeneralDialog({ children, dialogSize = 'md', fullWidth =
    return (
       <Dialog aria-labelledby={titleId} maxWidth={dialogSize} fullWidth={fullWidth} open={openDialog} onClose={handleOpenAndClose}>
          <DialogTitle id={titleId}>{dialogTitle}</DialogTitle>
-         <DialogContent>
+         <DialogContent sx={{ '&&': { pt: 2 } }}>
             <DialogFormContext.Provider value={dialogForm}>{children}</DialogFormContext.Provider>
          </DialogContent>
          {hasFormActions ? (

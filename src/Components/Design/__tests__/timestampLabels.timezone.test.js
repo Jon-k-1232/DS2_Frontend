@@ -54,14 +54,29 @@ test('runs west of UTC', () => {
 });
 
 test('a tracker upload shows its time; the tracker period beside it has none', async () => {
-   fetchOutstandingTimesheetCounts.mockResolvedValue({ timesheetsByEmployees: [{ user_id: 4, display_name: 'Pat Lee', trackers_by_month: 0, trackers_to_date: 1 }] });
-   fetchAllEmployeeTimesheetsByID.mockResolvedValue({ allEmployeeTimesheets: [{ timesheet_name: 'pat.xlsx', time_tracker_start_date: '2020-11-01T00:00:00.000Z', time_tracker_end_date: '2020-11-15T00:00:00.000Z', created_at: CREATED }] });
-   signedIn(<EmployeeTrackerDashboard />);
-   fireEvent.click(await screen.findByText('Pat Lee'));
-   fireEvent.click(await screen.findByText('November 2020'));
+   // Fixed clock, so the upload (Nov 19, 2026 in Phoenix) is always a past month: the group is the upload month.
+   const RealDate = Date;
+   global.Date = class extends RealDate {
+      constructor(...args) {
+         if (args.length) super(...args);
+         else super('2026-12-15T19:00:00.000Z');
+      }
+      static now() {
+         return new RealDate('2026-12-15T19:00:00.000Z').getTime();
+      }
+   };
+   try {
+      fetchOutstandingTimesheetCounts.mockResolvedValue({ timesheetsByEmployees: [{ user_id: 4, display_name: 'Pat Lee', trackers_by_month: 0, trackers_to_date: 1 }] });
+      fetchAllEmployeeTimesheetsByID.mockResolvedValue({ allEmployeeTimesheets: [{ timesheet_name: 'pat.xlsx', time_tracker_start_date: '2020-11-01T00:00:00.000Z', time_tracker_end_date: '2020-11-15T00:00:00.000Z', created_at: CREATED }] });
+      signedIn(<EmployeeTrackerDashboard />);
+      fireEvent.click(await screen.findByText('Pat Lee'));
+      fireEvent.click(await screen.findByText('November 2026'));
 
-   await expectNoTooltip(screen.getByText('Nov 1, 2020 – Nov 15, 2020'));
-   await expectTimeTooltip(screen.getByText('Nov 19, 2026'));
+      await expectNoTooltip(screen.getByText('Period Nov 1, 2020 – Nov 15, 2020'));
+      await expectTimeTooltip(screen.getByText('Nov 19, 2026'));
+   } finally {
+      global.Date = RealDate;
+   }
 });
 
 test('a duplicate without its own date shows its creation time; a dated record has none', async () => {

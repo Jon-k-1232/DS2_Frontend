@@ -1,3 +1,4 @@
+import { shownAmount } from '../../../utils/moneyInput';
 import ActorName from '../../../Components/Workspace/ActorName';
 import LoadError from '../../../Components/LoadError';
 import React,{useContext,useEffect,useState,useCallback,useRef} from 'react';
@@ -19,7 +20,8 @@ const recordDay=row=>{
  const day=row.transaction_date || row.payment_date || row.writeoff_date || row.receipt_date;
  return day?formatDate(day,{calendarDate:true}):<TimestampText value={row.created_at}/>;
 };
-const details=row=>row ? <>Amount {formatMoney(row.total_transaction ?? row.payment_amount ?? row.writeoff_amount ?? row.starting_amount ?? row.amount)}; date {recordDay(row)}; {row.payment_reference_number || row.reference || row.detailed_work_description || row.writeoff_reason || row.display_name || ''}</>:'Record no longer present';
+const details=(row,kind)=>row ? <>{kind==='writeoff'?'Write-off':kind==='retainer'?'Deposit':'Amount'} {formatMoney(
+ kind==='writeoff'?shownAmount(row.writeoff_amount ?? row.amount):kind==='retainer'?shownAmount(row.starting_amount ?? row.amount):row.total_transaction ?? row.payment_amount ?? row.amount)}; date {recordDay(row)}; {row.payment_reference_number || row.reference || row.detailed_work_description || row.writeoff_reason || row.display_name || ''}</>:'Record no longer present';
 export default function PossibleDuplicates(){
  const {accountID,userID,accessLevel}=useContext(context).loggedInUser;const navigate=useNavigate();const location=useLocation();
  const admin=['admin','super admin'].includes((accessLevel || '').toLowerCase());
@@ -61,7 +63,7 @@ export default function PossibleDuplicates(){
   {!loaded && (rows ? <LinearProgress /> : <SectionSkeleton label='Loading possible duplicates' />)}
   {rows?.length>0 && <TableContainer component={Paper} variant='outlined' sx={{maxHeight:480,borderRadius:2}}>
    <Table size='small' stickyHeader aria-label='Possible duplicate reviews' sx={{fontVariantNumeric:'tabular-nums'}}><TableHead><TableRow>{['Review','Client / kind','Candidate','Original','Status'].map(t=><TableCell key={t}>{t}</TableCell>)}</TableRow></TableHead><TableBody>{rows.map(r=><TableRow key={r.duplicate_id} hover selected={selected===r.duplicate_id}>
-    <TableCell><Button variant='outlined' sx={{whiteSpace:'nowrap'}} onClick={()=>{setSelected(r.duplicate_id);setConfirm(null);}}>Review #{r.duplicate_id}</Button></TableCell><TableCell>{r.customer_name || 'Client name not recorded'} / {kindLabel(r.kind)}</TableCell><TableCell>#{r.record_id}: {details(r.record)}</TableCell><TableCell>{r.canonical_id ? <>#{r.canonical_id}: {details(r.canonical)}</>:'Not specified'}</TableCell><TableCell>{r.status}{r.locked_invoice_number && ` · Sent — locked ${r.locked_invoice_number}`}</TableCell>
+    <TableCell><Button variant='outlined' sx={{whiteSpace:'nowrap'}} onClick={()=>{setSelected(r.duplicate_id);setConfirm(null);}}>Review #{r.duplicate_id}</Button></TableCell><TableCell>{r.customer_name || 'Client name not recorded'} / {kindLabel(r.kind)}</TableCell><TableCell>#{r.record_id}: {details(r.record,r.kind)}</TableCell><TableCell>{r.canonical_id ? <>#{r.canonical_id}: {details(r.canonical,r.kind)}</>:'Not specified'}</TableCell><TableCell>{r.status}{r.locked_invoice_number && ` · Sent — locked ${r.locked_invoice_number}`}</TableCell>
    </TableRow>)}</TableBody></Table>
   </TableContainer>}
   {loaded && !rows?.length && <EmptyState title='No possible duplicates in this view.'/>}
