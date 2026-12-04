@@ -91,7 +91,7 @@ export const formObjectForPaymentPost = (selectedItems, loggedInUser) => ({
 });
 
 export const formObjectForWriteOffPost = (selectedItems, loggedInUser) =>
-   formBaseObject(selectedItems, loggedInUser, {
+   formBaseObject({ ...selectedItems, unitCost: amountMagnitude(selectedItems.unitCost) }, loggedInUser, {
       selectedJobID: selectedItems?.selectedJob?.customer_job_id || null,
       // The write-off form has no team-member field; the backend records the signed-in user.
       loggedForUserID: selectedItems?.selectedTeamMember?.user_id || null,
@@ -203,7 +203,7 @@ export const formObjectForNewRecurringCustomerPost = (selectedItems, loggedInUse
       billingCycle: selectedItems.selectedBillingDay
    });
 
-// Payment and retainer amounts are entered and posted as positive magnitudes; the backend applies the credit sign
+// Payment, retainer and write-off amounts are posted as magnitudes; the backend applies the credit sign
 // itself (-Math.abs). A saved credit loaded for editing arrives negative, so always send the magnitude.
 // Blank stays blank so the form's own validation still sees a missing amount.
 export const amountMagnitude = value => (value === '' || value === null || value === undefined ? value : Math.abs(Number(value)));

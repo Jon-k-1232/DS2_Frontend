@@ -1,4 +1,4 @@
-import { shownAmount, isPositiveAmount, positiveAmountMessage } from '../../../../utils/moneyInput';
+import { shownAmount, isCreditAmount, creditAmountMessage } from '../../../../utils/moneyInput';
 import { apiErrorMessage } from '../../../../Services/apiErrorMessage';
 import ReceiptApplicationNotice from '../../../../Components/ReceiptApplicationNotice';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
@@ -14,7 +14,7 @@ import cancelBack from '../../../Customer/CustomerForms/cancelBack';
 import PaymentOptions from '../AddTransaction/FormSubComponents/PaymentOptions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import InvoiceConfirmation from '../AddTransaction/FormSubComponents/InvoiceConfirmation';
-import { formObjectForPaymentPost, amountMagnitude } from '../../../../Services/SharedPostObjects/SharedPostObjects';
+import { formObjectForPaymentPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { putEditPayment } from '../../../../Services/ApiCalls/PutCalls';
 import { formatMoney } from '../../../../Components/Design/gridFormatters';
 
@@ -91,7 +91,7 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
             formOfPayment: form_of_payment,
             isTransactionBillable: is_transaction_billable,
             note: note,
-            // Saved payments are negative credits; the form deals only in positive amounts.
+            // Saved payments are negative credits; show their magnitude when loading the form.
             unitCost: shownAmount(payment_amount),
             selectedDate: savedDay(payment_date),
             paymentID: payment_id,
@@ -108,11 +108,11 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
          return;
       }
       // The field may be cleared while typing, but a blank, non-numeric or $0.00 amount must never reach the API.
-      if (!isPositiveAmount(selectedItems.unitCost)) {
-         setPostStatus({ status: 400, message: positiveAmountMessage });
+      if (!isCreditAmount(selectedItems.unitCost)) {
+         setPostStatus({ status: 400, message: creditAmountMessage });
          return;
       }
-      const dataToPost = formObjectForPaymentPost({ ...selectedItems, unitCost: amountMagnitude(selectedItems.unitCost) }, loggedInUser);
+      const dataToPost = formObjectForPaymentPost(selectedItems, loggedInUser);
       setSaving(true);
       let postedItem;
       try {

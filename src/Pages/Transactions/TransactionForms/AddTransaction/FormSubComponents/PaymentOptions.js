@@ -1,4 +1,4 @@
-import { amountFieldProps } from '../../../../../utils/moneyInput';
+import { creditAmountFieldProps } from '../../../../../utils/moneyInput';
 import { Grid, TextField, Autocomplete } from '@mui/material';
 import RetainerSelection from './RetainerSelection';
 
@@ -56,7 +56,7 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                type='number'
                label={page === 'editRetainer' ? 'Starting amount' : 'Payment amount'}
                value={unitCost ?? ''}
-               {...amountFieldProps(unitCost)}
+               {...creditAmountFieldProps(unitCost)}
                onChange={e => setSelectedItems(prevItems => ({ ...prevItems, unitCost: e.target.value }))}
             />
          </Grid>
@@ -69,7 +69,7 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                   type='number'
                   label='Remaining amount'
                   value={currentAmount ?? ''}
-                  {...amountFieldProps(currentAmount, true)}
+                  {...creditAmountFieldProps(currentAmount, true)}
                   onChange={e => setSelectedItems(prevItems => ({ ...prevItems, currentAmount: e.target.value }))}
                />
             </Grid>

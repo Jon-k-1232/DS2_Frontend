@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'react';
 import { Link as RouterLink, matchPath, useLocation } from 'react-router-dom';
 import { Breadcrumbs, Link, Stack, Typography } from '@mui/material';
 import { pageForPath } from '../../Routes/SidebarRoutes';
-import { helpForPath } from '../../help/pageHelp';
+import { helpForPath, pageHelpPath } from '../../help/pageHelp';
 import PageHelpButton from './PageHelpButton';
 
 // Record pages are `<base>/<record>/<action>`; each base names its record.
@@ -30,8 +30,7 @@ function nestedTitle(path,listPath){
 // `fallbackTitle` names a page that has neither a menu entry nor help.
 export default function WorkspaceHeader({ fallbackTitle }) {
  const {pathname}=useLocation();
- // A trailing slash is the same page.
- const path=pathname.replace(/\/+$/,'') || '/';
+ const path=pageHelpPath(pathname);
  const help=helpForPath(path);
  const page=pageForPath(path) || (help && {title:help.title,group:'Workspace',path}) || (fallbackTitle ? {title:fallbackTitle,path} : null);
  useLayoutEffect(()=>{
@@ -44,15 +43,16 @@ export default function WorkspaceHeader({ fallbackTitle }) {
    main.addEventListener('blur',()=>main.removeAttribute('data-route-focus'),{once:true});
    main.focus({preventScroll:true});
   }
- },[pathname,page?.title]);
+ },[path,page?.title]);
  if(!page)return null;
  const isDetail=path!==page.path;
+ const helpLabel=help && matchPath('/clients/:customerId/*',path) ? `About ${help.title}` : undefined;
  const current=label=><Typography data-testid='workspace-title' aria-current='page' color='text.primary' fontWeight={700} noWrap>{label}</Typography>;
  return<Stack direction='row' alignItems='center' justifyContent='space-between' gap={1} sx={{minWidth:0}}>
   <Breadcrumbs aria-label='Breadcrumbs' sx={{minWidth:0,'& ol':{flexWrap:'nowrap'},'& li':{minWidth:0,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}}>
    {page.group && page.group!==page.title && <Typography color='text.secondary' noWrap>{page.group}</Typography>}
    {isDetail?<Link component={RouterLink} to={page.path} underline='hover' color='text.secondary'>{page.title}</Link>:current(page.title)}
    {isDetail && current(nestedTitle(path,page.path))}
-  </Breadcrumbs><PageHelpButton key={pathname} help={help}/>
+  </Breadcrumbs><PageHelpButton key={path} help={help} label={helpLabel}/>
  </Stack>;
 }

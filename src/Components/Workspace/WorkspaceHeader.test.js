@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import WorkspaceHeader from './WorkspaceHeader';
 
 test('invoice details show breadcrumbs and page help, and focus the main content', () => {
@@ -12,6 +12,18 @@ test('invoice details show breadcrumbs and page help, and focus the main content
 });
 
 const mount = path => render(<MemoryRouter initialEntries={[path]}><WorkspaceHeader /></MemoryRouter>);
+
+test('client help stays open across the default Statements redirect', () => {
+   function Redirect() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate('/clients/7/statements', { replace: true })}>Redirect</button>;
+   }
+   render(<MemoryRouter initialEntries={['/clients/7']}><WorkspaceHeader /><Redirect /></MemoryRouter>);
+   const redirect = screen.getByRole('button', { name: 'Redirect' });
+   fireEvent.click(screen.getByRole('button', { name: 'About Client statements' }));
+   fireEvent.click(redirect);
+   expect(screen.getByRole('dialog', { name: 'About Client statements' })).toBeVisible();
+});
 
 test('a trailing slash is still the list page', () => {
    mount('/clients/');

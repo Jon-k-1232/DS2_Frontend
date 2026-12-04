@@ -67,8 +67,13 @@ client('aiAudit','Client AI audit','Review a reconciliation and explanatory find
 client('auditRecord','Audit record','Read who changed this client’s records, when and why, and create an immutable evidence document.','Use the timeline and verification tools to trace an entry. Choose a readable client record or the full evidence record when printing.','The append-only history links financial changes without posting additional debt, cash or revenue. Printed records preserve the evidence available when created.', 'Admins and super admins can view, verify and print the Audit record.', 'History and printed evidence cannot be edited or deleted. Correct the underlying record through an authorized new action; the original change remains visible.');
 client('edit','Edit client','Update contact and client configuration details.','Choose Edit client in the summary card or tabs. Contact details are shared and recurring settings use the selected business. Use Recurring plans for versioned recurring fees and dates.','Contact edits do not move money between businesses or rewrite issued letterheads. Changes are audited; recurring settings affect eligible future billing.',operators,'Correct eligible details and save once. Issued financial records remain locked, and removing a client with financial history is guarded.');
 
+function pageHelpPath(pathname) {
+  const path = pathname.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  // Both the bare client URL and the legacy Overview bookmark open Statements.
+  return path.replace(/^(\/clients\/\d+)(?:\/overview)?$/i, '$1/statements');
+}
 function helpForPath(pathname) {
-  const parts = pathname.split(/[?#]/)[0].replace(/\/$/, '').split('/');
+  const parts = pageHelpPath(pathname).split('/');
   const routes = Object.keys(pageHelp).sort((a,b) => b.split('/').length-a.split('/').length || Number(a.includes('/:'))-Number(b.includes('/:')) || b.length-a.length);
   const key = routes.find(route => route.split('/').every((part,i) => part.startsWith(':') ? Boolean(parts[i]) : part===parts[i]));
   return key ? pageHelp[key] : null;
@@ -76,4 +81,4 @@ function helpForPath(pathname) {
 function renderHelpMarkdown() {
   return '# About DS2 pages\n\nGenerated from `DS2_Frontend/src/help/pageHelp.js`. Run `node scripts/docs/generate-page-help.js` from DS2_Backend; `--check` verifies this file. The shared information button uses this same content.\n\n' + Object.entries(pageHelp).map(([route, help]) => `## ${help.title}\n\nRoute: \`${route}\`\n\n${help.bullets.map(text=>'- '+text).join('\n')}\n`).join('\n');
 }
-module.exports = { pageHelp, helpForPath, renderHelpMarkdown };
+module.exports = { pageHelp, pageHelpPath, helpForPath, renderHelpMarkdown };

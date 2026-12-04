@@ -1,4 +1,4 @@
-import { isPositiveAmount, positiveAmountMessage } from '../../../../../utils/moneyInput';
+import { isCreditAmount, creditAmountMessage } from '../../../../../utils/moneyInput';
 import { useRef, useState } from 'react';
 import dayjs from 'dayjs';
 
@@ -42,7 +42,7 @@ export function validateFinancialForm(items, kind) {
     if (!number(items.quantity) || Number(items.quantity) < 0) return 'Enter a valid, nonnegative quantity.';
     if (!number(items.unitCost) || Number(items.unitCost) < 0) return 'Enter a valid, nonnegative unit cost.';
   } else {
-    if (!isPositiveAmount(items.unitCost)) return positiveAmountMessage;
+    if (!isCreditAmount(items.unitCost)) return creditAmountMessage;
     if (Math.abs(Number(items.unitCost)) > 99999999.99) return 'The amount exceeds the supported maximum of $99999999.99.';
   }
   return null;

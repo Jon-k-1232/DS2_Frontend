@@ -1,4 +1,4 @@
-import { shownAmount, isPositiveAmount, isNonnegativeAmount, nonnegativeAmountMessage, positiveAmountMessage } from '../../../../utils/moneyInput';
+import { shownAmount, isCreditAmount, remainingAmountMessage, creditAmountMessage } from '../../../../utils/moneyInput';
 import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import React, { useState, useContext, useEffect } from 'react';
@@ -67,7 +67,7 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
             selectedCustomer: activeCustomers.find(customer => customer.customer_id === customer_id),
             selectedDate: dayjs(created_at),
             isTransactionBillable: is_retainer_active,
-            // Saved retainers are negative credits; the form deals only in positive amounts.
+            // Saved retainers are negative credits; show their magnitude when loading the form.
             unitCost: shownAmount(starting_amount),
             currentAmount: shownAmount(current_amount),
             quantity: 1,
@@ -83,14 +83,14 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
 
    const handleSubmit = async () => {
       // Either field may be cleared while typing, but a blank or non-numeric amount must never reach the API.
-      // The starting amount must be at least $0.01, as on the create form. An explicit 0 remaining
+      // The starting credit must have a magnitude of at least $0.01, as on the create form. An explicit 0 remaining
       // (a used-up retainer) is a real amount and is allowed.
-      if (!isPositiveAmount(selectedItems.unitCost)) {
-         setPostStatus({ status: 400, message: positiveAmountMessage });
+      if (!isCreditAmount(selectedItems.unitCost)) {
+         setPostStatus({ status: 400, message: creditAmountMessage });
          return;
       }
-      if (!isNonnegativeAmount(selectedItems.currentAmount)) {
-         setPostStatus({ status: 400, message: nonnegativeAmountMessage });
+      if (!isCreditAmount(selectedItems.currentAmount, true)) {
+         setPostStatus({ status: 400, message: remainingAmountMessage });
          return;
       }
       const dataToPost = formObjectForRetainerPost(selectedItems, loggedInUser);

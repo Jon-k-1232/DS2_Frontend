@@ -1,4 +1,4 @@
-import { isPositiveAmount, positiveAmountMessage } from '../../../../utils/moneyInput';
+import { isCreditAmount, creditAmountMessage } from '../../../../utils/moneyInput';
 import { apiErrorMessage } from '../../../../Services/apiErrorMessage';
 import React, { useState, useEffect, useContext } from 'react';
 import { Grid, Box, Typography, Alert, Stack, TextField, Checkbox, FormControlLabel } from '@mui/material';
@@ -8,7 +8,7 @@ import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions
 import PaymentOptions from './FormSubComponents/PaymentOptions';
 import usePreferredPaymentEntity from './FormSubComponents/usePreferredPaymentEntity';
 import { postNewPayment } from '../../../../Services/ApiCalls/PostCalls';
-import { formObjectForPaymentPost, amountMagnitude } from '../../../../Services/SharedPostObjects/SharedPostObjects';
+import { formObjectForPaymentPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../../App';
 import LoadError from '../../../../Components/LoadError';
@@ -85,7 +85,7 @@ export default function Payment({ customerData, setCustomerData }) {
       if (!selectedItems.selectedInvoice && !selectedItems.holdAsPrepayment)
          return 'Select the invoice this payment applies to, or check "Hold as prepayment".';
       if (!selectedItems.formOfPayment) return 'Select a form of payment.';
-      if (!isPositiveAmount(selectedItems.unitCost)) return positiveAmountMessage;
+      if (!isCreditAmount(selectedItems.unitCost)) return creditAmountMessage;
       if ((selectedItems.formOfPayment === 'Retainer' || selectedItems.formOfPayment === 'Prepayment') && !selectedItems.selectedRetainer)
          return 'Select the retainer/prepayment funding this payment.';
       return null;
@@ -105,7 +105,7 @@ export default function Payment({ customerData, setCustomerData }) {
 
       setSubmitting(true);
       try {
-         const dataToPost = formObjectForPaymentPost({ ...selectedItems, unitCost: amountMagnitude(selectedItems.unitCost) }, loggedInUser);
+         const dataToPost = formObjectForPaymentPost(selectedItems, loggedInUser);
          const postedItem = await postNewPayment(dataToPost, accountID, userID, token);
 
          setPostStatus(postedItem);

@@ -1,3 +1,4 @@
+const {DEFAULT_PAGE_SIZE}=require('../../src/Components/DataGrids/pageSizes');
 const {test,expect}=require('../lib/fixtures');
 const {rows}=require('../lib/db');
 const audit=()=>rows('SELECT count(*)::int AS events,max(event_id)::text AS last FROM audit_events WHERE account_id=9001');
@@ -62,15 +63,16 @@ test('payment imports keep the selected month when an earlier request finishes l
  expect(audit()).toEqual(before);
 });
 test('payment imports preserve page two while its rows load',async({page})=>{
+ const total=DEFAULT_PAGE_SIZE+1;
  const before=audit();let releaseSecond,signalStarted;const started=new Promise(resolve=>{signalStarted=resolve;});
  await page.route('**/pending-payments/list/**',async route=>{
   const params=new URL(route.request().url()).searchParams;if(params.get('status')!=='all')return route.continue();
   const second=params.get('page')==='2';if(second){signalStarted();await new Promise(resolve=>{releaseSecond=resolve;});}
-  const payments=second?[{payment_id:2147483101,customer_name:'Second page payer'}]:Array.from({length:20},(_,i)=>({payment_id:2147483001+i,customer_name:'First page payer '+i}));
-  await route.fulfill({json:{status:200,payments,pagination:{totalItems:21}}});
+  const payments=second?[{payment_id:2147483101,customer_name:'Second page payer'}]:Array.from({length:DEFAULT_PAGE_SIZE},(_,i)=>({payment_id:2147483001+i,customer_name:'First page payer '+i}));
+  await route.fulfill({json:{status:200,payments,pagination:{totalItems:total}}});
  });
  await page.goto('/payments/imports');await tabByName(page,'All payments').click();await expect(page.getByText('First page payer 0',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Go to next page',exact:true}).click();await started;releaseSecond();
  await expect(page.getByText('Second page payer',{exact:true})).toBeVisible();await expect(page.getByText('First page payer 0',{exact:true})).toHaveCount(0);
- await expect(page.getByText('21–21 of 21',{exact:true})).toBeVisible();expect(audit()).toEqual(before);
+ await expect(page.getByText(`${total}–${total} of ${total}`,{exact:true})).toBeVisible();expect(audit()).toEqual(before);
 });

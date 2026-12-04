@@ -17,7 +17,6 @@ jest.mock('../../../../Components/InitialSelectionOptions/InitialSelectionForms/
 jest.mock('./FormSubComponents/InvoiceConfirmation', () => () => null);
 jest.mock('./FormSubComponents/RetainerSelection', () => () => null);
 jest.mock('./FormSubComponents/InitialSelectionOptions', () => ({setSelectedItems}) => <><button onClick={()=>setSelectedItems(s=>({...s,entityId:900101,selectedCustomer:{customer_id:123},selectedInvoice:{customer_invoice_id:1,remaining_balance_on_invoice:100},selectedJob:{customer_job_id:1},selectedTeamMember:{user_id:90013},selectedGeneralWorkDescription:{general_work_description_id:1},selectedDate:require('dayjs')('2026-08-31'),unitCost:5,quantity:1,minutes:60,formOfPayment:'Check',paymentReferenceNumber:'local',writeoffReason:'Courtesy',typeOfHold:'Retainer',displayName:'Local receipt'}))}>Use valid fixture</button><button onClick={()=>setSelectedItems(s=>({...s,selectedDate:require('dayjs')().add(1,'day')}))}>Use tomorrow</button></>);
-jest.mock('./FormSubComponents/WriteOffOptions', () => () => null);
 jest.mock('./FormSubComponents/ChargeOptions', () => () => null);
 jest.mock('./FormSubComponents/TimeOptions', () => () => null);
 const cases=[['Payment',Payment,postNewPayment,'Save payment'],['Write-off',WriteOff,postNewWriteOff,'Save write-off'],['Retainer',Retainer,postNewRetainer,'Save retainer'],['Charge',Charge,postTransaction,'Save charge'],['Time',Time,postTransaction,'Save time entry']];
@@ -39,8 +38,20 @@ test('a payment that rounds to zero shows the amount error without posting', asy
   fireEvent.change(screen.getByLabelText('Payment amount'), { target: { value: '0.004' } });
   expect(screen.getByText('Total: $0.00')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Save payment' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('Enter a positive amount with at most two decimal places.');
+  expect(screen.getByRole('alert')).toHaveTextContent('Enter a non-zero amount with at most two decimal places.');
   expect(postNewPayment).not.toHaveBeenCalled();
+});
+test.each(cases.slice(0, 3))('%s posts a signed entry once as a credit magnitude', async (_, Component, post, save) => {
+  post.mockResolvedValue({status:200, message:'Saved'});
+  mount(Component);
+  await selectValidFixture();
+  const amount = screen.getByLabelText(Component === WriteOff ? 'Write-off amount' : 'Payment amount');
+  fireEvent.change(amount, {target:{value:'-5.25'}});
+  expect(amount).toBeValid();
+  fireEvent.click(screen.getByRole('button', {name:save}));
+  expect(await screen.findByText('Saved')).toBeVisible();
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(post.mock.calls[0][0].unitCost).toBe(5.25);
 });
 test('a write-off dated after today is refused before any request', async () => {
   mount(WriteOff);

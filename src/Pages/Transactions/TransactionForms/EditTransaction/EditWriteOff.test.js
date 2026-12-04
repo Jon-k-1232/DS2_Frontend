@@ -61,7 +61,7 @@ test('edit preserves the form and shows the server date refusal', async () => {
    expect(screen.getByLabelText('Reason for write-off')).toHaveValue('Courtesy');
 });
 
-test.each(['-10', '10.001'])('an invalid write-off amount %s blocks saving', value => {
+test.each(['-0.00', '-10.001', '10.001'])('an invalid write-off amount %s blocks saving', value => {
    mount(EditWriteOff);
    const amount = screen.getByLabelText('Write-off amount');
    fireEvent.change(amount, { target: { value } });
