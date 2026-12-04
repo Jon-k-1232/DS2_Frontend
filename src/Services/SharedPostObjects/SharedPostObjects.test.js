@@ -1,3 +1,4 @@
+import { isPositiveAmount, isNonnegativeAmount } from '../../utils/moneyInput';
 import dayjs from 'dayjs';
 import {
    formObjectForTransactionPost,
@@ -8,9 +9,7 @@ import {
    formObjectForAccountAddressUpdate,
    formObjectForJobPost,
    formObjectForJobTypePost,
-   amountMagnitude,
-   isAmountEntered,
-   isPositiveAmount
+   amountMagnitude
 } from './SharedPostObjects';
 
 const loggedInUser = { accountID: 1, userID: 21 };
@@ -196,12 +195,12 @@ describe('retainer amounts are posted as positive magnitudes (Trello #13)', () =
       expect(formObjectForPaymentPost({ unitCost: '100.0' }, loggedInUser).unitCost).toBe(100);
    });
    test('a typed amount must be a finite number to count as entered', () => {
-      expect([0, '0', '0.00', '100.0', -5].every(isAmountEntered)).toBe(true);
-      expect(['', '  ', null, undefined, 'abc', '-', '.'].some(isAmountEntered)).toBe(false);
+      expect([0, '0', '0.00', '100.0'].every(isNonnegativeAmount)).toBe(true);
+      expect(['', '  ', null, undefined, 'abc', '-', '.', -5].some(isNonnegativeAmount)).toBe(false);
    });
-   test('a positive amount is at least one cent in either sign', () => {
-      expect(['0.01', '100.0', 0.005, -5, '-0.01'].every(isPositiveAmount)).toBe(true);
-      expect([0, '0', '0.00', '0.004', '', null, 'abc'].some(isPositiveAmount)).toBe(false);
+   test('a positive amount is positive with at most two decimal places', () => {
+      expect(['0.01', '100.0', '.05'].every(isPositiveAmount)).toBe(true);
+      expect([0, '0', '0.00', '0.004', 0.005, -5, '-0.01', '5.000', '1e2', '', null, 'abc'].some(isPositiveAmount)).toBe(false);
    });
    test('a blank amount stays blank', () => {
       expect(amountMagnitude('')).toBe('');

@@ -1,3 +1,4 @@
+import { isNonnegativeAmount, isPositiveAmount, nonnegativeAmountMessage, positiveAmountMessage } from '../../utils/moneyInput';
 import { priceTransaction } from '../../Pages/Transactions/TransactionForms/AddTransaction/FormSubComponents/TimeTrackingIncrements';
 import dayjs from 'dayjs';
 
@@ -115,12 +116,21 @@ const required = (value, message) => {
    return value;
 };
 
-export const formObjectForJobPost = (selectedItems, loggedInUser) =>
-   formBaseObject(selectedItems, loggedInUser, {
+export const formObjectForJobPost = (selectedItems, loggedInUser) => {
+   const { isQuote, quoteAmount, agreedJobAmount } = selectedItems;
+   if (isQuote && !isPositiveAmount(quoteAmount)) throw new Error(`Job quote amount: ${positiveAmountMessage}`);
+   if (!isQuote && quoteAmount != null && quoteAmount !== '' && !isNonnegativeAmount(quoteAmount)) {
+      throw new Error(`Job quote amount: ${nonnegativeAmountMessage}`);
+   }
+   if (agreedJobAmount != null && agreedJobAmount !== '' && !isNonnegativeAmount(agreedJobAmount)) {
+      throw new Error(`Agreed job amount: ${nonnegativeAmountMessage}`);
+   }
+   return formBaseObject(selectedItems, loggedInUser, {
       userID: loggedInUser.userID,
       agreedJobAmount: selectedItems.agreedJobAmount,
       jobTypeID: required(selectedItems.selectedJobDescription?.job_type_id, 'Choose a job type.')
    });
+};
 
 export const formObjectForJobTypePost = (selectedItems, loggedInUser) =>
    formBaseObject(selectedItems, loggedInUser, {
@@ -197,12 +207,6 @@ export const formObjectForNewRecurringCustomerPost = (selectedItems, loggedInUse
 // itself (-Math.abs). A saved credit loaded for editing arrives negative, so always send the magnitude.
 // Blank stays blank so the form's own validation still sees a missing amount.
 export const amountMagnitude = value => (value === '' || value === null || value === undefined ? value : Math.abs(Number(value)));
-
-// True when a typed amount is a real, finite number (blank, whitespace and garbage are not).
-export const isAmountEntered = value => value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value));
-
-// True when a typed amount is at least one cent, matching the create forms (a $0.00 payment or starting amount is rejected).
-export const isPositiveAmount = value => isAmountEntered(value) && Math.round(Math.abs(Number(value)) * 100) >= 1;
 
 // Set after formBaseObject because its `...rest` spread would otherwise put the raw typed value back.
 export const formObjectForRetainerPost = (selectedItems, loggedInUser) => ({

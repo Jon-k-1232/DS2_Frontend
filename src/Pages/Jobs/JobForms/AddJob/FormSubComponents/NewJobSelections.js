@@ -1,3 +1,4 @@
+import { amountFieldProps } from '../../../../../utils/moneyInput';
 import CustomerPicker from '../../../../../Components/Lookups/CustomerPicker';
 import { useEffect, useId, useState } from 'react';
 import { Grid, Box, Autocomplete, TextField, FormControlLabel, FormHelperText, Checkbox, Switch } from '@mui/material';
@@ -69,7 +70,8 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
                size='small'
                type='number'
                label='Job quote amount'
-               value={quoteAmount}
+               value={quoteAmount ?? ''}
+               {...amountFieldProps(quoteAmount ?? '', !isQuote)}
                onChange={e => setSelectedItems(otherItems => ({ ...otherItems, quoteAmount: e.target.value }))}
             />
          </Grid>
@@ -92,7 +94,8 @@ export default function NewJobSelections({ customerData, selectedItems, setSelec
                size='small'
                type='number'
                label='Agreed job amount'
-               value={agreedJobAmount}
+               value={agreedJobAmount ?? ''}
+               {...amountFieldProps(agreedJobAmount ?? '', true)}
                onChange={e => setSelectedItems(otherItems => ({ ...otherItems, agreedJobAmount: e.target.value }))}
             />
          </Grid>

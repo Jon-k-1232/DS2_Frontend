@@ -1,4 +1,5 @@
 import profileRows from '../../../../Services/profileRows';
+import { amountFieldProps, isPositiveAmount } from '../../../../utils/moneyInput';
 import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import CustomerPicker,{useCustomerChoices} from '../../../../Components/Lookups/CustomerPicker';
 import EntityPicker from '../../../../Components/BillingEntities/EntityPicker';
@@ -153,7 +154,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
          setFeedback({ type: 'error', message: 'Please select a valid payment date.' });
          return;
       }
-      if (!paymentAmount || Number(paymentAmount) <= 0) {
+      if (!isPositiveAmount(paymentAmount)) {
          setFeedback({ type: 'error', message: 'Please enter a valid payment amount.' });
          return;
       }
@@ -325,6 +326,7 @@ export default function ReviewPaymentDialog({ open, onClose, pendingPayment, cus
                         label='Payment amount'
                         type='number'
                         value={paymentAmount}
+                        {...amountFieldProps(paymentAmount)}
                         onChange={e => setPaymentAmount(e.target.value)}
                         variant='outlined'
                         size='small'

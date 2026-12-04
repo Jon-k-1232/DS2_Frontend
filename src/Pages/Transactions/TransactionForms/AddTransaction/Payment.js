@@ -1,4 +1,5 @@
 import profileRows from '../../../../Services/profileRows';
+import { isPositiveAmount, positiveAmountMessage } from '../../../../utils/moneyInput';
 import { apiErrorMessage } from '../../../../Services/apiErrorMessage';
 import React, { useState, useEffect, useContext } from 'react';
 import { Grid, Box, Typography, Alert, Stack, TextField, Checkbox, FormControlLabel } from '@mui/material';
@@ -8,7 +9,7 @@ import InitialSelectionOptions from './FormSubComponents/InitialSelectionOptions
 import PaymentOptions from './FormSubComponents/PaymentOptions';
 import usePreferredPaymentEntity from './FormSubComponents/usePreferredPaymentEntity';
 import { postNewPayment } from '../../../../Services/ApiCalls/PostCalls';
-import { formObjectForPaymentPost, amountMagnitude, isPositiveAmount } from '../../../../Services/SharedPostObjects/SharedPostObjects';
+import { formObjectForPaymentPost, amountMagnitude } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { fetchCustomerProfileInformation } from '../../../../Services/ApiCalls/FetchCalls';
 import { context } from '../../../../App';
 import LoadError from '../../../../Components/LoadError';
@@ -25,7 +26,7 @@ const initialState = {
    detailedJobDescription: '',
    selectedDate: dayjs(),
    isTransactionBillable: true,
-   unitCost: 0,
+   unitCost: '',
    quantity: 1,
    formOfPayment: null,
    paymentReferenceNumber: '',
@@ -86,7 +87,7 @@ export default function Payment({ customerData, setCustomerData }) {
       if (!selectedItems.selectedInvoice && !selectedItems.holdAsPrepayment)
          return 'Select the invoice this payment applies to, or check "Hold as prepayment".';
       if (!selectedItems.formOfPayment) return 'Select a form of payment.';
-      if (!isPositiveAmount(selectedItems.unitCost)) return 'Enter a payment amount.';
+      if (!isPositiveAmount(selectedItems.unitCost)) return positiveAmountMessage;
       if ((selectedItems.formOfPayment === 'Retainer' || selectedItems.formOfPayment === 'Prepayment') && !selectedItems.selectedRetainer)
          return 'Select the retainer/prepayment funding this payment.';
       return null;

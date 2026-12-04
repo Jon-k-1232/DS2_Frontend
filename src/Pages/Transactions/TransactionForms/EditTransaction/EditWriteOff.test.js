@@ -60,3 +60,12 @@ test('edit preserves the form and shows the server date refusal', async () => {
    expect(await screen.findByRole('alert')).toHaveTextContent(message);
    expect(screen.getByLabelText('Reason for write-off')).toHaveValue('Courtesy');
 });
+
+test.each(['-10', '10.001'])('an invalid write-off amount %s blocks saving', value => {
+   mount(EditWriteOff);
+   const amount = screen.getByLabelText('Write-off amount');
+   fireEvent.change(amount, { target: { value } });
+   expect(amount).toHaveAttribute('aria-invalid', 'true');
+   fireEvent.click(screen.getByRole('button', { name: 'Save write-off' }));
+   expect(postEditWriteOff).not.toHaveBeenCalled();
+});

@@ -230,3 +230,29 @@ test('a refused change shows the message and keeps the reason', async () => {
    expect(reasonField()).toHaveValue('Pro bono');
    expect(screen.getByTestId('location')).toHaveTextContent('/work/jobs/9/edit');
 });
+
+test('editing a zero quote requires correcting the amount before saving', async () => {
+   mount({ jobData: { ...job, is_quote: true, job_quote_amount: '0.00', agreed_job_amount: '0.00' } });
+   const amount = screen.getByLabelText('Job quote amount');
+   expect(amount).toHaveAttribute('aria-invalid', 'true');
+   submit();
+   expect(postEditCustomerJob).not.toHaveBeenCalled();
+   fireEvent.change(amount, { target: { value: '12.34' } });
+   submit();
+   expect(await screen.findByText('Job updated.')).toBeVisible();
+   expect(postEditCustomerJob.mock.calls[0][0]).toMatchObject({ quoteAmount: '12.34', agreedJobAmount: '0.00' });
+});
+
+test.each([
+   ['Job quote amount', '-1'],
+   ['Job quote amount', '1.234'],
+   ['Agreed job amount', '-1'],
+   ['Agreed job amount', '1.234']
+])('a non-quote job blocks %s of %s before saving', (label, value) => {
+   mount({ jobData: { ...job, is_quote: false } });
+   const amount = screen.getByLabelText(label);
+   fireEvent.change(amount, { target: { value } });
+   expect(amount).toHaveAttribute('aria-invalid', 'true');
+   submit();
+   expect(postEditCustomerJob).not.toHaveBeenCalled();
+});
