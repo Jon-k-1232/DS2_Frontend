@@ -309,7 +309,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                   ? `Several clients share this name. Choose one. ${clientMatch.candidates
                        .map(c => `${c.display_name} (ID ${c.customer_id})`)
                        .join('; ')}`
-                  : trackerCustomerLabel
+                  : trackerCustomerLabel && workspaceData?.customersList?.activeCustomerData && !customerData.referencesLoading && !customerData.referencesError
                   ? `"${trackerCustomerLabel}" is not in your active client list — add it or pick another.`
                   : null
          },

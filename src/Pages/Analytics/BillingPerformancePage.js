@@ -25,7 +25,7 @@ const PAGE_SCOPE_NOTE='Search, filter and sort apply to the rows on this page on
 // A legacy response without pagination[section] carries every row, so the grid pages those rows locally.
 const PagedReportGrid=({rows,columns,getRowId,title,state,onPagingChange})=>state.totalItems==null
  ?<DataGridTable title={title} hideTitle tableData={{rows,columns,totalCount:rows.length}} getRowId={getRowId} passedHeight='100%' pageSize={DEFAULT_LIMIT} loading={state.loading} useClientPagination renderExport={()=>null}/>
- :<DataGridTable title={title} hideTitle tableData={{rows,columns,totalCount:state.totalItems}} getRowId={getRowId} passedHeight='100%' paginationModel={{page:state.page,pageSize:state.pageSize}} onPaginationModelChange={onPagingChange} pageSize={state.pageSize} loading={state.loading} renderExport={()=>null}/>;
+ :<DataGridTable title={title} hideTitle hidePageScopeNote tableData={{rows,columns,totalCount:state.totalItems}} getRowId={getRowId} passedHeight='100%' paginationModel={{page:state.page,pageSize:state.pageSize}} onPaginationModelChange={onPagingChange} pageSize={state.pageSize} loading={state.loading} renderExport={()=>null}/>;
 // The grid search matches the raw value and the exact text the cell shows, including '—' for an unknown amount.
 const amountQuickFilter=term=>{const needle=String(term ?? '').toLowerCase();return needle?({value})=>[value,formatMoney(value)].some(text=>text!=null && String(text).toLowerCase().includes(needle)):null;};
 const amountColumn=(field,headerName,width=140)=>moneyColumn({field,headerName,width,measureValue:undefined,renderCell:({value})=>formatMoney(value),getApplyQuickFilterFn:amountQuickFilter});
