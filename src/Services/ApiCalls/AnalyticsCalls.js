@@ -108,7 +108,8 @@ const performanceParams = ({exclude = [], ...options}) => {
    if(exclude.length) params.set('exclude',exclude.join(','));
    return params.toString();
 };
-export const fetchBillingPerformance = async (accountID,userID,options = {}) => (await axios.get(`${config.API_ENDPOINT}/analytics/billingPerformance/${accountID}/${userID}?${performanceParams(options)}`,headers())).data;
+// page/limit page the detail sections; recordedThrough pins a later page to the first page's knowledge cutoff.
+export const fetchBillingPerformance = async (accountID,userID,{page,limit,recordedThrough,...options} = {}) => (await axios.get(`${config.API_ENDPOINT}/analytics/billingPerformance/${accountID}/${userID}?${performanceParams({...options,page,limit,recordedThrough})}`,headers())).data;
 export const downloadBillingPerformance = async (accountID,userID,options = {}) => {
    const res = await axios.get(`${config.API_ENDPOINT}/analytics/billingPerformance/${accountID}/${userID}/export?${performanceParams(options)}`,{...headers(),responseType:'blob'});
    const url = window.URL.createObjectURL(new Blob([res.data],{type: options.format === 'pdf' ? 'application/pdf' : 'text/csv'}));
