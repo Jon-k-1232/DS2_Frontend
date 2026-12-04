@@ -1,3 +1,4 @@
+import { shownAmount, isPositiveAmount, isNonnegativeAmount, nonnegativeAmountMessage, positiveAmountMessage } from '../../../../utils/moneyInput';
 import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
 import React, { useState, useContext, useEffect } from 'react';
@@ -7,8 +8,8 @@ import { Grid, Box, Typography, Alert, Stack, Autocomplete, TextField } from '@m
 import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import { postEditRetainer } from '../../../../Services/ApiCalls/PutCalls';
-import PaymentOptions, { shownAmount } from '../AddTransaction/FormSubComponents/PaymentOptions';
-import { formObjectForRetainerPost, isAmountEntered, isPositiveAmount } from '../../../../Services/SharedPostObjects/SharedPostObjects';
+import PaymentOptions from '../AddTransaction/FormSubComponents/PaymentOptions';
+import { formObjectForRetainerPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import dayjs from 'dayjs';
 import { context } from '../../../../App';
 
@@ -85,11 +86,11 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
       // The starting amount must be at least $0.01, as on the create form. An explicit 0 remaining
       // (a used-up retainer) is a real amount and is allowed.
       if (!isPositiveAmount(selectedItems.unitCost)) {
-         setPostStatus({ status: 400, message: 'Enter a starting amount greater than $0.00.' });
+         setPostStatus({ status: 400, message: positiveAmountMessage });
          return;
       }
-      if (!isAmountEntered(selectedItems.currentAmount)) {
-         setPostStatus({ status: 400, message: 'Enter a remaining amount.' });
+      if (!isNonnegativeAmount(selectedItems.currentAmount)) {
+         setPostStatus({ status: 400, message: nonnegativeAmountMessage });
          return;
       }
       const dataToPost = formObjectForRetainerPost(selectedItems, loggedInUser);

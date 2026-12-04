@@ -1,3 +1,4 @@
+import { shownAmount, isPositiveAmount, positiveAmountMessage } from '../../../../utils/moneyInput';
 import { apiErrorMessage } from '../../../../Services/apiErrorMessage';
 import ReceiptApplicationNotice from '../../../../Components/ReceiptApplicationNotice';
 import SentInvoiceNotice from '../../../../Components/SentInvoiceNotice';
@@ -10,10 +11,10 @@ import { transactionDateError } from '../AddTransaction/FormSubComponents/useFin
 import { context } from '../../../../App';
 import { useNavigate } from 'react-router-dom';
 import cancelBack from '../../../Customer/CustomerForms/cancelBack';
-import PaymentOptions, { shownAmount } from '../AddTransaction/FormSubComponents/PaymentOptions';
+import PaymentOptions from '../AddTransaction/FormSubComponents/PaymentOptions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import InvoiceConfirmation from '../AddTransaction/FormSubComponents/InvoiceConfirmation';
-import { formObjectForPaymentPost, amountMagnitude, isPositiveAmount } from '../../../../Services/SharedPostObjects/SharedPostObjects';
+import { formObjectForPaymentPost, amountMagnitude } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import { putEditPayment } from '../../../../Services/ApiCalls/PutCalls';
 import { formatMoney } from '../../../../Components/Design/gridFormatters';
 
@@ -108,7 +109,7 @@ export default function EditPayment({ customerData, setCustomerData, paymentData
       }
       // The field may be cleared while typing, but a blank, non-numeric or $0.00 amount must never reach the API.
       if (!isPositiveAmount(selectedItems.unitCost)) {
-         setPostStatus({ status: 400, message: 'Enter a payment amount.' });
+         setPostStatus({ status: 400, message: positiveAmountMessage });
          return;
       }
       const dataToPost = formObjectForPaymentPost({ ...selectedItems, unitCost: amountMagnitude(selectedItems.unitCost) }, loggedInUser);

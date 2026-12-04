@@ -1,19 +1,6 @@
+import { amountFieldProps } from '../../../../../utils/moneyInput';
 import { Grid, TextField, Autocomplete } from '@mui/material';
 import RetainerSelection from './RetainerSelection';
-
-// Amounts are typed as positive numbers; the server stores payments and retainers as negative credits.
-// A saved (negative) amount loaded for editing is shown as its absolute value, and typed text is kept
-// exactly as entered so cents are not lost mid-typing.
-export const shownAmount = value => {
-   if (typeof value === 'number') return Math.abs(value);
-   // A saved amount can also arrive as a numeric string ("-100.00", "-.50").
-   if (typeof value === 'string') return stripSign(value);
-   return value ?? '';
-};
-
-// A typed or pasted minus is dropped before the text is stored, so form state never holds a signed amount.
-// The rest of the text (including trailing zeros) is kept exactly.
-const stripSign = text => text.replace(/^\s*-+/, '');
 
 export default function PaymentOptions({ selectedItems, setSelectedItems, page }) {
    const paymentFormsOne = ['Cash', 'Check', 'Credit Card', 'Debit Card', 'ACH', 'Retainer', 'Prepayment', 'Other'];
@@ -68,8 +55,9 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                size='small'
                type='number'
                label={page === 'editRetainer' ? 'Starting amount' : 'Payment amount'}
-               value={shownAmount(unitCost)}
-               onChange={e => setSelectedItems(prevItems => ({ ...prevItems, unitCost: stripSign(e.target.value) }))}
+               value={unitCost ?? ''}
+               {...amountFieldProps(unitCost)}
+               onChange={e => setSelectedItems(prevItems => ({ ...prevItems, unitCost: e.target.value }))}
             />
          </Grid>
          {page === 'editRetainer' && (
@@ -80,8 +68,9 @@ export default function PaymentOptions({ selectedItems, setSelectedItems, page }
                   size='small'
                   type='number'
                   label='Remaining amount'
-                  value={shownAmount(currentAmount)}
-                  onChange={e => setSelectedItems(prevItems => ({ ...prevItems, currentAmount: stripSign(e.target.value) }))}
+                  value={currentAmount ?? ''}
+                  {...amountFieldProps(currentAmount, true)}
+                  onChange={e => setSelectedItems(prevItems => ({ ...prevItems, currentAmount: e.target.value }))}
                />
             </Grid>
          )}

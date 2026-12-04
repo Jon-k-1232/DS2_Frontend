@@ -16,7 +16,7 @@ const initialState = {
    detailedJobDescription: '',
    selectedDate: dayjs(),
    isTransactionBillable: true,
-   unitCost: 0,
+   unitCost: '',
    quantity: 1,
    formOfPayment: null,
    paymentReferenceNumber: '',

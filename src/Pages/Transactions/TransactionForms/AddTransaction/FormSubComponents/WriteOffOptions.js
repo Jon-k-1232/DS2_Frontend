@@ -1,3 +1,4 @@
+import { amountFieldProps } from '../../../../../utils/moneyInput';
 import React from 'react';
 import { Grid, TextField } from '@mui/material';
 
@@ -25,6 +26,7 @@ export default function WriteOffOptions({ selectedItems, setSelectedItems }) {
           type='number'
           label='Write-off amount'
           value={unitCost}
+          {...amountFieldProps(unitCost)}
           onChange={e => setSelectedItems(otherItems => ({ ...otherItems, unitCost: e.target.value }))}
         />
       </Grid>
