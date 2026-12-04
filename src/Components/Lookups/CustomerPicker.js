@@ -1,4 +1,4 @@
-import {useContext,useEffect,useState} from 'react';
+import {useContext,useEffect,useMemo,useState} from 'react';
 import {Autocomplete,TextField,MenuItem} from '@mui/material';
 import axios from 'axios';
 import config from '../../config';
@@ -44,11 +44,31 @@ export function useCustomerName(customerData,customerId,known){
  const done=lookup && found.key===key;
  return {name:known || listed || (done?found.name:'') || '',error:done?found.error:'',retry:()=>setAttempt(n=>n+1)};
 }
+// The review menu submits a client ID. Multiple directory rows can describe that client.
+function clientMenuOptions(rows) {
+ const clients = new Map();
+ for (const row of rows) {
+  const id = String(row.customer_id);
+  if (!clients.has(id)) clients.set(id, row);
+ }
+ const names = new Set(), sharedNames = new Set();
+ for (const client of clients.values()) {
+  const name = client.display_name?.trim().toLowerCase();
+  if (names.has(name)) sharedNames.add(name);
+  names.add(name);
+ }
+ return Array.from(clients.values(), client => {
+  if (!sharedNames.has(client.display_name?.trim().toLowerCase())) return client;
+  const detail = [client.business_name, `#${client.customer_id}`].filter(Boolean).join(' · ');
+  return {...client, display_name: `${client.display_name} (${detail})`};
+ });
+}
 export default function CustomerPicker({customerData,value,onChange,label='Client',native=false,menu=false,disabled=false,required=false,placeholder='Choose client',...props}){
  const [search,setSearch]=useState('');
  const choices=useCustomerChoices(customerData,search,typeof value==='object'?value?.customer_id:value);
- const selected=typeof value==='object'?value:choices.rows.find(c=>Number(c.customer_id)===Number(value))||null;
+ const options=useMemo(()=>menu?clientMenuOptions(choices.rows):choices.rows,[menu,choices.rows]);
+ const selected=typeof value==='object'?value:options.find(c=>Number(c.customer_id)===Number(value))||null;
  if(!customerData?.customersList?.activeCustomerData)return <TextField {...props} disabled label={label} value='' helperText='Loading clients…'/>;
- if((native||menu) && !choices.remote)return <TextField {...props} required={required} disabled={disabled} select SelectProps={{native}} InputLabelProps={{shrink:true}} label={label} value={value||''} onChange={e=>onChange(e.target.value)}>{native?<option value=''>{placeholder}</option>:<MenuItem value=''>{placeholder}</MenuItem>}{choices.rows.map(c=>native?<option key={c.customer_id} value={c.customer_id}>{c.display_name}</option>:<MenuItem key={c.customer_id} value={c.customer_id}>{c.display_name}</MenuItem>)}</TextField>;
- return <Autocomplete {...props} disabled={disabled} options={choices.rows} value={selected} loading={choices.loading} filterOptions={choices.remote?x=>x:undefined} getOptionLabel={c=>c.display_name||''} isOptionEqualToValue={(a,b)=>Number(a.customer_id)===Number(b.customer_id)} onInputChange={(_,v,reason)=>{if(reason==='input'||reason==='clear')setSearch(v);}} onChange={(_,v)=>onChange((native||menu)?(v?.customer_id||''):v)} noOptionsText={choices.error||'No matching clients'} renderInput={p=><TextField {...p} required={required} label={label} error={!!choices.error} helperText={choices.error|| (choices.remote?'Type to find a client':'')}/>}/>;
+ if((native||menu) && !choices.remote)return <TextField {...props} required={required} disabled={disabled} select SelectProps={{native}} InputLabelProps={{shrink:true}} label={label} value={value||''} onChange={e=>onChange(e.target.value)}>{native?<option value=''>{placeholder}</option>:<MenuItem value=''>{placeholder}</MenuItem>}{options.map(c=>native?<option key={c.customer_id} value={c.customer_id}>{c.display_name}</option>:<MenuItem key={c.customer_id} value={c.customer_id}>{c.display_name}</MenuItem>)}</TextField>;
+ return <Autocomplete {...props} disabled={disabled} options={options} value={selected} loading={choices.loading} filterOptions={choices.remote?x=>x:undefined} getOptionLabel={c=>c.display_name||''} isOptionEqualToValue={(a,b)=>Number(a.customer_id)===Number(b.customer_id)} onInputChange={(_,v,reason)=>{if(reason==='input'||reason==='clear')setSearch(v);}} onChange={(_,v)=>onChange((native||menu)?(v?.customer_id||''):v)} noOptionsText={choices.error||'No matching clients'} renderInput={p=><TextField {...p} required={required} label={label} error={!!choices.error} helperText={choices.error|| (choices.remote?'Type to find a client':'')}/>}/>;
 }

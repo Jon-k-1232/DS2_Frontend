@@ -20,7 +20,12 @@ const row = {
    transaction_id: 11, customer_id: 3, customer_name: 'Sample client', transaction_type: 'Time', quantity: '0.1667',
    unit_cost: '7406.99', total_transaction: '1234.56', transaction_date: '2026-09-15', created_at: '2026-09-16T12:00:00.000Z'
 };
-const data = (rows = [row]) => ({ transactionsList: { activeTransactionsData: { grid: gridFor(rows), pagination: { page: 1, limit: 20, totalItems: rows.length }, searchTerm: '' } } });
+const references = {
+   customersList: { activeCustomerData: { activeCustomers: [] } },
+   teamMembersList: { activeUserData: { activeUsers: [] } },
+   workDescriptionsList: { activeWorkDescriptionsData: { workDescriptions: [] } }
+};
+const data = (rows = [row]) => ({ ...references, transactionsList: { activeTransactionsData: { grid: gridFor(rows), pagination: { page: 1, limit: 20, totalItems: rows.length }, searchTerm: '' } } });
 const view = customerData => (
    <MemoryRouter>
       <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local' } }}>
@@ -124,4 +129,17 @@ test.each([
    expect(screen.getByRole('dialog', { name: title })).toHaveTextContent(form);
    await act(async () => rerender(view(data())));
    expect(screen.getByRole('dialog', { name: title })).toHaveTextContent(form);
+});
+
+test('waits for the last reference list before opening an entry form', async () => {
+   const { rerender } = render(view({ ...data(), workDescriptionsList: undefined }));
+   expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+   for (const name of ['Add charge', 'Add time']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+   }
+   expect(screen.queryByRole('dialog')).toBeNull();
+   await act(async () => rerender(view(data())));
+   expect(screen.getByRole('button', { name: 'Add time' })).toBeEnabled();
 });

@@ -89,3 +89,11 @@ it('explains how to reprint the complete revision package',async()=>{
 });
 
 it('uses a named staff actor in invoice history',async()=>{invoiceExceptionCall.mockResolvedValue({...base,events:[{history_id:1,actor_id:90013,actor_name:'Ada Admin',event:'issued',created_at:'2026-09-26',detail:{}}]});draw();expect(await screen.findByText('Ada Admin')).toBeVisible();expect(screen.queryByText(/User #90013/)).not.toBeInTheDocument();});
+
+it('names the selected invoice in the lock notice when history omits the number', async () => {
+   invoiceExceptionCall.mockResolvedValue({...base, locked_invoice_number:null});
+   render(<context.Provider value={{loggedInUser:{accountID:1,userID:2,accessLevel:'admin'}}}>
+      <InvoiceHistory invoiceID={7} invoiceNumber='INV-7'/>
+   </context.Provider>);
+   expect(await screen.findByRole('alert')).toHaveTextContent('Sent — locked · INV-7.');
+});

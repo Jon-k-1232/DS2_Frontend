@@ -70,6 +70,7 @@ export default function ReceivePaymentPage({customerData}){
  const businessName=entities.find(e=>String(e.billing_entity_id)===String(form.entityId))?.name;
  const named=Boolean(clientName && businessName);
  const change=(field,value)=>{if(['customerId','entityId'].includes(field) && String(form[field] ?? '')===String(value ?? ''))return;key.current=null;setResult(null);setForm(f=>({...f,[field]:value}));if(['amount','reference'].includes(field))touch(field);if(['customerId','entityId'].includes(field)){revision.current++;setState(null);setLines({});}if(field==='customerId'){run.current++;setPick(p=>p+1);setCheck({pick:null});}if(field==='amount' && state)setLines(allocateOldest(state.obligations,parse(value)));};
+ const referenceLabel=form.method==='cash'?'Cash note (optional)':'Check / payment reference';
  const received=parse(form.amount),entries=Object.entries(lines).filter(([,amount])=>amount!==''),applied=entries.reduce((n,[,amount])=>n+(parse(amount) || 0),0),remaining=(received || 0)-applied;
  const suggested=state?allocateOldest(state.obligations,received):{};
  const override=JSON.stringify(suggested)!==JSON.stringify(lines);
@@ -115,15 +116,15 @@ export default function ReceivePaymentPage({customerData}){
    <Stack direction={{xs:'column',md:'row'}} spacing={2}>
     <CustomerPicker native size='small' customerData={customerData} InputLabelProps={{shrink:true}} label='Client' value={form.customerId} onChange={value=>change('customerId',value)} disabled={busy} fullWidth />
     {/* Room for a long business name beside the client; stacked below md, it already spans the card. */}
-    <Box sx={{minWidth:{md:300}}}><EntityPicker customerId={form.customerId} value={form.entityId} onChange={v=>change('entityId',v)} disabled={busy}/></Box>
+    <Box sx={{minWidth:{md:300}}}><EntityPicker inputProps={{'aria-label':'Billing business'}} customerId={form.customerId} value={form.entityId} onChange={v=>change('entityId',v)} disabled={busy}/></Box>
    </Stack>
    {owedElsewhere.length>0 && <Alert severity='warning' action={<Stack direction='row' spacing={1}>{owedElsewhere.map(e=><Button key={e.billing_entity_id} color='inherit' size='small' disabled={busy} onClick={()=>chooseBusiness(e.billing_entity_id)}>Switch to {e.name}</Button>)}</Stack>}>This client has open invoices in {owedElsewhere.map(e=>e.name).join(', ')}</Alert>}
    {state && !owesHere && checked?.status==='failed' && <LoadError message={`Open invoices could not be checked in ${checked.failed.map(e=>e.name).join(', ')}. Check again before recording this payment.`} onRetry={retryCheck} />}
    <Stack direction={{xs:'column',md:'row'}} spacing={2}>
-    <TextField variant='outlined' size='small' InputLabelProps={{shrink:true}} label='Amount received' required error={amountError} helperText={amountError?'Enter a positive amount with at most two decimals.':undefined} value={form.amount} onChange={e=>change('amount',e.target.value)} onBlur={()=>touch('amount')} inputProps={{inputMode:'decimal'}} disabled={busy}/>
-    <TextField variant='outlined' size='small' label='Payment date' type='date' required error={dateError} helperText={dateError?'Choose a date that is not in the future.':undefined} InputLabelProps={{shrink:true}} value={form.date} onChange={e=>change('date',e.target.value)} disabled={busy}/>
+    <TextField variant='outlined' size='small' InputLabelProps={{shrink:true}} label='Amount received' required error={amountError} helperText={amountError?'Enter a positive amount with at most two decimals.':undefined} value={form.amount} onChange={e=>change('amount',e.target.value)} onBlur={()=>touch('amount')} inputProps={{inputMode:'decimal','aria-label':'Amount received'}} disabled={busy}/>
+    <TextField variant='outlined' size='small' label='Payment date' inputProps={{'aria-label':'Payment date'}} type='date' required error={dateError} helperText={dateError?'Choose a date that is not in the future.':undefined} InputLabelProps={{shrink:true}} value={form.date} onChange={e=>change('date',e.target.value)} disabled={busy}/>
     <TextField variant='outlined' size='small' select SelectProps={{native:true}} InputLabelProps={{shrink:true}} label='Method' value={form.method} onChange={e=>change('method',e.target.value)} disabled={busy}>{PAYMENT_METHODS.map(m=><option key={m.value} value={m.value}>{m.label}</option>)}</TextField>
-    <TextField variant='outlined' size='small' InputLabelProps={{shrink:true}} sx={{minWidth:240,flex:1}} label={form.method==='cash'?'Cash note (optional)':'Check / payment reference'} required={form.method!=='cash'} error={referenceError} helperText={referenceError?'Enter the check or payment reference.':undefined} value={form.reference} onChange={e=>change('reference',e.target.value)} onBlur={()=>touch('reference')} disabled={busy}/>
+    <TextField variant='outlined' size='small' InputLabelProps={{shrink:true}} sx={{minWidth:240,flex:1}} label={referenceLabel} inputProps={{'aria-label':referenceLabel}} required={form.method!=='cash'} error={referenceError} helperText={referenceError?'Enter the check or payment reference.':undefined} value={form.reference} onChange={e=>change('reference',e.target.value)} onBlur={()=>touch('reference')} disabled={busy}/>
    </Stack>
   </SummaryCard>
   <SummaryCard label='Open invoices'>
@@ -162,7 +163,7 @@ export default function ReceivePaymentPage({customerData}){
     <StatTile title={remaining<0?'Over-applied':'Remaining credit'} value={<Typography component='span' variant='inherit' color={remaining<0?'error':undefined}>{money(Math.abs(remaining))}</Typography>} explanation={remaining<0?'The amounts entered on invoices exceed the amount received. Lower an allocation before recording the payment.':'The amount received minus the amounts entered on invoices, with any positive remainder saved as credit for this client and business.'}/>
    </StatTileGroup>
   </SummaryCard>
-  <TextField variant='outlined' size='small' label='Allocation reason' required={override} error={reasonError} helperText={reasonError?'Give a reason for changing the oldest-first allocation.':'Required when changing the oldest-first suggestion.'} multiline value={form.reason} onChange={e=>change('reason',e.target.value)} disabled={busy}/>
+  <TextField variant='outlined' size='small' label='Allocation reason' inputProps={{'aria-label':'Allocation reason'}} required={override} error={reasonError} helperText={reasonError?'Give a reason for changing the oldest-first allocation.':'Required when changing the oldest-first suggestion.'} multiline value={form.reason} onChange={e=>change('reason',e.target.value)} disabled={busy}/>
   {error.toLowerCase().includes('duplicate') && <TextField variant='outlined' size='small' label='Reason to record a similar receipt' value={form.duplicateReason} onChange={e=>change('duplicateReason',e.target.value)} disabled={busy}/>}
   {state && validation && form.amount && <Alert severity='info'>{validation}</Alert>}
   {state && !validation && !checking && !named && <SectionSkeleton rows={1} label='Waiting for the client and business names before review' />}

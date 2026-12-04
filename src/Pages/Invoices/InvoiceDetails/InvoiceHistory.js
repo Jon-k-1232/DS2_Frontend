@@ -8,7 +8,7 @@ import { context } from '../../../App';
 import { invoiceExceptionCall } from '../../../Services/ApiCalls/InvoiceExceptionCalls';
 import { fetchFileDownload } from '../../../Services/ApiCalls/FetchCalls';
 import FormActions from '../../../Components/Design/FormActions';
-export default function InvoiceHistory({ invoiceID, onBalanceChange, revision, statusSlot }) {
+export default function InvoiceHistory({ invoiceID, invoiceNumber, onBalanceChange, revision, statusSlot }) {
    const { accountID, userID, accessLevel } = useContext(context).loggedInUser;
    const admin=['admin','super admin'].includes((accessLevel || '').toLowerCase());
    const [record, setRecord] = useState(null);
@@ -57,6 +57,7 @@ export default function InvoiceHistory({ invoiceID, onBalanceChange, revision, s
    };
    if (!invoiceID) return null;
    // Shown in `statusSlot` when the page provides one, otherwise beside the section heading.
+   const lockNumber = history?.locked_invoice_number || invoiceNumber;
    const lockChip = history?.sent_locked ? <Chip size='small' color='info' label='Sent · locked' /> : null;
    return <Paper variant='outlined' component='section' aria-label='Invoice history' sx={{ p: 2.5, borderRadius: 2, mb: 2 }}>
       <Stack direction='row' useFlexGap flexWrap='wrap' alignItems='center' gap={1} sx={{ mb: 1.5 }}>
@@ -67,7 +68,7 @@ export default function InvoiceHistory({ invoiceID, onBalanceChange, revision, s
       {loadError && <LoadError message={loadError} onRetry={load} />}
       {history && !history.events?.length && !history.revisions?.length && !active && <EmptyState title='No invoice history recorded.' />}
       {error && <Alert severity='error'>{error}</Alert>}
-      {history?.sent_locked && <Alert severity='info'>Sent — locked · {history.locked_invoice_number}. Original records and PDFs are preserved.</Alert>}
+      {history?.sent_locked && <Alert severity='info'>Sent — locked{lockNumber && ` · ${lockNumber}`}. Original records and PDFs are preserved.</Alert>}
       {!admin && <Alert severity='info'>Only admins may flag, reverse or resolve a bounced-check exception.</Alert>}
       {admin && history?.sent_locked && !active && <Button variant='outlined' sx={{ mt: 1 }} disabled={busy} onClick={() => setOpen(!open)}>Flag exception</Button>}
       {admin && open && history?.sent_locked && <Stack spacing={1} sx={{ my: 2 }}>

@@ -31,6 +31,7 @@ const row = {
 };
 const block = { grid: gridFor([row]), pagination: { totalItems: 1 } };
 const data = {
+   customersList: { activeCustomerData: { activeCustomers: [row] } },
    transactionsList: { activeTransactionsData: block }, paymentsList: { activePaymentsData: block },
    writeOffsList: { activeWriteOffsData: block }, teamMembersList: { activeUserData: { ...block, activeUsers: [row] } },
    jobCategoriesList: { activeJobCategoriesData: block }, jobTypesList: { activeJobTypesData: block },

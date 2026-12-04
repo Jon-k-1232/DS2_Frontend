@@ -78,3 +78,13 @@ test('without a business the prior invoice picker explains the empty list and sk
    expect(screen.queryByRole('option')).not.toBeInTheDocument();
    expect(fetchCustomerProfileInformation).not.toHaveBeenCalled();
 });
+
+test('the write-off job picker waits for the business before accepting a search', () => {
+   const props = {setSelectedItems:jest.fn(), dropDownPlaceholderText:'Cycle job'};
+   const view = render(<JobChoices {...props} selectedItems={{...initial,entityId:null}}/>, {wrapper});
+   expect(screen.getByRole('combobox')).toBeDisabled();
+   expect(useJobChoices.mock.calls.at(-1)[0]).toBeUndefined();
+   view.rerender(<JobChoices {...props} selectedItems={initial}/>);
+   fireEvent.change(screen.getByRole('combobox'), {target:{value:'1040'}});
+   expect(useJobChoices).toHaveBeenLastCalledWith(7,9,'1040',0,undefined,true);
+});

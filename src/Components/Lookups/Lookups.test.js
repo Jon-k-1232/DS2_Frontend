@@ -72,3 +72,20 @@ function ReviewReferences(){const data=useReviewReferences(local,{company_name:'
 test('billing review waits for asynchronous suggested jobs before mounting its prefilled form',async()=>{let finish;axios.get.mockImplementation(()=>new Promise(resolve=>finish=resolve));render(<ReviewReferences/>,{wrapper});expect(screen.getByText('Loading suggestions')).toBeVisible();await waitFor(()=>expect(axios.get).toHaveBeenCalled());await act(async()=>finish({data:{status:200,activeCustomerJobData:{activeCustomerJobs:[{customer_job_id:7,job_description:'Suggested job'}]}}}));expect(await screen.findByText('Suggested job')).toBeVisible();expect(screen.queryByText('Loading suggestions')).not.toBeInTheDocument();});
 
 test('client controls stay disabled until the directory decides local or remote mode',()=>{render(<CustomerPicker customerData={{}} native value='' onChange={()=>{}}/>,{wrapper});expect(screen.getByLabelText('Client')).toBeDisabled();expect(screen.getByText('Loading clients…')).toBeVisible();expect(axios.get).not.toHaveBeenCalled();});
+
+test('work review offers each client ID once and distinguishes clients sharing a name', async () => {
+ const customers = [
+  {customer_id:1, display_name:'Alex', business_name:'Tax'},
+  {customer_id:'1', display_name:'Alex', business_name:'Tax'},
+  {customer_id:2, display_name:'Alex', business_name:'Books'},
+  {customer_id:3, display_name:'Casey'}
+ ];
+ const change = jest.fn();
+ render(<CustomerPicker menu value='' onChange={change} customerData={{customersList:{activeCustomerData:{activeCustomers:customers}}}}/>, {wrapper});
+ fireEvent.mouseDown(screen.getByLabelText('Client'));
+ expect(screen.getAllByRole('option')).toHaveLength(4); // includes the blank choice
+ expect(screen.getByRole('option',{name:'Alex (Tax · #1)'})).toBeVisible();
+ expect(screen.getByRole('option',{name:'Casey'})).toBeVisible();
+ fireEvent.click(screen.getByRole('option',{name:'Alex (Books · #2)'}));
+ expect(Number(change.mock.calls[0][0])).toBe(2);
+});

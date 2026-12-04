@@ -1,3 +1,4 @@
+import workDescriptionOptions from '../../../../Components/Lookups/workDescriptionOptions';
 import { EmptyState, SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import useJobSearch from '../../../../Components/Lookups/useJobSearch';
 import useJobChoices from '../../../../Components/Lookups/useJobChoices';
@@ -689,7 +690,7 @@ export default function ConsolidatedTab({ period, customerData, setCustomerData 
                                        onChange={e => setEdits(p => ({ ...p, general_work_description_id: Number(e.target.value) }))}
                                        sx={{ minWidth: 180 }}
                                     >
-                                       {workDescriptions.map(w => (
+                                       {workDescriptionOptions(workDescriptions, edits.general_work_description_id).map(w => (
                                           <MenuItem key={w.general_work_description_id} value={w.general_work_description_id}>
                                              {w.general_work_description}
                                           </MenuItem>

@@ -136,11 +136,16 @@ export default function Time({
       if (focusRequest.client) clientInputRef.current?.focus();
    }, [focusRequest.client]);
 
+   const showInvalidFields = () => {
+      setShowFieldErrors(true);
+      setFocusRequest(prev => ({ ...prev, invalid: prev.invalid + 1 }));
+      setPostStatus(null);
+   };
    const handleSubmit = () => {
       setRejected(null);
       if (problems.length) {
-         setShowFieldErrors(true);
-         setFocusRequest(prev => ({ ...prev, invalid: prev.invalid + 1 }));
+         showInvalidFields();
+         if (employeeReasonError) return;
       }
       return submit(async () => {
          // Billed hours come from the selected business's record, checked below.
@@ -241,7 +246,7 @@ export default function Time({
                busy={submitting}
                extra={secondaryButton && (
                   <Button
-                     onClick={() => employeeReasonError ? setPostStatus({status:400,message:employeeReasonError}) : secondaryButton.onClick?.(selectedItems)}
+                     onClick={() => employeeReasonError ? showInvalidFields() : secondaryButton.onClick?.(selectedItems)}
                      variant={secondaryButton.variant || 'outlined'}
                      disabled={secondaryButton.disabled}
                   >

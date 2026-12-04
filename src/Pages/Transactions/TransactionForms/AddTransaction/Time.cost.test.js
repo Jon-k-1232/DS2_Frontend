@@ -19,6 +19,7 @@ it('blocks both apply and AI rerun without a reason after changing staff', async
    fireEvent.click(screen.getByText('Change employee'));
    for (const name of ['Save time entry', 'Rerun AI']) {
       fireEvent.click(screen.getByRole('button', { name, exact: true }));
+      expect(screen.getByText('Enter a reason for changing the employee.')).toBeVisible();
       expect(screen.getByRole('textbox', { name: /Reason for employee change/ }))
          .toHaveAccessibleDescription('Enter a reason for changing the employee.');
    }

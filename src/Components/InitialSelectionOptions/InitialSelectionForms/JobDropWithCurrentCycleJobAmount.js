@@ -9,10 +9,12 @@ const cycleLabel = job => job.total_transaction == null ? '' : ` Current Cycle:$
 export default function JobDropWithCurrentCycleJobAmount({ customerData, selectedItems, setSelectedItems, dropDownPlaceholderText, helperText, variant = 'outlined', size = 'small' }) {
    const { selectedCustomer, selectedJob, entityId } = { ...customerData, ...selectedItems };
    const [search, setSearch, scope] = useJobSearch(selectedCustomer?.customer_id, entityId);
-   const choices = useJobChoices(selectedCustomer?.customer_id, entityId, search, 0, selectedJob?.customer_job_id, true);
+   const ready = Boolean(selectedCustomer?.customer_id && entityId);
+   const choices = useJobChoices(ready ? selectedCustomer.customer_id : undefined, entityId, search, 0, selectedJob?.customer_job_id, true);
    return (
       <Autocomplete fullWidth key={scope}
          size={size}
+         disabled={!ready}
          value={selectedJob || null}
          onChange={(_, value) => setSelectedItems(previous => ({ ...previous, selectedJob: value, selectedInvoice: null }))}
          onInputChange={(_, value, reason) => { if (reason === 'input' || reason === 'clear') setSearch(value); }}
@@ -27,7 +29,7 @@ export default function JobDropWithCurrentCycleJobAmount({ customerData, selecte
          )}
          options={choices.rows}
          noOptionsText={selectedCustomer ? 'No matching jobs. Try a different search.' : 'Select a client first'}
-         renderInput={params => <TextField {...params} fullWidth label={dropDownPlaceholderText} variant={variant} size={size} error={Boolean(choices.error)} helperText={choices.error || helperText} />}
+         renderInput={params => <TextField {...params} fullWidth label={dropDownPlaceholderText} variant={variant} size={size} error={Boolean(choices.error)} helperText={choices.error || (selectedCustomer && !entityId ? 'Choose a billing business first' : helperText)} />}
       />
    );
 }

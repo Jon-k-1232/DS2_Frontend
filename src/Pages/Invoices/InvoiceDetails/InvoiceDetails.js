@@ -197,7 +197,7 @@ export default function InvoiceDetails({ invoiceData, postStatus, setPostStatus 
             </Collapse>
          </SummaryCard>
          {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'} sx={{ mb: 2 }}>{postStatus.message}</Alert>}
-         <InvoiceHistory invoiceID={customer_invoice_id} onBalanceChange={setCurrentBalance} revision={historyRevision} statusSlot={statusSlot} />
+         <InvoiceHistory invoiceID={customer_invoice_id} invoiceNumber={invoice_number} onBalanceChange={setCurrentBalance} revision={historyRevision} statusSlot={statusSlot} />
          <InvoiceCorrections invoiceID={customer_invoice_id} onChanged={() => setHistoryRevision(previous => previous + 1)} statusSlot={statusSlot} />
       </>
    );

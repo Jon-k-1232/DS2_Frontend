@@ -13,7 +13,7 @@ export const filterEntityGrid=(grid,entityId)=>({...grid,rows:(grid?.rows || [])
 // renderControl({entities,choose}) may return another control to show instead of the select, or null.
 // onSelectedEntity(entity) reports the chosen business's record (or null) whenever the value or the list changes,
 // including an automatic choice, so a page can name the business.
-export default function EntityPicker({value,onChange,all=false,autoSelect=!all,helperText,allowInactive=false,disabled=false,customerId,preferredId,awaitingPreference=false,ignoreSaved=false,label='Billing business',compact=false,onDefaultIdChange,toolbar=false,renderControl,onSelectedEntity,errorText}) {
+export default function EntityPicker({value,onChange,all=false,autoSelect=!all,helperText,allowInactive=false,disabled=false,customerId,preferredId,awaitingPreference=false,ignoreSaved=false,label='Billing business',compact=false,onDefaultIdChange,toolbar=false,renderControl,onSelectedEntity,errorText,inputProps}) {
  const {loggedInUser}=useContext(context);const accountId=loggedInUser?.accountID;
  const [entities,setEntities]=useState([]),[error,setError]=useState('');
  const [retryCount,setRetryCount]=useState(0);
@@ -44,7 +44,7 @@ export default function EntityPicker({value,onChange,all=false,autoSelect=!all,h
  const custom=renderControl?.({entities,choose});
  const sizing=toolbar?{width:260,maxWidth:'100%'}:compact?{width:280,maxWidth:'100%'}:{minWidth:220};
  const loading=!loaded && !error;
- return <Box sx={sizing}>{error && <LoadError message={error} onRetry={()=>setRetryCount(count=>count+1)}/>}{custom || <TextField select SelectProps={{native:true}} fullWidth size='small' label={label} value={value || ''} onChange={change} disabled={disabled || !entities.length} aria-busy={loading} required={!all && !compact} error={Boolean(errorText)} InputLabelProps={{shrink:true}} helperText={errorText || helperText || (compact || toolbar?undefined:all?'Balances are kept separately for each business.':disabled?'This record keeps its original business.':'Choose the business receiving this work or payment.')}>
+ return <Box sx={sizing}>{error && <LoadError message={error} onRetry={()=>setRetryCount(count=>count+1)}/>}{custom || <TextField select inputProps={inputProps} SelectProps={{native:true}} fullWidth size='small' label={label} value={value || ''} onChange={change} disabled={disabled || !entities.length} aria-busy={loading} required={!all && !compact} error={Boolean(errorText)} InputLabelProps={{shrink:true}} helperText={errorText || helperText || (compact || toolbar?undefined:all?'Balances are kept separately for each business.':disabled?'This record keeps its original business.':'Choose the business receiving this work or payment.')}>
  {!compact && <option value=''>{loading?'Loading businesses…':all?'All businesses':'Choose a business'}</option>}{entities.filter(e=>allowInactive || e.active || Number(e.billing_entity_id)===Number(value)).map(e=><option key={e.billing_entity_id} value={e.billing_entity_id} disabled={!e.active && !allowInactive}>{e.name}{e.active?'':' (inactive)'}</option>)}
  </TextField>}</Box>;
 }

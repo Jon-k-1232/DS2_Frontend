@@ -39,15 +39,15 @@ const TRANSACTION_COLUMNS = [
 ];
 
 // The header's add actions. Each form opens in a dialog host and stays open until it is closed.
-function HeaderActions({ actions }) {
+function HeaderActions({ actions, ready }) {
    const [openIndex, setOpenIndex] = useState(null);
    const close = useCallback(() => setOpenIndex(null), []);
    return actions.map(({ label, dialogTitle, variant, Icon, form }, index) => (
       <Fragment key={label}>
-         <Button size='small' variant={variant} startIcon={<Icon />} onClick={() => setOpenIndex(index)}>
+         <Button size='small' variant={variant} disabled={!ready} startIcon={<Icon />} onClick={() => setOpenIndex(index)}>
             {label}
          </Button>
-         <GeneralDialog dialogTitle={dialogTitle} openDialogWindow={openIndex === index} onClose={close}>
+         <GeneralDialog dialogTitle={dialogTitle} openDialogWindow={ready && openIndex === index} onClose={close}>
             {form}
          </GeneralDialog>
       </Fragment>
@@ -83,6 +83,11 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
       return () => clearTimeout(handler);
    }, [searchInput]);
 
+   const clients = customerData?.customersList?.activeCustomerData;
+   const referencesReady = Boolean(clients?.remote || Array.isArray(clients?.activeCustomers))
+      && Array.isArray(customerData?.teamMembersList?.activeUserData?.activeUsers)
+      && Array.isArray(customerData?.workDescriptionsList?.activeWorkDescriptionsData?.workDescriptions);
+
    const headerActions = [
       {
          label: 'Add charge',
@@ -106,7 +111,7 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
    const applyFilteredGrid = (activeTransactionsData, syncQuery = false, scope = null) => {
       // `grid` is rebuilt on every read, so it is read once.
       const grid = activeTransactionsData?.grid;
-      if (!grid) return;
+      if (!Array.isArray(grid?.rows) || !Array.isArray(grid.columns)) return;
 
       const filteredGrid = filterGridByColumnName(grid, TRANSACTION_COLUMNS, { oneBusiness: Boolean(scope) });
       const totalCount = activeTransactionsData.pagination?.totalItems ?? filteredGrid.rows.length ?? 0;
@@ -264,10 +269,10 @@ export default function TransactionsGrid({ customerData, setCustomerData }) {
          <PageHeader
             title='Work entries'
             businessPicker={<BusinessScopePicker label='Billing business' all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} />}
-            actions={<HeaderActions actions={headerActions} />}
+            actions={<>{!referencesReady && <Box role='status'>Loading…</Box>}<HeaderActions actions={headerActions} ready={referencesReady} /></>}
          />
          <Stack spacing={3}>
-            {searchParams.get('entry')==='time' && <GeneralDialog dialogTitle='Add time' openDialogWindow onClose={closeTime}><Time customerData={customerData} setCustomerData={setCustomerData}/></GeneralDialog>}
+            {referencesReady && searchParams.get('entry')==='time' && <GeneralDialog dialogTitle='Add time' openDialogWindow onClose={closeTime}><Time customerData={customerData} setCustomerData={setCustomerData}/></GeneralDialog>}
             {loadFailed && <LoadError message='Charges and time could not be loaded.' onRetry={() => fetchPageData()} />}
             <SearchFilterToolbar label='Search work entries' value={searchInput} onChange={setSearchInput} />
             <PaginationGrid

@@ -1,8 +1,9 @@
+import workDescriptionOptions from '../../../../../Components/Lookups/workDescriptionOptions';
 import {useRecurringBillability} from './SharedTransactionsFunctions';
 import { Grid, TextField, Checkbox, FormControlLabel, FormControl, Typography, RadioGroup, Radio, Autocomplete } from '@mui/material';
 
 export default function ChargeOptions({ customerData, selectedItems, setSelectedItems }) {
-   const { workDescriptionsList: { activeWorkDescriptionsData: { workDescriptions } = [] } = [] } = { ...customerData };
+   const workDescriptions = customerData?.workDescriptionsList?.activeWorkDescriptionsData?.workDescriptions;
 
    const { detailedJobDescription, quantity, unitCost, isTransactionBillable, isInAdditionToMonthlyCharge, selectedGeneralWorkDescription } = selectedItems;
    const covered=useRecurringBillability(customerData,selectedItems,setSelectedItems);
@@ -23,7 +24,9 @@ export default function ChargeOptions({ customerData, selectedItems, setSelected
                   updateSelectedItems('selectedGeneralWorkDescription', value);
                }}
                getOptionLabel={option => (option ? option.general_work_description : '') || ''}
-               options={workDescriptions}
+               options={workDescriptionOptions(workDescriptions, selectedGeneralWorkDescription?.general_work_description_id)}
+               isOptionEqualToValue={(a, b) => String(a.general_work_description_id) === String(b.general_work_description_id)}
+               renderOption={(props, option) => <li {...props} key={option.general_work_description_id}>{option.general_work_description}</li>}
                renderInput={params => <TextField {...params} fullWidth size='small' label='General work description' variant='outlined' />}
             />
          </Grid>

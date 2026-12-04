@@ -1,3 +1,4 @@
+import workDescriptionOptions from '../../../../../Components/Lookups/workDescriptionOptions';
 // TimeOptions.jsx
 
 import { useEffect, useState } from 'react';
@@ -30,7 +31,7 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
    const [startTime, setStartTime] = useState(dayjs().format());
    const [endTime, setEndTime] = useState(dayjs().format());
 
-   const { workDescriptionsList: { activeWorkDescriptionsData: { workDescriptions = [] } = {} } = {} } = customerData || {};
+   const workDescriptions = customerData?.workDescriptionsList?.activeWorkDescriptionsData?.workDescriptions;
 
    const { selectedTeamMember, isTransactionBillable, detailedJobDescription, isInAdditionToMonthlyCharge, selectedGeneralWorkDescription } = selectedItems;
    const covered = useRecurringBillability(customerData, selectedItems, setSelectedItems);
@@ -113,7 +114,9 @@ export default function TimeOptions({ customerData, selectedItems, setSelectedIt
                value={selectedGeneralWorkDescription}
                onChange={(e, value) => updateSelectedItems('selectedGeneralWorkDescription', value)}
                getOptionLabel={option => (option ? option.general_work_description : '') || ''}
-               options={workDescriptions}
+               options={workDescriptionOptions(workDescriptions, selectedGeneralWorkDescription?.general_work_description_id)}
+               isOptionEqualToValue={(a, b) => String(a.general_work_description_id) === String(b.general_work_description_id)}
+               renderOption={(props, option) => <li {...props} key={option.general_work_description_id}>{option.general_work_description}</li>}
                renderInput={params => <TextField {...params} fullWidth size='small' label='General work description' variant='outlined' required error={Boolean(fieldErrors.description)} helperText={fieldErrors.description} />}
             />
          </Grid>
