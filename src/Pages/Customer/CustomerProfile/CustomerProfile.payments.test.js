@@ -17,7 +17,7 @@ it('F13 shows cash, retainer and invoice-tagged receipts once without changing a
       <CustomerProfile entityId={900101} profileData={{ customerData: { customerData: { customer_id: 900101, customer_name: 'Fixture' } } }} />
    </context.Provider>);
    const tile = await screen.findByRole('group', { name: 'Payments since last bill' });
-   expect(within(tile).getByText('$80.00')).toBeVisible();
+   expect(await within(tile).findByText('$80.00')).toBeVisible();
    expect(tile).toHaveTextContent('Received · Includes $20.00 retainer draws not linked to an invoice');
    expect(screen.getByText('$290.00')).toBeVisible();
 });
@@ -32,7 +32,7 @@ it('counts an invoice-linked retainer draw in receipts but not among the draws n
       <CustomerProfile entityId={900101} profileData={{ customerData: { customerData: { customer_id: 900101, customer_name: 'Fixture' } } }} />
    </context.Provider>);
    const tile = await screen.findByRole('group', { name: 'Payments since last bill' });
-   expect(within(tile).getByText('$50.00')).toBeVisible();
+   expect(await within(tile).findByText('$50.00')).toBeVisible();
    expect(tile).toHaveTextContent('Received');
    expect(tile).not.toHaveTextContent('Includes');
    fireEvent.mouseOver(tile);
