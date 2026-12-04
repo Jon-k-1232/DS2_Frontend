@@ -253,10 +253,12 @@ describe('flags known from one response before the other arrives', () => {
       renderExplain();
       expect(await screen.findByText(blocked)).toBeVisible();
       await acknowledgeFirst();
-      expect(await screen.findByText(blocked)).toBeVisible();
+      // acknowledgeFirst only waits for the request; the panel never left the screen, so wait for the reopened notice
+      // (the fresh flags response) before asserting that Explain's refresh is still in progress.
+      expect(await screen.findByText(reopenedNotice)).toBeVisible();
       expect(screen.getByLabelText('Refreshing explanation')).toBeInTheDocument();
+      expect(screen.getByText(blocked)).toBeVisible();
       expect(screen.getByLabelText('Open integrity flags')).toHaveTextContent('flag #70');
-      expect(screen.getByText(reopenedNotice)).toBeVisible();
       expect(screen.queryByText(/no longer blocked/)).not.toBeInTheDocument();
    });
 
