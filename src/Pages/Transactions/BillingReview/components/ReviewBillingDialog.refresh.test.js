@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { context } from '../../../../App';
 import ReviewBillingDialog from './ReviewBillingDialog';
 import NeedsReviewTab from '../tabs/NeedsReviewTab';
+import { markListReadStart } from '../reviewLocks';
 import { applyHeldEntry, reprocessHeldEntryWithOverrides, fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities } from '../../../../Services/ApiCalls/BillingReviewCalls';
 
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
@@ -38,16 +39,17 @@ let accountID = 9000;
 
 function Harness({ onApplied, onClose }) {
    const [review, setReview] = useState({ open: true, entry: entryA });
-   const [heldListVersion, setHeldListVersion] = useState(0);
+   const [heldRead, setHeldRead] = useState({ version: 0, seq: undefined });
    return (
       <context.Provider value={{ loggedInUser: { accountID, userID: 90013, token: 'test', accessLevel: 'admin' } }}>
          {/* The same entry as a list poll returns it: a new row object. */}
          <button onClick={() => setReview({ open: true, entry: { ...entryA } })}>Open A copy</button>
          <button onClick={() => setReview({ open: true, entry: entryB })}>Open B</button>
-         <button onClick={() => setHeldListVersion(v => v + 1)}>Read held list</button>
+         <button onClick={() => setHeldRead(r => ({ version: r.version + 1, seq: markListReadStart(accountID) }))}>Read held list</button>
          <ReviewBillingDialog
             {...review}
-            heldListVersion={heldListVersion}
+            heldListVersion={heldRead.version}
+            heldListReadSeq={heldRead.seq}
             onClose={() => {
                onClose();
                setReview(r => ({ ...r, open: false }));

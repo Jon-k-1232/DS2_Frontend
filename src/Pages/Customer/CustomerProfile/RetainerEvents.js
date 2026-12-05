@@ -35,6 +35,7 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
  const form=unresolved?.draft || forms[selected] || blankForm.current;
  const forgetAttempt=id=>{
   if(profileMemory.current?.unresolved)delete profileMemory.current.unresolved[id];
+  if(profileMemory.current?.attempts)delete profileMemory.current.attempts[id];
  };
  // Written before a reload can unmount this tab. Async handlers retain their original profile's memory.
  const remember=patch=>{profileMemory.current={...profileMemory.current,...patch};};
@@ -76,8 +77,12 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
   const live=()=>mounted.current && memoryRef.current===scope;
   const readHistory=()=>retainerEventsCall({accountID,userID,retainerID:retainer});
   setBusy(true);setError('');
-  const key=unresolved?.key || window.crypto.randomUUID();
-  const r=await retainerEventsCall({accountID,userID,retainerID:retainer,key,body:{...draft,direction:draft.kind==='refund'?'decrease':draft.direction}});
+  // A 409 keeps the key it was sent with; it is replayed only for the same request body (another event gets a fresh key).
+  // The body is built once, so retry matching compares what is actually sent (a refund's direction is always decrease).
+  const body={...draft,direction:draft.kind==='refund'?'decrease':draft.direction};
+  const previous=profileMemory.current?.attempts?.[retainer];
+  const key=unresolved?.key || (previous && JSON.stringify(previous.body)===JSON.stringify(body) ? previous.key : window.crypto.randomUUID());
+  const r=await retainerEventsCall({accountID,userID,retainerID:retainer,key,body});
   if(r.status!==200 && r.unconfirmed){
    // No answer or a server error: the event may be saved. Read the history again and say so before any retry.
    // The server's generic "Please retry" would contradict the warning.
@@ -97,7 +102,13 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
     }
    }
   }else if(r.status!==200){
-   forgetAttempt(retainer);
+   // 409: the key is already known to the server (conflict, or the first attempt is still in progress), so an
+   // unresolved attempt keeps it and a retry replays it instead of sending a fresh key.
+   if(r.status!==409)forgetAttempt(retainer);
+   else if(!unresolved){
+    if(!profileMemory.current?.attempts)remember({attempts:{}});
+    profileMemory.current.attempts[retainer]={body,key};
+   }
    if(live()){setForms(fs=>({...fs,[retainer]:draft}));setError(r.message);setConfirm(false);}
   }else{
    forgetAttempt(retainer);

@@ -74,6 +74,12 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
    useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
 
    const open = drafts.filter(isOpenDraft);
+   // A confirmation belongs to the exact drafts it was opened for: once any of
+   // them leaves the open list it is dropped, so it cannot come back later
+   // (even after the panel hid itself) offering to send a closed draft.
+   useEffect(() => {
+      if (confirmSend && confirmSend.draftIds.some(id => !drafts.some(d => d.draftId === id && isOpenDraft(d)))) setConfirmSend(null);
+   }, [drafts, confirmSend]);
    // Stays visible while there is something to read or retry (e.g. an
    // unconfirmed send whose drafts have already left the open list).
    if (!open.length && !results && !error && !loadError && !pendingSends.length) return null;

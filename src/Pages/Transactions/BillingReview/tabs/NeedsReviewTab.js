@@ -5,6 +5,7 @@ import { context } from '../../../../App';
 import { fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities, triggerReprocess } from '../../../../Services/ApiCalls/BillingReviewCalls';
 import HoldReasonBadge from '../components/HoldReasonBadge';
 import ReviewBillingDialog from '../components/ReviewBillingDialog';
+import { markListReadStart } from '../reviewLocks';
 import NoMatchingJobSuggestions from '../components/NoMatchingJobSuggestions';
 import LoadError from '../../../../Components/LoadError';
 import { EmptyState, SectionSkeleton } from '../../../../Components/Design/AsyncState';
@@ -160,8 +161,10 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
    const reloadSeq = useRef(0);
    // Counts successful list reads; the review dialog drops its entry locks on each.
    const [heldListVersion, setHeldListVersion] = useState(0);
+   const [heldListReadSeq, setHeldListReadSeq] = useState();
    const reload = useCallback(async (generation) => {
       const mine = ++reloadSeq.current;
+      const readSeq = markListReadStart(accountID);
       const requestPage = page;
       const requestPageSize = pageSize;
       setLoading(true);
@@ -184,7 +187,10 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
       if (mine !== reloadSeq.current || (generation !== undefined && generation !== pollGeneration.current)) return { ...res, stale: true };
       // Cleared only by a successful answer, so a retry never flashes an empty queue.
       setLoadError(res?.error || '');
-      if (!res?.error) setHeldListVersion(version => version + 1);
+      if (!res?.error) {
+         setHeldListReadSeq(readSeq);
+         setHeldListVersion(version => version + 1);
+      }
       const entries = res?.entries || [];
       const totalNow = Number(res?.total || 0);
       setRows(entries);
@@ -692,6 +698,7 @@ export default function NeedsReviewTab({ customerData, setCustomerData }) {
             onClose={() => setDialogOpen(false)}
             onApplied={onApplied}
             heldListVersion={heldListVersion}
+            heldListReadSeq={heldListReadSeq}
             customerData={customerData}
             setCustomerData={setCustomerData}
          />

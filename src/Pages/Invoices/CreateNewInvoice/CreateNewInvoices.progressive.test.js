@@ -14,10 +14,16 @@ import { pendingCheckRows } from '../InvoiceGrids/balanceRows';
 jest.mock('axios', () => ({ get: jest.fn() }));
 jest.mock('@mui/x-data-grid', () => {
    const actual = jest.requireActual('@mui/x-data-grid');
-   // Search runs before the grid. Render a small viewport in jsdom while the
-   // page still checks all 501 fixtures with the production batch limit.
-   return { ...actual, DataGrid: props => <actual.DataGrid {...props} rows={props.rows.slice(0, 5)} disableVirtualization /> };
+   // Search runs before the grid. Render a small viewport in jsdom only for the
+   // tests that opt in through largeRows (501 rows, more than one batch); the page
+   // still checks all of them with the production batch limit. Other grids render every row.
+   return { ...actual, DataGrid: props => <actual.DataGrid {...props} rows={mockSliceGrid ? props.rows.slice(0, 5) : props.rows} disableVirtualization /> };
 });
+let mockSliceGrid = false;
+const largeRows = rows => {
+   mockSliceGrid = true;
+   return rows;
+};
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/PostCalls', () => ({ postInvoiceCreation: jest.fn() }));
 jest.mock('../../../Services/ApiCalls/StatementDraftCalls', () => ({ listStatementDrafts: jest.fn(), createStatementDrafts: jest.fn() }));
@@ -58,6 +64,7 @@ const gridCalls = () => calls().filter(url => url.includes('/AccountsWithBalance
 let silence;
 beforeEach(() => {
    jest.clearAllMocks();
+   mockSliceGrid = false;
    grids = [];
    checks = [];
    axios.get.mockImplementation(url => next(isChecksUrl(url) ? checks : grids));
@@ -187,7 +194,7 @@ test('each customer and business pair is requested once; no business is an empty
 
 test('rows go out in batches of 500; a failed batch marks only its rows unavailable', async () => {
    // 501 rows: the second batch is the last row alone.
-   const rows = Array.from({ length: 501 }, (_, i) => pendingRow(1000 + i, `Client ${i}`));
+   const rows = largeRows(Array.from({ length: 501 }, (_, i) => pendingRow(1000 + i, `Client ${i}`)));
    const second = deferred();
    grids.push(gridResponse(rows));
    checks.push(() => Promise.reject(httpError(500)), () => second.promise);
@@ -209,6 +216,13 @@ test('rows go out in batches of 500; a failed batch marks only its rows unavaila
    expect(within(row(/Client 500/)).getByText('1 check')).toBeInTheDocument();
    expect(within(row(/Client 500/)).queryByText('checks unavailable')).toBeNull();
 }, 60000);
+
+test('an ordinary grid renders every row, including a sixth', async () => {
+   grids.push(gridResponse(Array.from({ length: 6 }, (_, i) => pendingRow(100 + i, `Ordinary ${i}`))));
+   checks.push(checksResponse({}));
+   await mount();
+   expect(await screen.findByRole('row', { name: /Ordinary 5/ })).toBeInTheDocument();
+});
 
 test('a row the answer reports unavailable or leaves out shows checks unavailable', async () => {
    grids.push(gridResponse([...twoRows(), pendingRow(22, 'Third')]));
@@ -318,7 +332,7 @@ const dateChanged = () => Promise.reject(httpError(409, 'BILLING_DATE_CHANGED'))
 
 test('a later batch refused for a different billing date after the reload loads the new day', async () => {
    // 501 rows: the reload's second batch is refused after its first answered.
-   const rows = Array.from({ length: 501 }, (_, i) => pendingRow(1000 + i, `Client ${i}`));
+   const rows = largeRows(Array.from({ length: 501 }, (_, i) => pendingRow(1000 + i, `Client ${i}`)));
    grids.push(gridResponse(), gridResponse(rows, '2026-11-30'), gridResponse([pendingRow(30, 'Third day')], '2026-12-01'));
    checks.push(dateChanged, checksResponse({}), dateChanged, checksResponse({ 30: answer(['open_draft']) }));
    await mount();
@@ -390,12 +404,12 @@ test('the billing date code on any other status only marks the batch unavailable
 // 501 rows, so the checks go out in two requests: Acme and Fresh are in the
 // first, which answers at once, and 'Last' is alone in the second, which the
 // caller holds open. The selected client is then cleared while another is pending.
-const clearedExceptLast = () => [
+const clearedExceptLast = () => largeRows([
    pendingRow(20, 'Acme', ['late_work']),
    pendingRow(21, 'Fresh'),
    ...Array.from({ length: 498 }, (_, i) => pendingRow(1000 + i, `Client ${i}`)),
    pendingRow(1500, 'Last')
-];
+]);
 const answerFirstBatch = () => checksResponse({ 20: answer(['late_work']), 21: answer() });
 const waitForFirstBatch = async () => {
    await waitFor(() => expect(checkCalls()).toHaveLength(2));
@@ -573,7 +587,7 @@ test('a grid kept after a failed post-commit refresh still gets its remaining ch
 
 test('leaving the page stops further batches', async () => {
    const first = deferred();
-   grids.push(gridResponse(Array.from({ length: 501 }, (_, i) => pendingRow(1000 + i, `Client ${i}`))));
+   grids.push(gridResponse(largeRows(Array.from({ length: 501 }, (_, i) => pendingRow(1000 + i, `Client ${i}`)))));
    checks.push(() => first.promise);
    const view = await mount();
    view.unmount();

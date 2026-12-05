@@ -6,6 +6,7 @@ import { context } from '../../../../App';
 import { formatDate, formatQuantity } from '../../../../Components/Design/gridFormatters';
 import resolveEmployee, { normalizeName } from '../resolveEmployee';
 import { ambiguousClientCandidates, isAmbiguousHold, resolveReviewClient, suggestedClientName } from '../resolveReviewClient';
+import { locksFor } from '../reviewLocks';
 import HoldReasonBadge from './HoldReasonBadge';
 import AiSuggestionChip, { hasAiSuggestion } from './AiSuggestionChip';
 import Time from '../../TransactionForms/AddTransaction/Time';
@@ -16,16 +17,6 @@ import DialogFormContext, { useFormActionsRegistry } from '../../../../Component
 const NA = '—';
 const ALREADY_APPLIED = 'This held entry has already been applied and cannot be submitted again.';
 const APPLY_PENDING = 'This held entry is being submitted. Wait for that request to finish.';
-
-// The Needs review tab unmounts when the reviewer switches tabs. Pending writes
-// and confirmed inserts belong to the account's held entries across those mounts.
-const accountLocks = new Map();
-function locksFor(accountID) {
-   if (!accountLocks.has(accountID)) {
-      accountLocks.set(accountID, { inFlight: new Map(), applied: new Map(), listeners: new Set() });
-   }
-   return accountLocks.get(accountID);
-}
 
 const NO_BUSINESS_MESSAGE = 'This entry has no billing business, so it cannot be priced or applied manually. Ask an admin to assign one under Business assignments, then refresh this list and open the entry again.';
 
@@ -95,7 +86,7 @@ const buildEditsPayload = camelObj => {
    return edits;
 };
 
-export default function ReviewBillingDialog({ open, entry, onClose, onApplied, heldListVersion, customerData:workspaceData, setCustomerData }) {
+export default function ReviewBillingDialog({ open, entry, onClose, onApplied, heldListVersion, heldListReadSeq, customerData:workspaceData, setCustomerData }) {
    const customerData=useReviewReferences(workspaceData,open?entry:null);
    const { loggedInUser } = useContext(context);
    const { accountID, userID, token } = loggedInUser;
@@ -121,21 +112,33 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
    const locks = locksFor(accountID);
    const [, setLockChanges] = useState(0);
    const mounted = useRef(false);
-   const heldListRef = useRef(heldListVersion);
+   // No version seen yet: the read that finished before this mount (the tab
+   // shows a skeleton until then) counts as the first one.
+   const heldListRef = useRef(null);
    const listChanged = heldListRef.current !== heldListVersion;
+   // A list read releases only the inserts confirmed before it started; without
+   // heldListReadSeq it is not known when the read started, so every lock stays.
+   const readSeq = heldListReadSeq;
+   const releasedByList = id => listChanged && readSeq != null && (locks.appliedSeq.get(id) ?? 0) < readSeq;
    useLayoutEffect(() => {
       if (listChanged) {
          heldListRef.current = heldListVersion;
-         locks.applied.clear();
+         if (readSeq == null) return;
+         [...locks.applied.keys()].forEach(id => {
+            if ((locks.appliedSeq.get(id) ?? 0) < readSeq) {
+               locks.applied.delete(id);
+               locks.appliedSeq.delete(id);
+            }
+         });
       }
-   }, [heldListVersion, listChanged, locks]);
+   }, [heldListVersion, listChanged, locks, readSeq]);
 
    const entryID = entry?.timesheet_entry_id;
    const instanceRef = useRef({ ended: true });
    if (!open) instanceRef.current.ended = true;
    else if (instanceRef.current.ended || instanceRef.current.entryID !== entryID || instanceRef.current.accountID !== accountID) {
       instanceRef.current.ended = true;
-      instanceRef.current = { entryID, accountID, ended: false, stale: !listChanged && locks.applied.has(entryID) };
+      instanceRef.current = { entryID, accountID, ended: false, stale: !releasedByList(entryID) && locks.applied.has(entryID) };
    }
 
    useLayoutEffect(() => {
@@ -169,13 +172,18 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
       if (inserted) {
          operation.instance.applied = true;
          locks.applied.set(id, operation.instance);
+         locks.seq += 1;
+         locks.appliedSeq.set(id, locks.seq);
       }
       locks.inFlight.delete(id);
       locks.listeners.forEach(notify => notify(id, inserted && operation.instance));
    };
    const releaseAfterRefresh = (id, submitted, list) => {
       // A read on an unmounted tab cannot replace the currently visible list.
-      if (mounted.current && !list?.error && !list?.stale && locks.applied.get(id) === submitted) locks.applied.delete(id);
+      if (mounted.current && !list?.error && !list?.stale && locks.applied.get(id) === submitted) {
+         locks.applied.delete(id);
+         locks.appliedSeq.delete(id);
+      }
    };
 
    const activeUsers = customerData?.teamMembersList?.activeUserData?.activeUsers;
@@ -544,7 +552,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
 
    // The submitting dialog keeps its form (and the save's status) until it
    // closes; any later opening of the same locked entry gets no form.
-   const lock = !listChanged && locks.applied.get(entryID);
+   const lock = !releasedByList(entryID) && locks.applied.get(entryID);
    const flight = locks.inFlight.get(entryID);
    const locked = instanceRef.current.stale || (Boolean(lock) && lock !== instanceRef.current) || (Boolean(flight) && flight.instance !== instanceRef.current);
    // This entry's own rerun in flight, never another entry's.

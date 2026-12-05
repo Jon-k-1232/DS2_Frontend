@@ -79,6 +79,20 @@ test('removing the selected draft from the list drops its waiting-for-approval l
    await waitFor(() => expect(screen.queryByText(/A statement is waiting for approval/)).not.toBeInTheDocument());
 });
 
+test('a confirmation left over from a draft that closed does not reopen when a different draft appears', async () => {
+   const resolveSendChecks = jest.fn(async () => new Map([[5, openDraftChecks]]));
+   const { rerender } = render(panel([draft('prepared')], resolveSendChecks));
+   await startSend();
+   expect(await screen.findByRole('button', { name: 'Yes, send' })).toBeInTheDocument();
+   // The only draft leaves; the panel hides itself.
+   rerender(panel([], resolveSendChecks));
+   await waitFor(() => expect(screen.queryByRole('button', { name: 'Yes, send' })).not.toBeInTheDocument());
+   // A different draft shows up on a later refresh.
+   rerender(panel([{ draftId: 6, customerId: 8, status: 'prepared', total: 1, workThroughDate: '2026-11-30' }], resolveSendChecks));
+   expect(await screen.findByText('Other')).toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Yes, send' })).not.toBeInTheDocument();
+});
+
 test('draft closed while the checks lookup is pending is not sent', async () => {
    const { sendStatementDrafts } = require('../../../../Services/ApiCalls/StatementDraftCalls');
    sendStatementDrafts.mockClear();
@@ -94,7 +108,7 @@ test('draft closed while the checks lookup is pending is not sent', async () => 
    expect(sendStatementDrafts).not.toHaveBeenCalled();
 });
 
-test('draft closed while the dialog is open is not sent on confirmation', async () => {
+test('draft closed while the dialog is open dismisses the confirmation and sends nothing', async () => {
    const { sendStatementDrafts } = require('../../../../Services/ApiCalls/StatementDraftCalls');
    sendStatementDrafts.mockClear();
    const other = { draftId: 6, customerId: 8, status: 'prepared', total: 1, workThroughDate: '2026-11-30' };
@@ -103,8 +117,8 @@ test('draft closed while the dialog is open is not sent on confirmation', async 
    await startSend();
    await screen.findByText(/A statement is waiting for approval/);
    rerender(panel([other], resolveSendChecks));
-   await userEvent.click(screen.getByRole('button', { name: /Yes, send/ }));
-   expect(await screen.findByText(/no longer open, so nothing was sent/)).toBeInTheDocument();
+   await waitFor(() => expect(screen.queryByRole('button', { name: /Yes, send/ })).not.toBeInTheDocument());
+   expect(screen.getByText('Other')).toBeInTheDocument();
    expect(sendStatementDrafts).not.toHaveBeenCalled();
 });
 

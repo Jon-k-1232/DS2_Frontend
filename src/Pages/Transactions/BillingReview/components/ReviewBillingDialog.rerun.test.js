@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { context } from '../../../../App';
 import ReviewBillingDialog from './ReviewBillingDialog';
+import { markListReadStart } from '../reviewLocks';
 import { applyHeldEntry, reprocessHeldEntryWithOverrides } from '../../../../Services/ApiCalls/BillingReviewCalls';
 
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
@@ -26,7 +27,13 @@ jest.mock('../../TransactionForms/AddTransaction/FormSubComponents/InitialSelect
 
 const entry = { timesheet_entry_id: 42, billing_entity_id: 900101, duration: 60, category: 'Tax', date: '2026-11-20', hold_reason: 'low_ai_confidence' };
 
-beforeEach(() => jest.clearAllMocks());
+// Confirmed-insert and in-flight locks live at module level per account, so each
+// test gets its own account and nothing leaks between tests.
+let accountID = 9000;
+beforeEach(() => {
+   jest.clearAllMocks();
+   accountID += 1;
+});
 
 const mount = async onApplied => {
    function Closable() {
@@ -34,7 +41,7 @@ const mount = async onApplied => {
       return <ReviewBillingDialog open={open} entry={entry} onClose={() => setOpen(false)} onApplied={onApplied} customerData={{ teamMembersList: { activeUserData: { activeUsers: [{ user_id: 90013 }] } } }} setCustomerData={jest.fn()} />;
    }
    render(
-      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'test', accessLevel: 'admin' } }}>
+      <context.Provider value={{ loggedInUser: { accountID, userID: 90013, token: 'test', accessLevel: 'admin' } }}>
          <Closable />
       </context.Provider>
    );
@@ -76,17 +83,18 @@ test('an entry reopened during a rerun stays unsubmittable after the rerun inser
    const onApplied = jest.fn().mockResolvedValue({});
    function Reopenable() {
       const [open, setOpen] = useState(true);
-      const [version, setVersion] = useState(0);
+      const [read, setRead] = useState({ version: 0, seq: undefined });
       return (
          <>
-            <button onClick={() => setVersion(v => v + 1)}>Refresh list</button>
+            {/* The read starts (and takes its sequence) before the rerun inserts the entry. */}
+            <button onClick={() => setRead(r => ({ version: r.version + 1, seq: markListReadStart(accountID) }))}>Refresh list</button>
             <button onClick={() => setOpen(true)}>Reopen entry</button>
-            <ReviewBillingDialog open={open} heldListVersion={version} entry={entry} onClose={() => setOpen(false)} onApplied={onApplied} customerData={{ teamMembersList: { activeUserData: { activeUsers: [{ user_id: 90013 }] } } }} setCustomerData={jest.fn()} />
+            <ReviewBillingDialog open={open} heldListVersion={read.version} heldListReadSeq={read.seq} entry={entry} onClose={() => setOpen(false)} onApplied={onApplied} customerData={{ teamMembersList: { activeUserData: { activeUsers: [{ user_id: 90013 }] } } }} setCustomerData={jest.fn()} />
          </>
       );
    }
    render(
-      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'test', accessLevel: 'admin' } }}>
+      <context.Provider value={{ loggedInUser: { accountID, userID: 90013, token: 'test', accessLevel: 'admin' } }}>
          <Reopenable />
       </context.Provider>
    );
@@ -110,9 +118,78 @@ test('an entry reopened during a rerun stays unsubmittable after the rerun inser
    expect(applyHeldEntry).not.toHaveBeenCalled();
 });
 
+test('a list read that started before the insert was confirmed does not release its lock; a later read does', async () => {
+   reprocessHeldEntryWithOverrides.mockResolvedValue({ decision: 'auto_insert' });
+   // The dialog's own refresh fails, so only the list reads below can release the lock.
+   const onApplied = jest.fn().mockResolvedValue({ error: 'List down.' });
+   function Listed() {
+      const [open, setOpen] = useState(true);
+      const [read, setRead] = useState({ version: 0, seq: undefined });
+      return (
+         <>
+            <button onClick={() => setRead(r => ({ version: r.version + 1, seq: markListReadStart(accountID) }))}>Read started and finished after the insert</button>
+            <button onClick={() => setRead(r => ({ version: r.version + 1, seq: staleSeq }))}>Old read finished</button>
+            <button onClick={() => setOpen(true)}>Reopen entry</button>
+            <ReviewBillingDialog open={open} heldListVersion={read.version} heldListReadSeq={read.seq} entry={entry} onClose={() => setOpen(false)} onApplied={onApplied} customerData={users} setCustomerData={jest.fn()} />
+         </>
+      );
+   }
+   // This read starts before the insert is confirmed.
+   const staleSeq = markListReadStart(accountID);
+   render(provider(<Listed />));
+   await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Rerun AI processing' })));
+   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+   fireEvent.click(screen.getByText('Old read finished'));
+   fireEvent.click(screen.getByText('Reopen entry'));
+   expect(screen.getByText('This held entry has already been applied and cannot be submitted again.')).toBeInTheDocument();
+   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+   // A read that started after the insert releases it.
+   fireEvent.click(screen.getByText('Read started and finished after the insert'));
+   fireEvent.click(screen.getByText('Reopen entry'));
+   await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
+   expect(screen.getByRole('button', { name: 'Manual submission' })).toBeEnabled();
+});
+
+test('a remounted tab processes its first completed read: a read that started after the insert releases the lock, an earlier one does not', async () => {
+   reprocessHeldEntryWithOverrides.mockResolvedValue({ decision: 'auto_insert' });
+   const onApplied = jest.fn().mockResolvedValue({ error: 'List down.' });
+   function Tab({ read }) {
+      const [open, setOpen] = useState(true);
+      return (
+         <>
+            <button onClick={() => setOpen(true)}>Reopen entry</button>
+            <ReviewBillingDialog open={open} heldListVersion={read?.version} heldListReadSeq={read?.seq} entry={entry} onClose={() => setOpen(false)} onApplied={onApplied} customerData={users} setCustomerData={jest.fn()} />
+         </>
+      );
+   }
+   const first = render(provider(<Tab />));
+   await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
+   // The remounted tab's first read began before the insert is confirmed.
+   const earlyRead = { version: 1, seq: markListReadStart(accountID) };
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Rerun AI processing' })));
+   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+   first.unmount();
+
+   // Its first read already finished at mount, but began before the insert: still locked.
+   const early = render(provider(<Tab read={earlyRead} />));
+   fireEvent.click(screen.getByText('Reopen entry'));
+   expect(screen.getByText('This held entry has already been applied and cannot be submitted again.')).toBeInTheDocument();
+   early.unmount();
+
+   // A first read that began after the insert releases it.
+   render(provider(<Tab read={{ version: 1, seq: markListReadStart(accountID) }} />));
+   fireEvent.click(screen.getByText('Reopen entry'));
+   await act(async () => fireEvent.click(screen.getByText('Use valid fixture')));
+   expect(screen.getByRole('button', { name: 'Manual submission' })).toBeEnabled();
+});
+
 const users = { teamMembersList: { activeUserData: { activeUsers: [{ user_id: 90013 }] } } };
 const provider = children => (
-   <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'test', accessLevel: 'admin' } }}>{children}</context.Provider>
+   <context.Provider value={{ loggedInUser: { accountID, userID: 90013, token: 'test', accessLevel: 'admin' } }}>{children}</context.Provider>
 );
 
 test('a manual submission still pending across a list refresh and reopen keeps the entry locked: rerun sends nothing', async () => {
@@ -120,12 +197,12 @@ test('a manual submission still pending across a list refresh and reopen keeps t
    applyHeldEntry.mockImplementation(() => new Promise(resolve => { finishApply = resolve; }));
    function Refreshable() {
       const [open, setOpen] = useState(true);
-      const [version, setVersion] = useState(0);
+      const [read, setRead] = useState({ version: 0, seq: undefined });
       return (
          <>
-            <button onClick={() => setVersion(v => v + 1)}>Refresh list</button>
+            <button onClick={() => setRead(r => ({ version: r.version + 1, seq: markListReadStart(accountID) }))}>Refresh list</button>
             <button onClick={() => setOpen(true)}>Reopen entry</button>
-            <ReviewBillingDialog open={open} entry={entry} onClose={() => setOpen(false)} onApplied={jest.fn()} heldListVersion={version} customerData={users} setCustomerData={jest.fn()} />
+            <ReviewBillingDialog open={open} entry={entry} onClose={() => setOpen(false)} onApplied={jest.fn()} heldListVersion={read.version} heldListReadSeq={read.seq} customerData={users} setCustomerData={jest.fn()} />
          </>
       );
    }

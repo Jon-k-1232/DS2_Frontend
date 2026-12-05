@@ -84,6 +84,69 @@ it('sends an Idempotency-Key; after a server error it re-reads the history, warn
  expect(writes()[1]).toBe(writes()[0]);
  expect(screen.queryByText(/could not be confirmed/)).not.toBeInTheDocument();
 });
+// A different UUID on every call, so a regenerated key shows up as a different key.
+const withDistinctUuids=async run=>{
+ const original=window.crypto.randomUUID;let uuids=0;
+ Object.defineProperty(window.crypto,'randomUUID',{configurable:true,value:()=>`key-${++uuids}`});
+ try{await run();}finally{Object.defineProperty(window.crypto,'randomUUID',{configurable:true,value:original});}
+};
+it('keeps the Idempotency-Key when a retry gets a 409, and replays it on the next attempt',()=>withDistinctUuids(async()=>{
+ let posts=0;
+ retainerEventsCall.mockImplementation(a=>{
+  if(!a.body)return Promise.resolve(data);
+  posts+=1;
+  if(posts===1)return Promise.resolve({status:500,message:'The server did not confirm the request.',unconfirmed:true});
+  if(posts===2)return Promise.resolve({status:409,message:'Still in progress'});
+  return Promise.resolve({status:200,message:'Recorded'});
+ });
+ draw();await fill();
+ const writes=()=>retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a.key);
+ const submit=()=>{fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));};
+ submit();
+ expect(await screen.findByText(/Saving could not be confirmed/)).toBeVisible();
+ submit();
+ expect(await screen.findByText('Still in progress')).toBeVisible();
+ submit();
+ expect(await screen.findByText('Recorded')).toBeVisible();
+ expect(writes()).toEqual(['key-1','key-1','key-1']);
+}));
+it('keeps the Idempotency-Key when the first save gets a 409, and replays it on the retry',()=>withDistinctUuids(async()=>{
+ let posts=0;
+ retainerEventsCall.mockImplementation(a=>{
+  if(!a.body)return Promise.resolve(data);
+  posts+=1;
+  return Promise.resolve(posts===1?{status:409,message:'Still in progress'}:{status:200,message:'Recorded'});
+ });
+ draw();await fill();
+ const writes=()=>retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a.key);
+ const submit=()=>{fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));};
+ submit();
+ expect(await screen.findByText('Still in progress')).toBeVisible();
+ submit();
+ expect(await screen.findByText('Recorded')).toBeVisible();
+ expect(writes()).toEqual(['key-1','key-1']);
+}));
+it('replays the key when a refund is edited to an increase adjustment and back, since the POST body is identical',()=>withDistinctUuids(async()=>{
+ let posts=0;
+ retainerEventsCall.mockImplementation(a=>{
+  if(!a.body)return Promise.resolve(data);
+  posts+=1;
+  return Promise.resolve(posts===1?{status:409,message:'Still in progress'}:{status:200,message:'Recorded'});
+ });
+ draw();await fill();
+ const writes=()=>retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a);
+ const submit=()=>{fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));};
+ submit();
+ expect(await screen.findByText('Still in progress')).toBeVisible();
+ fireEvent.mouseDown(screen.getByLabelText('Event type'));fireEvent.click(screen.getByRole('option',{name:'Adjustment'}));
+ fireEvent.mouseDown(screen.getByLabelText('Direction'));fireEvent.click(screen.getByRole('option',{name:'Increase credit'}));
+ fireEvent.mouseDown(screen.getByLabelText('Event type'));fireEvent.click(screen.getByRole('option',{name:'Refund to client'}));
+ submit();
+ expect(await screen.findByText('Recorded')).toBeVisible();
+ const [first,second]=writes();
+ expect(second.body).toEqual(first.body);
+ expect(second.key).toBe(first.key);
+}));
 it('keeps the selected retainer and the success message when the profile reload remounts the tab',async()=>{
  const memory={current:{}};
  const rows=[{retainer_id:7,display_name:'Funds'},{retainer_id:8,display_name:'Second'}];
