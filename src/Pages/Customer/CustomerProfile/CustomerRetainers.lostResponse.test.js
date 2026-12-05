@@ -281,7 +281,7 @@ test('when verification fails and the profile reload then confirms the balance, 
    expect(await screen.findByRole('button', { name: /retry/i })).toBeVisible();
    expect(screen.getByText(/Read failed\./)).toBeVisible();
    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
-   expect(cell('available_credit')).not.toHaveTextContent('$25.00');
+   await waitFor(() => expect(cell('available_credit')).not.toHaveTextContent('$25.00'));
 
    // The profile reloads and its read succeeds: both views show $18 and the earlier error is gone, with no click on Retry.
    failReads = false;
