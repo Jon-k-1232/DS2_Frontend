@@ -1,4 +1,4 @@
-import ReportHistoryFilter from '../../Components/Workspace/ReportHistoryFilter';
+import ReportHistoryFilter, { isSavedThroughTime } from '../../Components/Workspace/ReportHistoryFilter';
 import { useEffect, useState, useContext, useCallback, useRef } from 'react';
 import {
    Box,
@@ -109,7 +109,17 @@ export default function AccountsReceivablePage() {
 
    const [entityId,setEntityId]=useState(null);
    const [asOf,setAsOf]=useState(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Phoenix',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+   // The field's text, and the last complete timestamp (or blank) actually used for the list and export:
+   // a half-typed value must not send a request per keystroke.
+   const [recordedThroughInput,setRecordedThroughInput]=useState('');
    const [recordedThrough,setRecordedThrough]=useState('');
+   const recordedThroughInvalid=recordedThroughInput.trim()!=='' && !isSavedThroughTime(recordedThroughInput);
+   const handleRecordedThrough=value=>{
+      setRecordedThroughInput(value);
+      const next=value.trim();
+      if(next!=='' && !isSavedThroughTime(next))return;
+      if(next!==recordedThrough){setRecordedThrough(next);setPage(1);}
+   };
    const [search, setSearch] = useState('');
    const [searchInput, setSearchInput] = useState('');
    const [page, setPage] = useState(1);
@@ -339,7 +349,7 @@ export default function AccountsReceivablePage() {
                      ))}
                   </Stack>
                   <Box sx={{ width: '100%' }}>
-                     <ReportHistoryFilter value={recordedThrough} onChange={value=>{setRecordedThrough(value);setPage(1);}} />
+                     <ReportHistoryFilter value={recordedThroughInput} onChange={handleRecordedThrough} error={recordedThroughInvalid?'Enter the full saved-through time with its time zone (for example, 2026-09-26T17:00:00Z). The list keeps its last applied cutoff until then.':null} />
                   </Box>
                </FilterToolbar>
             </Paper>

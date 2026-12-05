@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { context } from '../../../../App';
 import ReviewBillingDialog from './ReviewBillingDialog';
 import NeedsReviewTab from '../tabs/NeedsReviewTab';
-import { applyHeldEntry, fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities } from '../../../../Services/ApiCalls/BillingReviewCalls';
+import { applyHeldEntry, reprocessHeldEntryWithOverrides, fetchPendingHeldEntries, fetchReprocessCount, fetchDistinctEntities } from '../../../../Services/ApiCalls/BillingReviewCalls';
 
 jest.mock('../../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../../Services/ApiCalls/BillingReviewCalls', () => ({ applyHeldEntry: jest.fn(), reprocessHeldEntryWithOverrides: jest.fn(), fetchPendingHeldEntries: jest.fn(), fetchReprocessCount: jest.fn(), fetchDistinctEntities: jest.fn(), triggerReprocess: jest.fn() }));
@@ -33,11 +33,14 @@ const blockedResponse = {
 };
 const workspace = { teamMembersList: { activeUserData: { activeUsers: [{ user_id: 90013 }] } } };
 
+// Several cases intentionally leave a request pending or an insert unrefreshed.
+let accountID = 9000;
+
 function Harness({ onApplied, onClose }) {
    const [review, setReview] = useState({ open: true, entry: entryA });
    const [heldListVersion, setHeldListVersion] = useState(0);
    return (
-      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'test', accessLevel: 'admin' } }}>
+      <context.Provider value={{ loggedInUser: { accountID, userID: 90013, token: 'test', accessLevel: 'admin' } }}>
          {/* The same entry as a list poll returns it: a new row object. */}
          <button onClick={() => setReview({ open: true, entry: { ...entryA } })}>Open A copy</button>
          <button onClick={() => setReview({ open: true, entry: entryB })}>Open B</button>
@@ -64,6 +67,7 @@ const submit = async () => {
 const dialogGone = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
 beforeEach(() => {
+   accountID += 1;
    applyHeldEntry.mockReset();
    applyHeldEntry.mockResolvedValue(blockedResponse);
 });
@@ -105,13 +109,12 @@ test('an entry reopened while its apply is pending cannot be submitted again, an
    expect(applyHeldEntry).toHaveBeenCalledTimes(2);
 });
 
-test.each(['succeeds', 'fails'])('a successful list read reopens A while its first apply is pending, and that apply later %s without affecting the new submission', async outcome => {
+test.each(['succeeds', 'fails'])('a list read and reopen allow only one write while the apply is pending, then it %s', async outcome => {
    let settleFirst;
    applyHeldEntry
       .mockImplementationOnce(() => new Promise((resolve, reject) => {
          settleFirst = () => (outcome === 'succeeds' ? resolve(blockedResponse) : reject(new Error('Not saved.')));
-      }))
-      .mockImplementation(() => new Promise(() => {}));
+      }));
    render(<Harness onApplied={jest.fn()} onClose={jest.fn()} />);
    await submit();
    fireEvent.click(screen.getByText('Read held list'));
@@ -124,22 +127,21 @@ test.each(['succeeds', 'fails'])('a successful list read reopens A while its fir
 
    await escapeDialog();
    fireEvent.click(screen.getByText('Open A copy'));
-   await submit();
-   expect(applyHeldEntry).toHaveBeenCalledTimes(2);
+   expect(screen.getByText(/This held entry is being submitted/)).toBeVisible();
+   expect(screen.queryByRole('button', { name: 'Manual submission' })).not.toBeInTheDocument();
+   expect(screen.queryByRole('button', { name: 'Rerun AI processing' })).not.toBeInTheDocument();
 
    await act(async () => settleFirst());
-   const secondPending = screen.getByRole('button', { name: 'Manual submission' });
-   expect(secondPending).toHaveAttribute('aria-busy', 'true');
-   expect(secondPending).toBeDisabled();
-   await act(async () => fireEvent.click(secondPending));
-   expect(applyHeldEntry).toHaveBeenCalledTimes(2);
-   expect(screen.queryByText(/already been applied/)).not.toBeInTheDocument();
-
-   // The second apply is still pending, so its lock remains.
-   await escapeDialog();
-   fireEvent.click(screen.getByText('Open A copy'));
-   expect(screen.getByText('This held entry is being submitted. Wait for that request to finish.')).toBeInTheDocument();
-   expect(screen.queryByRole('button', { name: 'Manual submission' })).not.toBeInTheDocument();
+   expect(applyHeldEntry).toHaveBeenCalledTimes(1);
+   if (outcome === 'succeeds') {
+      expect(screen.getByText(/This held entry has already been applied/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Manual submission' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Rerun AI processing' })).not.toBeInTheDocument();
+   } else {
+      expect(screen.queryByText(/This held entry is being submitted/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Manual submission' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Rerun AI processing' })).toBeEnabled();
+   }
 });
 
 test('an apply that succeeds after a list read cleared its reservation locks the entry again when its refresh fails', async () => {
@@ -164,8 +166,8 @@ test('an apply that succeeds after a list read cleared its reservation locks the
 const listWithA = { entries: [entryA], total: 1 };
 const mountTab = () => {
    fetchDistinctEntities.mockResolvedValue([]);
-   render(
-      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'test', accessLevel: 'admin' } }}>
+   return render(
+      <context.Provider value={{ loggedInUser: { accountID, userID: 90013, token: 'test', accessLevel: 'admin' } }}>
          <NeedsReviewTab customerData={workspace} setCustomerData={jest.fn()} />
       </context.Provider>
    );
@@ -175,6 +177,35 @@ const escapeDialog = async () => {
    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
    await dialogGone();
 };
+
+test('leaving and remounting Needs review during a rerun keeps the reloaded entry locked after insertion', async () => {
+   let finishRerun;
+   reprocessHeldEntryWithOverrides.mockImplementationOnce(() => new Promise(resolve => { finishRerun = resolve; }));
+   fetchPendingHeldEntries.mockResolvedValue(listWithA);
+   fetchReprocessCount.mockResolvedValue({ count: 1, eligible: true });
+
+   const { unmount } = mountTab();
+   await openRowA();
+   fireEvent.click(screen.getByRole('button', { name: 'Rerun AI processing' }));
+   expect(reprocessHeldEntryWithOverrides).toHaveBeenCalledTimes(1);
+   unmount();
+   mountTab();
+   await openRowA();
+   expect(screen.getByText(/This held entry is being submitted/)).toBeVisible();
+
+   await act(async () => finishRerun({ decision: 'auto_insert' }));
+   const expectStale = () => {
+      expect(screen.getByText(/This held entry has already been applied/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Manual submission' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Rerun AI processing' })).not.toBeInTheDocument();
+   };
+   expectStale();
+   // The old tab's refresh cannot have replaced this tab's rows.
+   await escapeDialog();
+   await openRowA();
+   expectStale();
+   expect(applyHeldEntry).not.toHaveBeenCalled();
+});
 
 test('after a failed refresh, a successful retry unlocks an entry the list still holds', async () => {
    fetchPendingHeldEntries

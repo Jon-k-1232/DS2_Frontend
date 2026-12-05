@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { SummaryCard } from '../../../../Components/Design/SummaryCard';
 import { formatMoney } from '../../../../Components/Design/gridFormatters';
@@ -9,6 +9,15 @@ import { clearPendingSend, isPendingSendEvent, isPendingSendStillSaved, readPend
 
 const STATUS = { prepared: 'Prepared', approved: 'Approved', sent: 'Sent', discarded: 'Discarded' };
 export const isOpenDraft = d => ['prepared', 'approved'].includes(d.status);
+
+// "Waiting for approval" only describes a prepared draft; for an approved draft
+// (or one no longer in the latest list) the code is dropped from its checks.
+export const checksForStatus = (checks, status) => {
+   if (!checks || status === 'prepared') return checks;
+   const codes = (checks.codes || []).filter(code => code !== 'open_draft');
+   const removed = (checks.codes || []).length - codes.length;
+   return { ...checks, codes, count: Math.max(0, (Number(checks.count) || 0) - removed) };
+};
 
 // A refusal lists what changed since the draft was prepared (per line or per category).
 export const changedText = item => {
@@ -47,6 +56,9 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
    const [reason, setReason] = useState('');
    // { draftIds, flagged } — the exact selection and checks the user confirms.
    const [confirmSend, setConfirmSend] = useState(null);
+   // The latest drafts list, readable after an await (a closure would be stale).
+   const latestDrafts = useRef(drafts);
+   latestDrafts.current = drafts;
 
    // Another tab can add or finish a pending send for this business: follow it.
    useEffect(() => {
@@ -69,7 +81,20 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
    const update = summary => setDrafts(prev => ({ ...prev, [summary.draftId]: { ...prev[summary.draftId], ...summary } }));
    const selectedOpen = selected.filter(id => open.some(d => d.draftId === id));
    const refresh = () => Promise.resolve(refreshDrafts?.()).catch(() => false);
+   // Each draft's status comes from the latest drafts list, so a draft approved
+   // since the checks were read no longer shows "waiting for approval".
+   const flaggedFor = (checked, list = drafts) => checked
+      .map(item => ({ ...item, checks: checksForStatus(item.checks, list.find(d => d.draftId === item.draftId)?.status) }))
+      .filter(item => checksCount({ checks: item.checks }) > 0)
+      .map(item => ({ ...(clientFor(item.customerId) || { customer_id: item.customerId }), customer_id: item.customerId, checks: item.checks }));
 
+   // Every selected draft must still be open in the latest list, or nothing is sent.
+   const assertStillOpen = ids => {
+      const current = latestDrafts.current.filter(isOpenDraft);
+      if (ids.some(id => !current.some(d => d.draftId === id))) {
+         throw new Error('A selected draft is no longer open, so nothing was sent. Review the selection and try again.');
+      }
+   };
    const run = async fn => {
       setBusy(true);
       setError('');
@@ -191,11 +216,21 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
       if (unknown.length) {
          throw new Error(`Checks for ${unknown.map(d => name(d.customerId)).join(', ')} could not be confirmed, so nothing was sent. Use Refresh billing and try again.`);
       }
-      const flagged = chosen
-         .filter(d => checksCount({ checks: resolved.get(d.draftId) }) > 0)
-         .map(d => ({ ...(clientFor(d.customerId) || { customer_id: d.customerId }), customer_id: d.customerId, checks: resolved.get(d.draftId) }));
-      if (flagged.length) setConfirmSend({ draftIds: chosen.map(d => d.draftId), flagged });
-      else await send(chosen.map(d => d.draftId));
+      const checked = chosen.map(d => ({ draftId: d.draftId, customerId: d.customerId, checks: resolved.get(d.draftId) }));
+      const draftIds = chosen.map(d => d.draftId);
+      // Decided against the drafts as they are now, not when Send was clicked.
+      assertStillOpen(draftIds);
+      if (flaggedFor(checked, latestDrafts.current).length) setConfirmSend({ draftIds, checked });
+      else await send(draftIds);
+   });
+   const confirmSendNow = () => run(async () => {
+      try {
+         assertStillOpen(confirmSend.draftIds);
+      } catch (e) {
+         setConfirmSend(null);
+         throw e;
+      }
+      await send(confirmSend.draftIds);
    });
    const pdf = draft => run(() => openStatementDraftPdf(accountID, userID, draft.draftId));
 
@@ -287,7 +322,7 @@ export default function DraftsPanel({ accountID, userID, entityId, isAdmin, draf
             </Alert>
          )}
 
-         <ChecksConfirmDialog open={Boolean(confirmSend)} flagged={confirmSend?.flagged || []} verb='send' busy={busy} onConfirm={() => run(() => send(confirmSend.draftIds))} onCancel={() => setConfirmSend(null)} />
+         <ChecksConfirmDialog open={Boolean(confirmSend)} flagged={confirmSend ? flaggedFor(confirmSend.checked) : []} verb='send' busy={busy} onConfirm={confirmSendNow} onCancel={() => setConfirmSend(null)} />
 
          <Dialog open={Boolean(discarding)} onClose={() => !busy && setDiscarding(null)} aria-labelledby='discard-draft-title'>
             <DialogTitle id='discard-draft-title'>Discard draft</DialogTitle>

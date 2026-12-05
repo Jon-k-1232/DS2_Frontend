@@ -242,7 +242,8 @@ export default function Time({
                primaryLabel={submitLabel}
                primaryType='button'
                onPrimary={handleSubmit}
-               primaryDisabled={Boolean(blockedReason)}
+               // A secondary action in flight (e.g. a rerun) must not race this save.
+               primaryDisabled={Boolean(blockedReason) || Boolean(secondaryButton?.busy)}
                busy={submitting}
                extra={secondaryButton && (
                   <Button

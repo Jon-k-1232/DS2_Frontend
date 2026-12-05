@@ -80,6 +80,25 @@ test('signed starting and remaining credits post their magnitudes', async () => 
    expect(postEditRetainer.mock.calls[0][0]).toEqual(expect.objectContaining({ unitCost: 25, currentAmount: 0.5 }));
 });
 
+test('a server rejection is shown as the form status instead of an unhandled rejection', async () => {
+   postEditRetainer.mockRejectedValue({ response: { status: 422, data: { message: 'Retainer is locked.' } } });
+   mount();
+
+   await submit();
+   expect(screen.getByRole('alert')).toHaveTextContent('Retainer is locked.');
+   expect(screen.getByRole('button', { name: 'Save retainer' })).toBeEnabled();
+});
+
+test('an error with no server message still shows an alert and releases the form for a retry', async () => {
+   postEditRetainer.mockRejectedValueOnce(new Error('Network Error')).mockResolvedValue({ status: 409, message: 'Held for test.' });
+   mount();
+
+   await submit();
+   expect(screen.getByRole('alert')).toHaveTextContent('Network Error');
+   await submit();
+   expect(postEditRetainer).toHaveBeenCalledTimes(2);
+});
+
 test('an explicit zero remaining balance is accepted and posted as 0', async () => {
    mount();
    fireEvent.change(screen.getByLabelText('Remaining amount'), { target: { value: '0' } });

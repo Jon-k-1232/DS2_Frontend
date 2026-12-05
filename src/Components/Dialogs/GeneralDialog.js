@@ -7,14 +7,14 @@ export default function GeneralDialog({ children, dialogSize = 'md', fullWidth =
    const [openDialog, setOpenDialog] = useState(false);
    const { hasFormActions, registerFormActions, footerNode, footerRef } = useFormActionsRegistry();
 
-   const handleOpenAndClose = useCallback(() => {
-      setOpenDialog(!openDialog);
+   const handleClose = useCallback(() => {
+      setOpenDialog(false);
       if (onClose) onClose();
-   }, [openDialog, onClose]);
+   }, [onClose]);
 
    const dialogForm = useMemo(
-      () => ({ onCancel: handleOpenAndClose, registerFormActions, footerNode }),
-      [handleOpenAndClose, registerFormActions, footerNode]
+      () => ({ onCancel: handleClose, registerFormActions, footerNode }),
+      [handleClose, registerFormActions, footerNode]
    );
 
    useEffect(() => {
@@ -22,7 +22,7 @@ export default function GeneralDialog({ children, dialogSize = 'md', fullWidth =
    }, [openDialogWindow]);
 
    return (
-      <Dialog aria-labelledby={titleId} maxWidth={dialogSize} fullWidth={fullWidth} open={openDialog} onClose={handleOpenAndClose}>
+      <Dialog aria-labelledby={titleId} maxWidth={dialogSize} fullWidth={fullWidth} open={openDialog} onClose={handleClose}>
          <DialogTitle id={titleId}>{dialogTitle}</DialogTitle>
          <DialogContent sx={{ '&&': { pt: 2 } }}>
             <DialogFormContext.Provider value={dialogForm}>{children}</DialogFormContext.Provider>
@@ -34,7 +34,7 @@ export default function GeneralDialog({ children, dialogSize = 'md', fullWidth =
             // Legacy footer for forms that do not render FormActions yet. Keyed apart from the row above so the
             // FormActions target is never reused for it.
             <DialogActions key='legacy' sx={{ px: 3, pb: 2 }}>
-               <Button variant='text' onClick={handleOpenAndClose}>Cancel</Button>
+               <Button variant='text' onClick={handleClose}>Cancel</Button>
             </DialogActions>
          )}
       </Dialog>

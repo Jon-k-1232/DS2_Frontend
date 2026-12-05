@@ -14,7 +14,9 @@ import { pendingCheckRows } from '../InvoiceGrids/balanceRows';
 jest.mock('axios', () => ({ get: jest.fn() }));
 jest.mock('@mui/x-data-grid', () => {
    const actual = jest.requireActual('@mui/x-data-grid');
-   return { ...actual, DataGrid: props => <actual.DataGrid {...props} disableVirtualization /> };
+   // Search runs before the grid. Render a small viewport in jsdom while the
+   // page still checks all 501 fixtures with the production batch limit.
+   return { ...actual, DataGrid: props => <actual.DataGrid {...props} rows={props.rows.slice(0, 5)} disableVirtualization /> };
 });
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/PostCalls', () => ({ postInvoiceCreation: jest.fn() }));
@@ -128,13 +130,28 @@ test('submitting does not wait on the checks, and answers that arrive keep the s
    expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
 });
 
-test('Submit goes through while every check is still pending', async () => {
-   grids.push(gridResponse(), gridResponse());
-   checks.push(() => new Promise(() => {}), () => new Promise(() => {}));
+test('Create CSV waits while a selected client is still pending, and asks first if the checks come back unavailable', async () => {
+   const pending = deferred();
+   grids.push(gridResponse());
+   checks.push(() => pending.promise);
    postInvoiceCreation.mockResolvedValue({ status: 200, message: 'CSV created.', fileLocation: '', skippedCustomers: [], invoicesList: {} });
    await mount();
    selectRow(/Fresh/);
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
+   expect(screen.getByText(/Checks are still loading for 1 client\. Wait for them to finish, then create the CSV\./)).toBeInTheDocument();
+   expect(screen.queryByRole('dialog')).toBeNull();
+   expect(postInvoiceCreation).not.toHaveBeenCalled();
+
+   await act(async () => pending.resolve(checksResponse({ 20: answer(), 21: answer([], 'unavailable') })));
+   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
+   const dialog = await screen.findByRole('dialog', { name: 'Review checks' });
+   expect(dialog).toHaveTextContent('Checks could not be loaded for 1 selected client.');
+   const confirm = within(dialog).getByRole('button', { name: 'Yes, create the CSV' });
+   expect(confirm).toBeDisabled();
+   expect(postInvoiceCreation).not.toHaveBeenCalled();
+
+   fireEvent.click(within(dialog).getByRole('checkbox'));
+   await act(async () => fireEvent.click(confirm));
    expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
    expect(screen.getByText('CSV created.')).toBeInTheDocument();
 });
@@ -217,21 +234,22 @@ test('a failed request keeps the provisional check, which still asks before a CS
 test.each([
    ['continue', 'Yes, create the CSV', 1],
    ['cancel', 'Cancel', 0]
-])('checks clearing under an open CSV warning say none remain and let the user %s', async (_, button, posts) => {
+])('a CSV for a flagged client waits for its checks, then the warning lets the user %s', async (_, button, posts) => {
    const pending = deferred();
    grids.push(gridResponse(), gridResponse());
    checks.push(() => pending.promise, () => new Promise(() => {}));
    postInvoiceCreation.mockResolvedValue({ status: 200, message: 'CSV created.', fileLocation: '', skippedCustomers: [], invoicesList: {} });
    await mount();
    selectRow(/Acme/);
+   // Acme's provisional check does not stand in for the answer: the CSV waits.
+   fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
+   expect(screen.getByText(/Checks are still loading for 1 client/)).toBeInTheDocument();
+   expect(screen.queryByRole('dialog')).toBeNull();
+
+   await act(async () => pending.resolve(checksResponse({ 20: answer(['open_draft']), 21: answer() })));
    fireEvent.click(screen.getByRole('button', { name: 'Create CSV' }));
    const dialog = await screen.findByRole('dialog', { name: 'Review checks' });
    expect(dialog).toHaveTextContent('1 client has checks; create the CSV anyway?');
-
-   await act(async () => pending.resolve(checksResponse({ 20: answer(), 21: answer() })));
-   expect(dialog).toHaveTextContent('No checks remain. Do you still want to create the CSV?');
-   expect(dialog).not.toHaveTextContent('0 clients');
-   expect(within(dialog).queryByRole('list')).toBeNull();
    expect(postInvoiceCreation).not.toHaveBeenCalled();
 
    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: button })));
@@ -369,13 +387,29 @@ test('the billing date code on any other status only marks the batch unavailable
    expect(gridCalls()).toHaveLength(1);
 });
 
+// 501 rows, so the checks go out in two requests: Acme and Fresh are in the
+// first, which answers at once, and 'Last' is alone in the second, which the
+// caller holds open. The selected client is then cleared while another is pending.
+const clearedExceptLast = () => [
+   pendingRow(20, 'Acme', ['late_work']),
+   pendingRow(21, 'Fresh'),
+   ...Array.from({ length: 498 }, (_, i) => pendingRow(1000 + i, `Client ${i}`)),
+   pendingRow(1500, 'Last')
+];
+const answerFirstBatch = () => checksResponse({ 20: answer(['late_work']), 21: answer() });
+const waitForFirstBatch = async () => {
+   await waitFor(() => expect(checkCalls()).toHaveLength(2));
+   await waitFor(() => expect(within(row(/Fresh/)).queryByText('checking...')).toBeNull());
+};
+
 test('a billing date change keeps an already submitted finalization open until its request settles', async () => {
    const check = deferred();
    const submission = deferred();
-   grids.push(gridResponse(), gridResponse([]));
-   checks.push(() => check.promise);
+   grids.push(gridResponse(clearedExceptLast()), gridResponse([]));
+   checks.push(answerFirstBatch(), () => check.promise);
    postInvoiceCreation.mockReturnValueOnce(submission.promise);
    await mount();
+   await waitForFirstBatch();
    selectRow(/Fresh/);
    fireEvent.click(screen.getByLabelText('Create CSV only'));
    fireEvent.click(screen.getByLabelText('Lock and finalize selected invoices'));
@@ -390,7 +424,7 @@ test('a billing date change keeps an already submitted finalization open until i
    act(() => { jest.advanceTimersByTime(1000); });
    expect(screen.queryByRole('dialog')).toBeNull();
    expect(screen.getByText('Review the updated balances.')).toBeVisible();
-});
+}, 60000);
 
 test.each([
    ['finalization', 'Finalize invoices', 'Finalize 1 invoice', () => {
@@ -398,14 +432,15 @@ test.each([
       fireEvent.click(screen.getByRole('checkbox', { name: 'Create CSV only' }));
       fireEvent.click(screen.getByRole('checkbox', { name: 'Lock and finalize selected invoices' }));
    }],
-   // Acme's provisional check is what opens this one.
+   // Acme's answered check is what opens this one.
    ['CSV', 'Create CSV', 'Yes, create the CSV', () => selectRow(/Acme/)]
 ])('a 409 voids an open %s confirmation: nothing posts from it', async (_, actionName, confirmName, choose) => {
    const first = deferred();
    const reload = deferred();
-   grids.push(gridResponse(), () => reload.promise);
-   checks.push(() => first.promise);
+   grids.push(gridResponse(clearedExceptLast()), () => reload.promise);
+   checks.push(answerFirstBatch(), () => first.promise);
    await mount();
+   await waitForFirstBatch();
    choose();
    // Holds the dialog's exit transition, so its button is still there to click.
    jest.useFakeTimers();
@@ -425,7 +460,7 @@ test.each([
    expect(screen.getByText(/Unable to load balances/)).toBeInTheDocument();
    fireEvent.click(screen.getByRole('button', { name: actionName }));
    expect(postInvoiceCreation).not.toHaveBeenCalled();
-});
+}, 60000);
 
 const postedOk = { status: 200, message: 'CSV created.', fileLocation: '', skippedCustomers: [], invoicesList: {} };
 const rowCheckbox = name => within(row(name)).getByRole('checkbox', { name: /select row/i });
@@ -448,7 +483,8 @@ test.each([
    grids.push(gridResponse(), () => reload.promise);
    if (refreshed) grids.push(gridResponse(changed, '2026-11-30'));
    grids.push(gridResponse(changed, '2026-11-30'));
-   checks.push(() => first.promise, () => new Promise(() => {}), () => new Promise(() => {}));
+   // The replacement grids' checks answer, so the final CSV is not waiting on them.
+   checks.push(() => first.promise, checksResponse({ 21: answer() }), checksResponse({ 21: answer() }));
    postInvoiceCreation.mockResolvedValue(postedOk);
    await mount();
    await act(async () => first.reject(httpError(409, 'BILLING_DATE_CHANGED')));
@@ -515,21 +551,25 @@ test('a failed preparation leaves no row checking forever', async () => {
    expect(within(row(/Acme/)).getByText('1 check')).toBeInTheDocument();
 });
 
-test('a grid kept after a failed post-commit refresh still gets its checks', async () => {
+test('a grid kept after a failed post-commit refresh still gets its remaining checks', async () => {
    const old = deferred();
-   grids.push(gridResponse(), () => Promise.reject(httpError(500)));
-   checks.push(() => old.promise, checksResponse({ 20: answer(), 21: answer(['open_draft']) }));
+   // Fresh is answered before the CSV is created; 'Last' is still waiting when the refresh fails.
+   grids.push(gridResponse(clearedExceptLast()), () => Promise.reject(httpError(500)));
+   checks.push(answerFirstBatch(), () => old.promise, checksResponse({ 1500: answer(['open_draft']) }));
    postInvoiceCreation.mockResolvedValue({ status: 200, message: 'CSV created.', fileLocation: '', skippedCustomers: [], invoicesList: {} });
    await mount();
+   await waitForFirstBatch();
    selectRow(/Fresh/);
    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create CSV' })));
    expect(screen.getByText(/refresh the page to see updated balances/)).toBeInTheDocument();
+   fireEvent.change(screen.getByPlaceholderText('Search by name or business'), { target: { value: 'Last' } });
+   await waitFor(() => expect(within(row(/Last/)).getByText('1 check')).toBeInTheDocument());
    expect(screen.queryByText('checking...')).toBeNull();
-   expect(within(row(/Fresh/)).getByText('1 check')).toBeInTheDocument();
    // The request made before the refresh is stale now.
-   await act(async () => old.resolve(checksResponse({ 20: answer(['wrong_year_job', 'open_draft']) })));
+   await act(async () => old.resolve(checksResponse({ 1500: answer(['wrong_year_job', 'open_draft']) })));
    expect(screen.queryByText('2 checks')).toBeNull();
-});
+   expect(within(row(/Last/)).getByText('1 check')).toBeInTheDocument();
+}, 60000);
 
 test('leaving the page stops further batches', async () => {
    const first = deferred();

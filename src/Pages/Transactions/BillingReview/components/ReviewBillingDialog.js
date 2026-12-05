@@ -1,6 +1,6 @@
 import { SectionSkeleton } from '../../../../Components/Design/AsyncState';
 import useReviewReferences from '../../../../Components/Lookups/useReviewReferences';
-import { useContext, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { context } from '../../../../App';
 import { formatDate, formatQuantity } from '../../../../Components/Design/gridFormatters';
@@ -16,6 +16,16 @@ import DialogFormContext, { useFormActionsRegistry } from '../../../../Component
 const NA = '—';
 const ALREADY_APPLIED = 'This held entry has already been applied and cannot be submitted again.';
 const APPLY_PENDING = 'This held entry is being submitted. Wait for that request to finish.';
+
+// The Needs review tab unmounts when the reviewer switches tabs. Pending writes
+// and confirmed inserts belong to the account's held entries across those mounts.
+const accountLocks = new Map();
+function locksFor(accountID) {
+   if (!accountLocks.has(accountID)) {
+      accountLocks.set(accountID, { inFlight: new Map(), applied: new Map(), listeners: new Set() });
+   }
+   return accountLocks.get(accountID);
+}
 
 const NO_BUSINESS_MESSAGE = 'This entry has no billing business, so it cannot be priced or applied manually. Ask an admin to assign one under Business assignments, then refresh this list and open the entry again.';
 
@@ -95,8 +105,8 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
    const dialogForm = useMemo(() => ({ onCancel: onClose, registerFormActions, footerNode }), [onClose, registerFormActions, footerNode]);
    // Banner shown when "Rerun AI processing" returns a hold or error so the
    // reviewer can see the new rejection without losing their form state.
+   // Carries the dialog instance that ran the rerun: another entry's dialog never shows it.
    const [reprocessOutcome, setReprocessOutcome] = useState(null);
-   const [reprocessing, setReprocessing] = useState(false);
    // Manual submissions that a billing rule saved as not billable, oldest
    // first. Shown outside the dialog, which closes on success, one at a time
    // until each is dismissed.
@@ -108,29 +118,65 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
    // from the form's own status.
    const [refreshErrors, setRefreshErrors] = useState([]);
    const refreshErrorSeq = useRef(0);
-   // Locked entry IDs (apply pending or confirmed, with no successful list read
-   // since) -> the dialog instance that submitted them.
-   const appliedRef = useRef(new Map());
-   const [, setLockChanges] = useState(0); // re-renders when an apply settles
-   // A new successful list read is authoritative: it clears every entry lock.
-   // The submitting instance stays guarded by its own pending/applied flags.
+   const locks = locksFor(accountID);
+   const [, setLockChanges] = useState(0);
+   const mounted = useRef(false);
    const heldListRef = useRef(heldListVersion);
-   if (heldListRef.current !== heldListVersion) {
-      heldListRef.current = heldListVersion;
-      appliedRef.current.clear();
-   }
-   // One object per opening of an entry; `ended` once that dialog has closed,
-   // `stale` if it shows an applied entry it did not submit.
+   const listChanged = heldListRef.current !== heldListVersion;
+   useLayoutEffect(() => {
+      if (listChanged) {
+         heldListRef.current = heldListVersion;
+         locks.applied.clear();
+      }
+   }, [heldListVersion, listChanged, locks]);
+
+   const entryID = entry?.timesheet_entry_id;
    const instanceRef = useRef({ ended: true });
    if (!open) instanceRef.current.ended = true;
-   else if (instanceRef.current.ended || instanceRef.current.entryID !== entry?.timesheet_entry_id) {
+   else if (instanceRef.current.ended || instanceRef.current.entryID !== entryID || instanceRef.current.accountID !== accountID) {
       instanceRef.current.ended = true;
-      instanceRef.current = { entryID: entry?.timesheet_entry_id, ended: false, stale: Boolean(appliedRef.current.get(entry?.timesheet_entry_id)?.applied) };
+      instanceRef.current = { entryID, accountID, ended: false, stale: !listChanged && locks.applied.has(entryID) };
    }
-   const alreadyApplied = id => appliedRef.current.has(id) || instanceRef.current.stale || instanceRef.current.pending || instanceRef.current.applied;
-   // "Applied" is claimed only once an apply has been confirmed.
-   const lockMessage = id =>
-      instanceRef.current.stale || instanceRef.current.applied || appliedRef.current.get(id)?.applied ? ALREADY_APPLIED : APPLY_PENDING;
+
+   useLayoutEffect(() => {
+      mounted.current = true;
+      const onChange = (id, insertedBy) => {
+         const current = instanceRef.current;
+         if (current.ended || current.entryID !== id) return;
+         // Keep this opening stale even after a successful list read clears the shared lock.
+         if (insertedBy && insertedBy !== current) current.stale = true;
+         setLockChanges(count => count + 1);
+      };
+      locks.listeners.add(onChange);
+      return () => {
+         mounted.current = false;
+         locks.listeners.delete(onChange);
+      };
+   }, [locks]);
+
+   const isApplied = id => instanceRef.current.applied || instanceRef.current.stale || locks.applied.has(id);
+   const alreadyApplied = id => isApplied(id) || locks.inFlight.has(id);
+   const lockMessage = id => isApplied(id) ? ALREADY_APPLIED : APPLY_PENDING;
+
+   const startOperation = (id, instance, kind) => {
+      const operation = { instance, kind };
+      locks.inFlight.set(id, operation);
+      locks.listeners.forEach(notify => notify(id));
+      return operation;
+   };
+   const settleOperation = (id, operation, inserted) => {
+      if (locks.inFlight.get(id) !== operation) return;
+      if (inserted) {
+         operation.instance.applied = true;
+         locks.applied.set(id, operation.instance);
+      }
+      locks.inFlight.delete(id);
+      locks.listeners.forEach(notify => notify(id, inserted && operation.instance));
+   };
+   const releaseAfterRefresh = (id, submitted, list) => {
+      // A read on an unmounted tab cannot replace the currently visible list.
+      if (mounted.current && !list?.error && !list?.stale && locks.applied.get(id) === submitted) locks.applied.delete(id);
+   };
 
    const activeUsers = customerData?.teamMembersList?.activeUserData?.activeUsers;
    const employee = useMemo(() => resolveEmployee(entry, activeUsers ?? []), [entry, activeUsers]);
@@ -384,27 +430,17 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
       const submitted = instanceRef.current;
       const entryID = entry.timesheet_entry_id;
       if (alreadyApplied(entryID)) return { status: 409, message: lockMessage(entryID) };
-      // Reserved before the request, so a reopened dialog cannot submit it again.
-      appliedRef.current.set(entryID, submitted);
-      submitted.pending = true;
+      const operation = startOperation(entryID, submitted, 'apply');
       try {
          const applied = await applyHeldEntry(accountID, userID, entryID, edits, token);
-         submitted.applied = true;
-         // The same entry reopened while the apply was pending shows a stale row,
-         // unless a later list read has since released this submission's lock.
-         const current = instanceRef.current;
-         if (appliedRef.current.get(entryID) === submitted && current !== submitted && current.entryID === entryID) current.stale = true;
-         // A list read during the request cleared the reservation: restore it,
-         // but never over a newer submission's lock.
-         if (!appliedRef.current.has(entryID)) appliedRef.current.set(entryID, submitted);
-         setLockChanges(count => count + 1);
+         settleOperation(entryID, operation, true);
          const blocked = blockedFromResponse(applied, dataToPost);
          try {
             if (typeof onApplied === 'function') {
                const list = await onApplied();
                // A failed or superseded read may have left the stale row in place.
                // Only this submission's lock: a later one may hold the entry by now.
-               if (!list?.error && !list?.stale && appliedRef.current.get(entryID) === submitted) appliedRef.current.delete(entryID);
+               releaseAfterRefresh(entryID, submitted, list);
             }
          } catch (err) {
             // The line is saved: this must not be reported as a failed apply.
@@ -422,7 +458,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
          }
          // Close only the dialog that submitted, never one opened since.
          setTimeout(() => {
-            if (!submitted.ended) onClose();
+            if (mounted.current && !submitted.ended) onClose();
          }, 0);
          return {
             status: 200,
@@ -436,12 +472,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
             changed: applied?.changed
          };
       } catch (err) {
-         submitted.pending = false;
-         // Only this submission's lock: a later one may hold the entry by now.
-         if (!submitted.applied && appliedRef.current.get(entryID) === submitted) {
-            appliedRef.current.delete(entryID);
-            setLockChanges(count => count + 1);
-         }
+         settleOperation(entryID, operation, false);
          return {
             status: err?.status || 500,
             message: err?.message || 'Failed to apply held entry.',
@@ -455,8 +486,13 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
    // dialog closes. If the AI rejects again (new hold reason) or errors, the
    // outcome is shown in a banner and the form state is preserved.
    const onRerunAi = async items => {
-      if (alreadyApplied(entry.timesheet_entry_id)) {
-         setReprocessOutcome({ severity: 'info', text: lockMessage(entry.timesheet_entry_id) });
+      const entryID = entry.timesheet_entry_id;
+      const submitted = instanceRef.current;
+      const showOutcome = (severity, text) => {
+         if (mounted.current && !submitted.ended) setReprocessOutcome({ severity, text, instance: submitted });
+      };
+      if (alreadyApplied(entryID)) {
+         showOutcome('info', lockMessage(entryID));
          return;
       }
       const overrides = {};
@@ -470,22 +506,37 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
       if (items?.selectedDate) overrides.transaction_date = items.selectedDate.format ? items.selectedDate.format('YYYY-MM-DD') : items.selectedDate;
       if (items?.minutes != null && items.minutes !== '') overrides.duration_minutes = Number(items.minutes);
 
-      setReprocessing(true);
+      // The same lock as a manual submission: while the rerun is in flight a
+      // manual save is refused, since both can create the entry.
+      const operation = startOperation(entryID, submitted, 'rerun');
       setReprocessOutcome(null);
       try {
-         const result = await reprocessHeldEntryWithOverrides(accountID, userID, entry.timesheet_entry_id, overrides, token);
-         if (result.decision === 'auto_insert') {
-            if (typeof onApplied === 'function') await onApplied();
-            setTimeout(() => onClose(), 0);
+         const result = await reprocessHeldEntryWithOverrides(accountID, userID, entryID, overrides, token);
+         const inserted = result.decision === 'auto_insert';
+         settleOperation(entryID, operation, inserted);
+         if (inserted) {
+            // The entry is created: a failed refresh is not a failed rerun.
+            try {
+               if (typeof onApplied === 'function') {
+                  const list = await onApplied();
+                  releaseAfterRefresh(entryID, submitted, list);
+               }
+            } catch (err) {
+               refreshErrorSeq.current += 1;
+               const failure = { summary, message: err?.message || 'Request failed.', seq: refreshErrorSeq.current };
+               setRefreshErrors(errors => [...errors, failure]);
+            }
+            setTimeout(() => {
+               if (mounted.current && !submitted.ended) onClose();
+            }, 0);
          } else if (result.decision === 'hold') {
-            setReprocessOutcome({ severity: 'warning', text: `AI still rejected this row: ${HOLD_EXPLANATIONS[result.reason] || result.reason || 'unknown reason'}` });
+            showOutcome('warning', `AI still rejected this row: ${HOLD_EXPLANATIONS[result.reason] || result.reason || 'unknown reason'}`);
          } else {
-            setReprocessOutcome({ severity: 'error', text: result.errorMessage || result.suggestionError || `AI returned an unexpected outcome: ${result.decision}` });
+            showOutcome('error', result.errorMessage || result.suggestionError || `AI returned an unexpected outcome: ${result.decision}`);
          }
       } catch (err) {
-         setReprocessOutcome({ severity: 'error', text: err?.message || 'Failed to rerun AI processing.' });
-      } finally {
-         setReprocessing(false);
+         settleOperation(entryID, operation, false);
+         showOutcome('error', err?.message || 'Failed to rerun AI processing.');
       }
    };
 
@@ -493,8 +544,12 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
 
    // The submitting dialog keeps its form (and the save's status) until it
    // closes; any later opening of the same locked entry gets no form.
-   const lock = appliedRef.current.get(entry.timesheet_entry_id);
-   const locked = instanceRef.current.stale || (Boolean(lock) && lock !== instanceRef.current);
+   const lock = !listChanged && locks.applied.get(entryID);
+   const flight = locks.inFlight.get(entryID);
+   const locked = instanceRef.current.stale || (Boolean(lock) && lock !== instanceRef.current) || (Boolean(flight) && flight.instance !== instanceRef.current);
+   // This entry's own rerun in flight, never another entry's.
+   const reprocessing = flight?.kind === 'rerun' && flight.instance === instanceRef.current;
+   const outcome = reprocessOutcome?.instance === instanceRef.current ? reprocessOutcome : null;
 
    return (
       <>
@@ -684,9 +739,9 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                </Box>
 
                {/* Outcome banner from "Rerun AI processing" — shown only when AI rejects again or errors. */}
-               {reprocessOutcome && (
-                  <Alert severity={reprocessOutcome.severity} onClose={() => setReprocessOutcome(null)}>
-                     {reprocessOutcome.text}
+               {outcome && (
+                  <Alert severity={outcome.severity} onClose={() => setReprocessOutcome(null)}>
+                     {outcome.text}
                   </Alert>
                )}
 
@@ -706,6 +761,7 @@ export default function ReviewBillingDialog({ open, entry, onClose, onApplied, h
                      label: reprocessing ? 'Rerunning AI…' : 'Rerun AI processing',
                      onClick: onRerunAi,
                      disabled: reprocessing,
+                     busy: reprocessing,
                      variant: 'outlined'
                   }}
                   helperText='Manual submission bypasses AI review and saves it directly as a work entry. Rerun AI processing re-runs the AI orchestrator with your manual edits as trusted hints.'

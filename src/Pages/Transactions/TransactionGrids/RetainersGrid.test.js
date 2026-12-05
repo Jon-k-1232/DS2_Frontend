@@ -6,7 +6,10 @@ import RetainersGrid from './RetainersGrid';
 
 jest.mock('axios', () => ({ get: jest.fn() }));
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
-jest.mock('../TransactionForms/AddTransaction/Retainer', () => ({ onSaved }) => <button onClick={() => onSaved('Deposit saved.')}>Finish save</button>);
+jest.mock('../TransactionForms/AddTransaction/Retainer', () => {
+   const FormActions = require('../../../Components/Design/FormActions').default;
+   return ({ onSaved }) => <FormActions primaryLabel='Save retainer' primaryType='button' onPrimary={() => onSaved('Deposit saved.')} />;
+});
 // Stands in for the business picker: one button that chooses another business.
 jest.mock('../../../Components/BillingEntities/EntityPicker', () => ({ onChange }) => <button onClick={() => onChange(9)}>Choose business</button>);
 // jsdom has no layout; render every row and column of the real grid.
@@ -308,14 +311,15 @@ test('checkboxes select without opening the retainer, and a selection survives c
    expect(screen.getByTestId('destination')).toHaveTextContent('/payments/retainers/10/view');
 });
 
-test('saving closes Add retainer and shows its success message on the register', async () => {
+test.each([false, true])('saving closes Add retainer and shows success, including when Cancel is clicked during exit: %s', async cancelDuringExit => {
    serve([retainer(10)]);
    mount();
    fireEvent.click(await screen.findByRole('button', { name: 'Add retainer' }));
    const dialog = await screen.findByRole('dialog', { name: 'Add retainer' });
    // eslint-disable-next-line testing-library/no-node-access -- Verify label clearance on the scrolling element.
    expect(getComputedStyle(dialog.querySelector('.MuiDialogContent-root')).paddingTop).toBe('16px');
-   fireEvent.click(within(dialog).getByRole('button', { name: 'Finish save' }));
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Save retainer' }));
+   if (cancelDuringExit) fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
    expect(screen.getByRole('alert')).toHaveTextContent('Deposit saved.');
 });

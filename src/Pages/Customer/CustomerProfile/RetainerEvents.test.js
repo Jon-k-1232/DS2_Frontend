@@ -63,6 +63,189 @@ it('Cancel in the confirmation records nothing and keeps the draft',async()=>{
  expect(screen.getByLabelText('Amount')).toHaveValue('30');
 });
 
+it('sends an Idempotency-Key; after a server error it re-reads the history, warns, and replays the same key on retry',async()=>{
+ let posts=0;
+ retainerEventsCall.mockImplementation(a=>{
+  if(!a.body)return Promise.resolve(data);
+  posts+=1;
+  return Promise.resolve(posts===1?{status:500,message:'The server did not confirm the request.',unconfirmed:true}:{status:200,message:'Recorded'});
+ });
+ draw();await fill();
+ const reads=()=>retainerEventsCall.mock.calls.filter(([a])=>!a.body);
+ const writes=()=>retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a.key);
+ fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+ expect(await screen.findByText(/Saving could not be confirmed.*The event may have been recorded.*inspect the events below before submitting again/)).toBeVisible();
+ expect(reads()).toHaveLength(2);
+ expect(screen.queryByText('Recorded')).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+ expect(await screen.findByText('Recorded')).toBeVisible();
+ expect(writes()).toHaveLength(2);
+ expect(writes()[0]).toEqual(expect.any(String));
+ expect(writes()[1]).toBe(writes()[0]);
+ expect(screen.queryByText(/could not be confirmed/)).not.toBeInTheDocument();
+});
+it('keeps the selected retainer and the success message when the profile reload remounts the tab',async()=>{
+ const memory={current:{}};
+ const rows=[{retainer_id:7,display_name:'Funds'},{retainer_id:8,display_name:'Second'}];
+ const view=()=><context.Provider value={{loggedInUser:{accountID:1,userID:2,accessLevel:'admin'}}}><RetainerEvents rows={rows} memory={memory} onChanged={jest.fn()}/></context.Provider>;
+ const first=render(view());
+ await screen.findByText('Available credit: $80.00');
+ fireEvent.mouseDown(screen.getByLabelText('Retainer'));fireEvent.click(screen.getByRole('option',{name:'#8 Second'}));
+ await fill();
+ fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+ expect(await screen.findByText('Recorded')).toBeVisible();
+ first.unmount();
+ retainerEventsCall.mockClear();
+ render(view());
+ expect(screen.getByText('Recorded')).toBeVisible();
+ expect(screen.getByLabelText('Retainer')).toHaveTextContent('#8 Second');
+ await waitFor(()=>expect(retainerEventsCall).toHaveBeenLastCalledWith(expect.objectContaining({retainerID:8})));
+});
+it('after a failed write and a failed verification read it clears the stale history, offers only the history Retry, and keeps the draft and key',async()=>{
+ let posts=0,failReads=false;
+ retainerEventsCall.mockImplementation(a=>{
+  if(a.body){posts+=1;return Promise.resolve(posts===1?{status:500,message:'Unable to complete the request. Please retry.',unconfirmed:true}:{status:200,message:'Recorded'});}
+  return Promise.resolve(failReads?{status:500,message:'History down',unconfirmed:true}:data);
+ });
+ draw();await fill();
+ const writes=()=>retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a.key);
+ const reads=()=>retainerEventsCall.mock.calls.filter(([a])=>!a.body);
+ failReads=true;
+ fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+ // The warning (a status of its own) and the history error are separate alerts, found by their text.
+ const warning=await screen.findByText(/Saving could not be confirmed.*The event may have been recorded/);
+ expect(warning).not.toHaveTextContent(/retry\./i);
+ expect(warning).toHaveTextContent(/Retry and inspect it before trying again/);
+ // Stale balance, history and the submit path are gone; the history Retry is offered.
+ expect(await screen.findByText(/History down/)).toBeVisible();
+ expect(reads()).toHaveLength(2);
+ expect(screen.queryByText('Available credit: $80.00')).not.toBeInTheDocument();
+ expect(screen.queryByText('Opening correction')).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Review event'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Confirm record event'})).not.toBeInTheDocument();
+
+ // A failed Retry keeps it that way.
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+ await waitFor(()=>expect(reads()).toHaveLength(3));
+ expect(await screen.findByText(/History down/)).toBeVisible();
+ expect(screen.queryByRole('button',{name:'Review event'})).not.toBeInTheDocument();
+ expect(posts).toBe(1);
+
+ // Once the history reads, the warning tells the user to inspect the refreshed events, and a retry replays the same key.
+ failReads=false;
+ fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+ await waitFor(()=>expect(reads()).toHaveLength(4));
+ await screen.findByText('Available credit: $80.00');
+ expect(screen.getByText(/Saving could not be confirmed/)).toHaveTextContent(/inspect the events below before submitting again/);
+ expect(screen.getByText(/Saving could not be confirmed/)).not.toHaveTextContent(/Retry/);
+ expect(screen.getByLabelText('Amount')).toHaveValue('30');
+ expect(screen.getByLabelText(/^Reason/)).toHaveValue('Client refund');
+ fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+ expect(await screen.findByText('Recorded')).toBeVisible();
+ expect(writes()).toHaveLength(2);
+ expect(writes()[1]).toBe(writes()[0]);
+});
+it('keeps the selection and message when onChanged unmounts the tab in the same batch as the save',async()=>{
+ const {useRef,useState}=require('react');
+ const rows=[{retainer_id:7,display_name:'Funds'},{retainer_id:8,display_name:'Second'}];
+ const seen=[];
+ function Profile(){
+  const memory=useRef({});const [loading,setLoading]=useState(false);
+  // The reload: the tab is replaced by a loading state at once, then comes back.
+  const onChanged=()=>{seen.push({...memory.current});setLoading(true);setTimeout(()=>setLoading(false),0);};
+  return loading?<div>Loading profile</div>:<RetainerEvents rows={rows} memory={memory} onChanged={onChanged}/>;
+ }
+ render(<context.Provider value={{loggedInUser:{accountID:1,userID:2,accessLevel:'admin'}}}><Profile/></context.Provider>);
+ await screen.findByText('Available credit: $80.00');
+ fireEvent.mouseDown(screen.getByLabelText('Retainer'));fireEvent.click(screen.getByRole('option',{name:'#8 Second'}));
+ await fill();
+ fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+ await waitFor(()=>expect(seen).toHaveLength(1));
+ // Already stored when onChanged ran, whatever React had rendered by then.
+ expect(seen[0]).toEqual({selected:8,success:'Recorded'});
+ await waitFor(()=>expect(screen.queryByText('Loading profile')).not.toBeInTheDocument());
+ expect(screen.getByText('Recorded')).toBeVisible();
+ expect(screen.getByLabelText('Retainer')).toHaveTextContent('#8 Second');
+});
+it.each([false,true])('restores an unresolved refund after switching retainers (save the other retainer and remount: %s)',async saveOther=>{
+ const original=window.crypto.randomUUID;let uuids=0;
+ // A different value on every call, so a regenerated key shows up as a different key.
+ Object.defineProperty(window.crypto,'randomUUID',{configurable:true,value:()=>`key-${++uuids}`});
+ try{
+  let posts=0;
+  retainerEventsCall.mockImplementation(a=>{
+   if(!a.body)return Promise.resolve(data);
+   posts+=1;
+   return Promise.resolve(posts===1?{status:500,message:'The server did not confirm the request.',unconfirmed:true}:{status:200,message:'Recorded'});
+  });
+  const options={rows:[{retainer_id:7,display_name:'Funds'},{retainer_id:8,display_name:'Second'}],memory:{current:{}},onChanged:jest.fn()};
+  const first=draw(options);
+  await fill();
+  const writes=()=>retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a.key);
+  fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+  expect(await screen.findByText(/Saving could not be confirmed/)).toBeVisible();
+
+  // Another retainer has neither the warning nor the draft.
+  fireEvent.mouseDown(screen.getByRole('combobox',{name:/Retainer/}));fireEvent.click(screen.getByRole('option',{name:'#8 Second'}));
+  await waitFor(()=>expect(retainerEventsCall).toHaveBeenLastCalledWith(expect.objectContaining({retainerID:8})));
+  await screen.findByText('Available credit: $80.00');
+  expect(screen.queryByText(/Saving could not be confirmed/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Amount')).toHaveValue('');
+
+  if(saveOther){
+   await fill();
+   fireEvent.click(screen.getByRole('button',{name:'Review event'}));
+   fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+   await waitFor(()=>expect(options.onChanged).toHaveBeenCalledTimes(1));
+   first.unmount();
+   draw(options);
+   expect(screen.getByRole('combobox',{name:/Retainer/})).toHaveTextContent('#8 Second');
+   expect(await screen.findByText('Recorded')).toBeVisible();
+  }
+
+  // Back on the first one the warning and the draft are still there, and submitting replays the key.
+  fireEvent.mouseDown(screen.getByRole('combobox',{name:/Retainer/}));fireEvent.click(screen.getByRole('option',{name:'#7 Funds'}));
+  await waitFor(()=>expect(retainerEventsCall).toHaveBeenLastCalledWith(expect.objectContaining({retainerID:7})));
+  await screen.findByText('Available credit: $80.00');
+  expect(screen.getByText(/Saving could not be confirmed/)).toHaveTextContent(/inspect the events below before submitting again/);
+  expect(screen.getByLabelText('Amount')).toHaveValue('30');
+  fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+  expect(await screen.findByText('Recorded')).toBeVisible();
+  await waitFor(()=>expect(options.onChanged).toHaveBeenCalledTimes(saveOther?2:1));
+  const refunds=retainerEventsCall.mock.calls.map(([call])=>call).filter(call=>call.body && call.retainerID===7);
+  expect(refunds).toHaveLength(2);
+  expect(refunds[1]).toEqual(refunds[0]);
+  expect(writes()).toEqual(saveOther?['key-1','key-2','key-1']:['key-1','key-1']);
+ }finally{Object.defineProperty(window.crypto,'randomUUID',{configurable:true,value:original});}
+});
+it('a save still pending when the profile switches business neither shows its message nor reads its history in the new business',async()=>{
+ let finish;
+ retainerEventsCall.mockImplementation(a=>a.body?new Promise(resolve=>{finish=resolve;}):Promise.resolve(data));
+ const memoryA={scope:'1:1',current:{}},memoryB={scope:'1:2',current:{}};
+ const onChangedA=jest.fn();
+ const view=(rows,memory,onChanged)=><context.Provider value={{loggedInUser:{accountID:1,userID:2,accessLevel:'admin'}}}><RetainerEvents rows={rows} memory={memory} onChanged={onChanged}/></context.Provider>;
+ const {rerender}=render(view([{retainer_id:7,display_name:'Funds'}],memoryA,onChangedA));
+ await fill();
+ fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+ // The save has not answered when the other business is shown.
+ rerender(view([{retainer_id:9,display_name:'Other business'}],memoryB,jest.fn()));
+ await waitFor(()=>expect(retainerEventsCall).toHaveBeenLastCalledWith(expect.objectContaining({retainerID:9})));
+ await screen.findByText('Available credit: $80.00');
+ retainerEventsCall.mockClear();
+ await act(async()=>finish({status:200,message:'Recorded'}));
+ expect(screen.queryByText('Recorded')).not.toBeInTheDocument();
+ expect(retainerEventsCall.mock.calls.filter(([a])=>a.retainerID===7)).toHaveLength(0);
+ expect(memoryB.current).toEqual({});
+ expect(memoryA.current).toEqual({selected:7,success:'Recorded'});
+ // The page, not this tab, decides whether the reload still applies to what it shows.
+ expect(onChangedA).toHaveBeenCalledTimes(1);
+});
+it('ignores a remembered retainer that is not one of this business’s retainers',async()=>{
+ draw({memory:{scope:'1:2',current:{selected:99}}});
+ await screen.findByText('Available credit: $80.00');
+ expect(retainerEventsCall.mock.calls.every(([a])=>a.retainerID===7)).toBe(true);
+ expect(screen.getByLabelText('Retainer')).toHaveTextContent('#7 Funds');
+});
 it('shows the named actor and local recording time in retainer history',async()=>{
  draw();
  expect(await screen.findByText('Ada Admin')).toBeVisible();

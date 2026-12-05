@@ -13,7 +13,7 @@ import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
 import { createStatementDrafts, listStatementDrafts } from '../../../Services/ApiCalls/StatementDraftCalls';
 import { context } from '../../../App';
 import { checksCount, clientName, defaultWorkThrough, isValidWorkThrough, longDate, phoenixToday } from './billingPeriod';
-import ChecksConfirmDialog, { FlaggedClientList, checksQuestion } from './SubComponents/ChecksConfirmDialog';
+import ChecksConfirmDialog, { FlaggedClientList, UnavailableChecksAck, checksQuestion } from './SubComponents/ChecksConfirmDialog';
 import DraftsPanel, { isDefinitiveRefusal, isOpenDraft } from './SubComponents/DraftsPanel';
 
 const initialState = {
@@ -112,6 +112,10 @@ export default function CreateNewInvoices({ setCustomerData }) {
    const [draftsBusy, setDraftsBusy] = useState(false);
    const [draftNotice, setDraftNotice] = useState(null);
    const [checksDialog, setChecksDialog] = useState(false);
+   // The finalize confirmation's "checks were unavailable" acknowledgement.
+   const [ackUnavailable, setAckUnavailable] = useState(false);
+   // Set when Finalize or CSV was refused for pending checks; the message itself is derived (pendingChecksMessage).
+   const [checksRefused, setChecksRefused] = useState(false);
 
    const {
       loggedInUser: { accountID, userID, token, accessLevel }
@@ -127,6 +131,10 @@ export default function CreateNewInvoices({ setCustomerData }) {
    // would otherwise skip for already being billed today.
    const hasBilledTodaySelected = invoicesToCreate.some(row => row?.billed_today);
    const flaggedSelected = invoicesToCreate.filter(row => checksCount(row) > 0);
+   // A row whose checks are still loading (or could not be read) has not been
+   // cleared: pending blocks a finalize, unavailable needs an explicit OK.
+   const pendingSelected = invoicesToCreate.filter(row => row.checks?.status === 'pending');
+   const unavailableSelected = invoicesToCreate.filter(row => row.checks?.status === 'unavailable');
 
    // Only the response for the CURRENT business + date is shown or billable.
    const shownBalances = balances.key !== null && balances.key === currentKey ? balances : EMPTY_BALANCES;
@@ -390,7 +398,20 @@ export default function CreateNewInvoices({ setCustomerData }) {
       return null;
    };
 
+   // Finalizing locks statements and a CSV is posted without the server blocking
+   // on checks, so both wait for every selected client's checks: a row that turns
+   // out unavailable must still reach its acknowledgement.
+   const finalizeBlockingError = () => ((isFinalized || isCsvOnly) && pendingSelected.length
+      ? `Checks are still loading for ${pendingSelected.length} client${pendingSelected.length === 1 ? '' : 's'}. Wait for them to finish, then ${isFinalized ? 'finalize' : 'create the CSV'}.`
+      : null);
+   // Shown after a refused attempt, from the rows selected now: it goes away once no selected row is pending.
+   const pendingChecksMessage = checksRefused ? finalizeBlockingError() : null;
+   useEffect(() => {
+      if (checksRefused && !finalizeBlockingError()) setChecksRefused(false);
+   });
+
    const handleSubmit = () => {
+      setChecksRefused(false);
       const blocked = blockingError();
       if (blocked) {setSubmitError(blocked);return;}
 
@@ -399,14 +420,18 @@ export default function CreateNewInvoices({ setCustomerData }) {
          return;
       }
 
+      if (finalizeBlockingError()) {setSubmitError(null);setChecksRefused(true);return;}
+
       if (isFinalized) {
          setFinalizeInvoiceCount(invoicesToCreate.length);
+         setAckUnavailable(false);
          setOpenDialog(true);
          return;
       }
 
-      // Pre-bill checks warn (the server does not block) before a CSV.
-      if (isCsvOnly && flaggedSelected.length) {
+      // Pre-bill checks warn (the server does not block) before a CSV; so do
+      // checks that could not be read.
+      if (isCsvOnly && (flaggedSelected.length || unavailableSelected.length)) {
          setChecksDialog(true);
          return;
       }
@@ -483,7 +508,12 @@ export default function CreateNewInvoices({ setCustomerData }) {
       if(inFlight.current)return;
       // A confirmation can outlive the balances it was opened for.
       const blocked = blockingError();
-      if (blocked) {setOpenDialog(false);setChecksDialog(false);setSubmitError(blocked);return;}
+      if (blocked || finalizeBlockingError()) {
+         setOpenDialog(false);setChecksDialog(false);
+         if (blocked) setSubmitError(blocked);
+         else {setSubmitError(null);setChecksRefused(true);}
+         return;
+      }
       inFlight.current=true;
       setIsLoading(true);
       setSubmitError(null);
@@ -603,8 +633,8 @@ export default function CreateNewInvoices({ setCustomerData }) {
    const selectedTotal = selectedAmounts.every(Number.isFinite) ? selectedAmounts.reduce((sum, amount) => sum + Math.round(amount * 100), 0) / 100 : null;
    // Individual checks; the confirmation dialogs count flagged clients.
    const selectedChecks = flaggedSelected.reduce((sum, row) => sum + checksCount(row), 0);
-   const checksPending = invoicesToCreate.some(row => row.checks?.status === 'pending');
-   const checksUnavailable = invoicesToCreate.some(row => row.checks?.status === 'unavailable');
+   const checksPending = pendingSelected.length > 0;
+   const checksUnavailable = unavailableSelected.length > 0;
    // '' once this business's drafts list has loaded, undefined before that.
    const draftFailure = draftErrors[entityId];
    const openDraftsKnown = Boolean(entityId) && (draftFailure === '' || waitingCustomerIds.length > 0);
@@ -725,7 +755,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
                )}
                {preparingDrafts && <LinearProgress aria-label='Preparing drafts for approval' />}
                <Box display='flex' justifyContent='flex-end'>
-                  {submitError && <Alert severity='error' role='alert'>{submitError}</Alert>}
+                  {(submitError || pendingChecksMessage) && <Alert severity='error' role='alert'>{submitError || pendingChecksMessage}</Alert>}
 
                   {postStatus && (
                      <Stack spacing={1} sx={{ width: '100%', alignItems: 'flex-end' }}>
@@ -810,18 +840,19 @@ export default function CreateNewInvoices({ setCustomerData }) {
                      <FlaggedClientList flagged={flaggedSelected} />
                   </>
                )}
+               {unavailableSelected.length > 0 && <UnavailableChecksAck count={unavailableSelected.length} verb='finalize' checked={ackUnavailable} onChange={setAckUnavailable} />}
             </DialogContent>
             <DialogActions>
                <Button variant='text' onClick={handleCloseDialog} disabled={isLoading}>
                   Cancel
                </Button>
-               <Button variant='contained' onClick={submitInvoice} disabled={isLoading}>
+               <Button variant='contained' onClick={submitInvoice} disabled={isLoading || (unavailableSelected.length > 0 && !ackUnavailable)}>
                   {`Finalize ${finalizeCount}`}
                </Button>
             </DialogActions>
          </Dialog>
 
-         <ChecksConfirmDialog open={checksDialog} flagged={flaggedSelected} verb='create the CSV' busy={isLoading} onConfirm={submitInvoice} onCancel={() => setChecksDialog(false)} />
+         <ChecksConfirmDialog open={checksDialog} flagged={flaggedSelected} unavailable={unavailableSelected.length} verb='create the CSV' busy={isLoading} onConfirm={submitInvoice} onCancel={() => setChecksDialog(false)} />
       </>
    );
 }

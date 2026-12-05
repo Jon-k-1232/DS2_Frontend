@@ -124,6 +124,19 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
    const [loadedProfile, setLoadedProfile] = useState(null);
    // The Explain tab's latest result, offered to the summary for the figures it already knows.
    const [explained, setExplained] = useState(null);
+   // Unconfirmed events stay with this client when the business changes. Selection
+   // and success messages stay with the business visit in which the save began.
+   const retainerProfile = useMemo(() => ({ client: `${accountID}:${customerID}`, unresolved: {} }), [accountID, customerID]);
+   const profileScope = `${retainerProfile.client}:${entityId}`;
+   const scopeRef = useRef(profileScope);
+   scopeRef.current = profileScope;
+   const retainerMemory = useMemo(() => ({
+      scope: profileScope, current: { unresolved: retainerProfile.unresolved }
+   }), [profileScope, retainerProfile]);
+   // A saved retainer event reloads the profile, unless the page has moved to another client or business since.
+   const reloadRetainers = () => {
+      if (scopeRef.current === profileScope) setCallProfileData(new Date());
+   };
    const profileData = entityId && loadedProfile && loadedProfile.key === profileKey ? loadedProfile.data : null;
    // Keep the shared contact available while Edit client loads another business or retries a failed load.
    const isEdit = /\/edit\/*$/i.test(location.pathname);
@@ -226,7 +239,7 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
                      <Route path='work' element={<CustomerProfileTransactions onRetry={() => setCallProfileData(new Date())} profileData={businessProfile} />} />
                      <Route path='jobs' element={<CustomerProfileJobs profileData={businessProfile} setCustomerData={setCustomerData} />} />
                      <Route path='receipts' element={<CustomerProfilePayments onRetry={() => setCallProfileData(new Date())} entityId={entityId} defaultEntityId={defaultId} profileData={businessProfile} />} />
-                     <Route path='credits' element={<CustomerRetainers entityId={entityId} profileData={businessProfile} onChanged={() => setCallProfileData(new Date())} />} />
+                     <Route path='credits' element={<CustomerRetainers entityId={entityId} eventsMemory={retainerMemory} profileData={businessProfile} onChanged={reloadRetainers} />} />
                      {/* CustomerProfileExplain gates itself with canExplainAccount (Manager, Admin, Super Admin) before any request. */}
                      <Route path='explain' element={<CustomerProfileExplain profileData={businessProfile} entityId={entityId} onExplained={setExplained} />} />
                      <Route

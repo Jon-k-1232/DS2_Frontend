@@ -9,6 +9,7 @@ import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
 import { downloadCustomerStatement } from '../../../Services/ApiCalls/AnalyticsCalls';
 import { putEditCustomer } from '../../../Services/ApiCalls/PutCalls';
 import { receiptCall } from '../../../Services/ApiCalls/ReceiptCalls';
+import { retainerEventsCall } from '../../../Services/ApiCalls/LedgerReviewCalls';
 import { recurringCall } from '../../../Services/ApiCalls/RecurringCalls';
 import { DEFAULT_PAGE_SIZE } from '../../../Components/DataGrids/pageSizes';
 
@@ -22,7 +23,7 @@ jest.mock('../../../Services/ApiCalls/PutCalls', () => ({ putEditCustomer: jest.
 jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileAIAudit', () => props => <div>AI Audit for business {props.entityId}</div>);
 jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileExplain', () => props => <div>Explain for business {props.entityId}</div>);
 jest.mock('../../../Pages/Customer/CustomerProfile/CustomerProfileAuditRecord', () => props => <div>Audit Record for business {props.entityId ?? 'none'}</div>);
-jest.mock('../../../Pages/Customer/CustomerProfile/RetainerEvents', () => props => <div data-testid='events'>{props.rows.map(row => row.display_name).join(', ')}</div>);
+jest.mock('../../../Services/ApiCalls/LedgerReviewCalls', () => ({ retainerEventsCall: jest.fn() }));
 // jsdom has no layout; render every row and column of the real grid.
 jest.mock('@mui/x-data-grid', () => {
    const actual = jest.requireActual('@mui/x-data-grid');
@@ -96,6 +97,7 @@ beforeEach(() => {
       status: 200,
       invoicesWithDetail: [{ invoiceTotal: configuration.invoiceCreationSettings.entityId * 100, outstandingInvoices: { outstandingInvoiceRecords: [] } }]
    }));
+   retainerEventsCall.mockResolvedValue({ status: 200, available: 80, events: [] });
    receiptCall.mockResolvedValue({ receipts: [], totalCount: 0 });
 });
 afterEach(() => jest.restoreAllMocks());
@@ -285,8 +287,49 @@ test('the Statements tab downloads the selected business over its date range', a
 
 test('retainer events and the credits link follow the selected business', async () => {
    renderProfile('/clients/7/credits?entityId=2');
-   expect(await screen.findByTestId('events')).toHaveTextContent(/^Tax deposit$/);
+   expect(await screen.findByRole('combobox', { name: 'Retainer' })).toHaveTextContent('#1 Tax deposit');
    expect(screen.getByRole('link', { name: 'View client credits' })).toHaveAttribute('href', '/payments/credits?customerId=7&entityId=2');
+});
+
+test('switching businesses and back preserves an unconfirmed refund and replays its original key', async () => {
+   retainerEventsCall.mockImplementation(async ({ body }) => body
+      ? { status: 500, unconfirmed: true }
+      : { status: 200, available: 80, events: [] });
+   renderProfile('/clients/7/credits?entityId=2');
+   await screen.findByLabelText('Amount');
+   for (const [field, value] of [['Amount', '30'], ['Method', 'Check'], ['Reference', 'REF-1'], ['Reason', 'Client refund']]) {
+      fireEvent.change(screen.getByLabelText(new RegExp(`^${field}`)), { target: { value } });
+   }
+   const submit = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Review event' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm record event' }));
+   };
+   const original = window.crypto.randomUUID;
+   try {
+      Object.defineProperty(window.crypto, 'randomUUID', { configurable: true, value: () => 'original-refund' });
+      submit();
+   } finally {
+      Object.defineProperty(window.crypto, 'randomUUID', { configurable: true, value: original });
+   }
+   await screen.findByText(/Saving could not be confirmed/);
+   await choose(3);
+   expect(await screen.findByLabelText('Amount')).toHaveValue('');
+   expect(screen.queryByText(/Saving could not be confirmed/)).not.toBeInTheDocument();
+
+   await choose(2);
+   expect(await screen.findByLabelText('Amount')).toHaveValue('30');
+   expect(screen.getByLabelText('Amount')).toBeDisabled();
+   expect(screen.getByText(/Saving could not be confirmed/)).toBeVisible();
+   submit();
+   const writes = retainerEventsCall.mock.calls.map(([request]) => request).filter(request => request.body);
+   expect(writes).toHaveLength(2);
+   expect(writes[1]).toEqual(writes[0]);
+   expect(writes[0].key).toBe('original-refund');
+
+   fireEvent.click(await screen.findByRole('button', { name: 'Start a new event' }));
+   expect(screen.queryByText(/Saving could not be confirmed/)).not.toBeInTheDocument();
+   expect(screen.getByLabelText('Amount')).toBeEnabled();
+   expect(screen.getByLabelText('Amount')).toHaveValue('');
 });
 
 test('the receipt list requests the selected business, and offers no Receive payment', async () => {

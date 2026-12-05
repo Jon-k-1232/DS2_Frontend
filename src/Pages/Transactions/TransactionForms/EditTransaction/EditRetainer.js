@@ -9,6 +9,7 @@ import FormActions from '../../../../Components/Design/FormActions';
 import InitialSelectionOptions from '../AddTransaction/FormSubComponents/InitialSelectionOptions';
 import { postEditRetainer } from '../../../../Services/ApiCalls/PutCalls';
 import PaymentOptions from '../AddTransaction/FormSubComponents/PaymentOptions';
+import useFinancialSubmit from '../AddTransaction/FormSubComponents/useFinancialSubmit';
 import { formObjectForRetainerPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import dayjs from 'dayjs';
 import { context } from '../../../../App';
@@ -33,8 +34,8 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = loggedInUser;
 
-   const [saving, setSaving] = useState(false);
    const [postStatus, setPostStatus] = useState(null);
+   const { submitting, submit } = useFinancialSubmit(setPostStatus);
    const [selectedItems, setSelectedItems] = useState(initialState);
    const { quantity } = selectedItems;
    const activeCustomers = customerData?.customersList?.activeCustomerData?.activeCustomers || [];
@@ -81,26 +82,13 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
       // eslint-disable-next-line
    }, [retainerData]);
 
-   const handleSubmit = async () => {
-      // Either field may be cleared while typing, but a blank or non-numeric amount must never reach the API.
-      // The starting credit must have a magnitude of at least $0.01, as on the create form. An explicit 0 remaining
-      // (a used-up retainer) is a real amount and is allowed.
-      if (!isCreditAmount(selectedItems.unitCost)) {
-         setPostStatus({ status: 400, message: creditAmountMessage });
-         return;
-      }
-      if (!isCreditAmount(selectedItems.currentAmount, true)) {
-         setPostStatus({ status: 400, message: remainingAmountMessage });
-         return;
-      }
+   // Either field may be cleared while typing, but a blank or non-numeric amount must never reach the API.
+   // The starting credit must have a magnitude of at least $0.01, as on the create form. An explicit 0 remaining
+   // (a used-up retainer) is a real amount and is allowed.
+   // A rejected request or a form-builder error is shown as the form's status by useFinancialSubmit.
+   const handleSubmit = () => submit(async () => {
       const dataToPost = formObjectForRetainerPost(selectedItems, loggedInUser);
-      setSaving(true);
-      let postedItem;
-      try {
-         postedItem = await postEditRetainer(dataToPost, accountID, userID);
-      } finally {
-         setSaving(false);
-      }
+      const postedItem = await postEditRetainer(dataToPost, accountID, userID);
 
       setPostStatus(postedItem);
 
@@ -110,7 +98,7 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
          setCustomerData({ ...customerData, accountRetainersList: postedItem.accountRetainersList });
          navigate('/payments/retainers');
       }
-   };
+   }, (!isCreditAmount(selectedItems.unitCost) && creditAmountMessage) || (!isCreditAmount(selectedItems.currentAmount, true) && remainingAmountMessage));
 
    if (retainerData?.sent_locked) return <SentInvoiceNotice row={retainerData} />;
 
@@ -157,7 +145,7 @@ export default function EditRetainer({ customerData, setCustomerData, retainerDa
 
             <Box>
                {postStatus && <Alert severity={postStatus.status === 200 ? 'success' : 'error'}>{postStatus.message}</Alert>}
-               <FormActions busy={saving} onCancel={() => cancelBack(navigate, '/payments/retainers')} primaryLabel='Save retainer' primaryType='button' onPrimary={handleSubmit} />
+               <FormActions busy={submitting} onCancel={() => cancelBack(navigate, '/payments/retainers')} primaryLabel='Save retainer' primaryType='button' onPrimary={handleSubmit} />
             </Box>
          </Box>
       </>

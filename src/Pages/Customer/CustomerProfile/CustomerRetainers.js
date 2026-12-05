@@ -22,7 +22,7 @@ function EmptyLedger({ entityId }) {
    return <EmptyState title={`No retainers or prepayments recorded for this client${entityId ? ` at ${business || `business #${entityId}`}` : ''}.`} />;
 }
 
-export default function CustomerRetainers({ profileData, onChanged, entityId }) {
+export default function CustomerRetainers({ profileData, onChanged, entityId, eventsMemory }) {
    const { customerRetainerData = {} } = profileData || {};
 
    if (!profileData) {
@@ -61,7 +61,7 @@ export default function CustomerRetainers({ profileData, onChanged, entityId }) 
             Receipt credits are separate from retainers.
             <Button component={Link} to={`/payments/credits?customerId=${profileData.customerData?.customerData?.customer_id}${entityId?'&entityId='+entityId:''}`}>View client credits</Button>
          </Alert>
-         {rows && <RetainerEvents rows={rows} onChanged={onChanged} />}
+         {rows && <RetainerEvents rows={rows} onChanged={onChanged} memory={eventsMemory} />}
       </Stack>
    );
 }
