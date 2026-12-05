@@ -45,7 +45,7 @@ const profile = () => ({
       }
    }
 });
-const cell = (grid, field) => grid.querySelector(`[role="cell"][data-field="${field}"]`);
+const cell = (grid, field) => within(grid).getAllByRole('cell').find(item => item.getAttribute('data-field') === field);
 
 test('a recorded retainer event refreshes the retainer grid without remounting the tab', async () => {
    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 80 }) });

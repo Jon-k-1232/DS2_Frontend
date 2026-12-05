@@ -1,6 +1,6 @@
 import { EmptyState, LoadError, SectionSkeleton } from '../../../Components/Design/AsyncState';
 import ActorName from '../../../Components/Workspace/ActorName';
-import React, {useContext,useEffect,useMemo,useRef,useState} from 'react';
+import React, {useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,LinearProgress,Button,Stack,TextField,MenuItem,Typography,Table,TableHead,TableRow,TableCell,TableBody} from '@mui/material';
 import {context} from '../../../App';
 import {retainerEventsCall} from '../../../Services/ApiCalls/LedgerReviewCalls';
@@ -34,7 +34,7 @@ export default function RetainerEvents({rows=[],onChanged,memory,readEvents:shar
  // A history read, shared with the grid even when this panel no longer shows the retainer.
  // `fresh` never reuses a read already running; `invalidate` (verification after a save) blanks the grid's balance until
  // the read succeeds; `reload` says the profile reloads next and need not read this retainer again.
- const readEvents=(id,options={})=>sharedReadRef.current ? sharedReadRef.current(id,options) : retainerEventsCall({accountID,userID,retainerID:id});
+ const readEvents=useCallback((id,options={})=>sharedReadRef.current ? sharedReadRef.current(id,options) : retainerEventsCall({accountID,userID,retainerID:id}),[accountID,userID]);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  // Per retainer, so an unresolved save stays with the retainer it was made for: the draft, the warning that it may have
  // been recorded (set when a save got no answer or a server error), and its Idempotency-Key (one per attempt at the
@@ -89,7 +89,7 @@ export default function RetainerEvents({rows=[],onChanged,memory,readEvents:shar
    if(!sharedReadRef.current)read.then(r=>{if(!current)return;if(r.status===200)setData(r);else setReadError(r.message);});
   }
   return()=>{current=false;};
- },[selected,accountID,userID,attempt]);
+ },[selected,accountID,userID,attempt,readEvents]);
  const change=(field,value)=>{
   setForms(fs=>({...fs,[selected]:{...form,[field]:value}}));
   setConfirm(false);remember({success:''});setSuccess('');

@@ -406,9 +406,11 @@ export default function CreateNewInvoices({ setCustomerData }) {
       : null);
    // Shown after a refused attempt, from the rows selected now: it goes away once no selected row is pending.
    const pendingChecksMessage = checksRefused ? finalizeBlockingError() : null;
+   // The flag is set by a refused attempt (not derivable from the rows alone), so it is cleared here, only when it is set.
+   const checksBlocked = Boolean(finalizeBlockingError());
    useEffect(() => {
-      if (checksRefused && !finalizeBlockingError()) setChecksRefused(false);
-   });
+      if (checksRefused && !checksBlocked) setChecksRefused(false);
+   }, [checksRefused, checksBlocked]);
 
    const handleSubmit = () => {
       setChecksRefused(false);

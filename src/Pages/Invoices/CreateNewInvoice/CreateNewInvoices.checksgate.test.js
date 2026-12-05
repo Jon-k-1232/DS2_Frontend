@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import axios from 'axios';
 import CreateNewInvoices from './CreateNewInvoices';
 import { context } from '../../../App';
@@ -48,13 +48,12 @@ beforeEach(() => {
 });
 
 const mount = async () => {
-   await act(async () => {
-      render(
-         <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session' } }}>
-            <CreateNewInvoices setCustomerData={jest.fn()} />
-         </context.Provider>
-      );
-   });
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'session' } }}>
+         <CreateNewInvoices setCustomerData={jest.fn()} />
+      </context.Provider>
+   );
+   await screen.findByRole('row', { name: /Acme/ });
 };
 const row = name => within(screen.getByRole('grid')).getByRole('row', { name });
 const selectRow = name => fireEvent.click(within(row(name)).getByRole('checkbox', { name: 'Select row' }));
@@ -93,7 +92,7 @@ test('the "checks are still loading" refusal goes away once the checks finish, b
    fireEvent.click(within(row(/Fresh/)).getByRole('checkbox', { name: 'Unselect row' }));
    expect(screen.getByText(/Checks are still loading for 1 client\./)).toBeInTheDocument();
 
-   await act(async () => finishChecks(checksResponse({ 20: answer(), 21: answer() })));
+   finishChecks(checksResponse({ 20: answer(), 21: answer() }));
    await waitFor(() => expect(screen.queryByText(/Checks are still loading/)).not.toBeInTheDocument());
    expect(postInvoiceCreation).not.toHaveBeenCalled();
 });
@@ -115,8 +114,8 @@ test('Finalize with unavailable checks needs the explicit acknowledgement', asyn
 
    fireEvent.click(within(dialog).getByRole('checkbox', { name: /checks were not run for 1 client; finalize anyway/ }));
    expect(finalize).toBeEnabled();
-   await act(async () => fireEvent.click(finalize));
-   expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
+   fireEvent.click(finalize);
+   await waitFor(() => expect(postInvoiceCreation).toHaveBeenCalledTimes(1));
    expect(postInvoiceCreation.mock.calls[0][0].invoiceCreationSettings.isFinalized).toBe(true);
 });
 
@@ -136,6 +135,6 @@ test('a CSV with unavailable checks and nothing flagged still asks first', async
    expect(postInvoiceCreation).not.toHaveBeenCalled();
 
    fireEvent.click(within(dialog).getByRole('checkbox'));
-   await act(async () => fireEvent.click(confirm));
-   expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
+   fireEvent.click(confirm);
+   await waitFor(() => expect(postInvoiceCreation).toHaveBeenCalledTimes(1));
 });
