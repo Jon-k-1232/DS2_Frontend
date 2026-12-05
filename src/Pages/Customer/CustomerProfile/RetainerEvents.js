@@ -33,9 +33,23 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
  const profileMemory=memory || localMemory;
  const unresolved=profileMemory.current?.unresolved?.[selected];
  const form=unresolved?.draft || forms[selected] || blankForm.current;
- const forgetAttempt=id=>{
-  if(profileMemory.current?.unresolved)delete profileMemory.current.unresolved[id];
-  if(profileMemory.current?.attempts)delete profileMemory.current.attempts[id];
+ // Attempts are kept per retainer and per request body, so resolving one event never drops the key of another.
+ // The POST body is built from a draft: a refund's direction is always decrease and the validated amount is written
+ // canonically (30 and 30.00 are the same event). The attempt key is derived from this same body.
+ const toBody=d=>({...d,direction:d.kind==='refund'?'decrease':d.direction,amount:Number(d.amount).toFixed(2)});
+ const bodyKey=d=>{const b=toBody(d);return JSON.stringify([b.kind,b.direction,b.amount,b.date,b.method,b.reference,b.reason]);};
+ // Only the attempt of the given body goes; other bodies of the retainer keep their keys.
+ // A response clears or restores an attempt only while the stored key for that retainer and body is still the key it was sent with.
+ const storedKey=(id,bodyId)=>profileMemory.current?.attempts?.[id]?.[bodyId];
+ const forgetAttempt=(id,key,sentKey)=>{
+  const mem=profileMemory.current;
+  if(sentKey && mem?.attempts?.[id]?.[key]!==sentKey)return;
+  if(mem?.attempts?.[id]){
+   delete mem.attempts[id][key];
+   if(!Object.keys(mem.attempts[id]).length)delete mem.attempts[id];
+   if(!Object.keys(mem.attempts).length)delete mem.attempts;
+  }
+  if(mem?.unresolved?.[id] && bodyKey(mem.unresolved[id].draft)===key)delete mem.unresolved[id];
  };
  // Written before a reload can unmount this tab. Async handlers retain their original profile's memory.
  const remember=patch=>{profileMemory.current={...profileMemory.current,...patch};};
@@ -61,7 +75,7 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
   setConfirm(false);remember({success:''});setSuccess('');
  };
  const startNewEvent=()=>{
-  forgetAttempt(selected);
+  if(unresolved)forgetAttempt(selected,bodyKey(unresolved.draft));
   setForms(fs=>({...fs,[selected]:{...blankForm.current,date:localDate()}}));
   setConfirm(false);setSuccess('');remember({success:''});
  };
@@ -79,14 +93,22 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
   setBusy(true);setError('');
   // A 409 keeps the key it was sent with; it is replayed only for the same request body (another event gets a fresh key).
   // The body is built once, so retry matching compares what is actually sent (a refund's direction is always decrease).
-  const body={...draft,direction:draft.kind==='refund'?'decrease':draft.direction};
-  const previous=profileMemory.current?.attempts?.[retainer];
-  const key=unresolved?.key || (previous && JSON.stringify(previous.body)===JSON.stringify(body) ? previous.key : window.crypto.randomUUID());
+  const body=toBody(draft);
+  const attemptId=bodyKey(body);
+  // The key is stored before the POST, so a tab that remounts while the POST is pending replays it for the same body.
+  let key=profileMemory.current?.attempts?.[retainer]?.[attemptId];
+  if(!key){
+   key=window.crypto.randomUUID();
+   if(!profileMemory.current?.attempts)remember({attempts:{}});
+   profileMemory.current.attempts[retainer]={...profileMemory.current.attempts[retainer],[attemptId]:key};
+  }
   const r=await retainerEventsCall({accountID,userID,retainerID:retainer,key,body});
   if(r.status!==200 && r.unconfirmed){
    // No answer or a server error: the event may be saved. Read the history again and say so before any retry.
    // The server's generic "Please retry" would contradict the warning.
    const reason=String(r.message||'').replace(/\s*please retry\.?$/i,'').replace(/\.$/,'');
+   // The same attempt may already have resolved (a retry that succeeded): then there is nothing to warn about.
+   if(storedKey(retainer,attemptId)!==key)return setBusy(false);
    if(!profileMemory.current?.unresolved)remember({unresolved:{}});
    profileMemory.current.unresolved[retainer]={draft,key,reason};
    if(live()){
@@ -104,14 +126,10 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
   }else if(r.status!==200){
    // 409: the key is already known to the server (conflict, or the first attempt is still in progress), so an
    // unresolved attempt keeps it and a retry replays it instead of sending a fresh key.
-   if(r.status!==409)forgetAttempt(retainer);
-   else if(!unresolved){
-    if(!profileMemory.current?.attempts)remember({attempts:{}});
-    profileMemory.current.attempts[retainer]={body,key};
-   }
+   if(r.status!==409)forgetAttempt(retainer,attemptId,key);
    if(live()){setForms(fs=>({...fs,[retainer]:draft}));setError(r.message);setConfirm(false);}
   }else{
-   forgetAttempt(retainer);
+   forgetAttempt(retainer,attemptId,key);
    // Kept before onChanged below: the reload it starts remounts this tab.
    remember({selected:retainer,success:r.message});
    if(live()){

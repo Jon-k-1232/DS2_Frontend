@@ -134,10 +134,17 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
       scope: profileScope, current: { unresolved: retainerProfile.unresolved }
    }), [profileScope, retainerProfile]);
    // A saved retainer event reloads the profile, unless the page has moved to another client or business since.
+   // The reload is soft: the profile already on screen stays until the new one arrives, so the tab is not remounted.
+   const [softReload, setSoftReload] = useState(0);
    const reloadRetainers = () => {
-      if (scopeRef.current === profileScope) setCallProfileData(new Date());
+      if (scopeRef.current !== profileScope) return;
+      const next = new Date();
+      setSoftReload(next.getTime());
+      setCallProfileData(next);
    };
-   const profileData = entityId && loadedProfile && loadedProfile.key === profileKey ? loadedProfile.data : null;
+   const profileBase = `${customerID}:${entityId}`;
+   const profileData = entityId && loadedProfile && (loadedProfile.key === profileKey
+      || (loadedProfile.base === profileBase && softReload === callProfileData.getTime())) ? loadedProfile.data : null;
    // Keep the shared contact available while Edit client loads another business or retries a failed load.
    const isEdit = /\/edit\/*$/i.test(location.pathname);
    const heldContact = useRef(null);
@@ -182,19 +189,21 @@ function ClientProfileTabs({ customerData, setCustomerData }) {
       // overwrite it with the WRONG customer's data (or a stale error).
       let cancelled = false;
       const key = `${customerID}:${entityId}:${callProfileData.getTime()}`;
-      setLoadedProfile(null);
+      if (softReload !== callProfileData.getTime()) setLoadedProfile(null);
       // A reload or another client or business starts without the figure the Explain tab last published.
       setExplained(null);
       // The profile is loaded for one business, so it waits for the selection.
       if (!entityId) return;
       const apiCall = async () => {
          const fetchCustomerInformation = await fetchCustomerProfileInformation(accountID, userID, customerID, token, entityId);
-         if (!cancelled) setLoadedProfile({ key, data: fetchCustomerInformation });
+         if (!cancelled) setLoadedProfile({ key, base: `${customerID}:${entityId}`, data: fetchCustomerInformation });
       };
       apiCall();
       return () => {
          cancelled = true;
       };
+      // softReload only changes together with callProfileData.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [customerID, callProfileData, accountID, userID, token, entityId]);
 
    const profileError = profileData && (profileData.status !== 200 || !profileData.customerData?.customerData);

@@ -7,7 +7,9 @@ import { gridFor } from '../../../Services/listViews';
 
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/FetchCalls', () => ({ fetchWriteOffs: jest.fn() }));
-jest.mock('../TransactionForms/AddTransaction/WriteOff', () => () => <div>Write-off form</div>);
+jest.mock('../TransactionForms/AddTransaction/WriteOff', () => ({ onSaved, defaultEntityId }) => (
+   <div>Write-off form <span>default {String(defaultEntityId)}</span><button onClick={() => onSaved('Saved it.')}>Finish</button></div>
+));
 jest.mock('../../../Components/BillingEntities/EntityPicker', () => ({ label }) => <button>{label}</button>);
 // jsdom has no layout; render every row and column of the real grid.
 jest.mock('@mui/x-data-grid', () => {
@@ -43,6 +45,18 @@ test('an admin gets the business picker and Add write-off in the page header', a
    expect(within(header()).getByRole('button', { name: 'Billing business' })).toBeInTheDocument();
    fireEvent.click(within(header()).getByRole('button', { name: 'Add write-off' }));
    expect(screen.getByRole('dialog', { name: 'Add write-off' })).toHaveTextContent('Write-off form');
+});
+
+test('a saved write-off closes the dialog and the page shows the message; Cancel also closes it', async () => {
+   await mount('admin');
+   fireEvent.click(screen.getByRole('button', { name: 'Add write-off' }));
+   expect(screen.getByText('default null')).toBeInTheDocument();
+   fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add write-off' })).not.toBeInTheDocument());
+   expect(screen.getByRole('alert')).toHaveTextContent('Saved it.');
+   fireEvent.click(screen.getByRole('button', { name: 'Add write-off' }));
+   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add write-off' })).not.toBeInTheDocument());
 });
 
 test('anyone else gets the picker and the notice, but no Add write-off action', async () => {

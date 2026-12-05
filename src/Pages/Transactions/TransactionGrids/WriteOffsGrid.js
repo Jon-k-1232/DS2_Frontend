@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Stack } from '@mui/material';
+import { Alert, Box, Button, Snackbar, Stack } from '@mui/material';
 import {isAdjustmentAdmin} from '../../../Components/AdminAdjustment';
 import GeneralDialog from '../../../Components/Dialogs/GeneralDialog';
 import PaginationGrid from '../../../Components/DataGrids/PaginationGrid';
@@ -15,9 +15,10 @@ import { BusinessScopePicker, PageHeader } from '../../../Components/Design';
 const DEFAULT_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 
-// The header's add action. The form opens in a dialog host and stays open until it is closed.
-function NewWriteOffAction({ children }) {
+// The header's add action. The dialog closes on Cancel or after a successful save, which shows its message here.
+function NewWriteOffAction({ customerData, setCustomerData, entityId }) {
    const [open, setOpen] = useState(false);
+   const [success, setSuccess] = useState('');
    const close = useCallback(() => setOpen(false), []);
    return (
       <>
@@ -25,8 +26,14 @@ function NewWriteOffAction({ children }) {
             Add write-off
          </Button>
          <GeneralDialog dialogTitle='Add write-off' openDialogWindow={open} onClose={close}>
-            {children}
+            <WriteOff customerData={customerData} setCustomerData={setCustomerData} defaultEntityId={entityId} onSaved={message => {
+               close();
+               setSuccess(message);
+            }} />
          </GeneralDialog>
+         <Snackbar open={Boolean(success)} autoHideDuration={6000} onClose={() => setSuccess('')}>
+            <Alert severity='success' onClose={() => setSuccess('')}>{success}</Alert>
+         </Snackbar>
       </>
    );
 }
@@ -173,9 +180,7 @@ export default function WriteOffsGrid({ customerData, setCustomerData }) {
             title='Write-offs'
             businessPicker={<BusinessScopePicker label='Billing business' all value={entityId} onChange={v=>{requestRef.current++;setEntityId(v);setPaginationModel(p=>({...p,page:0}));}} />}
             actions={admin && (
-               <NewWriteOffAction>
-                  <WriteOff customerData={customerData} setCustomerData={data => setCustomerData(data)} />
-               </NewWriteOffAction>
+               <NewWriteOffAction customerData={customerData} setCustomerData={data => setCustomerData(data)} entityId={entityId} />
             )}
          />
          <Stack spacing={3}>

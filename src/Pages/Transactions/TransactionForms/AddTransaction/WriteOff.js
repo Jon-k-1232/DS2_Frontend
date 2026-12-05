@@ -9,6 +9,7 @@ import WriteOffOptions from './FormSubComponents/WriteOffOptions';
 import { formObjectForWriteOffPost } from '../../../../Services/SharedPostObjects/SharedPostObjects';
 import dayjs from 'dayjs';
 import { context } from '../../../../App';
+import usePreferredPaymentEntity from './FormSubComponents/usePreferredPaymentEntity';
 import InformationDialog from '../../../../Components/Dialogs/InformationDialog';
 import { formatMoney } from '../../../../Components/Design/gridFormatters';
 import InvoiceDropWithInvoiceAmounts from '../../../../Components/InitialSelectionOptions/InitialSelectionForms/InvoiceDropWithInvoiceAmounts';
@@ -24,7 +25,9 @@ const initialState = {
    quantity: 1
 };
 
-function WriteOffForm({ customerData, setCustomerData }) {
+// `defaultEntityId` is the business selected in the page's picker, if any. The business is that one, else the
+// account default, and the only business where the chosen client has an open statement wins over both.
+function WriteOffForm({ customerData, setCustomerData, onSaved, defaultEntityId }) {
    const { loggedInUser } = useContext(context);
    const { accountID, userID } = loggedInUser;
 
@@ -33,6 +36,8 @@ function WriteOffForm({ customerData, setCustomerData }) {
    const [selectedItems, setSelectedItems] = useState(initialState);
 
    const { unitCost, quantity } = selectedItems;
+   const customerId = selectedItems.selectedCustomer?.customer_id;
+   const business = usePreferredPaymentEntity(customerId);
 
    const handleSubmit = () => submit(async () => {
       const dataToPost = formObjectForWriteOffPost(selectedItems, loggedInUser);
@@ -43,6 +48,7 @@ function WriteOffForm({ customerData, setCustomerData }) {
       if (postedItem.status === 200) {
          setSelectedItems(initialState);
          setCustomerData({ ...customerData, writeOffsList: postedItem.writeOffsList, invoicesList: postedItem.invoicesList });
+         onSaved?.(postedItem.message || 'Write-off saved.');
       }
    }, validateFinancialForm(selectedItems, 'WriteOff'));
 
@@ -59,6 +65,8 @@ function WriteOffForm({ customerData, setCustomerData }) {
                initialState={initialState}
                page='WriteOff'
                showTeamMember={false}
+               preferredEntityId={business.preferredId || defaultEntityId}
+               awaitingPreferredEntity={Boolean(customerId) && (business.pending || Boolean(business.error))}
             >
                <Grid item xs={12} sm={6}>
                   <InvoiceDropWithInvoiceAmounts

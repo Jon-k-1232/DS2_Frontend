@@ -15,7 +15,7 @@ it.each(['garbage','-1','0','1.001'])('explains invalid amount %s without showin
  expect(screen.getByRole('button',{name:'Review event'})).toBeDisabled();
 });
 it('shows the sent boundary and immutable event history',async()=>{draw();expect(await screen.findByText(/Original records are locked to INV-1/)).toBeInTheDocument();expect(screen.getByText('Opening correction')).toBeInTheDocument();expect(screen.getByRole('button',{name:'Review event'})).toBeDisabled();});
-it('requires confirmation and records actor-attributed refund fields then refreshes',async()=>{const onChanged=jest.fn();draw({onChanged});await fill();fireEvent.click(screen.getByRole('button',{name:'Review event'}));expect(screen.getByText(/Availability changes from \$80.00 to \$50.00/)).toBeInTheDocument();expect(retainerEventsCall).toHaveBeenCalledTimes(1);fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));await waitFor(()=>expect(onChanged).toHaveBeenCalledTimes(1));expect(retainerEventsCall).toHaveBeenCalledWith(expect.objectContaining({retainerID:7,body:expect.objectContaining({kind:'refund',amount:'30',direction:'decrease',method:'Check',reference:'REF-1',reason:'Client refund'})}));});
+it('requires confirmation and records actor-attributed refund fields then refreshes',async()=>{const onChanged=jest.fn();draw({onChanged});await fill();fireEvent.click(screen.getByRole('button',{name:'Review event'}));expect(screen.getByText(/Availability changes from \$80.00 to \$50.00/)).toBeInTheDocument();expect(retainerEventsCall).toHaveBeenCalledTimes(1);fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));await waitFor(()=>expect(onChanged).toHaveBeenCalledTimes(1));expect(retainerEventsCall).toHaveBeenCalledWith(expect.objectContaining({retainerID:7,body:expect.objectContaining({kind:'refund',amount:'30.00',direction:'decrease',method:'Check',reference:'REF-1',reason:'Client refund'})}));});
 it('does not submit unavailable funds and invalidates confirmation when amount changes',async()=>{draw();await fill();fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.change(screen.getByLabelText('Amount'),{target:{value:'81'}});expect(screen.queryByRole('button',{name:'Confirm record event'})).not.toBeInTheDocument();expect(screen.getByRole('button',{name:'Review event'})).toBeDisabled();expect(screen.getByText(/amount exceeds available credit/)).toBeInTheDocument();});
 it('supports increasing an exhausted chain without refund evidence',async()=>{retainerEventsCall.mockResolvedValue({...data,available:0});draw();await screen.findByText('Available credit: $0.00');fireEvent.mouseDown(screen.getByLabelText('Event type'));fireEvent.click(screen.getByRole('option',{name:'Adjustment'}));fireEvent.mouseDown(screen.getByLabelText('Direction'));fireEvent.click(screen.getByRole('option',{name:'Increase credit'}));fireEvent.change(screen.getByLabelText('Amount'),{target:{value:'50'}});fireEvent.change(screen.getByLabelText(/^Reason/),{target:{value:'Restore credit'}});expect(screen.getByText(/Available after event: \$50.00/)).toBeInTheDocument();expect(screen.getByRole('button',{name:'Review event'})).not.toBeDisabled();});
 it('keeps failed submissions reviewable and shows load failures',async()=>{retainerEventsCall.mockImplementation(a=>Promise.resolve(a.body?{status:409,message:'Credit changed; retry'}:data));draw();await fill();fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));expect(await screen.findByText('Credit changed; retry')).toBeInTheDocument();expect(screen.getByLabelText('Amount')).toHaveValue('30');});
@@ -125,6 +125,119 @@ it('keeps the Idempotency-Key when the first save gets a 409, and replays it on 
  submit();
  expect(await screen.findByText('Recorded')).toBeVisible();
  expect(writes()).toEqual(['key-1','key-1']);
+}));
+it('keeps the 409 key of one body when another body of the same retainer fails, and replays it for the original',()=>withDistinctUuids(async()=>{
+ let posts=0;
+ retainerEventsCall.mockImplementation(a=>{
+  if(!a.body)return Promise.resolve(data);
+  posts+=1;
+  if(posts===1)return Promise.resolve({status:409,message:'Still in progress'});
+  if(posts===2)return Promise.resolve({status:422,message:'Amount rejected'});
+  return Promise.resolve({status:200,message:'Recorded'});
+ });
+ draw();await fill();
+ const writes=()=>retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a.key);
+ const submit=()=>{fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));};
+ submit();
+ expect(await screen.findByText('Still in progress')).toBeVisible();
+ fireEvent.change(screen.getByLabelText('Amount'),{target:{value:'31'}});
+ submit();
+ expect(await screen.findByText('Amount rejected')).toBeVisible();
+ fireEvent.change(screen.getByLabelText('Amount'),{target:{value:'30'}});
+ submit();
+ expect(await screen.findByText('Recorded')).toBeVisible();
+ expect(writes()).toEqual(['key-1','key-2','key-1']);
+}));
+it('sends keys A, B, A for a $30 refund that gets a 409, an edit to $31 that gets a 422, and the original $30 again',()=>withDistinctUuids(async()=>{
+ const statuses=[409,422,200];let posts=0;
+ retainerEventsCall.mockImplementation(a=>{
+  if(!a.body)return Promise.resolve(data);
+  const status=statuses[posts++];
+  return Promise.resolve({status,message:status===200?'Recorded':`Status ${status}`});
+ });
+ draw();await fill();
+ const writes=()=>retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a.key);
+ const submit=()=>{fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));};
+ submit();
+ expect(await screen.findByText('Status 409')).toBeVisible();
+ fireEvent.change(screen.getByLabelText('Amount'),{target:{value:'31'}});
+ submit();
+ expect(await screen.findByText('Status 422')).toBeVisible();
+ fireEvent.change(screen.getByLabelText('Amount'),{target:{value:'30'}});
+ submit();
+ expect(await screen.findByText('Recorded')).toBeVisible();
+ expect(writes()).toEqual(['key-1','key-2','key-1']);
+}));
+it('keeps the $30 key after a $31 unconfirmed warning is dismissed with Start a new event',()=>withDistinctUuids(async()=>{
+ const results=[{status:409,message:'Still in progress'},{status:500,message:'Not confirmed',unconfirmed:true},{status:200,message:'Recorded'}];let posts=0;
+ retainerEventsCall.mockImplementation(a=>Promise.resolve(a.body?results[posts++]:data));
+ draw();await fill();
+ const writes=()=>retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a.key);
+ const submit=()=>{fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));};
+ submit();
+ expect(await screen.findByText('Still in progress')).toBeVisible();
+ fireEvent.change(screen.getByLabelText('Amount'),{target:{value:'31'}});
+ submit();
+ fireEvent.click(await screen.findByRole('button',{name:'Start a new event'}));
+ await fill();
+ submit();
+ expect(await screen.findByText('Recorded')).toBeVisible();
+ expect(writes()).toEqual(['key-1','key-2','key-1']);
+}));
+it('treats 30 and 30.00 as one refund: identical payload and the same key',()=>withDistinctUuids(async()=>{
+ let posts=0;
+ retainerEventsCall.mockImplementation(a=>{
+  if(!a.body)return Promise.resolve(data);
+  return Promise.resolve(posts++===0?{status:409,message:'Still in progress'}:{status:200,message:'Recorded'});
+ });
+ draw();await fill();
+ const submit=()=>{fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));};
+ submit();
+ expect(await screen.findByText('Still in progress')).toBeVisible();
+ fireEvent.change(screen.getByLabelText('Amount'),{target:{value:'30.00'}});
+ submit();
+ expect(await screen.findByText('Recorded')).toBeVisible();
+ const [first,second]=retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a);
+ expect(second.body).toEqual(first.body);
+ expect(first.body.amount).toBe('30.00');
+ expect(second.key).toBe(first.key);
+}));
+it('replays the key for the same body after the tab remounts while the POST is still pending',()=>withDistinctUuids(async()=>{
+ const memory={current:{}};
+ retainerEventsCall.mockImplementation(a=>a.body?new Promise(()=>{}):Promise.resolve(data));
+ const first=draw({memory});await fill();
+ fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+ await waitFor(()=>expect(retainerEventsCall.mock.calls.filter(([a])=>a.body)).toHaveLength(1));
+ first.unmount();
+ draw({memory});await fill();
+ fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));
+ await waitFor(()=>expect(retainerEventsCall.mock.calls.filter(([a])=>a.body)).toHaveLength(2));
+ const keys=retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a.key);
+ expect(keys).toEqual(['key-1','key-1']);
+}));
+it('does not restore a warning when the retry of the same attempt succeeded before the original POST returned an unconfirmed 500',()=>withDistinctUuids(async()=>{
+ const memory={current:{}};const finish=[];
+ retainerEventsCall.mockImplementation(a=>a.body?new Promise(resolve=>{finish.push(resolve);}):Promise.resolve(data));
+ const first=draw({memory});await fill();
+ const submit=()=>{fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));};
+ submit();
+ await waitFor(()=>expect(finish).toHaveLength(1));
+ first.unmount();
+ const second=draw({memory});await fill();
+ submit();
+ await waitFor(()=>expect(finish).toHaveLength(2));
+ await act(async()=>finish[1]({status:200,message:'Recorded'}));
+ expect(await screen.findByText('Recorded')).toBeVisible();
+ await act(async()=>finish[0]({status:500,message:'Not confirmed',unconfirmed:true}));
+ expect(screen.queryByText(/Saving could not be confirmed/)).not.toBeInTheDocument();
+ expect(memory.current.unresolved).toBeUndefined();
+ expect(memory.current.attempts).toBeUndefined();
+ second.unmount();
+ draw({memory});
+ await screen.findByText('Available credit: $80.00');
+ expect(screen.queryByText(/Saving could not be confirmed/)).not.toBeInTheDocument();
+ const keys=retainerEventsCall.mock.calls.filter(([a])=>a.body).map(([a])=>a.key);
+ expect(keys).toEqual(['key-1','key-1']);
 }));
 it('replays the key when a refund is edited to an increase adjustment and back, since the POST body is identical',()=>withDistinctUuids(async()=>{
  let posts=0;

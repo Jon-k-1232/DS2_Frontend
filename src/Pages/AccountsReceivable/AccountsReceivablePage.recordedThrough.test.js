@@ -41,6 +41,30 @@ test('typing the saved-through time sends no request until it is a complete time
    expect(cutoffs()).toEqual(['', typed, '']);
 });
 
+test('an invalid saved-through time shows an alert without a request, cleared when valid or empty', async () => {
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local' } }}>
+         <AccountsReceivablePage />
+      </context.Provider>
+   );
+   await screen.findByText('Client');
+   const field = screen.getByLabelText('Include records saved through');
+   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+   fireEvent.change(field, { target: { value: 'not-a-timestamp' } });
+   expect(screen.getByRole('alert')).toHaveTextContent(/saved-through time/);
+   expect(fetchARAging).toHaveBeenCalledTimes(1);
+
+   fireEvent.change(field, { target: { value: '2026-09-01T05:00:00Z' } });
+   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+   await waitFor(() => expect(fetchARAging).toHaveBeenCalledTimes(2));
+
+   fireEvent.change(field, { target: { value: 'nope' } });
+   expect(screen.getByRole('alert')).toBeInTheDocument();
+   fireEvent.change(field, { target: { value: '' } });
+   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
 test('an impossible calendar date sends no request, a valid leap day does', async () => {
    render(
       <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013, token: 'local' } }}>

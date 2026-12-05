@@ -185,7 +185,7 @@ export default function InitialSelectionOptions({
       <LocalizationProvider dateAdapter={AdapterDayjs}>
          <Grid container spacing={2}>
             <Grid item xs={12} sm={6}>
-               <EntityPicker disabled={selectedItems.entityLocked} value={selectedItems.entityId} preferredId={preferredEntityId || selectedItems.selectedJob?.billing_entity_id} awaitingPreference={awaitingPreferredEntity} ignoreSaved={page==='Payment'} errorText={selectedItems.entityLocked ? undefined : fieldErrors.entity} customerId={selectedItems.selectedCustomer?.customer_id} onChange={handleEntityChange} />
+               <EntityPicker disabled={selectedItems.entityLocked} value={selectedItems.entityId} preferredId={preferredEntityId || selectedItems.selectedJob?.billing_entity_id} awaitingPreference={awaitingPreferredEntity} ignoreSaved={page==='Payment'||page==='WriteOff'} errorText={selectedItems.entityLocked ? undefined : fieldErrors.entity} customerId={selectedItems.selectedCustomer?.customer_id} onChange={handleEntityChange} />
             </Grid>
             <Grid item xs={12} sm={6}>
                <DatePicker
