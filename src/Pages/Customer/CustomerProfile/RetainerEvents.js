@@ -12,7 +12,14 @@ const localDate=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezon
 // `memory` is an object ({current}) the profile page makes for each client and business: a save reloads the profile,
 // which remounts this tab, so the selected retainer and the success message are kept there and restored on the next
 // mount. A save writes to the object it started with, so a late answer never lands in another business's memory.
-export default function RetainerEvents({rows=[],onChanged,memory}) {
+// `readEvents(retainerId, options)` is the history read the retainer grid shares: the grid row and this panel show the
+// `available` of the same response, and a failed read leaves the last confirmed value in place. Without it (this panel
+// on its own) the panel reads directly.
+// `confirmed` is the last confirmed events response of each retainer, kept by whoever supplies `readEvents`: the panel shows
+// that response (so a later refresh of the grid is also what the panel and the refund preview use) instead of its own copy.
+// `readErrors` is the reason a retainer's history could not be read while none is confirmed. It comes from the same per-retainer
+// state as `confirmed`, so a newer successful read (the grid's, after a profile reload) clears an earlier error here too.
+export default function RetainerEvents({rows=[],onChanged,memory,readEvents:sharedRead,confirmed,readErrors}) {
  const {accountID,userID,accessLevel}=useContext(context).loggedInUser;
  const admin=['admin','super admin'].includes((accessLevel || '').toLowerCase());
  const roots=useMemo(()=>rows.filter(r=>!r.parent_retainer_id),[rows]);
@@ -20,9 +27,14 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
  // A remembered retainer is used only if it is one of this business's retainers.
  const [selected,setSelected]=useState(()=>hasRoot(memory?.current?.selected) ? memory.current.selected : roots[0]?.retainer_id || '');
  const selectedRoot=roots.find(r=>String(r.retainer_id)===String(selected));
- const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[success,setSuccess]=useState(memory?.current?.success || ''),[confirm,setConfirm]=useState(false);
+ const [localData,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[success,setSuccess]=useState(memory?.current?.success || ''),[confirm,setConfirm]=useState(false);
  const selectedRef=useRef(selected),memoryRef=useRef(memory),mounted=useRef(true);
- selectedRef.current=selected;memoryRef.current=memory;
+ const sharedReadRef=useRef(sharedRead);
+ selectedRef.current=selected;memoryRef.current=memory;sharedReadRef.current=sharedRead;
+ // A history read, shared with the grid even when this panel no longer shows the retainer.
+ // `fresh` never reuses a read already running; `invalidate` (verification after a save) blanks the grid's balance until
+ // the read succeeds; `reload` says the profile reloads next and need not read this retainer again.
+ const readEvents=(id,options={})=>sharedReadRef.current ? sharedReadRef.current(id,options) : retainerEventsCall({accountID,userID,retainerID:id});
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
  // Per retainer, so an unresolved save stays with the retainer it was made for: the draft, the warning that it may have
  // been recorded (set when a save got no answer or a server error), and its Idempotency-Key (one per attempt at the
@@ -62,12 +74,20 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[memory]);
  const [refreshing,setRefreshing]=useState(false);
- const [readError,setReadError]=useState(''),[attempt,setAttempt]=useState(0);
+ const [localError,setReadError]=useState(''),[attempt,setAttempt]=useState(0);
+ // With a shared read the balance and the read error both come from the shared per-retainer state (an error is only kept while
+ // no response is confirmed, so they never disagree); without one the panel keeps its own.
+ const data=sharedRead ? confirmed?.[selected] || null : localData;
+ const readError=sharedRead ? readErrors?.[selected] || '' : localError;
  useEffect(()=>{
   if(!roots.some(r=>String(r.retainer_id)===String(selected))){const next=roots[0]?.retainer_id || '';if(next!==selected)setSelected(next);}
  },[roots,selected]);
  useEffect(()=>{let current=true;setData(null);setConfirm(false);setError('');setReadError('');
-  if(selected) retainerEventsCall({accountID,userID,retainerID:selected}).then(r=>{if(!current)return;if(r.status===200)setData(r);else setReadError(r.message);});
+  if(selected){
+   const read=readEvents(selected,{clearError:true});
+   // A shared read records its result in the shared state; only the panel's own read is kept here.
+   if(!sharedReadRef.current)read.then(r=>{if(!current)return;if(r.status===200)setData(r);else setReadError(r.message);});
+  }
   return()=>{current=false;};
  },[selected,accountID,userID,attempt]);
  const change=(field,value)=>{
@@ -89,16 +109,21 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
   // This save belongs to the retainer and the profile memory it started in.
   const retainer=selected,scope=memory,draft=form;
   const live=()=>mounted.current && memoryRef.current===scope;
-  const readHistory=()=>retainerEventsCall({accountID,userID,retainerID:retainer});
+  // The history read goes through the read this save started with, so it lands in this save's profile memory even after
+  // this panel has unmounted or another business is shown. Without a shared read there is no cache to refresh.
+  const readHistory=options=>sharedRead ? sharedRead(retainer,{fresh:true,invalidate:true,...options}) : retainerEventsCall({accountID,userID,retainerID:retainer});
   setBusy(true);setError('');
   // A 409 keeps the key it was sent with; it is replayed only for the same request body (another event gets a fresh key).
   // The body is built once, so retry matching compares what is actually sent (a refund's direction is always decrease).
   const body=toBody(draft);
   const attemptId=bodyKey(body);
   // The key is stored before the POST, so a tab that remounts while the POST is pending replays it for the same body.
-  let key=profileMemory.current?.attempts?.[retainer]?.[attemptId];
+  let key=storedKey(retainer,attemptId);
   if(!key){
-   key=window.crypto.randomUUID();
+   // An unresolved draft outlives the business visit that holds the attempts (the client keeps it while the business
+   // changes), so a retry of the same body replays the key it was first sent with: the first save may have posted.
+   const open=profileMemory.current?.unresolved?.[retainer];
+   key=open && bodyKey(open.draft)===attemptId ? open.key : window.crypto.randomUUID();
    if(!profileMemory.current?.attempts)remember({attempts:{}});
    profileMemory.current.attempts[retainer]={...profileMemory.current.attempts[retainer],[attemptId]:key};
   }
@@ -111,11 +136,15 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
    if(storedKey(retainer,attemptId)!==key)return setBusy(false);
    if(!profileMemory.current?.unresolved)remember({unresolved:{}});
    profileMemory.current.unresolved[retainer]={draft,key,reason};
+   // The balance cached before this save is stale whether or not this panel is still shown. It is blanked now, in the memory
+   // the save belongs to, so a panel shown later has no balance (and offers no new event, which would discard this key)
+   // until a read that started after the save succeeds.
+   const verification=sharedRead || live() ? readHistory() : null;
    if(live()){
     setConfirm(false);setData(null);
-    const h=await readHistory();
+    const h=await verification;
     if(live() && selectedRef.current===retainer){
-     if(h.status===200)setData(h);
+     if(h.status===200){setData(h);setReadError('');}
      else{
       // Neither the write nor the read is known: the balance and history on screen are stale, so nothing is offered until
       // a read succeeds. The draft and its key are kept for that retry (the form is hidden, not reset).
@@ -136,8 +165,8 @@ export default function RetainerEvents({rows=[],onChanged,memory}) {
     setForms(fs=>({...fs,[retainer]:{...draft,amount:'',reason:'',reference:''}}));
     setSuccess(r.message);setConfirm(false);
     setRefreshing(true);
-    const h=await readHistory();setRefreshing(false);
-    if(live() && selectedRef.current===retainer){if(h.status===200)setData(h);else {setData(null);setReadError(`Event saved. ${h.message}`);}}
+    const h=await readHistory({reload:true});setRefreshing(false);
+    if(live() && selectedRef.current===retainer){if(h.status===200){setData(h);setReadError('');}else {setData(null);setReadError(`Event saved. ${h.message}`);}}
    }
    // The page reloads only if it is still on the profile this save was made for.
    if(onChanged)onChanged();

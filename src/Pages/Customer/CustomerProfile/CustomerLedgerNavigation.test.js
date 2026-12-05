@@ -3,10 +3,12 @@ import { MemoryRouter } from 'react-router-dom';
 import CustomerProfilePayments from './CustomerProfilePayments';
 import CustomerRetainers from './CustomerRetainers';
 import { receiptCall } from '../../../Services/ApiCalls/ReceiptCalls';
+import { retainerEventsCall } from '../../../Services/ApiCalls/LedgerReviewCalls';
 import { DEFAULT_PAGE_SIZE } from '../../../Components/DataGrids/pageSizes';
 
 jest.mock('../../../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../../../Services/ApiCalls/ReceiptCalls', () => ({ receiptCall: jest.fn() }));
+jest.mock('../../../Services/ApiCalls/LedgerReviewCalls', () => ({ retainerEventsCall: jest.fn() }));
 jest.mock('../../../Components/DataGrids/DataGrid', () => () => <div role='grid' />);
 jest.mock('./RetainerEvents', () => ({ rows }) => <div>Retainer events<span>{rows.map(row => row.retainer_id).join(',')}</span></div>);
 // jsdom has no layout; render every row and column of the real grids.
@@ -15,6 +17,8 @@ jest.mock('@mui/x-data-grid', () => {
    return { ...actual, DataGrid: props => <actual.DataGrid {...props} disableVirtualization /> };
 });
 
+// The retainer ledger reads each retainer's available credit; nothing here may reach the network.
+beforeEach(() => retainerEventsCall.mockResolvedValue({ status: 200, available: 0, events: [] }));
 afterEach(() => jest.restoreAllMocks());
 
 const profile = {

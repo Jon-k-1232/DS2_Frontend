@@ -1,4 +1,4 @@
-import { Accordion, AccordionDetails, AccordionSummary, TextField, Typography } from '@mui/material';
+import { Accordion, AccordionDetails, Alert, AccordionSummary, TextField, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 
 // A complete saved-through time with its time zone, e.g. 2026-09-26T17:00:00Z or 2026-09-26T10:00:00-07:00.
@@ -15,11 +15,15 @@ export const isSavedThroughTime = value => {
 };
 
 export default function ReportHistoryFilter({ value, onChange, error = null }) {
-  return <Accordion disableGutters elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
-    <AccordionSummary expandIcon={<ExpandMoreIcon />}><Typography>Advanced: reproduce an earlier report</Typography></AccordionSummary>
-    <AccordionDetails>
-      <TextField size="small" fullWidth label="Include records saved through" value={value} onChange={e => onChange(e.target.value)} error={Boolean(error)} FormHelperTextProps={error ? { role: 'alert' } : undefined}
-        helperText={error || "Leave blank to include everything known now. To reproduce a saved report, paste its exact saved-through time, including the time zone (for example, 2026-09-26T17:00:00Z)."} />
-    </AccordionDetails>
-  </Accordion>;
+  return <>
+    <Accordion disableGutters elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
+      <AccordionSummary expandIcon={<ExpandMoreIcon />}><Typography>Advanced: reproduce an earlier report</Typography></AccordionSummary>
+      <AccordionDetails>
+        <TextField size="small" fullWidth label="Include records saved through" value={value} onChange={e => onChange(e.target.value)} error={Boolean(error)}
+          helperText={error || "Leave blank to include everything known now. To reproduce a saved report, paste its exact saved-through time, including the time zone (for example, 2026-09-26T17:00:00Z)."} />
+      </AccordionDetails>
+    </Accordion>
+    {/* Outside the accordion, so the warning is still announced and seen when the section is collapsed. */}
+    {error && <Alert severity="warning" role="alert" sx={{ mt: 1 }}>{error}</Alert>}
+  </>;
 }

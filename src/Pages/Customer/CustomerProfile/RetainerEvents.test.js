@@ -251,9 +251,11 @@ it('replays the key when a refund is edited to an increase adjustment and back, 
  const submit=()=>{fireEvent.click(screen.getByRole('button',{name:'Review event'}));fireEvent.click(screen.getByRole('button',{name:'Confirm record event'}));};
  submit();
  expect(await screen.findByText('Still in progress')).toBeVisible();
- fireEvent.mouseDown(screen.getByLabelText('Event type'));fireEvent.click(screen.getByRole('option',{name:'Adjustment'}));
+ // The closed menu's listbox stays mounted through its exit transition and is labelled "Event type" too, so the field is found by its combobox role.
+ const eventType=()=>screen.getByRole('combobox',{name:/^Event type/});
+ fireEvent.mouseDown(eventType());fireEvent.click(screen.getByRole('option',{name:'Adjustment'}));
  fireEvent.mouseDown(screen.getByLabelText('Direction'));fireEvent.click(screen.getByRole('option',{name:'Increase credit'}));
- fireEvent.mouseDown(screen.getByLabelText('Event type'));fireEvent.click(screen.getByRole('option',{name:'Refund to client'}));
+ fireEvent.mouseDown(eventType());fireEvent.click(screen.getByRole('option',{name:'Refund to client'}));
  submit();
  expect(await screen.findByText('Recorded')).toBeVisible();
  const [first,second]=writes();
@@ -341,7 +343,8 @@ it('keeps the selection and message when onChanged unmounts the tab in the same 
  expect(seen[0]).toEqual({selected:8,success:'Recorded'});
  await waitFor(()=>expect(screen.queryByText('Loading profile')).not.toBeInTheDocument());
  expect(screen.getByText('Recorded')).toBeVisible();
- expect(screen.getByLabelText('Retainer')).toHaveTextContent('#8 Second');
+ // The menu that picked #8 may still be mounted (and labelled "Retainer" too), so the field is found by its combobox role.
+ expect(screen.getByRole('combobox',{name:/^Retainer/})).toHaveTextContent('#8 Second');
 });
 it.each([false,true])('restores an unresolved refund after switching retainers (save the other retainer and remount: %s)',async saveOther=>{
  const original=window.crypto.randomUUID;let uuids=0;
