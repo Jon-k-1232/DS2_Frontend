@@ -291,3 +291,57 @@ test('a partial skip clears the selection but retains the skipped customer\'s no
    fireEvent.click(within(fresh).getByRole('checkbox', { name: 'Select row' }));
    expect(within(fresh).getAllByRole('checkbox').find(x => !x.getAttribute('aria-label'))).not.toBeChecked();
 });
+
+test('Refresh billing retries a failed load, reconciles hidden selections, and confirms the refreshed payload', async () => {
+   const balances = rows => {
+      const data = realBalanceEnvelope();
+      data.outstandingBalanceList.activeOutstandingBalancesData.grid.rows = rows.map(([id, name, total, billed]) => ({
+         customer_id: id, billing_entity_id: 900101, display_name: name, invoice_total: total, billed_today: billed
+      }));
+      return { data };
+   };
+   axios.get.mockResolvedValueOnce(balances([
+      [1, 'Alpha', '1.10'], [2, 'Beta', '2.20'], [3, 'Becoming credit', 30], [4, 'Becoming billed', 40], [5, 'Removed', 50]
+   ])).mockResolvedValueOnce({ data: { status: 503, message: 'Try again' } }).mockResolvedValue(balances([
+      [2, 'Beta', '4.20'], [3, 'Becoming credit', -30], [4, 'Becoming billed', 40, true], [1, 'Alpha', '3.10'], [6, 'New', 60]
+   ]));
+   postInvoiceCreation.mockResolvedValue({ status: 200, message: 'Finalized', skippedCustomers: [] });
+   render(
+      <context.Provider value={{ loggedInUser: { accountID: 9001, userID: 90013 } }}>
+         <CreateNewInvoices setCustomerData={jest.fn()} />
+      </context.Provider>
+   );
+
+   const button = name => screen.getByText(name, { selector: 'button' });
+   const refresh = () => fireEvent.click(button('Refresh billing'));
+   fireEvent.click(await screen.findByLabelText('Select all eligible clients'));
+   const beta = screen.getByRole('row', { name: /Beta/ });
+   fireEvent.change(within(beta).getByLabelText('(Optional) note to appear on invoice'), { target: { value: 'Use this note' } });
+   fireEvent.change(screen.getByPlaceholderText('Search by name or business'), { target: { value: 'Alpha' } });
+   fireEvent.click(screen.getByLabelText('Create CSV only'));
+
+   refresh();
+   expect(await screen.findByText(/Unable to load balances for work through/)).toBeVisible();
+   expect(screen.queryByRole('grid')).toBeNull();
+   expect(screen.getByLabelText('Create CSV only')).toBeChecked();
+   fireEvent.click(button('Create CSV'));
+   expect(screen.getByText(/^Balances for work through .* did not load\. Use Refresh billing\.$/)).toBeVisible();
+   expect(postInvoiceCreation).not.toHaveBeenCalled();
+
+   refresh();
+   expect(await screen.findByText('2 selected, Invoice total $7.30')).toBeVisible();
+   expect(screen.getByText('1 selected client hidden by filters')).toBeVisible();
+   expect(screen.getByText('3 held (carry forward to the next bill)')).toBeVisible();
+   fireEvent.click(screen.getByLabelText('Create CSV only'));
+   fireEvent.click(screen.getByLabelText('Lock and finalize selected invoices'));
+   fireEvent.click(button('Finalize invoices'));
+   const dialog = screen.getByRole('dialog', { name: 'Confirm finalization' });
+   expect(within(dialog).getByText('2 selected, Invoice total $7.30')).toBeVisible();
+   fireEvent.click(within(dialog).getByRole('button', { name: 'Finalize 2 invoices' }));
+   expect(postInvoiceCreation.mock.calls[0][0].invoicesToCreate).toEqual([
+      expect.objectContaining({ customer_id: 2, invoice_total: '4.20', invoiceNote: 'Use this note' }),
+      expect.objectContaining({ customer_id: 1, invoice_total: '3.10' })
+   ]);
+   await waitFor(() => expect(screen.queryByText('Confirm finalization')).toBeNull());
+   expect(screen.getByText('0 selected, Invoice total $0.00')).toBeVisible();
+});

@@ -142,11 +142,10 @@ test('finalizing after a rough draft still clears the selection, notes and optio
    expect(postInvoiceCreation).toHaveBeenCalledTimes(2);
 });
 
-// A business change and Refresh billing reset the output options to CSV only; a date change keeps them.
+// A business change resets the output options to CSV only; a date change keeps them.
 test.each([
    ['changing the business', () => fireEvent.change(screen.getByLabelText(/Billing business/), { target: { value: '900102' } }), CSV],
-   ['changing the work-through date', () => fireEvent.change(screen.getByLabelText('Work through'), { target: { value: '2026-01-15' } }), DRAFTS],
-   ['Refresh billing', () => fireEvent.click(screen.getByRole('button', { name: 'Refresh billing' })), CSV]
+   ['changing the work-through date', () => fireEvent.change(screen.getByLabelText('Work through'), { target: { value: '2026-01-15' } }), DRAFTS]
 ])('%s after a rough draft still clears the selection', async (_, change, actionAfter) => {
    await mountAndPrepare();
    chooseRoughDraft();
@@ -159,4 +158,24 @@ test.each([
    await submit(actionAfter);
    expect(screen.getByText('Select at least one invoice.')).toBeInTheDocument();
    expect(postInvoiceCreation).toHaveBeenCalledTimes(1);
+});
+
+test('Refresh billing after a rough draft keeps individually checked clients and row notes, and resets create settings', async () => {
+   const billed = envelope();
+   billed.outstandingBalanceList.activeOutstandingBalancesData.grid.rows[0].billed_today = true;
+   getOutstandingBalanceList.mockResolvedValue(billed);
+   await mountAndPrepare();
+   chooseRoughDraft();
+   fireEvent.click(option(/Allow same-day re-bill/));
+   await submit(DRAFTS);
+   fireEvent.click(screen.getByRole('button', { name: 'Refresh billing' }));
+   await waitFor(() => expect(getOutstandingBalanceList).toHaveBeenCalledTimes(3));
+
+   expect(rowCheckbox()).toBeChecked();
+   expect(rowNote()).toHaveValue('Client note');
+   expect(writeOffs()).toBeChecked();
+   expect(globalNote()).toHaveValue('');
+   expect(option(/Allow same-day re-bill/)).not.toBeChecked();
+   expect(option('Create rough draft PDFs')).not.toBeChecked();
+   expect(option('Create CSV only')).toBeChecked();
 });

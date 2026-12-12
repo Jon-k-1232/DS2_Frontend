@@ -33,6 +33,14 @@ export const longDate = value => {
 
 export const money = value => formatMoney(Number(value) || 0);
 
+// Add the backend invoice totals in whole cents. An unreadable total stays unknown.
+export const invoiceTotalCents = ({ invoice_total }) => {
+   const amount = Number(invoice_total);
+   return String(invoice_total ?? '').trim() && Number.isFinite(amount) ? Math.round(amount * 100) : NaN;
+};
+export const selectedInvoiceTotal = rows => formatMoney(rows.reduce((sum, row) => sum + invoiceTotalCents(row), 0) / 100);
+export const invoiceSelectionSummary = rows => `${rows.length} selected, Invoice total ${selectedInvoiceTotal(rows)}`;
+
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export const lateWorkLabel = row => {

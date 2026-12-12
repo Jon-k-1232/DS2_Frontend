@@ -20,7 +20,8 @@ async function issue(page,c,{sameDay=false,credit=false,double=false}={}) {
   const row=page.getByRole('row').filter({hasText:c.name}); await expect(row).toBeVisible();
   if(credit) {
     await expect(row).toContainText('Credit — no payment due');
-    await expect(page.getByRole('checkbox',{name:/Select all/i})).toBeDisabled();
+    await expect(page.getByRole('checkbox',{name:'Select all eligible clients'})).toBeDisabled();
+    await expect(page.getByRole('checkbox',{name:'Select all visible debit or zero clients not billed today'})).toBeDisabled();
     await expect(row.locator('.MuiDataGrid-cellCheckbox input')).not.toBeChecked();
   }
   const selection=row.locator('.MuiDataGrid-cellCheckbox input');

@@ -1,4 +1,4 @@
-import { FilterToolbar, PageHeader, StatTile, StatTileGroup, SummaryCard, formatMoney } from '../../../Components/Design';
+import { FilterToolbar, PageHeader, StatTile, StatTileGroup, SummaryCard } from '../../../Components/Design';
 import EntityPicker from '../../../Components/BillingEntities/EntityPicker';
 import RecurringCharges from '../../RecurringCustomer/RecurringCharges';
 import { recurringCall, recurringError } from '../../../Services/ApiCalls/RecurringCalls';
@@ -12,7 +12,7 @@ import CreateInvoiceCheckBoxes from './SubComponents/CreateInvoiceCheckBoxes';
 import { postInvoiceCreation } from '../../../Services/ApiCalls/PostCalls';
 import { createStatementDrafts, listStatementDrafts } from '../../../Services/ApiCalls/StatementDraftCalls';
 import { context } from '../../../App';
-import { checksCount, clientName, defaultWorkThrough, isValidWorkThrough, longDate, phoenixToday } from './billingPeriod';
+import { checksCount, clientName, defaultWorkThrough, invoiceSelectionSummary, isValidWorkThrough, longDate, phoenixToday, selectedInvoiceTotal } from './billingPeriod';
 import ChecksConfirmDialog, { FlaggedClientList, UnavailableChecksAck, checksQuestion } from './SubComponents/ChecksConfirmDialog';
 import DraftsPanel, { isDefinitiveRefusal, isOpenDraft } from './SubComponents/DraftsPanel';
 
@@ -78,11 +78,8 @@ export default function CreateNewInvoices({ setCustomerData }) {
    useEffect(() => { if (completedSubmissions) resultAlertRef.current?.focus(); }, [completedSubmissions]);
    const [isLoading, setIsLoading] = useState(false);
    const [openDialog, setOpenDialog] = useState(false);
-   const [finalizeInvoiceCount, setFinalizeInvoiceCount] = useState(0);
-   // Bumped every time a batch actually commits (status 200) — used as the
-   // grid's `key` below so it remounts with a clean internal selection
-   // instead of the parent's cleared invoicesToCreate silently drifting out
-   // of sync with whatever the grid still shows checked (R3).
+   const [finalizeRows, setFinalizeRows] = useState([]);
+   // A new revision clears the checked rows. Ordinary refreshes reconcile them by client ID.
    const [batchRevision, setBatchRevision] = useState(0);
    // Customers whose statement the last batch actually created: the grid drops
    // ONLY their per-row drafts (note, show-write-offs) and keeps the drafts of
@@ -143,7 +140,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
    const loadingList = currentKey !== null && loadingKey === currentKey;
    // A rejected grid (its billing date changed) stays on screen while it is
    // loaded again, but nothing may be billed from it.
-   const balancesReady = Boolean(outstandingBalanceData) && !loadingList && !shownBalances.rejected;
+   const balancesReady = Boolean(outstandingBalanceData) && !balanceError && !loadingList && !shownBalances.rejected;
    // Rows are scoped to the business the list was loaded for (the list groups
    // balances by business + client) before `checks` is merged in; the grid,
    // drafts panel and confirm dialogs all read these same rows.
@@ -222,10 +219,10 @@ export default function CreateNewInvoices({ setCustomerData }) {
    // Loads balances for one business + date. Responses superseded by a newer
    // request for the same key, or arriving after the selection moved on, are
    // ignored. keepOnFailure keeps the on-screen data after a commit (the
-   // caller warns) unless that data was rejected; any other failure clears the
-   // grid so nothing unreviewed stays selectable. Pre-bill checks follow
-   // separately (loadChecks). rejectedDates lists the billing dates already
-   // refused when this load replaces a rejected grid.
+   // caller warns) unless that data was rejected. An ordinary same-key failure
+   // hides the grid and blocks billing until a retry, preserving per-row drafts.
+   // Pre-bill checks follow separately (loadChecks). rejectedDates lists the
+   // billing dates already refused when this load replaces a rejected grid.
    const loadBalances = async (forEntity, through, { keepOnFailure = false, rejectedDates = [] } = {}) => {
       const key = balanceKey(forEntity, through);
       const seq = ++loadSeq.current;
@@ -244,7 +241,12 @@ export default function CreateNewInvoices({ setCustomerData }) {
          const message = list?.status === 200 ? 'the server returned an incomplete balance list' : list?.message || 'request failed';
          const kept = keepOnFailure && checksJob.current?.key === key ? { ...checksJob.current, loadId: seq } : null;
          checksJob.current = kept;
-         setBalances(prev => (keepOnFailure && prev.key === key && prev.data && !prev.rejected ? { ...prev, loadId: seq } : { key, entityId: forEntity, data: null, error: message }));
+         setBalances(prev => {
+            if (prev.key === key && prev.data && !prev.rejected) {
+               return { ...prev, loadId: seq, error: keepOnFailure ? prev.error : message };
+            }
+            return { key, entityId: forEntity, data: null, error: message };
+         });
          // The grid that stays on screen still needs its remaining checks.
          if (kept) loadChecks(kept);
          return { state: 'failed', message };
@@ -425,7 +427,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
       if (finalizeBlockingError()) {setSubmitError(null);setChecksRefused(true);return;}
 
       if (isFinalized) {
-         setFinalizeInvoiceCount(invoicesToCreate.length);
+         setFinalizeRows(invoicesToCreate);
          setAckUnavailable(false);
          setOpenDialog(true);
          return;
@@ -517,6 +519,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
          return;
       }
       inFlight.current=true;
+      if (isFinalized) setFinalizeRows(invoicesToCreate);
       setIsLoading(true);
       setSubmitError(null);
       setChecksDialog(false);
@@ -617,22 +620,20 @@ export default function CreateNewInvoices({ setCustomerData }) {
 
    const handleCreationSettings = (propertyName, propertyValue) => {
       if (submitError === SELECT_OUTPUT) setSubmitError(null);
-      setSelectedRowsToInvoice({
-         ...selectedRowsToInvoice,
-         invoiceCreationSettings: { ...invoiceCreationSettings, [propertyName]: propertyValue }
-      });
+      setSelectedRowsToInvoice(prev => ({
+         ...prev,
+         invoiceCreationSettings: { ...prev.invoiceCreationSettings, [propertyName]: propertyValue }
+      }));
    };
 
    const handleCloseDialog = () => setOpenDialog(false);
-   // '2 invoices' / '1 invoice': the confirmation names how many statements it locks.
-   const finalizeCount = `${finalizeInvoiceCount} invoice${finalizeInvoiceCount === 1 ? '' : 's'}`;
+   // Once submitted, the dialog keeps describing that request even if checks invalidate the grid.
+   const confirmationRows = openDialog && !isLoading ? invoicesToCreate : finalizeRows;
+   const finalizeCount = `${confirmationRows.length} invoice${confirmationRows.length === 1 ? '' : 's'}`;
 
    // Summary tiles: read-only figures from state already on this page. A figure
    // that is not known shows as a dash, never as zero.
    const gridShown = !inactive && !balanceError && Boolean(outstandingBalanceData);
-   const selectedAmounts = invoicesToCreate.map(row => (String(row.invoice_total ?? '').trim() ? Number(row.invoice_total) : NaN));
-   // Added in cents, so decimal amounts do not drift.
-   const selectedTotal = selectedAmounts.every(Number.isFinite) ? selectedAmounts.reduce((sum, amount) => sum + Math.round(amount * 100), 0) / 100 : null;
    // Individual checks; the confirmation dialogs count flagged clients.
    const selectedChecks = flaggedSelected.reduce((sum, row) => sum + checksCount(row), 0);
    const checksPending = pendingSelected.length > 0;
@@ -663,7 +664,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
                <StatTile
                   hero
                   title='Selected total'
-                  value={formatMoney(gridShown ? selectedTotal : null)}
+                  value={gridShown ? selectedInvoiceTotal(invoicesToCreate) : '—'}
                   note='Across selected clients'
                   explanation='Sum of Invoice total over the selected rows; a selected credit balance reduces it.'
                />
@@ -703,7 +704,11 @@ export default function CreateNewInvoices({ setCustomerData }) {
                      InputLabelProps={{ shrink: true }}
                      inputProps={{ max: today, 'aria-describedby': 'work-through-help' }}
                   />
-                  <Button variant='outlined' disabled={isLoading || preparing || !entityId} onClick={()=>{setSelectedRowsToInvoice(initialState);setBatchRevision(n=>n+1);setReloadRevision(n=>n+1);}}>Refresh billing</Button>
+                  <Button variant='outlined' disabled={isLoading || preparing || !entityId} onClick={() => {
+                     if (shownBalances.rejected) clearGridSelection();
+                     setSelectedRowsToInvoice(prev => ({ ...prev, invoiceCreationSettings: initialState.invoiceCreationSettings }));
+                     setReloadRevision(n => n + 1);
+                  }}>Refresh billing</Button>
                   <Typography id='work-through-help' variant='caption' color={workThroughValid ? 'text.secondary' : 'error'} sx={{ flex: '1 1 260px' }}>
                      {workThroughValid
                         ? 'Only unbilled work dated on or before the Work through date is billed, except generated recurring charges, which are included if dated on or before today. Other later work waits for the next statement.'
@@ -819,9 +824,12 @@ export default function CreateNewInvoices({ setCustomerData }) {
 
             {!inactive && <Typography variant='subtitle1' aria-live='polite'>{`Work through ${longDate(workThroughDate)}`}</Typography>}
             {loadingList && <LinearProgress aria-label='Loading balances for the work-through date' />}
-            {!inactive && (balanceError
-               ? <Alert severity='error'>{`Unable to load balances for work through ${longDate(workThroughDate)}: ${balanceError}. Use Refresh billing.`}</Alert>
-               : <CreateInvoiceGrid batchRevision={batchRevision} completedCustomerIds={completedCustomerIds} outstandingBalanceData={outstandingBalanceData || []} gridData={enrichedGrid} entityId={scopedEntity} waitingCustomerIds={waitingCustomerIds} setSelectedRowsToInvoice={handleSelectedRowsChange} />)}
+            {!inactive && balanceError && <Alert severity='error'>{`Unable to load balances for work through ${longDate(workThroughDate)}: ${balanceError}. Use Refresh billing.`}</Alert>}
+            {!inactive && (!balanceError || outstandingBalanceData) && (
+               <div hidden={Boolean(balanceError)}>
+                  <CreateInvoiceGrid batchRevision={batchRevision} completedCustomerIds={completedCustomerIds} outstandingBalanceData={outstandingBalanceData || []} gridData={enrichedGrid} entityId={scopedEntity} waitingCustomerIds={waitingCustomerIds} setSelectedRowsToInvoice={handleSelectedRowsChange} />
+               </div>
+            )}
          </Stack>
 
          {/* While the batch is being created, Escape and the backdrop do not close the confirmation. */}
@@ -829,6 +837,7 @@ export default function CreateNewInvoices({ setCustomerData }) {
             <DialogTitle id='confirm-finalize-title'>Confirm finalization</DialogTitle>
             <DialogContent>
                <DialogContentText sx={{ fontWeight: 600 }}>{`You are finalizing ${finalizeCount} for ${entityName || 'the selected business'}.`}</DialogContentText>
+               <DialogContentText>{invoiceSelectionSummary(confirmationRows)}</DialogContentText>
                <DialogContentText>
                   {allowSameDayRebill
                      ? "You are finalizing these invoices. Finalize means sent and locked. This carries forward one or more clients' statements already issued today — their earlier statement will be absorbed into this new one instead of staying outstanding on its own. Please confirm."

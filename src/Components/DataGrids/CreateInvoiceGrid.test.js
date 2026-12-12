@@ -173,28 +173,53 @@ describe('CreateInvoiceGrid — header checkbox keyboard operation and accessibl
       expect(header).not.toHaveAttribute('aria-checked', 'mixed');
    });
 
-   it('a filter change prunes hidden selections but keeps visible ones selected, and header clicks still work', () => {
-      const setSelectedRowsToInvoice = jest.fn();
-      render(<CreateInvoiceGridTable gridData={multiRowGridData} setSelectedRowsToInvoice={setSelectedRowsToInvoice} />);
-
-      // Mouse click still works, bulk-selecting both eligible rows.
-      fireEvent.click(headerCheckbox());
-      expect(setSelectedRowsToInvoice.mock.calls.at(-1)[0].map(row => row.customer_id)).toEqual([10, 11]);
-
-      // Filtering down to "Alpha" hides Beta — Beta's selection is pruned,
-      // Alpha's is kept, and the header reads fully-checked again (not mixed)
-      // because every currently-VISIBLE eligible row is still selected.
-      fireEvent.change(screen.getByPlaceholderText('Search by name or business'), { target: { value: 'Alpha' } });
-      expect(setSelectedRowsToInvoice.mock.calls.at(-1)[0].map(row => row.customer_id)).toEqual([10]);
+   it('keeps checked clients across search and deselects only visible eligible clients', () => {
+      const onSelect = jest.fn();
+      render(<CreateInvoiceGridTable gridData={multiRowGridData} setSelectedRowsToInvoice={onSelect} />);
+      const toolbar = screen.getByRole('checkbox', { name: 'Select all eligible clients' });
+      const search = screen.getByPlaceholderText('Search by name or business');
+      const submitted = () => onSelect.mock.calls.at(-1)[0].map(row => row.customer_id);
+      fireEvent.click(toolbar);
       expect(headerCheckbox()).toBeChecked();
-      expect(headerCheckbox()).not.toHaveAttribute('aria-checked', 'mixed');
+      fireEvent.change(search, { target: { value: 'Alpha' } });
+      expect(submitted()).toEqual([10, 11]);
+      expect(screen.getByText('2 selected, Invoice total $200.00')).toBeVisible();
+      expect(screen.getByText('1 selected client hidden by filters')).toBeVisible();
 
-      // Clearing the filter brings Beta back into view, but its earlier
-      // selection was pruned, not remembered — only Alpha stays selected, and
-      // the header now correctly reads mixed (one of two eligible checked).
-      fireEvent.change(screen.getByPlaceholderText('Search by name or business'), { target: { value: '' } });
-      expect(setSelectedRowsToInvoice.mock.calls.at(-1)[0].map(row => row.customer_id)).toEqual([10]);
-      expect(headerCheckbox()).toHaveAttribute('aria-checked', 'mixed');
+      fireEvent.click(headerCheckbox());
+      expect(submitted()).toEqual([11]);
+      expect(toolbar).not.toBeChecked();
+      fireEvent.change(search, { target: { value: '' } });
+      expect(toolbar).toHaveAttribute('aria-checked', 'mixed');
+      expect(screen.queryByText(/selected client hidden/)).toBeNull();
+      expect(within(screen.getByRole('row', { name: /Fresh Beta/ })).getByRole('checkbox', { name: 'Unselect row' })).toBeChecked();
+   });
+
+   it('applies the MUI column filter to selection and deselection from either bulk control', async () => {
+      const onSelect = jest.fn();
+      const data = { ...multiRowGridData, rows: [...multiRowGridData.rows, { customer_id: 12, display_name: 'Gamma', invoice_total: 10 }] };
+      render(<CreateInvoiceGridTable gridData={data} setSelectedRowsToInvoice={onSelect} />);
+      const toolbar = screen.getByRole('checkbox', { name: 'Select all eligible clients' });
+      const submitted = () => onSelect.mock.calls.at(-1)[0].map(row => row.customer_id);
+      fireEvent.click(within(screen.getByRole('row', { name: /Fresh Beta/ })).getByRole('checkbox', { name: 'Select row' }));
+      const nameColumn = screen.getByRole('columnheader', { name: /Customer/ });
+      fireEvent.click(within(nameColumn).getByLabelText('Menu'));
+      fireEvent.click(await screen.findByRole('menuitem', { name: /Filter/ }));
+      const value = await screen.findByPlaceholderText('Filter value');
+      fireEvent.change(value, { target: { value: 'Alpha' } });
+      expect(await screen.findByText('1 selected client hidden by filters')).toBeVisible();
+      fireEvent.keyDown(value, { key: 'Escape' });
+
+      fireEvent.click(toolbar);
+      expect(submitted()).toEqual([10, 11]);
+      fireEvent.click(headerCheckbox());
+      expect(submitted()).toEqual([11]);
+      fireEvent.click(headerCheckbox());
+      expect(submitted()).toEqual([10, 11]);
+      fireEvent.click(toolbar);
+      expect(submitted()).toEqual([11]);
+      fireEvent.keyDown(screen.getByRole('cell', { name: 'Fresh Alpha' }), { key: 'a', ctrlKey: true });
+      expect(submitted()).toEqual([10, 11]);
    });
 });
 
@@ -237,8 +262,8 @@ it('a selected debit becoming credit after refresh does not silently gain credit
  fireEvent.click(screen.getByRole('checkbox',{name:'Select all visible debit or zero clients not billed today'}));
  const credit={...positive,rows:[{...positive.rows[0],invoice_total:-25}]};
  rerender(<CreateInvoiceGridTable gridData={credit} setSelectedRowsToInvoice={onSelect}/>);
- expect(onSelect.mock.calls.at(-1)[0][0].includeCreditStatement).toBe(false);
- const row=screen.getByRole('row',{name:/Changing balance/});fireEvent.click(within(row).getByRole('checkbox',{name:'Unselect row'}));fireEvent.click(within(row).getByRole('checkbox',{name:'Select row'}));
+ expect(onSelect.mock.calls.at(-1)[0]).toEqual([]);
+ const row=screen.getByRole('row',{name:/Changing balance/});fireEvent.click(within(row).getByRole('checkbox',{name:'Select row'}));
  expect(onSelect.mock.calls.at(-1)[0][0].includeCreditStatement).toBe(true);
 });
 
@@ -277,4 +302,27 @@ describe('CreateInvoiceGrid — internal clients note', () => {
       render(<CreateInvoiceGridTable gridData={gridData} setSelectedRowsToInvoice={jest.fn()} />);
       expect(screen.queryByText(/internal client/)).not.toBeInTheDocument();
    });
+});
+
+it('keeps a selected zero balance when hidden and counts only unchecked nonzero clients as held', () => {
+   const rows = [
+      { customer_id: 1, display_name: 'Zero', invoice_total: '0.00' },
+      { customer_id: 2, display_name: 'Debit', invoice_total: '10.20' },
+      { customer_id: 3, display_name: 'Credit', invoice_total: '-0.10' },
+      { customer_id: 4, display_name: 'Billed', invoice_total: '2.30', billed_today: true }
+   ];
+   const onSelect = jest.fn();
+   render(<CreateInvoiceGridTable gridData={{ columns: gridData.columns, rows }} setSelectedRowsToInvoice={onSelect} />);
+   expect(screen.getByText('3 held (carry forward to the next bill)')).toBeVisible();
+   const hideZero = screen.getByRole('checkbox', { name: 'Hide zero balance' });
+   fireEvent.click(hideZero);
+   fireEvent.click(screen.getByRole('checkbox', { name: 'Select all eligible clients' }));
+   fireEvent.click(hideZero);
+   expect(screen.getByText('2 held (carry forward to the next bill)')).toBeVisible();
+   expect(screen.getByText('1 selected client hidden by filters')).toBeVisible();
+   expect(screen.getByText('2 selected, Invoice total $10.20')).toBeVisible();
+   fireEvent.click(within(screen.getByRole('row', { name: /Credit/ })).getByRole('checkbox', { name: 'Select row' }));
+   expect(onSelect.mock.calls.at(-1)[0].map(row => row.customer_id)).toEqual([1, 2, 3]);
+   expect(screen.getByText('3 selected, Invoice total $10.10')).toBeVisible();
+   expect(screen.getByText('1 held (carry forward to the next bill)')).toBeVisible();
 });
