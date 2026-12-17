@@ -139,6 +139,11 @@
         "permission": "super"
       },
       {
+        "title": "Client Work Report",
+        "path": "/reports/client-work",
+        "permission": "super"
+      },
+      {
         "title": "Client rates",
         "path": "/reports/client-rates",
         "permission": "super"

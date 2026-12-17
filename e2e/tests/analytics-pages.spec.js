@@ -1,19 +1,10 @@
 const { test, expect } = require('../lib/fixtures');
 const { authenticate } = require('../lib/auth');
 
-// analytics/* is wrapped in SuperAdminProtectedAccessRoute at the router level
-// (PrimaryRouter.js) — same gate as Account Users and Account Audit. Account
-// 9001's admin fixture (90013) is 'admin', not 'super admin', so every
-// Analytics page is unreachable for the identity this suite writes with; only
-// account 1's user 21 (readonly, per the suite's hard rules) can view them,
-// which is exactly what read-only-pages.spec.js already does for all five
-// pages' data-rendering. The one piece that spec doesn't cover yet is CSV
-// export, which only two of the five pages actually have (grepped: Client
-// Rates and Time Allocation; WIP/Unbilled Aging, Job Budgets and Tax Season
-// Capacity have no export at all).
+// Reports require super admin access. Use account 1's read-only fixture for exports.
 test.use({ identity: 'readonly' });
 
-test.describe('Analytics CSV export (account 1, read-only)', () => {
+test.describe('Analytics exports (account 1, read-only)', () => {
   test('admin identity cannot reach any Analytics page', async ({ browser }) => {
     // Documented once here rather than in every read-only test above: confirm
     // the gate itself with the write-capable identity, matching the pattern
@@ -27,6 +18,21 @@ test.describe('Analytics CSV export (account 1, read-only)', () => {
       await expect(page.getByRole('link', { name: 'Back to home', exact: true })).toBeVisible();
     } finally {
       await context.close();
+    }
+  });
+
+  test('Client Work Report runs for a selected client and downloads CSV and PDF', async ({ page }) => {
+    await page.goto('/reports/client-work');
+    await page.getByRole('combobox', { name: 'Clients' }).click();
+    await page.getByRole('listbox').getByRole('option').first().click();
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Definitions' })).toBeVisible();
+    for (const format of ['CSV', 'PDF']) {
+      const pending = page.waitForEvent('download');
+      await page.getByRole('button', { name: format, exact: true }).click();
+      const download = await pending;
+      expect(download.suggestedFilename()).toBe(`client_work.${format.toLowerCase()}`);
+      expect(await download.failure()).toBeNull();
     }
   });
 
