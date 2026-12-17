@@ -64,7 +64,9 @@ test.each(['0','-1','1e3','abc','9007199254740992'] )('rejects invalid database 
 test('all categories are available to a super admin without duplicate leaves',()=>{
  const groups=buildSidebarRoutes({accessLevel:'SUPER ADMIN'});
  expect(groups.map(g=>g.title)).toEqual(['Clients','Time & work','Billing','Payments & credits','Receivables','Reports','Time tracking','Settings']);
- const leaves=groups.flatMap(g=>g.children.map(x=>x.path));expect(new Set(leaves).size).toBe(leaves.length);expect(leaves).toHaveLength(40);
+ const leaves=groups.flatMap(g=>g.children.map(x=>x.path));expect(new Set(leaves).size).toBe(leaves.length);expect(leaves).toHaveLength(41);
+ expect(leaves).toContain('/reports/client-work');
+ expect(buildSidebarRoutes({accessLevel:'admin'}).flatMap(g=>g.children.map(x=>x.path))).not.toContain('/reports/client-work');
 });
 test('staff navigation holds only their trackers; manager sees transfers and catalogues but no admin settings',()=>{
  for(const accessLevel of ['employee','User']){

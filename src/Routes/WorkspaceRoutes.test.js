@@ -7,6 +7,7 @@ jest.mock('../App', () => ({ context: require('react').createContext({}) }));
 jest.mock('../Pages/BillingEntities/CreditTransferPage', () => () => <h1>Credit transfer page</h1>);
 jest.mock('../Pages/TimeTracking/Upload/UploadTimeTracker', () => () => <h1>Upload tracker</h1>);
 jest.mock('../Pages/TimeTracking/History/TimeTrackerHistory', () => () => <h1>Tracker history</h1>);
+jest.mock('../Pages/Analytics/ClientWorkPage', () => () => <h1>Client Work Report</h1>);
 
 function Location() {
    const { pathname, search, hash } = useLocation();
@@ -15,25 +16,35 @@ function Location() {
 
 const denied = 'Only managers, admins and super admins can open this page.';
 
-test.each([
-   ['User', denied],
-   ['employee', denied],
-   ['manager', 'Credit transfer page'],
-   ['admin', 'Credit transfer page']
-])('credit transfers for %s shows %s', async (accessLevel, text) => {
+function renderRoute(path, accessLevel) {
    render(
       <context.Provider value={{ loggedInUser: { accessLevel } }}>
-         <MemoryRouter initialEntries={['/payments/transfers']}>
+         <MemoryRouter initialEntries={[path]}>
             <Routes>{workspaceRoutes({})}</Routes>
          </MemoryRouter>
       </context.Provider>
    );
-   expect(await screen.findByText(text)).toBeVisible();
-   if (text === denied) {
-      expect(screen.getByRole('alert')).toHaveTextContent(denied);
-      expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/time-tracking/upload');
-      expect(screen.queryByText('Credit transfer page')).not.toBeInTheDocument();
-   }
+}
+
+test.each([
+   ['/payments/transfers', 'User', denied, '/time-tracking/upload', 'Credit transfer page'],
+   ['/payments/transfers', 'employee', denied, '/time-tracking/upload', 'Credit transfer page'],
+   ['/reports/client-work', 'admin', 'Only super admins can open this page.', '/clients', 'Client Work Report']
+])('%s denies %s access', async (path, role, message, home, heading) => {
+   renderRoute(path, role);
+   expect(await screen.findByText(message)).toBeVisible();
+   expect(screen.getByRole('alert')).toHaveTextContent(message);
+   expect(screen.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', home);
+   expect(screen.queryByText(heading)).not.toBeInTheDocument();
+});
+
+test.each([
+   ['/payments/transfers', 'manager', 'Credit transfer page'],
+   ['/payments/transfers', 'admin', 'Credit transfer page'],
+   ['/reports/client-work', 'super admin', 'Client Work Report']
+])('%s allows %s access', async (path, role, heading) => {
+   renderRoute(path, role);
+   expect(await screen.findByText(heading)).toBeVisible();
 });
 
 test.each([

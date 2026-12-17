@@ -33,6 +33,7 @@ const CreditTransferPage = lazy(() => import('../Pages/BillingEntities/CreditTra
 const AccountsReceivablePage = lazy(() => import('../Pages/AccountsReceivable/AccountsReceivablePage'));
 const WriteOffsGrid = lazy(() => import('../Pages/Transactions/TransactionGrids/WriteOffsGrid'));
 const BillingPerformancePage = lazy(() => import('../Pages/Analytics/BillingPerformancePage'));
+const ClientWorkPage = lazy(() => import('../Pages/Analytics/ClientWorkPage'));
 const ClientRatesPage = lazy(() => import('../Pages/Analytics/ClientRatesPage'));
 const TimeAllocationPage = lazy(() => import('../Pages/Analytics/TimeAllocationPage'));
 const WipAgingPage = lazy(() => import('../Pages/Analytics/WipAgingPage'));
@@ -89,6 +90,7 @@ export default function workspaceRoutes(props) {
   <Route key='/receivables/aging' path='/receivables/aging' element={guard('manager', <AccountsReceivablePage {...props}/>)}/>,
   <Route key='/receivables/write-offs' path='/receivables/write-offs' element={guard('manager', <WriteOffsGrid {...props}/>)}/>,
   <Route key='/reports/billing-performance' path='/reports/billing-performance' element={guard('super', <BillingPerformancePage {...props}/>)}/>,
+  <Route key='/reports/client-work' path='/reports/client-work' element={guard('super', <ClientWorkPage {...props}/>)}/>,
   <Route key='/reports/client-rates' path='/reports/client-rates' element={guard('super', <ClientRatesPage {...props}/>)}/>,
   <Route key='/reports/time-allocation' path='/reports/time-allocation' element={guard('super', <TimeAllocationPage {...props}/>)}/>,
   <Route key='/reports/wip-aging' path='/reports/wip-aging' element={guard('super', <WipAgingPage {...props}/>)}/>,

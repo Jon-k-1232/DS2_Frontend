@@ -3,6 +3,7 @@ const {authenticate}=require('../lib/auth');
 const groups=require('../../src/Routes/navigation.json');
 const markers={
  '/work/duplicates':['heading','Possible duplicates'], '/reports/account-audit':['heading','Account audit'],
+ '/reports/client-work':['heading','Client Work Report'],
  '/reports/time-allocation':['heading','Time allocation'], '/reports/client-rates':['heading','Client rates'],
  '/reports/wip-aging':['heading','WIP / unbilled aging'], '/reports/job-budgets':['heading','Job budgets'],
  '/reports/tax-capacity':['heading','Tax season capacity'],

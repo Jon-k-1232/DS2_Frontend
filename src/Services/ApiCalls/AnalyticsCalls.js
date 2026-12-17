@@ -23,8 +23,8 @@ const downloadCsv = async (url, fallbackName) => {
    window.URL.revokeObjectURL(objectUrl);
 };
 
-export const fetchExclusions = async (accountID, userID) => {
-   const res = await axios.get(`${config.API_ENDPOINT}/analytics/exclusions/${accountID}/${userID}`, headers());
+export const fetchExclusions = async (accountID, userID, { includeInactive = false } = {}) => {
+   const res = await axios.get(`${config.API_ENDPOINT}/analytics/exclusions/${accountID}/${userID}${includeInactive ? '?includeInactive=true' : ''}`, headers());
    return res.data;
 };
 
@@ -110,8 +110,33 @@ const performanceParams = ({exclude = [], ...options}) => {
 };
 // page/limit page the detail sections; recordedThrough pins a later page to the first page's knowledge cutoff.
 export const fetchBillingPerformance = async (accountID,userID,{page,limit,recordedThrough,...options} = {}) => (await axios.get(`${config.API_ENDPOINT}/analytics/billingPerformance/${accountID}/${userID}?${performanceParams({...options,page,limit,recordedThrough})}`,headers())).data;
-export const downloadBillingPerformance = async (accountID,userID,options = {}) => {
-   const res = await axios.get(`${config.API_ENDPOINT}/analytics/billingPerformance/${accountID}/${userID}/export?${performanceParams(options)}`,{...headers(),responseType:'blob'});
+export const downloadBillingPerformance = (accountID,userID,options = {}) =>
+   downloadReport('billingPerformance', 'billing_performance', accountID, userID, options);
+
+export const fetchClientWork = async (accountID, userID, options) =>
+   (await axios.get(`${config.API_ENDPOINT}/analytics/clientWork/${accountID}/${userID}?${performanceParams(options)}`, headers())).data;
+
+export const downloadClientWork = (accountID, userID, options, signal) =>
+   downloadReport('clientWork', 'client_work', accountID, userID, options, signal);
+
+async function downloadReport(report, filename, accountID, userID, options, signal) {
+   let res;
+   try {
+      res = await axios.get(`${config.API_ENDPOINT}/analytics/${report}/${accountID}/${userID}/export?${performanceParams(options)}`,
+         { ...headers(), responseType: 'blob', signal });
+   } catch (error) {
+      const body = error.response?.data;
+      if (typeof body?.text === 'function') {
+         try {
+            const parsed = JSON.parse(await body.text());
+            if (typeof parsed?.message === 'string' && parsed.message) error.message = parsed.message;
+         } catch {
+            // Keep the original request error for unreadable or non-JSON responses.
+         }
+      }
+      throw error;
+   }
+   if (signal?.aborted) return;
    const url = window.URL.createObjectURL(new Blob([res.data],{type: options.format === 'pdf' ? 'application/pdf' : 'text/csv'}));
-   const a=document.createElement('a');a.href=url;a.download=`billing_performance.${options.format || 'csv'}`;document.body.appendChild(a);a.click();a.remove();window.URL.revokeObjectURL(url);
-};
+   const a=document.createElement('a');a.href=url;a.download=`${filename}.${options.format || 'csv'}`;document.body.appendChild(a);a.click();a.remove();window.URL.revokeObjectURL(url);
+}
